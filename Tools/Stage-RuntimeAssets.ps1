@@ -59,6 +59,10 @@ function Copy-AssetTree {
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
     Get-ChildItem -LiteralPath $Source -Recurse -File | ForEach-Object {
         $relative = $_.FullName.Substring($Source.Length).TrimStart('\')
+        if ($Role -ne 'Legacy' -and $relative -eq 'Config\naraku_proto_playtest.json') {
+            $relative = 'Config\naraku_playtest.json'
+            if (Test-Path -LiteralPath (Join-Path $Destination $relative)) { return }
+        }
         $parts = $relative -split '\\'
         if ($parts[0] -in @('Save', 'Logs', 'Temp', 'Tmp', 'Backup')) { return }
         if ($PreserveUserSettings -and $parts[0] -eq 'Config' -and $parts.Count -gt 1 -and

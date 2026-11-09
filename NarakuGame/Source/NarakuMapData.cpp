@@ -18,8 +18,7 @@
 
 namespace
 {
-    constexpr int kCurrentMapVersion = 2;
-    const wchar_t* kProjectRootPath = L"C:\\HAL\\\u500b\\\u4eba\\\u5236\\\u4f5c\\NarakuProto";
+    constexpr int kCurrentMapVersion = 3;
     const wchar_t* kAssetDirectoryRelativePath = L"Assets";
     const wchar_t* kMapDirectoryRelativePath = L"Assets\\Maps";
     const wchar_t* kDefaultMapPath = L"Assets\\Maps\\FirstLayer.json";
@@ -329,20 +328,7 @@ namespace
 
     std::wstring ResolveProjectRelativePath(const wchar_t* relativePath)
     {
-        std::wstring resolvedPath(kProjectRootPath);
-        if (!resolvedPath.empty() &&
-            resolvedPath.back() != L'\\' &&
-            resolvedPath.back() != L'/')
-        {
-            resolvedPath += L"\\";
-        }
-
-        if (relativePath != nullptr)
-        {
-            resolvedPath += relativePath;
-        }
-
-        return resolvedPath;
+        return relativePath != nullptr ? relativePath : L"";
     }
 
     void EnsureMapDirectories()
@@ -789,8 +775,17 @@ namespace NarakuMap
             return false;
         }
 
+        if (!IsVertexEnabled(layer, cellX, cellZ) ||
+            !IsVertexEnabled(layer, cellX + 1, cellZ) ||
+            !IsVertexEnabled(layer, cellX, cellZ + 1) ||
+            !IsVertexEnabled(layer, cellX + 1, cellZ + 1))
+        {
+            return false;
+        }
+
         const std::uint32_t flags = GetCellAttributeFlags(layer, cellX, cellZ);
-        if ((flags & (CellAttributeBlocked | CellAttributeRemoved | CellAttributeWaterLake)) != 0u)
+        if ((flags & (CellAttributeBlocked | CellAttributeRemoved | CellAttributeWaterLake |
+            CellAttributeHole)) != 0u)
         {
             return false;
         }
@@ -929,6 +924,24 @@ namespace NarakuMap
             ReachableCellKey bottomKey{ bottomLayerIndex, bottomCellX, bottomCellZ };
             ropeLinks[topKey].push_back(bottomKey);
             ropeLinks[bottomKey].push_back(topKey);
+        }
+        for (const FloorWalkConnection& connection : mapData.floorWalkConnections)
+        {
+            int fromLayerIndex = -1;
+            int fromCellX = -1;
+            int fromCellZ = -1;
+            int toLayerIndex = -1;
+            int toCellX = -1;
+            int toCellZ = -1;
+            if (!TryGetLayerAndCell(mapData, connection.fromLayerId, connection.fromXZ,
+                fromLayerIndex, fromCellX, fromCellZ) ||
+                !TryGetLayerAndCell(mapData, connection.toLayerId, connection.toXZ,
+                    toLayerIndex, toCellX, toCellZ))
+                continue;
+            ReachableCellKey fromKey{ fromLayerIndex, fromCellX, fromCellZ };
+            ReachableCellKey toKey{ toLayerIndex, toCellX, toCellZ };
+            ropeLinks[fromKey].push_back(toKey);
+            ropeLinks[toKey].push_back(fromKey);
         }
 
         std::queue<ReachableCellKey> pending;
@@ -1369,6 +1382,8 @@ namespace NarakuMap
             AppendIndent(out, 3);
             out << "\"layerDepth\": " << layer.layerDepth << ",\n";
             AppendIndent(out, 3);
+            out << "\"baseWorldY\": " << layer.baseWorldY << ",\n";
+            AppendIndent(out, 3);
             out << "\"gridWidth\": " << layer.gridWidth << ",\n";
             AppendIndent(out, 3);
             out << "\"gridHeight\": " << layer.gridHeight << ",\n";
@@ -1380,6 +1395,8 @@ namespace NarakuMap
             out << "\"visible\": " << (layer.visible ? "true" : "false") << ",\n";
             AppendIndent(out, 3);
             out << "\"locked\": " << (layer.locked ? "true" : "false") << ",\n";
+            AppendIndent(out, 3);
+            out << "\"previewOnly\": " << (layer.previewOnly ? "true" : "false") << ",\n";
             AppendIndent(out, 3);
             out << "\"heights\": [";
             for (int h = 0; h < static_cast<int>(layer.heights.size()); ++h)
@@ -1433,6 +1450,20 @@ namespace NarakuMap
         }
         AppendIndent(out, 1);
         out << "],\n";
+        AppendIndent(out, 1);
+        out << "\"floorWalkConnections\": [\n";
+        for (int i = 0; i < static_cast<int>(mapData.floorWalkConnections.size()); ++i)
+        {
+            const FloorWalkConnection& connection = mapData.floorWalkConnections[i];
+            AppendIndent(out, 2);
+            out << "{ \"fromX\": " << connection.fromXZ.x << ", \"fromZ\": " << connection.fromXZ.z
+                << ", \"toX\": " << connection.toXZ.x << ", \"toZ\": " << connection.toXZ.z
+                << ", \"fromLayerId\": " << connection.fromLayerId
+                << ", \"toLayerId\": " << connection.toLayerId << " }";
+            out << (i + 1 < static_cast<int>(mapData.floorWalkConnections.size()) ? ",\n" : "\n");
+        }
+        AppendIndent(out, 1);
+        out << "],\n";
 
         AppendIndent(out, 1);
         out << "\"layerGates\": [\n";
@@ -1482,7 +1513,14 @@ namespace NarakuMap
                 << ", \"scaleZ\": " << object.scaleZ
                 << ", \"offsetY\": " << object.offsetY
                 << ", \"rotationQuarterTurns\": " << object.rotationQuarterTurns
-                << ", \"footprintAnchored\": " << (object.footprintAnchored ? "true" : "false") << " }";
+                << ", \"footprintAnchored\": " << (object.footprintAnchored ? "true" : "false")
+                << ", \"pointLightEnabled\": " << (object.pointLightEnabled ? "true" : "false")
+                << ", \"pointLightOffsetY\": " << object.pointLightOffsetY
+                << ", \"pointLightColorR\": " << object.pointLightColorR
+                << ", \"pointLightColorG\": " << object.pointLightColorG
+                << ", \"pointLightColorB\": " << object.pointLightColorB
+                << ", \"pointLightIntensity\": " << object.pointLightIntensity
+                << ", \"pointLightRange\": " << object.pointLightRange << " }";
             out << (i + 1 < static_cast<int>(mapData.environmentObjects.size()) ? ",\n" : "\n");
         }
         AppendIndent(out, 1);
@@ -1572,12 +1610,14 @@ namespace NarakuMap
             bool boolValue = false;
             GetNumber(layerValue, "id", number); layer.id = static_cast<int>(number);
             GetNumber(layerValue, "layerDepth", number); layer.layerDepth = static_cast<float>(number);
+            if (GetNumber(layerValue, "baseWorldY", number)) layer.baseWorldY = static_cast<float>(number);
             GetNumber(layerValue, "gridWidth", number); layer.gridWidth = static_cast<int>(number);
             GetNumber(layerValue, "gridHeight", number); layer.gridHeight = static_cast<int>(number);
             GetNumber(layerValue, "cellSize", number); layer.cellSize = static_cast<float>(number);
             GetNumber(layerValue, "groundTextureId", number); layer.groundTextureId = static_cast<int>(number);
             if (GetBool(layerValue, "visible", boolValue)) layer.visible = boolValue;
             if (GetBool(layerValue, "locked", boolValue)) layer.locked = boolValue;
+            if (GetBool(layerValue, "previewOnly", boolValue)) layer.previewOnly = boolValue;
 
             const JsonValue* centerValue = nullptr;
             if (GetObjectValue<JsonValue>(layerValue, "center", centerValue) && centerValue->type == JsonValue::TypeObject)
@@ -1719,6 +1759,25 @@ namespace NarakuMap
             }
         }
 
+        const JsonValue* floorWalkConnectionsValue = nullptr;
+        if (GetObjectValue<JsonValue>(rootValue, "floorWalkConnections", floorWalkConnectionsValue) &&
+            floorWalkConnectionsValue->type == JsonValue::TypeArray)
+        {
+            for (const JsonValue& value : floorWalkConnectionsValue->arrayValue)
+            {
+                if (value.type != JsonValue::TypeObject) continue;
+                FloorWalkConnection connection;
+                double number = 0.0;
+                GetNumber(value, "fromX", number); connection.fromXZ.x = static_cast<float>(number);
+                GetNumber(value, "fromZ", number); connection.fromXZ.z = static_cast<float>(number);
+                GetNumber(value, "toX", number); connection.toXZ.x = static_cast<float>(number);
+                GetNumber(value, "toZ", number); connection.toXZ.z = static_cast<float>(number);
+                GetNumber(value, "fromLayerId", number); connection.fromLayerId = static_cast<int>(number);
+                GetNumber(value, "toLayerId", number); connection.toLayerId = static_cast<int>(number);
+                loadedMap.floorWalkConnections.push_back(connection);
+            }
+        }
+
         const JsonValue* layerGatesValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "layerGates", layerGatesValue) && layerGatesValue->type == JsonValue::TypeArray)
         {
@@ -1779,6 +1838,13 @@ namespace NarakuMap
                 if (GetNumber(objectValue, "offsetY", number)) object.offsetY = static_cast<float>(number);
                 if (GetNumber(objectValue, "rotationQuarterTurns", number)) object.rotationQuarterTurns = static_cast<int>(number);
                 GetBool(objectValue, "footprintAnchored", object.footprintAnchored);
+                GetBool(objectValue, "pointLightEnabled", object.pointLightEnabled);
+                if (GetNumber(objectValue, "pointLightOffsetY", number)) object.pointLightOffsetY = static_cast<float>(number);
+                if (GetNumber(objectValue, "pointLightColorR", number)) object.pointLightColorR = static_cast<float>(number);
+                if (GetNumber(objectValue, "pointLightColorG", number)) object.pointLightColorG = static_cast<float>(number);
+                if (GetNumber(objectValue, "pointLightColorB", number)) object.pointLightColorB = static_cast<float>(number);
+                if (GetNumber(objectValue, "pointLightIntensity", number)) object.pointLightIntensity = static_cast<float>(number);
+                if (GetNumber(objectValue, "pointLightRange", number)) object.pointLightRange = static_cast<float>(number);
                 loadedMap.environmentObjects.push_back(object);
             }
         }
@@ -1830,6 +1896,11 @@ namespace NarakuMap
         {
             if (FindLayerIndexById(loadedMap, rope.topLayerId) < 0) rope.topLayerId = fallbackLayerId;
             if (FindLayerIndexById(loadedMap, rope.bottomLayerId) < 0) rope.bottomLayerId = fallbackLayerId;
+        }
+        for (FloorWalkConnection& connection : loadedMap.floorWalkConnections)
+        {
+            if (FindLayerIndexById(loadedMap, connection.fromLayerId) < 0) connection.fromLayerId = fallbackLayerId;
+            if (FindLayerIndexById(loadedMap, connection.toLayerId) < 0) connection.toLayerId = fallbackLayerId;
         }
         for (MiningPoint& point : loadedMap.miningPoints)
         {

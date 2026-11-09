@@ -1,4 +1,4 @@
-#include "SceneNarakuProto.h"
+#include "SceneNaraku.h"
 #include "NarakuUiNavigation.h"
 
 #include "imgui.h"
@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
-void SceneNarakuProto::DrawTransitionSaveError()
+void SceneNaraku::DrawTransitionSaveError()
 {
     ImGui::SetNextWindowPos(ImVec2(440.0f, 250.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(440.0f, 180.0f), ImGuiCond_Always);
@@ -19,7 +19,7 @@ void SceneNarakuProto::DrawTransitionSaveError()
     ImGui::End();
 }
 
-void SceneNarakuProto::DrawResult()
+void SceneNaraku::DrawResult()
 {
     ImGui::SetNextWindowPos(ImVec2(390.0f, 160.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(620.0f, 520.0f), ImGuiCond_Always);

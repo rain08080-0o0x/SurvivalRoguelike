@@ -18,7 +18,7 @@
 
 namespace
 {
-    constexpr int kCurrentPieceVersion = 2;
+    constexpr int kCurrentPieceVersion = 4;
     const wchar_t* kPieceRootDirectoryRelativePath = L"Assets\\Naraku\\Pieces";
     const wchar_t* kDraftDirectoryName = L"Drafts";
     const wchar_t* kCompletedDirectoryName = L"Completed";
@@ -842,6 +842,22 @@ namespace NarakuPiece
         }
     }
 
+    const char* ToString(FloorCategory value)
+    {
+        switch (value)
+        {
+        case FloorCategory::Normal: return "normal";
+        case FloorCategory::Bridge: return "bridge";
+        case FloorCategory::Platform: return "platform";
+        default: return "unspecified";
+        }
+    }
+
+    const char* ToString(FloorConnectionType value)
+    {
+        return value == FloorConnectionType::Rope ? "rope" : "walk";
+    }
+
     const char* ToString(WaterDepth value)
     {
         switch (value)
@@ -996,6 +1012,22 @@ namespace NarakuPiece
             out = StageCategory::Blocked;
             return true;
         }
+        return false;
+    }
+
+    bool TryParseFloorCategory(const std::string& text, FloorCategory& out)
+    {
+        if (text == "unspecified") { out = FloorCategory::Unspecified; return true; }
+        if (text == "normal") { out = FloorCategory::Normal; return true; }
+        if (text == "bridge") { out = FloorCategory::Bridge; return true; }
+        if (text == "platform") { out = FloorCategory::Platform; return true; }
+        return false;
+    }
+
+    bool TryParseFloorConnectionType(const std::string& text, FloorConnectionType& out)
+    {
+        if (text == "walk") { out = FloorConnectionType::Walk; return true; }
+        if (text == "rope") { out = FloorConnectionType::Rope; return true; }
         return false;
     }
 
@@ -1246,7 +1278,24 @@ namespace NarakuPiece
             if (std::fabs(firstHeights[index] - secondHeights[index]) >= 3.0f)
                 return false;
         }
-        return comparedAnyVertex;
+        if (!comparedAnyVertex) return false;
+
+        // 3mの辺分類とは別に、双方向に歩いて渡れる境界セルを確保する。
+        constexpr float maximumWalkingSeamStep = 0.55f;
+        const auto walkable = [](const CellData& cell)
+        {
+            return !cell.deleted && cell.walkable && !cell.hole && cell.waterDepth != WaterDepth::Lake;
+        };
+        for (std::size_t index = 0; index < firstCells.size(); ++index)
+        {
+            if (walkable(*firstCells[index]) && walkable(*secondCells[index]) &&
+                std::fabs(firstHeights[index] - secondHeights[index]) <= maximumWalkingSeamStep &&
+                std::fabs(firstHeights[index + 1] - secondHeights[index + 1]) <= maximumWalkingSeamStep)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     std::vector<ValidationIssue> ValidatePieceData(const PieceData& data)
@@ -1316,6 +1365,194 @@ namespace NarakuPiece
                     "湖セルは歩行、ロープ、採掘、敵スポーンを無効にする必要があります。");
                 break;
             }
+            if (cell.hole && (cell.deleted || cell.waterDepth != WaterDepth::None ||
+                cell.ropeAllowed || cell.miningAllowed || cell.enemySpawnAllowed))
+            {
+                AddIssue(issues, ValidationIssue::Severity::Error,
+                    "段階穴は削除・水場と併用せず、ロープ・採掘・敵スポーンを無効にする必要があります。");
+                break;
+            }
+        }
+
+        if (data.sublayerTag == SublayerTag::Lower)
+        {
+            const bool hasHole = std::any_of(data.cells.begin(), data.cells.end(), [](const CellData& cell) { return cell.hole; });
+            if (hasHole) AddIssue(issues, ValidationIssue::Severity::Error, "下層には段階穴を配置できません。");
+        }
+
+        const auto isKnownFloorLayerId = [&data](int floorLayerId)
+        {
+            if (floorLayerId == 0) return true;
+            return std::any_of(
+                data.additionalFloorLayers.begin(),
+                data.additionalFloorLayers.end(),
+                [floorLayerId](const FloorLayerData& floor) { return floor.id == floorLayerId; });
+        };
+        const auto getFloorCells = [&data](int floorLayerId) -> const std::vector<CellData>*
+        {
+            if (floorLayerId == 0) return &data.cells;
+            const auto found = std::find_if(
+                data.additionalFloorLayers.begin(),
+                data.additionalFloorLayers.end(),
+                [floorLayerId](const FloorLayerData& floor) { return floor.id == floorLayerId; });
+            return found == data.additionalFloorLayers.end() ? nullptr : &found->cells;
+        };
+        const auto tryGetFloorHeight = [&data](int floorLayerId, int x, int z, float& outHeight)
+        {
+            if (x < 0 || z < 0 || x >= data.gridWidth || z >= data.gridDepth) return false;
+            const std::vector<float>* heights = &data.heights;
+            float baseHeight = 0.0f;
+            if (floorLayerId != 0)
+            {
+                const auto found = std::find_if(
+                    data.additionalFloorLayers.begin(), data.additionalFloorLayers.end(),
+                    [floorLayerId](const FloorLayerData& floor) { return floor.id == floorLayerId; });
+                if (found == data.additionalFloorLayers.end()) return false;
+                heights = &found->heights;
+                baseHeight = found->baseHeight;
+            }
+            const int index = z * data.gridWidth + x;
+            if (index < 0 || index >= static_cast<int>(heights->size())) return false;
+            outHeight = baseHeight + (*heights)[static_cast<size_t>(index)];
+            return true;
+        };
+        const auto isWalkConnectionGeometryValid = [&tryGetFloorHeight](const FloorConnectionData& connection)
+        {
+            if (connection.fromFloorLayerId == connection.toFloorLayerId) return false;
+            const int deltaX = connection.toCell.x - connection.fromCell.x;
+            const int deltaZ = connection.toCell.z - connection.fromCell.z;
+            if (std::abs(deltaX) + std::abs(deltaZ) > 1) return false;
+
+            float maximumDifference = 0.0f;
+            bool valid = true;
+            const auto compareVertex = [&](int fromX, int fromZ, int toX, int toZ)
+            {
+                float fromHeight = 0.0f;
+                float toHeight = 0.0f;
+                if (!tryGetFloorHeight(connection.fromFloorLayerId, fromX, fromZ, fromHeight) ||
+                    !tryGetFloorHeight(connection.toFloorLayerId, toX, toZ, toHeight))
+                {
+                    valid = false;
+                    return;
+                }
+                maximumDifference = std::max(maximumDifference, std::fabs(fromHeight - toHeight));
+            };
+            if (deltaX == 0 && deltaZ == 0)
+            {
+                compareVertex(connection.fromCell.x, connection.fromCell.z, connection.toCell.x, connection.toCell.z);
+                compareVertex(connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z);
+                compareVertex(connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z + 1);
+                compareVertex(connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z + 1);
+            }
+            else if (deltaX == 1)
+            {
+                compareVertex(connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x, connection.toCell.z);
+                compareVertex(connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z + 1);
+            }
+            else if (deltaX == -1)
+            {
+                compareVertex(connection.fromCell.x, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z);
+                compareVertex(connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z + 1);
+            }
+            else if (deltaZ == 1)
+            {
+                compareVertex(connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z);
+                compareVertex(connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z);
+            }
+            else
+            {
+                compareVertex(connection.fromCell.x, connection.fromCell.z, connection.toCell.x, connection.toCell.z + 1);
+                compareVertex(connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z + 1);
+            }
+            return valid && maximumDifference < 0.55f;
+        };
+
+        for (const FloorLayerData& floor : data.additionalFloorLayers)
+        {
+            if (floor.id <= 0) AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーIDは1以上である必要があります。");
+            if (std::count_if(
+                data.additionalFloorLayers.begin(),
+                data.additionalFloorLayers.end(),
+                [&floor](const FloorLayerData& candidate) { return candidate.id == floor.id; }) > 1)
+                AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーIDが重複しています。");
+            if (floor.heights.size() != expectedHeightCount || floor.cells.size() != expectedCellCount)
+                AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーの頂点数またはセル数がグリッドサイズと一致しません。");
+            if (floor.category == FloorCategory::Unspecified)
+                AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーの床カテゴリが指定されていません。");
+            if (floor.baseHeight < -40.0f || floor.baseHeight > 40.0f)
+                AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーの基準Yは-40から40の範囲で指定してください。");
+            if (std::any_of(floor.heights.begin(), floor.heights.end(), [](float height)
+                { return height < -20.0f || height > 20.0f; }))
+                AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーの相対頂点高さは-20から20の範囲で指定してください。");
+            if (std::any_of(floor.heights.begin(), floor.heights.end(), [&floor](float height)
+                { const float worldY = floor.baseHeight + height; return worldY < -60.0f || worldY > 60.0f; }))
+                AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーの最終Yは-60から60の範囲で指定してください。");
+        }
+
+        if (std::any_of(data.heights.begin(), data.heights.end(), [](float height)
+            { return height < -20.0f || height > 20.0f; }))
+            AddIssue(issues, ValidationIssue::Severity::Error, "主床の頂点高さは-20から20の範囲で指定してください。");
+
+        const auto isTraversableConnectionCell = [&data, &getFloorCells](int floorLayerId, const GridPoint& cell)
+        {
+            if (!IsCellInRange(data, cell)) return false;
+            const std::vector<CellData>* cells = getFloorCells(floorLayerId);
+            if (cells == nullptr) return false;
+            const int cellWidth = data.gridWidth - 1;
+            const CellData& value = (*cells)[static_cast<size_t>(cell.z * cellWidth + cell.x)];
+            return !value.deleted && !value.hole && value.walkable && value.waterDepth != WaterDepth::Lake;
+        };
+        for (const FloorConnectionData& connection : data.floorConnections)
+        {
+            if (!isKnownFloorLayerId(connection.fromFloorLayerId) || !isKnownFloorLayerId(connection.toFloorLayerId))
+                AddIssue(issues, ValidationIssue::Severity::Error, "床間接続が存在しない床レイヤーIDを参照しています。");
+            else if (connection.fromFloorLayerId == connection.toFloorLayerId &&
+                connection.type == FloorConnectionType::Walk)
+                AddIssue(issues, ValidationIssue::Severity::Error, "同じ床のセル同士は徒歩接続として登録できません。");
+            else if (!isTraversableConnectionCell(connection.fromFloorLayerId, connection.fromCell) ||
+                !isTraversableConnectionCell(connection.toFloorLayerId, connection.toCell))
+                AddIssue(issues, ValidationIssue::Severity::Error, "床間接続の端点は歩行可能な通常セルへ配置してください。");
+            else if (connection.type == FloorConnectionType::Walk && !isWalkConnectionGeometryValid(connection))
+                AddIssue(issues, ValidationIssue::Severity::Error,
+                    "徒歩床間接続は同座標または直交隣接セルを選び、共有辺の高さ差を0.55m未満にしてください。");
+            else if (connection.type == FloorConnectionType::Rope)
+            {
+                const int cellWidth = data.gridWidth - 1;
+                const std::vector<CellData>* fromCells = getFloorCells(connection.fromFloorLayerId);
+                const std::vector<CellData>* toCells = getFloorCells(connection.toFloorLayerId);
+                const CellData& from = (*fromCells)[static_cast<size_t>(connection.fromCell.z * cellWidth + connection.fromCell.x)];
+                const CellData& to = (*toCells)[static_cast<size_t>(connection.toCell.z * cellWidth + connection.toCell.x)];
+                if (!from.ropeAllowed || !to.ropeAllowed)
+                    AddIssue(issues, ValidationIssue::Severity::Error, "ロープ床間接続の端点ではロープ配置を許可してください。");
+            }
+        }
+
+        for (const FloorLayerData& floor : data.additionalFloorLayers)
+        {
+            const int endpointCount = static_cast<int>(std::count_if(
+                data.floorConnections.begin(), data.floorConnections.end(), [&floor](const FloorConnectionData& connection)
+                { return connection.fromFloorLayerId == floor.id || connection.toFloorLayerId == floor.id; }));
+            if (floor.category == FloorCategory::Bridge && endpointCount < 2)
+                AddIssue(issues, ValidationIssue::Severity::Error, "橋カテゴリの床には2か所以上の床間接続が必要です。");
+            if (floor.category == FloorCategory::Platform && endpointCount < 1)
+                AddIssue(issues, ValidationIssue::Severity::Error, "足場カテゴリの床には徒歩接続またはロープ接続が必要です。");
+        }
+
+        if (data.holeRope.enabled)
+        {
+            if (data.sublayerTag == SublayerTag::Lower)
+                AddIssue(issues, ValidationIssue::Severity::Error, "下層には穴用ロープを配置できません。");
+            if (!IsCellInRange(data, data.holeRope.supportCell) || !IsCellInRange(data, data.holeRope.holeCell))
+                AddIssue(issues, ValidationIssue::Severity::Error, "穴用ロープの設置セルまたは対象穴が範囲外です。");
+            else
+            {
+                const int cellWidth = data.gridWidth - 1;
+                const CellData& target = data.cells[static_cast<size_t>(data.holeRope.holeCell.z * cellWidth + data.holeRope.holeCell.x)];
+                const int distance = std::abs(data.holeRope.supportCell.x - data.holeRope.holeCell.x) +
+                    std::abs(data.holeRope.supportCell.z - data.holeRope.holeCell.z);
+                if (!target.hole || distance != 1)
+                    AddIssue(issues, ValidationIssue::Severity::Error, "穴用ロープの対象は直交隣接する段階穴である必要があります。");
+            }
         }
 
         if (data.miningPoints.empty())
@@ -1338,6 +1575,8 @@ namespace NarakuPiece
             {
                 AddIssue(issues, ValidationIssue::Severity::Warning, "miningPoint の id が空です。");
             }
+            if (!isKnownFloorLayerId(point.floorLayerId))
+                AddIssue(issues, ValidationIssue::Severity::Error, "miningPoint の floorLayerId が存在しません。");
         }
 
         if (data.rope.enabled)
@@ -1364,14 +1603,20 @@ namespace NarakuPiece
         for (size_t index = 0; index < data.fishingPoints.size(); ++index)
         {
             const FishingPointData& point = data.fishingPoints[index];
+            const std::vector<CellData>* floorCells = getFloorCells(point.floorLayerId);
+            if (floorCells == nullptr)
+            {
+                AddIssue(issues, ValidationIssue::Severity::Error, "fishingPoint の floorLayerId が存在しません。");
+                continue;
+            }
             if (!IsCellInRange(data, point.shoreCell) || !IsCellInRange(data, point.waterCell))
             {
                 AddIssue(issues, ValidationIssue::Severity::Error, "fishingPoint のセルが範囲外です。");
                 continue;
             }
             const int cellWidth = data.gridWidth - 1;
-            const CellData& shore = data.cells[static_cast<size_t>(point.shoreCell.z * cellWidth + point.shoreCell.x)];
-            const CellData& water = data.cells[static_cast<size_t>(point.waterCell.z * cellWidth + point.waterCell.x)];
+            const CellData& shore = (*floorCells)[static_cast<size_t>(point.shoreCell.z * cellWidth + point.shoreCell.x)];
+            const CellData& water = (*floorCells)[static_cast<size_t>(point.waterCell.z * cellWidth + point.waterCell.x)];
             const int distance = std::abs(point.shoreCell.x - point.waterCell.x) +
                 std::abs(point.shoreCell.z - point.waterCell.z);
             if (shore.deleted || !shore.walkable ||
@@ -1387,31 +1632,36 @@ namespace NarakuPiece
                 AddIssue(issues, ValidationIssue::Severity::Warning, "fishingPoint の id が空です。");
             const bool overlapsMining = std::any_of(data.miningPoints.begin(), data.miningPoints.end(),
                 [&](const MiningPointData& mining)
-                { return mining.cell.x == point.shoreCell.x && mining.cell.z == point.shoreCell.z; });
+                {
+                    return mining.floorLayerId == point.floorLayerId &&
+                        mining.cell.x == point.shoreCell.x && mining.cell.z == point.shoreCell.z;
+                });
             const bool overlapsEnvironment = std::any_of(data.environmentObjects.begin(), data.environmentObjects.end(),
                 [&](const EnvironmentObjectData& object)
                 {
-                    return (object.cell.x == point.shoreCell.x && object.cell.z == point.shoreCell.z) ||
-                        (object.cell.x == point.waterCell.x && object.cell.z == point.waterCell.z);
+                    return object.floorLayerId == point.floorLayerId &&
+                        ((object.cell.x == point.shoreCell.x && object.cell.z == point.shoreCell.z) ||
+                        (object.cell.x == point.waterCell.x && object.cell.z == point.waterCell.z));
                 });
             const auto overlapsShore = [&](const GridPoint& cell)
             {
                 return cell.x == point.shoreCell.x && cell.z == point.shoreCell.z;
             };
-            const bool overlapsRope = data.rope.enabled &&
+            const bool overlapsRope = point.floorLayerId == 0 && data.rope.enabled &&
                 (overlapsShore(data.rope.top) || overlapsShore(data.rope.bottom));
-            const bool overlapsStartReturn = data.startReturnCandidate.enabled &&
+            const bool overlapsStartReturn = point.floorLayerId == 0 && data.startReturnCandidate.enabled &&
                 overlapsShore(data.startReturnCandidate.cell);
-            const bool overlapsLayerTransition =
-                (data.layerTransition.ropePointEnabled && overlapsShore(data.layerTransition.ropePoint)) ||
-                (data.layerTransition.loadPointEnabled && overlapsShore(data.layerTransition.loadPoint));
+            const bool overlapsLayerTransition = point.floorLayerId == 0 &&
+                ((data.layerTransition.ropePointEnabled && overlapsShore(data.layerTransition.ropePoint)) ||
+                    (data.layerTransition.loadPointEnabled && overlapsShore(data.layerTransition.loadPoint)));
             if (overlapsMining || overlapsEnvironment || overlapsRope ||
                 overlapsStartReturn || overlapsLayerTransition)
                 AddIssue(issues, ValidationIssue::Severity::Error, "釣り地点が別の配置物と重なっています。");
             for (size_t other = index + 1; other < data.fishingPoints.size(); ++other)
             {
                 if (data.fishingPoints[other].shoreCell.x == point.shoreCell.x &&
-                    data.fishingPoints[other].shoreCell.z == point.shoreCell.z)
+                    data.fishingPoints[other].shoreCell.z == point.shoreCell.z &&
+                    data.fishingPoints[other].floorLayerId == point.floorLayerId)
                     AddIssue(issues, ValidationIssue::Severity::Error, "同じ岸セルに複数の釣り地点は配置できません。");
             }
         }
@@ -1419,6 +1669,12 @@ namespace NarakuPiece
         for (size_t index = 0; index < data.environmentObjects.size(); ++index)
         {
             const EnvironmentObjectData& object = data.environmentObjects[index];
+            const std::vector<CellData>* floorCells = getFloorCells(object.floorLayerId);
+            if (floorCells == nullptr)
+            {
+                AddIssue(issues, ValidationIssue::Severity::Error, "environmentObject の floorLayerId が存在しません。");
+                continue;
+            }
             if (object.modelId.empty())
             {
                 AddIssue(issues, ValidationIssue::Severity::Error, "environmentObject の modelId が空です。");
@@ -1430,8 +1686,8 @@ namespace NarakuPiece
             }
             const int cellWidth = std::max(0, data.gridWidth - 1);
             const int cellIndex = object.cell.z * cellWidth + object.cell.x;
-            if (cellIndex >= 0 && cellIndex < static_cast<int>(data.cells.size()) &&
-                data.cells[static_cast<size_t>(cellIndex)].deleted)
+            if (cellIndex >= 0 && cellIndex < static_cast<int>(floorCells->size()) &&
+                (*floorCells)[static_cast<size_t>(cellIndex)].deleted)
             {
                 AddIssue(issues, ValidationIssue::Severity::Error, "environmentObject は削除セルへ配置できません。");
             }
@@ -1439,11 +1695,18 @@ namespace NarakuPiece
             {
                 AddIssue(issues, ValidationIssue::Severity::Error, "environmentObject の scale は 0 より大きい値が必要です。");
             }
+            if (object.pointLightEnabled &&
+                (object.pointLightIntensity <= 0.0f || object.pointLightRange <= 0.0f))
+            {
+                AddIssue(issues, ValidationIssue::Severity::Error,
+                    "environmentObject の固定点光源は強度と到達距離に 0 より大きい値が必要です。");
+            }
 
             for (size_t otherIndex = index + 1; otherIndex < data.environmentObjects.size(); ++otherIndex)
             {
                 const EnvironmentObjectData& other = data.environmentObjects[otherIndex];
-                if (object.cell.x == other.cell.x && object.cell.z == other.cell.z)
+                if (object.floorLayerId == other.floorLayerId &&
+                    object.cell.x == other.cell.x && object.cell.z == other.cell.z)
                 {
                     AddIssue(issues, ValidationIssue::Severity::Error, "同じセルに複数の environmentObject は配置できません。");
                     break;
@@ -1454,12 +1717,13 @@ namespace NarakuPiece
                 data.miningPoints.begin(), data.miningPoints.end(),
                 [&](const MiningPointData& point)
                 {
-                    return point.cell.x == object.cell.x && point.cell.z == object.cell.z;
+                    return point.floorLayerId == object.floorLayerId &&
+                        point.cell.x == object.cell.x && point.cell.z == object.cell.z;
                 });
-            const bool overlapsStartReturn = data.startReturnCandidate.enabled &&
+            const bool overlapsStartReturn = object.floorLayerId == 0 && data.startReturnCandidate.enabled &&
                 data.startReturnCandidate.cell.x == object.cell.x &&
                 data.startReturnCandidate.cell.z == object.cell.z;
-            const bool overlapsLoadPoint = data.layerTransition.loadPointEnabled &&
+            const bool overlapsLoadPoint = object.floorLayerId == 0 && data.layerTransition.loadPointEnabled &&
                 data.layerTransition.loadPoint.x == object.cell.x &&
                 data.layerTransition.loadPoint.z == object.cell.z;
             if (overlapsMining || overlapsStartReturn || overlapsLoadPoint)
@@ -1670,6 +1934,8 @@ namespace NarakuPiece
         AppendIndent(out, 1);
         out << "\"stageCategory\": \"" << ToString(data.stageCategory) << "\",\n";
         AppendIndent(out, 1);
+        out << "\"mainFloorCategory\": \"" << ToString(data.mainFloorCategory) << "\",\n";
+        AppendIndent(out, 1);
         out << "\"baseType\": \"" << ToString(data.baseType) << "\",\n";
         AppendIndent(out, 1);
         out << "\"baseModelOffset\": { \"x\": " << data.baseModelOffsetX
@@ -1719,6 +1985,7 @@ namespace NarakuPiece
             out << "{ "
                 << "\"deleted\": " << (cell.deleted ? "true" : "false") << ", "
                 << "\"walkable\": " << (cell.walkable ? "true" : "false") << ", "
+                << "\"hole\": " << (cell.hole ? "true" : "false") << ", "
                 << "\"ropeAllowed\": " << (cell.ropeAllowed ? "true" : "false") << ", "
                 << "\"miningAllowed\": " << (cell.miningAllowed ? "true" : "false") << ", "
                 << "\"enemySpawnAllowed\": " << (cell.enemySpawnAllowed ? "true" : "false") << ", "
@@ -1730,6 +1997,55 @@ namespace NarakuPiece
         AppendIndent(out, 1);
         out << "],\n";
         AppendIndent(out, 1);
+        out << "\"additionalFloorLayers\": [\n";
+        for (size_t layerIndex = 0; layerIndex < data.additionalFloorLayers.size(); ++layerIndex)
+        {
+            const FloorLayerData& layer = data.additionalFloorLayers[layerIndex];
+            AppendIndent(out, 2);
+            out << "{ \"id\": " << layer.id
+                << ", \"category\": \"" << ToString(layer.category)
+                << "\", \"baseHeight\": " << layer.baseHeight << ", \"heights\": [";
+            for (size_t i = 0; i < layer.heights.size(); ++i)
+            {
+                if (i > 0) out << ", ";
+                out << layer.heights[i];
+            }
+            out << "], \"cells\": [\n";
+            for (size_t i = 0; i < layer.cells.size(); ++i)
+            {
+                const CellData& cell = layer.cells[i];
+                AppendIndent(out, 3);
+                out << "{ \"deleted\": " << (cell.deleted ? "true" : "false")
+                    << ", \"walkable\": " << (cell.walkable ? "true" : "false")
+                    << ", \"hole\": " << (cell.hole ? "true" : "false")
+                    << ", \"ropeAllowed\": " << (cell.ropeAllowed ? "true" : "false")
+                    << ", \"miningAllowed\": " << (cell.miningAllowed ? "true" : "false")
+                    << ", \"enemySpawnAllowed\": " << (cell.enemySpawnAllowed ? "true" : "false")
+                    << ", \"groundTextureId\": " << cell.groundTextureId
+                    << ", \"waterDepth\": \"" << ToString(cell.waterDepth) << "\" }";
+                out << (i + 1 < layer.cells.size() ? ",\n" : "\n");
+            }
+            AppendIndent(out, 2);
+            out << "] }" << (layerIndex + 1 < data.additionalFloorLayers.size() ? ",\n" : "\n");
+        }
+        AppendIndent(out, 1);
+        out << "],\n";
+        AppendIndent(out, 1);
+        out << "\"floorConnections\": [\n";
+        for (size_t connectionIndex = 0; connectionIndex < data.floorConnections.size(); ++connectionIndex)
+        {
+            const FloorConnectionData& connection = data.floorConnections[connectionIndex];
+            AppendIndent(out, 2);
+            out << "{ \"fromFloorLayerId\": " << connection.fromFloorLayerId
+                << ", \"fromCell\": { \"x\": " << connection.fromCell.x << ", \"z\": " << connection.fromCell.z << " }"
+                << ", \"toFloorLayerId\": " << connection.toFloorLayerId
+                << ", \"toCell\": { \"x\": " << connection.toCell.x << ", \"z\": " << connection.toCell.z << " }"
+                << ", \"type\": \"" << ToString(connection.type) << "\" }";
+            out << (connectionIndex + 1 < data.floorConnections.size() ? ",\n" : "\n");
+        }
+        AppendIndent(out, 1);
+        out << "],\n";
+        AppendIndent(out, 1);
         out << "\"rope\": {\n";
         AppendIndent(out, 2);
         out << "\"enabled\": " << (data.rope.enabled ? "true" : "false") << ",\n";
@@ -1737,6 +2053,18 @@ namespace NarakuPiece
         out << "\"top\": { \"x\": " << data.rope.top.x << ", \"z\": " << data.rope.top.z << " },\n";
         AppendIndent(out, 2);
         out << "\"bottom\": { \"x\": " << data.rope.bottom.x << ", \"z\": " << data.rope.bottom.z << " }\n";
+        AppendIndent(out, 1);
+        out << "},\n";
+        AppendIndent(out, 1);
+        out << "\"holeRope\": {\n";
+        AppendIndent(out, 2);
+        out << "\"enabled\": " << (data.holeRope.enabled ? "true" : "false") << ",\n";
+        AppendIndent(out, 2);
+        out << "\"supportCell\": { \"x\": " << data.holeRope.supportCell.x << ", \"z\": " << data.holeRope.supportCell.z << " },\n";
+        AppendIndent(out, 2);
+        out << "\"holeCell\": { \"x\": " << data.holeRope.holeCell.x << ", \"z\": " << data.holeRope.holeCell.z << " },\n";
+        AppendIndent(out, 2);
+        out << "\"floorLayerId\": " << data.holeRope.floorLayerId << "\n";
         AppendIndent(out, 1);
         out << "},\n";
         AppendIndent(out, 1);
@@ -1764,6 +2092,7 @@ namespace NarakuPiece
                 << "\"cell\": { \"x\": " << point.cell.x << ", \"z\": " << point.cell.z << " }, "
                 << "\"visualType\": " << point.visualType << ", "
                 << "\"initiallyRecorded\": " << (point.initiallyRecorded ? "true" : "false")
+                << ", \"floorLayerId\": " << point.floorLayerId
                 << " }";
             out << (i + 1 < data.miningPoints.size() ? ",\n" : "\n");
         }
@@ -1777,7 +2106,8 @@ namespace NarakuPiece
             AppendIndent(out, 2);
             out << "{ \"id\": \"" << EscapeJsonString(point.id) << "\", "
                 << "\"shoreCell\": { \"x\": " << point.shoreCell.x << ", \"z\": " << point.shoreCell.z << " }, "
-                << "\"waterCell\": { \"x\": " << point.waterCell.x << ", \"z\": " << point.waterCell.z << " } }";
+                << "\"waterCell\": { \"x\": " << point.waterCell.x << ", \"z\": " << point.waterCell.z << " }, "
+                << "\"floorLayerId\": " << point.floorLayerId << " }";
             out << (i + 1 < data.fishingPoints.size() ? ",\n" : "\n");
         }
         AppendIndent(out, 1);
@@ -1793,6 +2123,14 @@ namespace NarakuPiece
                 << "\"cell\": { \"x\": " << object.cell.x << ", \"z\": " << object.cell.z << " }, "
                 << "\"scale\": { \"x\": " << object.scaleX << ", \"y\": " << object.scaleY << ", \"z\": " << object.scaleZ << " }"
                 << ", \"rotationQuarterTurns\": " << object.rotationQuarterTurns
+                << ", \"floorLayerId\": " << object.floorLayerId
+                << ", \"pointLight\": { \"enabled\": " << (object.pointLightEnabled ? "true" : "false")
+                << ", \"offsetY\": " << object.pointLightOffsetY
+                << ", \"color\": { \"r\": " << object.pointLightColorR
+                << ", \"g\": " << object.pointLightColorG
+                << ", \"b\": " << object.pointLightColorB << " }"
+                << ", \"intensity\": " << object.pointLightIntensity
+                << ", \"range\": " << object.pointLightRange << " }"
                 << " }";
             out << (i + 1 < data.environmentObjects.size() ? ",\n" : "\n");
         }
@@ -1939,6 +2277,10 @@ namespace NarakuPiece
                 loadedData.stageCategory = category;
             }
         }
+        if (GetString(rootValue, "mainFloorCategory", text))
+        {
+            TryParseFloorCategory(text, loadedData.mainFloorCategory);
+        }
         if (GetString(rootValue, "baseType", text))
         {
             TryParseBaseType(text, loadedData.baseType);
@@ -2021,6 +2363,10 @@ namespace NarakuPiece
                 {
                     cell.walkable = boolValue;
                 }
+                if (GetBool(cellValue, "hole", boolValue))
+                {
+                    cell.hole = boolValue;
+                }
                 if (GetBool(cellValue, "ropeAllowed", boolValue))
                 {
                     cell.ropeAllowed = boolValue;
@@ -2045,6 +2391,69 @@ namespace NarakuPiece
             }
         }
 
+        const JsonValue* additionalFloorsValue = nullptr;
+        if (GetObjectValue<JsonValue>(rootValue, "additionalFloorLayers", additionalFloorsValue) &&
+            additionalFloorsValue->type == JsonValue::TypeArray)
+        {
+            loadedData.additionalFloorLayers.clear();
+            for (const JsonValue& layerValue : additionalFloorsValue->arrayValue)
+            {
+                if (layerValue.type != JsonValue::TypeObject) continue;
+                FloorLayerData layer;
+                if (GetNumber(layerValue, "id", number)) layer.id = static_cast<int>(number);
+                if (GetString(layerValue, "category", text)) TryParseFloorCategory(text, layer.category);
+                if (GetNumber(layerValue, "baseHeight", number)) layer.baseHeight = static_cast<float>(number);
+                const JsonValue* floorHeights = nullptr;
+                if (GetObjectValue<JsonValue>(layerValue, "heights", floorHeights) && floorHeights->type == JsonValue::TypeArray)
+                {
+                    for (const JsonValue& value : floorHeights->arrayValue)
+                        layer.heights.push_back(value.type == JsonValue::TypeNumber ? static_cast<float>(value.numberValue) : 0.0f);
+                }
+                const JsonValue* floorCells = nullptr;
+                if (GetObjectValue<JsonValue>(layerValue, "cells", floorCells) && floorCells->type == JsonValue::TypeArray)
+                {
+                    for (const JsonValue& value : floorCells->arrayValue)
+                    {
+                        CellData cell;
+                        if (value.type == JsonValue::TypeObject)
+                        {
+                            if (GetBool(value, "deleted", boolValue)) cell.deleted = boolValue;
+                            if (GetBool(value, "walkable", boolValue)) cell.walkable = boolValue;
+                            if (GetBool(value, "hole", boolValue)) cell.hole = boolValue;
+                            if (GetBool(value, "ropeAllowed", boolValue)) cell.ropeAllowed = boolValue;
+                            if (GetBool(value, "miningAllowed", boolValue)) cell.miningAllowed = boolValue;
+                            if (GetBool(value, "enemySpawnAllowed", boolValue)) cell.enemySpawnAllowed = boolValue;
+                            if (GetNumber(value, "groundTextureId", number)) cell.groundTextureId = static_cast<int>(number);
+                            if (GetString(value, "waterDepth", text)) TryParseWaterDepth(text, cell.waterDepth);
+                        }
+                        layer.cells.push_back(cell);
+                    }
+                }
+                const size_t vertexCount = static_cast<size_t>(loadedData.gridWidth) * static_cast<size_t>(loadedData.gridDepth);
+                layer.heights.resize(vertexCount, 0.0f);
+                layer.cells.resize(GetExpectedCellCount(loadedData));
+                loadedData.additionalFloorLayers.push_back(std::move(layer));
+            }
+        }
+
+        const JsonValue* floorConnectionsValue = nullptr;
+        if (GetObjectValue<JsonValue>(rootValue, "floorConnections", floorConnectionsValue) &&
+            floorConnectionsValue->type == JsonValue::TypeArray)
+        {
+            loadedData.floorConnections.clear();
+            for (const JsonValue& value : floorConnectionsValue->arrayValue)
+            {
+                if (value.type != JsonValue::TypeObject) continue;
+                FloorConnectionData connection;
+                if (GetNumber(value, "fromFloorLayerId", number)) connection.fromFloorLayerId = static_cast<int>(number);
+                LoadGridPoint(value, "fromCell", connection.fromCell);
+                if (GetNumber(value, "toFloorLayerId", number)) connection.toFloorLayerId = static_cast<int>(number);
+                LoadGridPoint(value, "toCell", connection.toCell);
+                if (GetString(value, "type", text)) TryParseFloorConnectionType(text, connection.type);
+                loadedData.floorConnections.push_back(connection);
+            }
+        }
+
         const JsonValue* ropeValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "rope", ropeValue) && ropeValue->type == JsonValue::TypeObject)
         {
@@ -2054,6 +2463,15 @@ namespace NarakuPiece
             }
             LoadGridPoint(*ropeValue, "top", loadedData.rope.top);
             LoadGridPoint(*ropeValue, "bottom", loadedData.rope.bottom);
+        }
+
+        const JsonValue* holeRopeValue = nullptr;
+        if (GetObjectValue<JsonValue>(rootValue, "holeRope", holeRopeValue) && holeRopeValue->type == JsonValue::TypeObject)
+        {
+            if (GetBool(*holeRopeValue, "enabled", boolValue)) loadedData.holeRope.enabled = boolValue;
+            LoadGridPoint(*holeRopeValue, "supportCell", loadedData.holeRope.supportCell);
+            LoadGridPoint(*holeRopeValue, "holeCell", loadedData.holeRope.holeCell);
+            if (GetNumber(*holeRopeValue, "floorLayerId", number)) loadedData.holeRope.floorLayerId = static_cast<int>(number);
         }
 
         const JsonValue* layerTransitionValue = nullptr;
@@ -2103,6 +2521,7 @@ namespace NarakuPiece
                 {
                     point.initiallyRecorded = boolValue;
                 }
+                if (GetNumber(pointValue, "floorLayerId", number)) point.floorLayerId = static_cast<int>(number);
                 loadedData.miningPoints.push_back(point);
             }
         }
@@ -2119,6 +2538,7 @@ namespace NarakuPiece
                 if (GetString(pointValue, "id", text)) point.id = text;
                 LoadGridPoint(pointValue, "shoreCell", point.shoreCell);
                 LoadGridPoint(pointValue, "waterCell", point.waterCell);
+                if (GetNumber(pointValue, "floorLayerId", number)) point.floorLayerId = static_cast<int>(number);
                 loadedData.fishingPoints.push_back(point);
             }
         }
@@ -2152,6 +2572,24 @@ namespace NarakuPiece
                 }
                 if (GetNumber(objectValue, "rotationQuarterTurns", number))
                     object.rotationQuarterTurns = (static_cast<int>(number) % 4 + 4) % 4;
+                if (GetNumber(objectValue, "floorLayerId", number)) object.floorLayerId = static_cast<int>(number);
+                const JsonValue* pointLightValue = nullptr;
+                if (GetObjectValue<JsonValue>(objectValue, "pointLight", pointLightValue) &&
+                    pointLightValue->type == JsonValue::TypeObject)
+                {
+                    if (GetBool(*pointLightValue, "enabled", boolValue)) object.pointLightEnabled = boolValue;
+                    if (GetNumber(*pointLightValue, "offsetY", number)) object.pointLightOffsetY = static_cast<float>(number);
+                    const JsonValue* colorValue = nullptr;
+                    if (GetObjectValue<JsonValue>(*pointLightValue, "color", colorValue) &&
+                        colorValue->type == JsonValue::TypeObject)
+                    {
+                        if (GetNumber(*colorValue, "r", number)) object.pointLightColorR = static_cast<float>(number);
+                        if (GetNumber(*colorValue, "g", number)) object.pointLightColorG = static_cast<float>(number);
+                        if (GetNumber(*colorValue, "b", number)) object.pointLightColorB = static_cast<float>(number);
+                    }
+                    if (GetNumber(*pointLightValue, "intensity", number)) object.pointLightIntensity = static_cast<float>(number);
+                    if (GetNumber(*pointLightValue, "range", number)) object.pointLightRange = static_cast<float>(number);
+                }
                 loadedData.environmentObjects.push_back(object);
             }
         }
@@ -2211,6 +2649,30 @@ namespace NarakuPiece
         {
             loadedData.cells.resize(expectedCellCount);
         }
+
+        if (loadedData.version < 3)
+        {
+            for (CellData& cell : loadedData.cells)
+            {
+                if (!cell.deleted && !cell.walkable && cell.waterDepth != WaterDepth::Lake)
+                {
+                    cell.hole = true;
+                    cell.walkable = true;
+                    cell.ropeAllowed = false;
+                    cell.miningAllowed = false;
+                    cell.enemySpawnAllowed = false;
+                }
+            }
+        }
+        if (loadedData.version < 4)
+        {
+            loadedData.mainFloorCategory = FloorCategory::Normal;
+            for (FloorLayerData& floor : loadedData.additionalFloorLayers)
+            {
+                floor.category = FloorCategory::Normal;
+            }
+        }
+        loadedData.version = kCurrentPieceVersion;
 
         outData = loadedData;
         return true;

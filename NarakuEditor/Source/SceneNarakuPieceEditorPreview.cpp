@@ -24,6 +24,7 @@
 #include <cwctype>
 #include <fstream>
 #include <iomanip>
+#include <queue>
 #include <sstream>
 
 using namespace DirectX;
@@ -246,51 +247,55 @@ void SceneNarakuPieceEditor::DrawGroundTextures3D() const
     m_waterOverlayVS->WriteBuffer(0, matrices);
     m_waterOverlayVS->Bind();
     SetCullingMode(D3D11_CULL_NONE);
-    SetBlendMode(BLEND_NONE);
-
-    for (std::size_t textureIndex = 0; textureIndex < GroundTextureCount; ++textureIndex)
+    std::vector<int> floorIds{ GetActiveFloorLayerId() };
+    if (m_showAllFloorLayers)
     {
-        Texture* const texture = m_groundTextures[textureIndex];
-        if (texture == nullptr) continue;
-
-        unsigned int vertexCount = 0;
-        for (int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
-        {
-            for (int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
-            {
-                const NarakuPiece::CellData* const cell = GetCellData(cellX, cellZ);
-                if (cell == nullptr || cell->deleted ||
-                    cell->groundTextureId != static_cast<int>(textureIndex)) continue;
-                if (vertexCount + 6u > m_waterOverlayVertices.size()) continue;
-
-                const auto lower = [](XMFLOAT3 position)
-                {
-                    position.y -= 0.01f;
-                    return position;
-                };
-                const XMFLOAT4 color = { 1.0f, 1.0f, 1.0f, 1.0f };
-                const WaterOverlayVertex a = { lower(GetVertexWorldPosition(cellX, cellZ)), { 0.0f, 0.0f }, color };
-                const WaterOverlayVertex b = { lower(GetVertexWorldPosition(cellX + 1, cellZ)), { 1.0f, 0.0f }, color };
-                const WaterOverlayVertex c = { lower(GetVertexWorldPosition(cellX, cellZ + 1)), { 0.0f, 1.0f }, color };
-                const WaterOverlayVertex d = { lower(GetVertexWorldPosition(cellX + 1, cellZ + 1)), { 1.0f, 1.0f }, color };
-                WaterOverlayVertex* const destination = m_waterOverlayVertices.data() + vertexCount;
-                destination[0] = a;
-                destination[1] = b;
-                destination[2] = c;
-                destination[3] = c;
-                destination[4] = b;
-                destination[5] = d;
-                vertexCount += 6u;
-            }
-        }
-        if (vertexCount == 0u) continue;
-
-        m_waterOverlayPS->SetTexture(0, texture);
-        m_waterOverlayPS->Bind();
-        m_waterOverlayMesh->Write(m_waterOverlayVertices.data());
-        m_waterOverlayMesh->Draw(static_cast<int>(vertexCount));
+        floorIds.clear();
+        floorIds.push_back(0);
+        for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
     }
 
+    for (int floorId : floorIds)
+    {
+        const bool active = floorId == GetActiveFloorLayerId();
+        const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+        if (cells == nullptr) continue;
+        SetBlendMode(active ? BLEND_NONE : BLEND_ALPHA);
+        for (std::size_t textureIndex = 0; textureIndex < GroundTextureCount; ++textureIndex)
+        {
+            Texture* const texture = m_groundTextures[textureIndex];
+            if (texture == nullptr) continue;
+            unsigned int vertexCount = 0;
+            for (int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
+            {
+                for (int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
+                {
+                    const int cellIndex = cellZ * (m_piece.gridWidth - 1) + cellX;
+                    if (cellIndex < 0 || cellIndex >= static_cast<int>(cells->size())) continue;
+                    const NarakuPiece::CellData& cell = (*cells)[static_cast<size_t>(cellIndex)];
+                    if (cell.deleted || cell.hole || cell.groundTextureId != static_cast<int>(textureIndex)) continue;
+                    if (vertexCount + 6u > m_waterOverlayVertices.size()) continue;
+                    const auto lower = [](XMFLOAT3 position) { position.y -= 0.01f; return position; };
+                    const XMFLOAT4 color = { 1.0f, 1.0f, 1.0f, active ? 1.0f : 0.35f };
+                    const WaterOverlayVertex a = { lower(GetFloorVertexWorldPosition(floorId, cellX, cellZ)), { 0.0f, 0.0f }, color };
+                    const WaterOverlayVertex b = { lower(GetFloorVertexWorldPosition(floorId, cellX + 1, cellZ)), { 1.0f, 0.0f }, color };
+                    const WaterOverlayVertex c = { lower(GetFloorVertexWorldPosition(floorId, cellX, cellZ + 1)), { 0.0f, 1.0f }, color };
+                    const WaterOverlayVertex d = { lower(GetFloorVertexWorldPosition(floorId, cellX + 1, cellZ + 1)), { 1.0f, 1.0f }, color };
+                    WaterOverlayVertex* const destination = m_waterOverlayVertices.data() + vertexCount;
+                    destination[0] = a; destination[1] = b; destination[2] = c;
+                    destination[3] = c; destination[4] = b; destination[5] = d;
+                    vertexCount += 6u;
+                }
+            }
+            if (vertexCount == 0u) continue;
+            m_waterOverlayPS->SetTexture(0, texture);
+            m_waterOverlayPS->Bind();
+            m_waterOverlayMesh->Write(m_waterOverlayVertices.data());
+            m_waterOverlayMesh->Draw(static_cast<int>(vertexCount));
+        }
+    }
+
+    SetBlendMode(BLEND_NONE);
     SetCullingMode(D3D11_CULL_BACK);
 }
 
@@ -299,41 +304,6 @@ void SceneNarakuPieceEditor::DrawWaterOverlays3D() const
     EDITOR_PROFILE_FUNCTION();
     if (m_waterOverlayMesh == nullptr || m_waterOverlayVS == nullptr ||
         m_waterOverlayPS == nullptr || m_waterOverlayTexture == nullptr) return;
-
-    unsigned int vertexCount = 0;
-    for (int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
-    {
-        for (int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
-        {
-            const NarakuPiece::CellData* cell = GetCellData(cellX, cellZ);
-            if (cell == nullptr || cell->deleted || cell->waterDepth == NarakuPiece::WaterDepth::None) continue;
-            if (vertexCount + 6u > m_waterOverlayVertices.size()) continue;
-
-            const XMFLOAT4 color = cell->waterDepth == NarakuPiece::WaterDepth::Puddle
-                ? XMFLOAT4{ 0.22f, 0.72f, 0.96f, 0.44f }
-                : (cell->waterDepth == NarakuPiece::WaterDepth::Pond
-                    ? XMFLOAT4{ 0.12f, 0.58f, 0.90f, 0.54f }
-                    : XMFLOAT4{ 0.06f, 0.40f, 0.78f, 0.64f });
-            auto raised = [](XMFLOAT3 position)
-            {
-                position.y += kCellOverlayYOffset * 0.5f;
-                return position;
-            };
-            const WaterOverlayVertex a = { raised(GetVertexWorldPosition(cellX, cellZ)), { 0.0f, 0.0f }, color };
-            const WaterOverlayVertex b = { raised(GetVertexWorldPosition(cellX + 1, cellZ)), { 1.0f, 0.0f }, color };
-            const WaterOverlayVertex c = { raised(GetVertexWorldPosition(cellX, cellZ + 1)), { 0.0f, 1.0f }, color };
-            const WaterOverlayVertex d = { raised(GetVertexWorldPosition(cellX + 1, cellZ + 1)), { 1.0f, 1.0f }, color };
-            WaterOverlayVertex* destination = m_waterOverlayVertices.data() + vertexCount;
-            destination[0] = a;
-            destination[1] = b;
-            destination[2] = c;
-            destination[3] = c;
-            destination[4] = b;
-            destination[5] = d;
-            vertexCount += 6u;
-        }
-    }
-    if (vertexCount == 0u) return;
 
     XMFLOAT4X4 matrices[2] = {};
     XMStoreFloat4x4(&matrices[0], XMMatrixTranspose(XMLoadFloat4x4(&m_viewMatrix)));
@@ -344,8 +314,49 @@ void SceneNarakuPieceEditor::DrawWaterOverlays3D() const
     m_waterOverlayPS->Bind();
     SetCullingMode(D3D11_CULL_NONE);
     SetBlendMode(BLEND_ALPHA);
-    m_waterOverlayMesh->Write(m_waterOverlayVertices.data());
-    m_waterOverlayMesh->Draw(static_cast<int>(vertexCount));
+    std::vector<int> floorIds{ GetActiveFloorLayerId() };
+    if (m_showAllFloorLayers)
+    {
+        floorIds.clear();
+        floorIds.push_back(0);
+        for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
+    }
+    for (int floorId : floorIds)
+    {
+        const bool active = floorId == GetActiveFloorLayerId();
+        const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+        if (cells == nullptr) continue;
+        unsigned int vertexCount = 0;
+        for (int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
+        {
+            for (int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
+            {
+                const int cellIndex = cellZ * (m_piece.gridWidth - 1) + cellX;
+                if (cellIndex < 0 || cellIndex >= static_cast<int>(cells->size())) continue;
+                const NarakuPiece::CellData& cell = (*cells)[static_cast<size_t>(cellIndex)];
+                if (cell.deleted || cell.hole || cell.waterDepth == NarakuPiece::WaterDepth::None) continue;
+                if (vertexCount + 6u > m_waterOverlayVertices.size()) continue;
+                const float alphaScale = active ? 1.0f : 0.35f;
+                const XMFLOAT4 color = cell.waterDepth == NarakuPiece::WaterDepth::Puddle
+                    ? XMFLOAT4{ 0.22f, 0.72f, 0.96f, 0.44f * alphaScale }
+                    : (cell.waterDepth == NarakuPiece::WaterDepth::Pond
+                        ? XMFLOAT4{ 0.12f, 0.58f, 0.90f, 0.54f * alphaScale }
+                        : XMFLOAT4{ 0.06f, 0.40f, 0.78f, 0.64f * alphaScale });
+                auto raised = [](XMFLOAT3 position) { position.y += kCellOverlayYOffset * 0.5f; return position; };
+                const WaterOverlayVertex a = { raised(GetFloorVertexWorldPosition(floorId, cellX, cellZ)), { 0.0f, 0.0f }, color };
+                const WaterOverlayVertex b = { raised(GetFloorVertexWorldPosition(floorId, cellX + 1, cellZ)), { 1.0f, 0.0f }, color };
+                const WaterOverlayVertex c = { raised(GetFloorVertexWorldPosition(floorId, cellX, cellZ + 1)), { 0.0f, 1.0f }, color };
+                const WaterOverlayVertex d = { raised(GetFloorVertexWorldPosition(floorId, cellX + 1, cellZ + 1)), { 1.0f, 1.0f }, color };
+                WaterOverlayVertex* destination = m_waterOverlayVertices.data() + vertexCount;
+                destination[0] = a; destination[1] = b; destination[2] = c;
+                destination[3] = c; destination[4] = b; destination[5] = d;
+                vertexCount += 6u;
+            }
+        }
+        if (vertexCount == 0u) continue;
+        m_waterOverlayMesh->Write(m_waterOverlayVertices.data());
+        m_waterOverlayMesh->Draw(static_cast<int>(vertexCount));
+    }
     SetBlendMode(BLEND_NONE);
     SetCullingMode(D3D11_CULL_BACK);
 }
@@ -464,7 +475,7 @@ void SceneNarakuPieceEditor::DrawPreviewWindow()
     };
 
     DrawSelectionRectangle();
-    DrawPreviewCompass();
+    DrawPreviewAxisGizmo();
     DrawSlopeInfoOverlay();
     ImGui::End();
 }
@@ -494,12 +505,13 @@ void SceneNarakuPieceEditor::DrawSlopeInfoOverlay() const
             p00.y, p10.y, p01.y, p11.y, m_piece.cellSize);
         const NarakuPiece::CellData* const cell = GetCellData(cellX, cellZ);
         const bool slopeWalkable = slope <= NarakuMap::MaximumWalkableSlopeDegrees;
-        const bool walkable = cell != nullptr && !cell->deleted && cell->walkable &&
+        const bool walkable = cell != nullptr && !cell->deleted && !cell->hole && cell->walkable &&
             cell->waterDepth != NarakuPiece::WaterDepth::Lake && slopeWalkable;
         const char* status = walkable ? u8"登坂可" :
             (cell == nullptr || cell->deleted ? u8"削除セル" :
-                (!cell->walkable ? u8"手動歩行禁止" :
-                    (cell->waterDepth == NarakuPiece::WaterDepth::Lake ? u8"水域歩行禁止" : u8"登坂不可")));
+                (cell->hole ? u8"段階穴" :
+                    (!cell->walkable ? u8"手動歩行禁止" :
+                        (cell->waterDepth == NarakuPiece::WaterDepth::Lake ? u8"水域歩行禁止" : u8"登坂不可"))));
         char buffer[192] = {};
         std::snprintf(buffer, sizeof(buffer),
             u8"セル(%d, %d)  傾斜 %.1f°  %s",
@@ -529,7 +541,7 @@ void SceneNarakuPieceEditor::DrawSlopeInfoOverlay() const
     drawList->AddText(secondTextPosition, detailColor, detail.c_str());
 }
 
-DirectX::XMFLOAT2 SceneNarakuPieceEditor::GetCompassScreenDirection(const XMFLOAT3& worldDirection) const
+DirectX::XMFLOAT2 SceneNarakuPieceEditor::GetAxisScreenDirection(const XMFLOAT3& worldDirection) const
 {
     EDITOR_PROFILE_FUNCTION();
     const XMVECTOR viewDirection = XMVector3TransformNormal(
@@ -554,14 +566,14 @@ DirectX::XMFLOAT2 SceneNarakuPieceEditor::GetCompassScreenDirection(const XMFLOA
     };
 }
 
-void SceneNarakuPieceEditor::DrawPreviewCompass() const
+void SceneNarakuPieceEditor::DrawPreviewAxisGizmo() const
 {
     EDITOR_PROFILE_FUNCTION();
-    const float minimumCompassSize =
-        kCompassRadius * 2.0f + kCompassMargin * 2.0f + kCompassLabelDistance * 2.0f;
+    const float minimumGizmoSize =
+        kAxisGizmoRadius * 2.0f + kAxisGizmoMargin * 2.0f + kAxisGizmoLabelDistance * 2.0f;
     // 条件に該当する場合は、対応する編集処理を実行します。
-    if (m_previewImageSize.x < minimumCompassSize ||
-        m_previewImageSize.y < minimumCompassSize)
+    if (m_previewImageSize.x < minimumGizmoSize ||
+        m_previewImageSize.y < minimumGizmoSize)
     {
         return;
     }
@@ -571,26 +583,31 @@ void SceneNarakuPieceEditor::DrawPreviewCompass() const
         imageMin.x + m_previewImageSize.x,
         imageMin.y + m_previewImageSize.y);
     const ImVec2 center(
-        imageMax.x - kCompassMargin - kCompassRadius,
-        imageMin.y + kCompassMargin + kCompassRadius);
+        imageMax.x - kAxisGizmoMargin - kAxisGizmoRadius,
+        imageMin.y + kAxisGizmoMargin + kAxisGizmoRadius);
     ImDrawList* const drawList = ImGui::GetWindowDrawList();
     drawList->PushClipRect(imageMin, imageMax, true);
 
-    drawList->AddCircle(center, kCompassRadius, IM_COL32(220, 230, 240, 220), 32, kCompassLineThickness);
+    drawList->AddCircle(center, kAxisGizmoRadius, IM_COL32(115, 125, 140, 190), 32, kAxisGizmoLineThickness);
     drawList->AddCircleFilled(center, 2.5f, IM_COL32(220, 230, 240, 230));
 
-    const XMFLOAT3 worldDirections[] =
+    const XMFLOAT3 worldAxes[] =
     {
-        { 0.0f, 0.0f, -1.0f },
-        { 0.0f, 0.0f, 1.0f },
         { 1.0f, 0.0f, 0.0f },
-        { -1.0f, 0.0f, 0.0f },
+        { 0.0f, 1.0f, 0.0f },
+        { 0.0f, 0.0f, 1.0f },
+    };
+    const ImU32 axisColors[] =
+    {
+        IM_COL32(245, 95, 95, 240),
+        IM_COL32(95, 225, 125, 240),
+        IM_COL32(90, 150, 250, 240),
     };
 
     // 対象コレクションの各要素を順に処理します。
-    for (int index = 0; index < static_cast<int>(std::size(worldDirections)); ++index)
+    for (int index = 0; index < static_cast<int>(std::size(worldAxes)); ++index)
     {
-        const XMFLOAT2 direction = GetCompassScreenDirection(worldDirections[index]);
+        const XMFLOAT2 direction = GetAxisScreenDirection(worldAxes[index]);
         // 条件に該当する場合は、その要素を処理対象から除外します。
         if (direction.x == 0.0f && direction.y == 0.0f)
         {
@@ -598,15 +615,15 @@ void SceneNarakuPieceEditor::DrawPreviewCompass() const
         }
 
         const ImVec2 endpoint(
-            center.x + direction.x * (kCompassRadius - kCompassLinePadding),
-            center.y + direction.y * (kCompassRadius - kCompassLinePadding));
-        const ImU32 lineColor = (index == 0) ? IM_COL32(245, 95, 95, 230) : IM_COL32(220, 230, 240, 220);
-        drawList->AddLine(center, endpoint, lineColor, kCompassLineThickness);
+            center.x + direction.x * (kAxisGizmoRadius - kAxisGizmoLinePadding),
+            center.y + direction.y * (kAxisGizmoRadius - kAxisGizmoLinePadding));
+        const ImU32 lineColor = axisColors[index];
+        drawList->AddLine(center, endpoint, lineColor, kAxisGizmoLineThickness);
 
-        const ImVec2 textSize = ImGui::CalcTextSize(kDirectionLabels[index]);
+        const ImVec2 textSize = ImGui::CalcTextSize(kPreviewAxisLabels[index]);
         const ImVec2 labelCenter(
-            center.x + direction.x * (kCompassRadius + kCompassLabelDistance),
-            center.y + direction.y * (kCompassRadius + kCompassLabelDistance));
+            center.x + direction.x * (kAxisGizmoRadius + kAxisGizmoLabelDistance),
+            center.y + direction.y * (kAxisGizmoRadius + kAxisGizmoLabelDistance));
         ImVec2 textPosition(
             labelCenter.x - textSize.x * 0.5f,
             labelCenter.y - textSize.y * 0.5f);
@@ -614,7 +631,7 @@ void SceneNarakuPieceEditor::DrawPreviewCompass() const
         const float maxTextY = std::max(imageMin.y, imageMax.y - textSize.y);
         textPosition.x = ClampFloat(textPosition.x, imageMin.x, maxTextX);
         textPosition.y = ClampFloat(textPosition.y, imageMin.y, maxTextY);
-        drawList->AddText(textPosition, lineColor, kDirectionLabels[index]);
+        drawList->AddText(textPosition, lineColor, kPreviewAxisLabels[index]);
     }
 
     drawList->PopClipRect();
@@ -769,6 +786,193 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
     Geometory::AddLine({ -extentX - 2.0f, 0.0f, 0.0f }, { extentX + 2.0f, 0.0f, 0.0f }, axisColor);
     Geometory::AddLine({ 0.0f, 0.0f, -extentZ - 2.0f }, { 0.0f, 0.0f, extentZ + 2.0f }, axisColor);
 
+    if (m_showAllFloorLayers)
+    {
+        const XMFLOAT4 inactiveLineColor = { 0.48f, 0.68f, 0.78f, 0.32f };
+        std::vector<int> floorIds{ 0 };
+        for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
+        for (int floorId : floorIds)
+        {
+            if (floorId == GetActiveFloorLayerId()) continue;
+            const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+            if (cells == nullptr) continue;
+            for (int z = 0; z < m_piece.gridDepth; ++z)
+            {
+                for (int x = 0; x < m_piece.gridWidth; ++x)
+                {
+                    const XMFLOAT3 current = GetFloorVertexWorldPosition(floorId, x, z);
+                    if (x + 1 < m_piece.gridWidth)
+                        Geometory::AddLine(current, GetFloorVertexWorldPosition(floorId, x + 1, z), inactiveLineColor);
+                    if (z + 1 < m_piece.gridDepth)
+                        Geometory::AddLine(current, GetFloorVertexWorldPosition(floorId, x, z + 1), inactiveLineColor);
+                }
+            }
+        }
+    }
+
+    if (m_showFloorPaths)
+    {
+        std::vector<int> floorIds{ 0 };
+        for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
+        const int cellWidth = m_piece.gridWidth - 1;
+        const int cellDepth = m_piece.gridDepth - 1;
+        const int cellCount = std::max(0, cellWidth * cellDepth);
+        const auto floorOrdinal = [&floorIds](int floorId)
+        {
+            const auto found = std::find(floorIds.begin(), floorIds.end(), floorId);
+            return found == floorIds.end() ? -1 : static_cast<int>(std::distance(floorIds.begin(), found));
+        };
+        const auto nodeIndex = [cellCount, cellWidth](int ordinal, int x, int z)
+        { return ordinal * cellCount + z * cellWidth + x; };
+        const auto walkable = [&](int floorId, int x, int z)
+        {
+            if (x < 0 || z < 0 || x >= cellWidth || z >= cellDepth) return false;
+            const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+            if (cells == nullptr) return false;
+            const NarakuPiece::CellData& cell = (*cells)[static_cast<size_t>(z * cellWidth + x)];
+            if (cell.deleted || cell.hole || !cell.walkable || cell.waterDepth == NarakuPiece::WaterDepth::Lake)
+                return false;
+            return NarakuMap::CalculateMaximumSlopeDegrees(
+                GetFloorHeight(floorId, x, z), GetFloorHeight(floorId, x + 1, z),
+                GetFloorHeight(floorId, x, z + 1), GetFloorHeight(floorId, x + 1, z + 1),
+                m_piece.cellSize) <= NarakuMap::MaximumWalkableSlopeDegrees;
+        };
+
+        std::vector<std::vector<int>> links(static_cast<size_t>(floorIds.size() * cellCount));
+        for (int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
+        {
+            const int floorId = floorIds[ordinal];
+            for (int z = 0; z < cellDepth; ++z)
+            {
+                for (int x = 0; x < cellWidth; ++x)
+                {
+                    if (!walkable(floorId, x, z)) continue;
+                    const int current = nodeIndex(ordinal, x, z);
+                    static const int dx[] = { 0, 1, 0, -1 };
+                    static const int dz[] = { -1, 0, 1, 0 };
+                    for (int direction = 0; direction < 4; ++direction)
+                    {
+                        const int nextX = x + dx[direction];
+                        const int nextZ = z + dz[direction];
+                        if (walkable(floorId, nextX, nextZ))
+                            links[static_cast<size_t>(current)].push_back(nodeIndex(ordinal, nextX, nextZ));
+                    }
+                }
+            }
+        }
+        for (const NarakuPiece::FloorConnectionData& connection : m_piece.floorConnections)
+        {
+            const int fromOrdinal = floorOrdinal(connection.fromFloorLayerId);
+            const int toOrdinal = floorOrdinal(connection.toFloorLayerId);
+            if (fromOrdinal < 0 || toOrdinal < 0 ||
+                !walkable(connection.fromFloorLayerId, connection.fromCell.x, connection.fromCell.z) ||
+                !walkable(connection.toFloorLayerId, connection.toCell.x, connection.toCell.z)) continue;
+            if (connection.type == NarakuPiece::FloorConnectionType::Walk &&
+                !IsWalkFloorConnectionGeometryValid(connection)) continue;
+            const int fromNode = nodeIndex(fromOrdinal, connection.fromCell.x, connection.fromCell.z);
+            const int toNode = nodeIndex(toOrdinal, connection.toCell.x, connection.toCell.z);
+            links[static_cast<size_t>(fromNode)].push_back(toNode);
+            links[static_cast<size_t>(toNode)].push_back(fromNode);
+        }
+
+        std::vector<unsigned char> reached(links.size(), 0u);
+        std::queue<int> pending;
+        const auto enqueue = [&](int ordinal, int x, int z)
+        {
+            if (!walkable(floorIds[ordinal], x, z)) return;
+            const int index = nodeIndex(ordinal, x, z);
+            if (reached[static_cast<size_t>(index)] != 0u) return;
+            reached[static_cast<size_t>(index)] = 1u;
+            pending.push(index);
+        };
+        if (!floorIds.empty())
+        {
+            for (int x = 0; x < cellWidth; ++x)
+            {
+                if (m_piece.edgeCategories.north != NarakuPiece::StageCategory::Blocked) enqueue(0, x, 0);
+                if (m_piece.edgeCategories.south != NarakuPiece::StageCategory::Blocked) enqueue(0, x, cellDepth - 1);
+            }
+            for (int z = 0; z < cellDepth; ++z)
+            {
+                if (m_piece.edgeCategories.west != NarakuPiece::StageCategory::Blocked) enqueue(0, 0, z);
+                if (m_piece.edgeCategories.east != NarakuPiece::StageCategory::Blocked) enqueue(0, cellWidth - 1, z);
+            }
+            if (m_piece.startReturnCandidate.enabled)
+                enqueue(0, m_piece.startReturnCandidate.cell.x, m_piece.startReturnCandidate.cell.z);
+            if (pending.empty())
+            {
+                for (int z = 0; z < cellDepth && pending.empty(); ++z)
+                    for (int x = 0; x < cellWidth && pending.empty(); ++x) enqueue(0, x, z);
+            }
+        }
+        while (!pending.empty())
+        {
+            const int current = pending.front();
+            pending.pop();
+            for (int next : links[static_cast<size_t>(current)])
+            {
+                if (reached[static_cast<size_t>(next)] != 0u) continue;
+                reached[static_cast<size_t>(next)] = 1u;
+                pending.push(next);
+            }
+        }
+
+        const XMFLOAT4 unreachableColor = { 1.0f, 0.20f, 0.20f, 0.92f };
+        for (int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
+        {
+            const int floorId = floorIds[ordinal];
+            if (!m_showAllFloorLayers && floorId != GetActiveFloorLayerId()) continue;
+            const XMFLOAT4 pathColor = floorId == GetActiveFloorLayerId()
+                ? XMFLOAT4{ 0.20f, 1.0f, 0.45f, 0.78f }
+                : XMFLOAT4{ 0.20f, 0.75f, 0.40f, 0.28f };
+            for (int z = 0; z < cellDepth; ++z)
+            {
+                for (int x = 0; x < cellWidth; ++x)
+                {
+                    if (!walkable(floorId, x, z)) continue;
+                    const XMFLOAT3 current = GetFloorCellWorldPosition(floorId, x, z);
+                    const bool currentReached = reached[static_cast<size_t>(nodeIndex(ordinal, x, z))] != 0u;
+                    if (walkable(floorId, x + 1, z))
+                    {
+                        const XMFLOAT3 next = GetFloorCellWorldPosition(floorId, x + 1, z);
+                        const bool nextReached = reached[static_cast<size_t>(nodeIndex(ordinal, x + 1, z))] != 0u;
+                        Geometory::AddLine({ current.x, current.y + 0.18f, current.z }, { next.x, next.y + 0.18f, next.z },
+                            currentReached && nextReached ? pathColor : unreachableColor);
+                    }
+                    if (walkable(floorId, x, z + 1))
+                    {
+                        const XMFLOAT3 next = GetFloorCellWorldPosition(floorId, x, z + 1);
+                        const bool nextReached = reached[static_cast<size_t>(nodeIndex(ordinal, x, z + 1))] != 0u;
+                        Geometory::AddLine({ current.x, current.y + 0.18f, current.z }, { next.x, next.y + 0.18f, next.z },
+                            currentReached && nextReached ? pathColor : unreachableColor);
+                    }
+                }
+            }
+        }
+        for (const NarakuPiece::FloorConnectionData& connection : m_piece.floorConnections)
+        {
+            const int fromOrdinal = floorOrdinal(connection.fromFloorLayerId);
+            const int toOrdinal = floorOrdinal(connection.toFloorLayerId);
+            if (fromOrdinal < 0 || toOrdinal < 0 ||
+                !walkable(connection.fromFloorLayerId, connection.fromCell.x, connection.fromCell.z) ||
+                !walkable(connection.toFloorLayerId, connection.toCell.x, connection.toCell.z)) continue;
+            const XMFLOAT3 from = GetFloorCellWorldPosition(connection.fromFloorLayerId, connection.fromCell.x, connection.fromCell.z);
+            const XMFLOAT3 to = GetFloorCellWorldPosition(connection.toFloorLayerId, connection.toCell.x, connection.toCell.z);
+            const bool geometryValid = connection.type != NarakuPiece::FloorConnectionType::Walk ||
+                IsWalkFloorConnectionGeometryValid(connection);
+            const bool connectionReached =
+                reached[static_cast<size_t>(nodeIndex(fromOrdinal, connection.fromCell.x, connection.fromCell.z))] != 0u &&
+                reached[static_cast<size_t>(nodeIndex(toOrdinal, connection.toCell.x, connection.toCell.z))] != 0u;
+            const XMFLOAT4 color = !geometryValid || !connectionReached ? unreachableColor :
+                (connection.type == NarakuPiece::FloorConnectionType::Rope
+                    ? XMFLOAT4{ 1.0f, 0.78f, 0.18f, 1.0f }
+                    : XMFLOAT4{ 0.20f, 1.0f, 0.45f, 1.0f });
+            Geometory::AddLine({ from.x, from.y + 0.25f, from.z }, { to.x, to.y + 0.25f, to.z }, color);
+            DrawDebugWireBox3D({ from.x, from.y + 0.25f, from.z }, { 0.32f, 0.32f, 0.32f }, color);
+            DrawDebugWireBox3D({ to.x, to.y + 0.25f, to.z }, { 0.32f, 0.32f, 0.32f }, color);
+        }
+    }
+
     // 指定した範囲を順に走査し、対象要素を処理します。
     for (int z = 0; z < m_piece.gridDepth; ++z)
     {
@@ -834,7 +1038,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             const float maximumSlopeDegrees = NarakuMap::CalculateMaximumSlopeDegrees(
                 p00.y, p10.y, p01.y, p11.y, m_piece.cellSize);
             const bool automaticallyBlockedBySlope =
-                !cellData->deleted && cellData->walkable &&
+                !cellData->deleted && !cellData->hole && cellData->walkable &&
                 maximumSlopeDegrees > NarakuMap::MaximumWalkableSlopeDegrees;
 
             if (cellData->waterDepth != NarakuPiece::WaterDepth::None)
@@ -850,7 +1054,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             }
 
             // 条件に該当する場合は、`Geometory::AddLine` の処理を実行します。
-            if (cellData->deleted)
+            if (cellData->deleted || cellData->hole)
             {
                 Geometory::AddLine(e00, e11, cellDeletedColor);
                 Geometory::AddLine(e10, e01, cellDeletedColor);
@@ -994,6 +1198,22 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
         Geometory::AddLine({ top.x, top.y, top.z }, { top.x, top.y + 1.2f, top.z }, ropeColor);
         Geometory::AddLine({ bottom.x, bottom.y, bottom.z }, { bottom.x, bottom.y + 1.2f, bottom.z }, ropeColor);
         Geometory::AddLine({ top.x, top.y + 1.2f, top.z }, { bottom.x, bottom.y + 1.2f, bottom.z }, ropeColor);
+    }
+
+    if (m_piece.holeRope.enabled &&
+        IsValidCell(m_piece.holeRope.supportCell.x, m_piece.holeRope.supportCell.z) &&
+        IsValidCell(m_piece.holeRope.holeCell.x, m_piece.holeRope.holeCell.z))
+    {
+        const XMFLOAT4 color = m_selectedGridObjectKind == GridObjectKind::HoleRope
+            ? XMFLOAT4{ 1.0f, 0.90f, 0.25f, 1.0f }
+            : XMFLOAT4{ 0.55f, 0.95f, 0.35f, 1.0f };
+        const XMFLOAT3 support = GetCellWorldPosition(m_piece.holeRope.supportCell.x, m_piece.holeRope.supportCell.z);
+        const XMFLOAT3 hole = GetCellWorldPosition(m_piece.holeRope.holeCell.x, m_piece.holeRope.holeCell.z);
+        Geometory::AddLine({ support.x, support.y + 0.8f, support.z },
+            { hole.x, hole.y + 0.8f, hole.z }, color);
+        Geometory::AddLine({ hole.x, hole.y + 0.8f, hole.z },
+            { hole.x, hole.y - 5.55f, hole.z }, color);
+        DrawDebugWireBox3D({ support.x, support.y + 0.45f, support.z }, { 0.7f, 0.9f, 0.7f }, color);
     }
 
     // 条件に該当する場合は、後続処理に必要な値を準備します。

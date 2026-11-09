@@ -75,6 +75,9 @@ namespace NarakuMap
 
         /** @brief 通行は可能ですが通常の敵生成候補から除外します。 */
         CellAttributeEnemySpawnBlocked = 1u << 9,
+
+        /** @brief 地面を描画せず段階落下判定を行う穴です。 */
+        CellAttributeHole = 1u << 10,
     };
 
     /**
@@ -94,6 +97,9 @@ namespace NarakuMap
         /** @brief 層としての深度値です。大きいほど下層を表します。 */
         float layerDepth = 0.0f;
 
+        /** @brief この床レイヤーの基準ワールドYです。 */
+        float baseWorldY = 0.0f;
+
         /** @brief X 方向の頂点数です。 */
         int gridWidth = 0;
 
@@ -111,6 +117,9 @@ namespace NarakuMap
 
         /** @brief エディタ上でこのレイヤーを編集ロックするかどうかです。 */
         bool locked = false;
+
+        /** @brief 接続先を先行表示するだけの当たり判定を持たない床ならtrueです。 */
+        bool previewOnly = false;
 
         /** @brief 頂点ごとの Y 相対高さです。サイズは gridWidth * gridHeight です。 */
         std::vector<float> heights;
@@ -141,6 +150,15 @@ namespace NarakuMap
 
         /** @brief 下側に接続するレイヤー ID です。 */
         int bottomLayerId = 0;
+    };
+
+    /** @brief 高さが揃った床レイヤー同士の徒歩接続です。 */
+    struct FloorWalkConnection
+    {
+        Vec2 fromXZ;
+        Vec2 toXZ;
+        int fromLayerId = 0;
+        int toLayerId = 0;
     };
 
     /**
@@ -227,6 +245,13 @@ namespace NarakuMap
         float offsetY = 0.0f;
         int rotationQuarterTurns = 0;
         bool footprintAnchored = false;
+        bool pointLightEnabled = false;
+        float pointLightOffsetY = 1.0f;
+        float pointLightColorR = 1.0f;
+        float pointLightColorG = 0.55f;
+        float pointLightColorB = 0.20f;
+        float pointLightIntensity = 1.0f;
+        float pointLightRange = 8.0f;
     };
 
     /**
@@ -253,7 +278,7 @@ namespace NarakuMap
     };
 
     /**
-     * @brief 奈落塔プロトタイプ用のマップ全体データです。
+     * @brief 奈落塔用のマップ全体データです。
      */
     struct MapData
     {
@@ -262,6 +287,9 @@ namespace NarakuMap
 
         /** @brief ロープ一覧です。 */
         std::vector<RopePoint> ropes;
+
+        /** @brief 異なる床レイヤー間の徒歩接続です。 */
+        std::vector<FloorWalkConnection> floorWalkConnections;
 
         /** @brief 採掘ポイント一覧です。 */
         std::vector<MiningPoint> miningPoints;

@@ -62,6 +62,22 @@ namespace NarakuPiece
         Blocked,
     };
 
+    /** @brief 多重床内で各床が担う役割です。 */
+    enum class FloorCategory
+    {
+        Unspecified,
+        Normal,
+        Bridge,
+        Platform,
+    };
+
+    /** @brief 異なる床レイヤー間の移動方法です。 */
+    enum class FloorConnectionType
+    {
+        Walk,
+        Rope,
+    };
+
     /** @brief セル単位の水場深度です。 */
     enum class WaterDepth
     {
@@ -227,6 +243,9 @@ namespace NarakuPiece
         /** @brief プレイヤーが歩行できる場合はtrueです。 */
         bool walkable = true;
 
+        /** @brief 次の上中下段階へ通じる穴として扱う場合はtrueです。 */
+        bool hole = false;
+
         /** @brief ロープ端点を配置できる場合はtrueです。 */
         bool ropeAllowed = true;
 
@@ -243,6 +262,44 @@ namespace NarakuPiece
         WaterDepth waterDepth = WaterDepth::None;
     };
 
+    /** @brief 主床の上または下へ重ねる追加床レイヤーです。 */
+    struct FloorLayerData
+    {
+        /** @brief 小ステージ内で床を識別するIDです。 */
+        int id = 1;
+
+        /** @brief この床レイヤーが担う役割です。 */
+        FloorCategory category = FloorCategory::Unspecified;
+
+        /** @brief 主床を0としたワールドY方向の基準位置です。 */
+        float baseHeight = 0.0f;
+
+        /** @brief 各グリッド頂点の相対高さです。 */
+        std::vector<float> heights;
+
+        /** @brief 各セルの属性です。deletedは床面欠損を表します。 */
+        std::vector<CellData> cells;
+    };
+
+    /** @brief 異なる床レイヤー上のセル同士を結ぶ接続です。 */
+    struct FloorConnectionData
+    {
+        int fromFloorLayerId = 0;
+        GridPoint fromCell;
+        int toFloorLayerId = 0;
+        GridPoint toCell;
+        FloorConnectionType type = FloorConnectionType::Walk;
+    };
+
+    /** @brief 上側の通常セルから隣接する段階穴へ垂らすロープ設備です。 */
+    struct HoleRopeData
+    {
+        bool enabled = false;
+        GridPoint supportCell;
+        GridPoint holeCell;
+        int floorLayerId = 0;
+    };
+
     /** @brief 小ステージ内の採掘ポイント配置です。 */
     struct MiningPointData
     {
@@ -257,6 +314,8 @@ namespace NarakuPiece
 
         /** @brief 探索開始時から地図へ記録する場合はtrueです。 */
         bool initiallyRecorded = false;
+
+        int floorLayerId = 0;
     };
 
     /** @brief 歩行可能な陸地・溜りから、隣接する池・湖を対象にする釣り地点です。 */
@@ -265,6 +324,7 @@ namespace NarakuPiece
         std::string id;
         GridPoint shoreCell;
         GridPoint waterCell;
+        int floorLayerId = 0;
     };
 
     /** @brief 小ステージ内に配置する環境モデルです。 */
@@ -287,6 +347,23 @@ namespace NarakuPiece
 
         /** @brief Y軸回りの90度単位の回転数です。 */
         int rotationQuarterTurns = 0;
+
+        int floorLayerId = 0;
+
+        /** @brief 配置モデルを中心とする固定点光源を有効にします。 */
+        bool pointLightEnabled = false;
+
+        /** @brief モデル設置面から点光源までの高さです。 */
+        float pointLightOffsetY = 1.0f;
+
+        /** @brief 点光源の色です。 */
+        float pointLightColorR = 1.0f;
+        float pointLightColorG = 0.55f;
+        float pointLightColorB = 0.20f;
+
+        /** @brief 点光源の強度と到達距離です。 */
+        float pointLightIntensity = 1.0f;
+        float pointLightRange = 8.0f;
     };
 
     /** @brief 開始・帰還地点として使用できる候補です。 */
@@ -379,8 +456,20 @@ namespace NarakuPiece
         /** @brief 各セルの編集属性です。 */
         std::vector<CellData> cells;
 
+        /** @brief 主床が担う役割です。 */
+        FloorCategory mainFloorCategory = FloorCategory::Normal;
+
+        /** @brief 主床以外の追加床レイヤー一覧です。主床のIDは常に0です。 */
+        std::vector<FloorLayerData> additionalFloorLayers;
+
+        /** @brief 異なる床レイヤー間の接続一覧です。 */
+        std::vector<FloorConnectionData> floorConnections;
+
         /** @brief 層内移動用のロープ配置です。 */
         RopeData rope;
+
+        /** @brief 段階穴から一段階下へ接続する固定ロープ設備です。 */
+        HoleRopeData holeRope;
 
         /** @brief 層入口または層出口として使う配置情報です。 */
         LayerTransitionData layerTransition;
@@ -418,6 +507,10 @@ namespace NarakuPiece
     /** @brief ステージカテゴリをJSON用文字列へ変換します。 */
     const char* ToString(StageCategory value);
 
+    const char* ToString(FloorCategory value);
+
+    const char* ToString(FloorConnectionType value);
+
     /** @brief 水場深度をJSON用文字列へ変換します。 */
     const char* ToString(WaterDepth value);
 
@@ -443,6 +536,10 @@ namespace NarakuPiece
 
     /** @brief JSON文字列からステージカテゴリを読み取ります。 */
     bool TryParseStageCategory(const std::string& text, StageCategory& out);
+
+    bool TryParseFloorCategory(const std::string& text, FloorCategory& out);
+
+    bool TryParseFloorConnectionType(const std::string& text, FloorConnectionType& out);
 
     /** @brief JSON文字列から水場深度を読み取ります。 */
     bool TryParseWaterDepth(const std::string& text, WaterDepth& out);
@@ -473,7 +570,7 @@ namespace NarakuPiece
     /** @brief 指定辺の境界頂点における最大高さと最小高さの差を返します。 */
     float GetEdgeHeightRange(const PieceData& data, Direction edge);
 
-    /** @brief 接続する二辺の頂点列を逆順で比較し、許容高低差3未満ならtrueを返します。 */
+    /** @brief 接続辺の許容高低差と、歩行できる境界セルの有無を検査します。 */
     bool AreOpposingEdgeHeightsCompatible(
         const PieceData& first, Direction firstEdge,
         const PieceData& second, Direction secondEdge);

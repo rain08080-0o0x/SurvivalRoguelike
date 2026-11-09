@@ -2,7 +2,7 @@
 
 #include "SceneNarakuEditor.h"
 #include "SceneNarakuPieceEditor.h"
-#include "SceneNarakuProto.h"
+#include "SceneNaraku.h"
 #include "SceneAttackEditor.h"
 #include "EditorPerformanceProfiler.h"
 
@@ -48,8 +48,8 @@ void SceneManager::CreateScene(SceneType type)
     case SCENE_NARAKU_PIECE_EDITOR:
         m_pScene = new SceneNarakuPieceEditor();
         break;
-    case SCENE_NARAKU_PROTO:
-        m_pScene = new SceneNarakuProto();
+    case SCENE_NARAKU:
+        m_pScene = new SceneNaraku();
         break;
     case SCENE_ATTACK_EDITOR:
         m_pScene = new SceneAttackEditor();
@@ -71,7 +71,7 @@ void SceneManager::ChangeToNarakuEditorGeneratedPreview()
 void SceneManager::ChangeScene(SceneType next)
 {
     if (next != SCENE_NARAKU_EDITOR && next != SCENE_NARAKU_PIECE_EDITOR &&
-        next != SCENE_NARAKU_PROTO && next != SCENE_ATTACK_EDITOR)
+        next != SCENE_NARAKU && next != SCENE_ATTACK_EDITOR)
     {
         return;
     }
@@ -113,7 +113,7 @@ void SceneManager::Update()
     case SCENE_ATTACK_EDITOR:
         profilerTarget = EditorPerformanceProfiler::Target::AttackEditor;
         break;
-    case SCENE_NARAKU_PROTO:
+    case SCENE_NARAKU:
         profilerTarget = EditorPerformanceProfiler::Target::GeneratedPreview;
         break;
     default:

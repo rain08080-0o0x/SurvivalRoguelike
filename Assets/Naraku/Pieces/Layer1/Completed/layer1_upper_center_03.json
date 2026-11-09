@@ -1,8 +1,8 @@
 {
-  "version": 1,
+  "version": 4,
   "id": "layer1_upper_center_03",
   "displayName": "第一層上層 中央・東西尾根",
-  "lastModified": "2026/10/15 14:25:28",
+  "lastModified": "2026/10/23 13:00:00",
   "abyssLayer": 1,
   "sublayerTag": "upper",
   "isSurface": false,
@@ -65,194 +65,194 @@
     0.0,
     0.0,
     0.18,
-    0.69,
-    1.34,
-    1.75,
-    1.09,
-    0.23,
-    0.0,
-    -0.0,
-    -0.08,
-    -0.13,
-    0.08,
-    0.25,
-    0.24,
+    1.0,
+    1.5,
+    2.0,
+    1.5,
+    0.5,
+    0.5,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.5,
     0.11,
     0.0,
     0.0,
     0.34,
-    1.18,
-    2.27,
-    3.02,
-    1.96,
-    0.46,
-    0.0,
-    0.0,
-    -0.06,
-    -0.11,
-    0.09,
-    0.26,
-    0.25,
+    1.5,
+    3.0,
+    3.5,
+    3.0,
+    2.0,
+    2.5,
+    2.5,
+    3.0,
+    3.0,
+    2.5,
+    2.0,
+    1.0,
     0.11,
     0.0,
     0.0,
     0.44,
-    1.45,
-    2.78,
-    3.77,
-    2.54,
-    0.64,
-    0.0,
-    0.0,
-    0.02,
-    -0.01,
-    0.06,
-    0.12,
-    0.12,
+    2.0,
+    4.0,
+    5.5,
+    5.0,
+    5.0,
+    5.0,
+    5.5,
+    5.5,
+    5.0,
+    4.5,
+    2.5,
+    1.0,
     0.05,
     0.0,
     0.0,
     0.29,
-    0.88,
-    1.68,
-    2.33,
-    2.47,
-    0.69,
-    0.0,
-    0.0,
-    0.14,
-    0.15,
-    -0.01,
-    -0.09,
-    -0.09,
+    1.5,
+    3.5,
+    5.5,
+    6.5,
+    6.5,
+    6.5,
+    6.5,
+    6.0,
+    5.5,
+    4.5,
+    2.5,
+    1.0,
     -0.04,
     0.0,
     0.0,
     0.07,
-    0.19,
-    0.37,
-    0.53,
-    0.62,
-    0.59,
-    0.0,
-    0.0,
-    0.25,
-    0.1,
-    -0.02,
-    -0.09,
-    -0.09,
+    5.0,
+    5.0,
+    5.5,
+    6.5,
+    7.5,
+    7.5,
+    7.5,
+    7.0,
+    6.0,
+    4.5,
+    5.0,
+    5.0,
     -0.04,
     0.0,
     0.0,
     0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
+    5.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    8.5,
+    8.0,
+    7.0,
+    6.0,
+    4.5,
+    5.0,
+    5.0,
     -0.0,
-    -0.0,
-    -0.0,
-    -0.0,
     0.0,
     0.0,
     0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    -0.0,
-    -0.0,
-    -0.0,
+    5.0,
+    5.0,
+    6.0,
+    7.5,
+    8.5,
+    8.5,
+    8.0,
+    7.0,
+    5.5,
+    4.5,
+    5.0,
+    5.0,
     -0.0,
     0.0,
     0.0,
     0.06,
-    0.2,
-    0.46,
-    0.69,
-    0.73,
-    0.59,
-    0.0,
-    0.0,
-    0.21,
-    0.09,
-    -0.03,
-    -0.09,
-    -0.09,
+    5.0,
+    5.0,
+    6.0,
+    7.5,
+    8.0,
+    8.0,
+    7.5,
+    6.5,
+    5.0,
+    4.0,
+    5.0,
+    5.0,
     -0.04,
     0.0,
     0.0,
     0.26,
-    1.03,
-    2.31,
-    3.33,
-    3.29,
-    0.77,
-    0.0,
-    0.0,
-    0.09,
-    0.1,
-    -0.03,
-    -0.09,
-    -0.09,
+    1.5,
+    4.0,
+    6.5,
+    8.0,
+    7.0,
+    7.0,
+    6.5,
+    5.5,
+    4.5,
+    3.5,
+    2.0,
+    0.5,
     -0.04,
     0.0,
     0.0,
     0.42,
-    1.76,
-    3.88,
+    2.0,
+    4.5,
+    7.0,
+    6.5,
+    6.0,
     5.5,
+    5.5,
+    5.0,
+    4.0,
     3.5,
-    0.76,
-    0.0,
-    0.0,
-    -0.03,
-    -0.06,
-    0.04,
-    0.12,
-    0.12,
+    2.0,
+    1.0,
     0.05,
     0.0,
     0.0,
     0.31,
-    1.35,
-    2.95,
-    4.11,
-    2.55,
-    0.51,
-    0.0,
-    -0.0,
-    -0.1,
-    -0.15,
-    0.08,
-    0.26,
-    0.25,
+    1.5,
+    3.5,
+    5.0,
+    4.0,
+    3.0,
+    2.5,
+    3.0,
+    2.5,
+    2.5,
+    2.0,
+    1.5,
+    1.0,
     0.11,
     0.0,
     0.0,
     0.15,
-    0.69,
-    1.51,
-    2.05,
-    1.23,
-    0.22,
-    0.0,
-    -0.0,
-    -0.1,
-    -0.15,
-    0.07,
-    0.25,
-    0.24,
+    1.0,
+    2.0,
+    2.5,
+    1.5,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.5,
     0.11,
     0.0,
     0.0,
@@ -295,8 +295,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -304,8 +305,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -313,8 +315,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -322,8 +325,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -331,8 +335,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -340,8 +345,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -349,8 +355,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -358,8 +365,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -367,8 +375,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -376,8 +385,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -385,8 +395,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -394,8 +405,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -403,8 +415,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -412,8 +425,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -421,8 +435,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -430,8 +445,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -439,8 +455,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -448,8 +465,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -457,8 +475,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -466,8 +485,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -475,8 +495,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -484,8 +505,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -493,8 +515,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -502,8 +525,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -511,8 +535,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -520,8 +545,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -529,8 +555,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -538,8 +565,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -547,8 +575,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -556,8 +585,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -565,8 +595,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -574,8 +605,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -583,8 +615,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -592,8 +625,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -601,8 +635,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -610,8 +645,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -619,8 +655,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -628,8 +665,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -637,8 +675,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -646,8 +685,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -655,8 +695,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -664,8 +705,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -673,8 +715,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -682,8 +725,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -691,8 +735,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -700,8 +745,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -709,8 +755,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -718,35 +765,39 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -754,17 +805,19 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -772,8 +825,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -781,8 +835,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -790,17 +845,19 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -808,8 +865,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -817,8 +875,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -826,8 +885,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -835,8 +895,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -844,8 +905,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -853,8 +915,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -862,8 +925,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -871,8 +935,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -880,8 +945,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -889,8 +955,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -898,8 +965,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -907,8 +975,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -916,8 +985,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -925,8 +995,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -934,8 +1005,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -943,8 +1015,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -952,8 +1025,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -961,8 +1035,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -970,8 +1045,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -979,8 +1055,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -988,8 +1065,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -997,8 +1075,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1006,8 +1085,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1015,8 +1095,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1024,8 +1105,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1033,8 +1115,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1042,8 +1125,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1051,8 +1135,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1060,8 +1145,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1069,8 +1155,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1078,8 +1165,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1087,8 +1175,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1096,8 +1185,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1105,8 +1195,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1114,8 +1205,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1123,8 +1215,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1132,8 +1225,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1141,8 +1235,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1150,8 +1245,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1159,8 +1255,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1168,8 +1265,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1177,8 +1275,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1186,8 +1285,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1195,8 +1295,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1204,8 +1305,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1213,8 +1315,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1222,8 +1325,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1231,8 +1335,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1240,8 +1345,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1249,8 +1355,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1258,53 +1365,59 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1312,8 +1425,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1321,8 +1435,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1330,17 +1445,19 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1348,8 +1465,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1357,8 +1475,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1366,8 +1485,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1375,8 +1495,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1384,8 +1505,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1393,53 +1515,59 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1447,8 +1575,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1456,8 +1585,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1465,17 +1595,19 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1483,8 +1615,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1492,8 +1625,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1501,8 +1635,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1510,8 +1645,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1519,8 +1655,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1528,44 +1665,49 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1573,8 +1715,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1582,8 +1725,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1591,8 +1735,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1600,17 +1745,19 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1618,8 +1765,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1627,8 +1775,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1636,8 +1785,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1645,8 +1795,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1654,8 +1805,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1663,53 +1815,59 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1717,8 +1875,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1726,8 +1885,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1735,17 +1895,19 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1753,8 +1915,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1762,8 +1925,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1771,8 +1935,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1780,8 +1945,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1789,8 +1955,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1798,53 +1965,59 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1852,8 +2025,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1861,8 +2035,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1870,17 +2045,19 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
       "walkable": true,
-      "ropeAllowed": true,
-      "miningAllowed": true,
-      "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "ropeAllowed": false,
+      "miningAllowed": false,
+      "enemySpawnAllowed": false,
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1888,8 +2065,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1897,8 +2075,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1906,8 +2085,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1915,8 +2095,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1924,8 +2105,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1933,8 +2115,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1942,8 +2125,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1951,8 +2135,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1960,8 +2145,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1969,8 +2155,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1978,8 +2165,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1987,8 +2175,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -1996,8 +2185,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2005,8 +2195,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2014,8 +2205,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2023,8 +2215,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2032,8 +2225,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2041,8 +2235,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2050,8 +2245,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2059,8 +2255,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2068,8 +2265,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2077,8 +2275,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2086,8 +2285,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2095,8 +2295,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2104,8 +2305,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2113,8 +2315,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2122,8 +2325,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2131,8 +2335,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2140,8 +2345,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2149,8 +2355,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2158,8 +2365,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2167,8 +2375,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2176,8 +2385,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2185,8 +2395,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2194,8 +2405,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2203,8 +2415,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2212,8 +2425,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2221,8 +2435,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2230,8 +2445,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2239,8 +2455,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2248,8 +2465,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2257,8 +2475,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2266,8 +2485,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2275,8 +2495,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2284,8 +2505,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2293,8 +2515,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2302,8 +2525,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     },
     {
       "deleted": false,
@@ -2311,8 +2535,9 @@
       "ropeAllowed": true,
       "miningAllowed": true,
       "enemySpawnAllowed": true,
-      "groundTextureId": 0,
-      "waterDepth": "none"
+      "groundTextureId": 2,
+      "waterDepth": "none",
+      "hole": false
     }
   ],
   "rope": {
@@ -2341,34 +2566,122 @@
   },
   "miningPoints": [
     {
-      "id": "mining_01",
+      "id": "mining_1",
       "cell": {
-        "x": 7,
-        "z": 5
+        "x": 2,
+        "z": 11
       },
       "visualType": 0,
-      "initiallyRecorded": false
+      "initiallyRecorded": false,
+      "floorLayerId": 0
     },
     {
-      "id": "mining_02",
+      "id": "mining_2",
       "cell": {
         "x": 7,
-        "z": 9
+        "z": 3
       },
-      "visualType": 0,
-      "initiallyRecorded": false
+      "visualType": 1,
+      "initiallyRecorded": false,
+      "floorLayerId": 0
     },
     {
-      "id": "mining_03",
+      "id": "mining_3",
       "cell": {
-        "x": 10,
-        "z": 7
+        "x": 12,
+        "z": 11
       },
-      "visualType": 0,
-      "initiallyRecorded": false
+      "visualType": 2,
+      "initiallyRecorded": false,
+      "floorLayerId": 0
     }
   ],
-  "environmentObjects": [],
+  "environmentObjects": [
+    {
+      "modelId": "l1_castle_bridge",
+      "cell": {
+        "x": 6,
+        "z": 7
+      },
+      "scale": {
+        "x": 7.0,
+        "y": 7.0,
+        "z": 7.0
+      },
+      "rotationQuarterTurns": 1,
+      "floorLayerId": 1
+    },
+    {
+      "modelId": "l1_castle_pillar",
+      "cell": {
+        "x": 3,
+        "z": 5
+      },
+      "scale": {
+        "x": 3.0,
+        "y": 3.0,
+        "z": 3.0
+      },
+      "rotationQuarterTurns": 0,
+      "floorLayerId": 0
+    },
+    {
+      "modelId": "l1_castle_pillar",
+      "cell": {
+        "x": 11,
+        "z": 5
+      },
+      "scale": {
+        "x": 3.0,
+        "y": 3.0,
+        "z": 3.0
+      },
+      "rotationQuarterTurns": 0,
+      "floorLayerId": 0
+    },
+    {
+      "modelId": "l1_castle_stud",
+      "cell": {
+        "x": 4,
+        "z": 8
+      },
+      "scale": {
+        "x": 3.0,
+        "y": 3.0,
+        "z": 3.0
+      },
+      "rotationQuarterTurns": 0,
+      "floorLayerId": 1
+    },
+    {
+      "modelId": "l1_castle_stud",
+      "cell": {
+        "x": 10,
+        "z": 8
+      },
+      "scale": {
+        "x": 3.0,
+        "y": 3.0,
+        "z": 3.0
+      },
+      "rotationQuarterTurns": 0,
+      "floorLayerId": 1
+    },
+    {
+      "modelId": "l1_castle_flag_long",
+      "cell": {
+        "x": 7,
+        "z": 6
+      },
+      "scale": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "rotationQuarterTurns": 0,
+      "floorLayerId": 1
+    }
+  ],
   "startReturnCandidate": {
     "enabled": false,
     "cell": {
@@ -2396,5 +2709,2577 @@
       "z": 1
     },
     "rotationQuarterTurns": 0
-  }
+  },
+  "holeRope": {
+    "enabled": false,
+    "supportCell": {
+      "x": 0,
+      "z": 0
+    },
+    "holeCell": {
+      "x": 0,
+      "z": 0
+    },
+    "floorLayerId": 0
+  },
+  "additionalFloorLayers": [
+    {
+      "id": 1,
+      "category": "bridge",
+      "baseHeight": 5.0,
+      "heights": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cells": [
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": false,
+          "walkable": true,
+          "hole": false,
+          "ropeAllowed": true,
+          "miningAllowed": true,
+          "enemySpawnAllowed": true,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        },
+        {
+          "deleted": true,
+          "walkable": false,
+          "hole": false,
+          "ropeAllowed": false,
+          "miningAllowed": false,
+          "enemySpawnAllowed": false,
+          "groundTextureId": 2,
+          "waterDepth": "none"
+        }
+      ]
+    }
+  ],
+  "mainFloorCategory": "normal",
+  "fishingPoints": [],
+  "floorConnections": [
+    {
+      "fromFloorLayerId": 0,
+      "fromCell": {
+        "x": 2,
+        "z": 7
+      },
+      "toFloorLayerId": 1,
+      "toCell": {
+        "x": 3,
+        "z": 7
+      },
+      "type": "walk"
+    },
+    {
+      "fromFloorLayerId": 1,
+      "fromCell": {
+        "x": 11,
+        "z": 7
+      },
+      "toFloorLayerId": 0,
+      "toCell": {
+        "x": 12,
+        "z": 7
+      },
+      "type": "walk"
+    },
+    {
+      "fromFloorLayerId": 0,
+      "fromCell": {
+        "x": 5,
+        "z": 8
+      },
+      "toFloorLayerId": 0,
+      "toCell": {
+        "x": 0,
+        "z": 8
+      },
+      "type": "rope"
+    }
+  ]
 }

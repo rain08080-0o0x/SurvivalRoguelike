@@ -408,6 +408,171 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
         MarkPieceDirty();
     }
 
+    ImGui::SeparatorText(u8"床間接続");
+    ImGui::Text(u8"現在の床ID: %d / 選択セル: (%d, %d)",
+        GetActiveFloorLayerId(), m_selectedCellX, m_selectedCellZ);
+    if (ImGui::Button(u8"選択セルを接続元に設定") && IsValidCell(m_selectedCellX, m_selectedCellZ))
+    {
+        m_floorConnectionStartSet = true;
+        m_floorConnectionStartLayerId = GetActiveFloorLayerId();
+        m_floorConnectionStartCell = { m_selectedCellX, m_selectedCellZ };
+        SetMessage(u8"接続先の床とセルを選択してください");
+    }
+    if (m_floorConnectionStartSet)
+    {
+        ImGui::Text(u8"接続元: 床%d (%d, %d)", m_floorConnectionStartLayerId,
+            m_floorConnectionStartCell.x, m_floorConnectionStartCell.z);
+    }
+    int connectionType = static_cast<int>(m_newFloorConnectionType);
+    static const char* kConnectionTypeLabels[] = { u8"徒歩接続", u8"ロープ接続" };
+    ImGui::Combo(u8"接続方法", &connectionType, kConnectionTypeLabels, IM_ARRAYSIZE(kConnectionTypeLabels));
+    m_newFloorConnectionType = static_cast<NarakuPiece::FloorConnectionType>(connectionType);
+    if (ImGui::Button(u8"選択セルを接続先にして追加") && m_floorConnectionStartSet &&
+        IsValidCell(m_selectedCellX, m_selectedCellZ))
+    {
+        const int targetFloorId = GetActiveFloorLayerId();
+        const int cellDeltaX = m_selectedCellX - m_floorConnectionStartCell.x;
+        const int cellDeltaZ = m_selectedCellZ - m_floorConnectionStartCell.z;
+        if (targetFloorId == m_floorConnectionStartLayerId &&
+            m_newFloorConnectionType == NarakuPiece::FloorConnectionType::Walk)
+        {
+            SetMessage(u8"同じ床のセル同士を結ぶ場合はロープ接続を選択してください");
+        }
+        else if (m_newFloorConnectionType == NarakuPiece::FloorConnectionType::Walk &&
+            std::abs(cellDeltaX) + std::abs(cellDeltaZ) > 1)
+        {
+            SetMessage(u8"離れたセル同士は徒歩接続にできません。隣接セルを選択してください");
+        }
+        else
+        {
+            PushUndoSnapshot();
+            NarakuPiece::FloorConnectionData connection;
+            connection.fromFloorLayerId = m_floorConnectionStartLayerId;
+            connection.fromCell = m_floorConnectionStartCell;
+            connection.toFloorLayerId = targetFloorId;
+            connection.toCell = { m_selectedCellX, m_selectedCellZ };
+            connection.type = m_newFloorConnectionType;
+
+            const auto setFloorVertexWorld = [&](int floorId, int vertexX, int vertexZ, float worldY)
+            {
+                std::vector<float>* heights = nullptr;
+                float baseHeight = 0.0f;
+                if (floorId == 0)
+                {
+                    heights = &m_piece.heights;
+                }
+                else
+                {
+                    const auto found = std::find_if(m_piece.additionalFloorLayers.begin(), m_piece.additionalFloorLayers.end(),
+                        [floorId](const NarakuPiece::FloorLayerData& floor) { return floor.id == floorId; });
+                    if (found == m_piece.additionalFloorLayers.end()) return;
+                    heights = &found->heights;
+                    baseHeight = found->baseHeight;
+                }
+                const int index = vertexZ * m_piece.gridWidth + vertexX;
+                if (index < 0 || index >= static_cast<int>(heights->size())) return;
+                (*heights)[static_cast<size_t>(index)] = ClampFloat(ClampFloat(worldY, -60.0f, 60.0f) - baseHeight, -20.0f, 20.0f);
+            };
+
+            struct VertexPair
+            {
+                int fromX;
+                int fromZ;
+                int toX;
+                int toZ;
+            };
+            std::vector<VertexPair> sharedVertices;
+            if (connection.type == NarakuPiece::FloorConnectionType::Walk)
+            {
+                if (cellDeltaX == 0 && cellDeltaZ == 0)
+                {
+                    sharedVertices = {
+                        { connection.fromCell.x, connection.fromCell.z, connection.toCell.x, connection.toCell.z },
+                        { connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z },
+                        { connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z + 1 },
+                        { connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z + 1 }
+                    };
+                }
+                else if (cellDeltaX == 1)
+                {
+                    sharedVertices = {
+                        { connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x, connection.toCell.z },
+                        { connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z + 1 }
+                    };
+                }
+                else if (cellDeltaX == -1)
+                {
+                    sharedVertices = {
+                        { connection.fromCell.x, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z },
+                        { connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z + 1 }
+                    };
+                }
+                else if (cellDeltaZ == 1)
+                {
+                    sharedVertices = {
+                        { connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z },
+                        { connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z }
+                    };
+                }
+                else
+                {
+                    sharedVertices = {
+                        { connection.fromCell.x, connection.fromCell.z, connection.toCell.x, connection.toCell.z + 1 },
+                        { connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z + 1 }
+                    };
+                }
+            }
+
+            float maximumDifference = 0.0f;
+            for (const VertexPair& pair : sharedVertices)
+            {
+                const float fromY = GetFloorHeight(connection.fromFloorLayerId, pair.fromX, pair.fromZ);
+                const float toY = GetFloorHeight(connection.toFloorLayerId, pair.toX, pair.toZ);
+                const float difference = std::fabs(fromY - toY);
+                maximumDifference = std::max(maximumDifference, difference);
+                if (difference < 0.55f)
+                {
+                    const float lower = std::min(fromY, toY);
+                    setFloorVertexWorld(connection.fromFloorLayerId, pair.fromX, pair.fromZ, lower);
+                    setFloorVertexWorld(connection.toFloorLayerId, pair.toX, pair.toZ, lower);
+                }
+                else if (difference < 2.0f)
+                {
+                    const float lower = std::min(fromY, toY);
+                    if (fromY >= toY) setFloorVertexWorld(connection.fromFloorLayerId, pair.fromX, pair.fromZ, lower + 2.0f);
+                    else setFloorVertexWorld(connection.toFloorLayerId, pair.toX, pair.toZ, lower + 2.0f);
+                }
+            }
+            if (connection.type == NarakuPiece::FloorConnectionType::Walk && maximumDifference >= 0.55f)
+                connection.type = NarakuPiece::FloorConnectionType::Rope;
+            m_piece.floorConnections.push_back(connection);
+            m_floorConnectionStartSet = false;
+            MarkPieceDirty();
+            SetMessage(connection.type == NarakuPiece::FloorConnectionType::Rope
+                ? u8"徒歩移動できない高低差のためロープ接続を追加しました"
+                : u8"徒歩接続を追加しました");
+        }
+    }
+    for (size_t index = 0; index < m_piece.floorConnections.size(); ++index)
+    {
+        const NarakuPiece::FloorConnectionData& connection = m_piece.floorConnections[index];
+        ImGui::PushID(static_cast<int>(index));
+        ImGui::Text(u8"床%d(%d,%d) → 床%d(%d,%d) [%s]",
+            connection.fromFloorLayerId, connection.fromCell.x, connection.fromCell.z,
+            connection.toFloorLayerId, connection.toCell.x, connection.toCell.z,
+            connection.type == NarakuPiece::FloorConnectionType::Rope ? u8"ロープ" : u8"徒歩");
+        ImGui::SameLine();
+        if (ImGui::SmallButton(u8"削除"))
+        {
+            PushUndoSnapshot();
+            m_piece.floorConnections.erase(m_piece.floorConnections.begin() + static_cast<std::ptrdiff_t>(index));
+            MarkPieceDirty();
+            ImGui::PopID();
+            break;
+        }
+        ImGui::PopID();
+    }
+
     ImGui::EndDisabled();
     ImGui::End();
 }
@@ -430,6 +595,67 @@ void SceneNarakuPieceEditor::DrawTerrainEditWindow()
         m_previewImageSize = {};
         ImGui::End();
         return;
+    }
+
+    ImGui::SeparatorText(u8"床レイヤー");
+    ImGui::Text(u8"編集中: %s (%d/%d)",
+        m_activeFloorLayer == 0 ? u8"主床" : u8"追加床",
+        m_activeFloorLayer,
+        static_cast<int>(m_piece.additionalFloorLayers.size()));
+    if (ImGui::Button(u8"前の床") && m_activeFloorLayer > 0) --m_activeFloorLayer;
+    ImGui::SameLine();
+    if (ImGui::Button(u8"次の床") && m_activeFloorLayer < static_cast<int>(m_piece.additionalFloorLayers.size())) ++m_activeFloorLayer;
+    ImGui::SameLine();
+    if (ImGui::Button(u8"床を追加"))
+    {
+        PushUndoSnapshot();
+        NarakuPiece::FloorLayerData floor;
+        floor.id = static_cast<int>(m_piece.additionalFloorLayers.size()) + 1;
+        floor.category = NarakuPiece::FloorCategory::Unspecified;
+        floor.baseHeight = 4.0f;
+        floor.heights.assign(m_piece.heights.size(), 0.0f);
+        floor.cells.assign(m_piece.cells.size(), NarakuPiece::CellData{});
+        for (NarakuPiece::CellData& cell : floor.cells) cell.deleted = true;
+        m_piece.additionalFloorLayers.push_back(std::move(floor));
+        m_activeFloorLayer = static_cast<int>(m_piece.additionalFloorLayers.size());
+        MarkPieceDirty();
+        SetMessage(u8"追加床を作成しました。橋にするセルの削除状態を解除してください。");
+    }
+    static const char* kFloorCategoryLabels[] = { u8"指定なし", u8"通常床", u8"橋", u8"足場" };
+    NarakuPiece::FloorCategory* activeCategory = &m_piece.mainFloorCategory;
+    if (m_activeFloorLayer > 0)
+        activeCategory = &m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)].category;
+    int floorCategoryIndex = static_cast<int>(*activeCategory);
+    if (ImGui::Combo(u8"床カテゴリ", &floorCategoryIndex, kFloorCategoryLabels, IM_ARRAYSIZE(kFloorCategoryLabels)))
+    {
+        PushUndoSnapshot();
+        *activeCategory = static_cast<NarakuPiece::FloorCategory>(floorCategoryIndex);
+        MarkPieceDirty();
+    }
+    const int totalFloorCount = 1 + static_cast<int>(m_piece.additionalFloorLayers.size());
+    ImGui::Text(u8"床構成: %s (%d床)", totalFloorCount == 1 ? u8"単床" : (totalFloorCount == 2 ? u8"二重床" : u8"多重床"), totalFloorCount);
+    if (m_activeFloorLayer > 0)
+    {
+        NarakuPiece::FloorLayerData& floor = m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)];
+        float baseHeight = floor.baseHeight;
+        if (ImGui::DragFloat(u8"床の基準Y", &baseHeight, 0.1f, -40.0f, 40.0f, "%.2f"))
+        {
+            floor.baseHeight = baseHeight;
+            MarkPieceDirty();
+        }
+        if (ImGui::Button(u8"現在の追加床を削除"))
+        {
+            PushUndoSnapshot();
+            const int deletedFloorId = floor.id;
+            m_piece.floorConnections.erase(
+                std::remove_if(m_piece.floorConnections.begin(), m_piece.floorConnections.end(),
+                    [deletedFloorId](const NarakuPiece::FloorConnectionData& connection)
+                    { return connection.fromFloorLayerId == deletedFloorId || connection.toFloorLayerId == deletedFloorId; }),
+                m_piece.floorConnections.end());
+            m_piece.additionalFloorLayers.erase(m_piece.additionalFloorLayers.begin() + (m_activeFloorLayer - 1));
+            m_activeFloorLayer = std::max(0, m_activeFloorLayer - 1);
+            MarkPieceDirty();
+        }
     }
 
     // 条件に該当する場合は、`ImGui::TextUnformatted` の処理を実行します。
@@ -465,9 +691,9 @@ void SceneNarakuPieceEditor::DrawVertexTerrainControls()
     ImGui::Text("%s (%d, %d)", u8"主選択頂点", m_selectedX, m_selectedZ);
     ImGui::Text("%s %d", u8"選択数", static_cast<int>(m_selectedVertices.size()));
 
-    float selectedHeight = GetHeight(m_selectedX, m_selectedZ);
+    float selectedRelativeHeight = GetHeight(m_selectedX, m_selectedZ) - GetActiveFloorBaseHeight();
     // 高さ入力のドラッグ開始時に一度だけUndo状態を保存します。
-    if (ImGui::DragFloat(u8"選択頂点の高さ", &selectedHeight, 0.05f, -10.0f, 10.0f, "%.2f"))
+    if (ImGui::DragFloat(u8"相対頂点高さ", &selectedRelativeHeight, 0.05f, -20.0f, 20.0f, "%.2f"))
     {
         // 同じドラッグ操作で履歴を重複作成しないよう開始時だけ保存します。
         if (!m_heightDragFloatEditing)
@@ -475,7 +701,7 @@ void SceneNarakuPieceEditor::DrawVertexTerrainControls()
             PushUndoSnapshot();
             m_heightDragFloatEditing = true;
         }
-        SetSelectedVerticesHeight(selectedHeight);
+        SetSelectedVerticesHeight(GetActiveFloorBaseHeight() + selectedRelativeHeight);
     }
     // 入力終了後は次のドラッグ操作を新しい編集として扱います。
     if (ImGui::IsItemDeactivatedAfterEdit())
@@ -487,6 +713,7 @@ void SceneNarakuPieceEditor::DrawVertexTerrainControls()
     {
         m_heightDragFloatEditing = false;
     }
+    ImGui::Text(u8"最終Y: %.2f", GetHeight(m_selectedX, m_selectedZ));
 
     // 主選択だけを残す操作が押された時に複数選択を整理します。
     if (ImGui::Button(u8"主選択だけにする"))
@@ -547,6 +774,26 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     if (ImGui::Checkbox(u8"歩行可能", &walkable))
     {
         ApplySelectedCellFlag(&NarakuPiece::CellData::walkable, walkable);
+    }
+
+    bool hole = primaryCell.hole;
+    if (ImGui::Checkbox(u8"段階穴", &hole))
+    {
+        ApplySelectedCellFlag(&NarakuPiece::CellData::hole, hole);
+        if (hole)
+        {
+            for (const CellSelection& selection : m_selectedCells)
+            {
+                NarakuPiece::CellData* cell = GetCellData(selection.x, selection.z);
+                if (cell == nullptr) continue;
+                cell->deleted = false;
+                cell->walkable = true;
+                cell->ropeAllowed = false;
+                cell->miningAllowed = false;
+                cell->enemySpawnAllowed = false;
+                cell->waterDepth = NarakuPiece::WaterDepth::None;
+            }
+        }
     }
 
     bool ropeAllowed = primaryCell.ropeAllowed;
@@ -772,6 +1019,12 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
         break;
     }
 
+    case GridObjectKind::HoleRope:
+        ImGui::Text("%s (%d, %d)", u8"穴用ロープ支柱", m_piece.holeRope.supportCell.x, m_piece.holeRope.supportCell.z);
+        ImGui::Text("%s (%d, %d)", u8"対象の段階穴", m_piece.holeRope.holeCell.x, m_piece.holeRope.holeCell.z);
+        if (ImGui::Button(u8"穴用ロープ設置を削除")) DeleteSelectedGridObject();
+        break;
+
     case GridObjectKind::StartReturn:
     {
         bool enabled = m_piece.startReturnCandidate.enabled;
@@ -975,6 +1228,53 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
             else
             {
                 SetMessage(placeError);
+            }
+        }
+        bool pointLightEnabled = object.pointLightEnabled;
+        if (ImGui::Checkbox(u8"固定点光源", &pointLightEnabled))
+        {
+            PushUndoSnapshot();
+            object.pointLightEnabled = pointLightEnabled;
+            MarkPieceDirty();
+        }
+        if (object.pointLightEnabled)
+        {
+            float color[3] = {
+                object.pointLightColorR,
+                object.pointLightColorG,
+                object.pointLightColorB };
+            const bool colorChanged = ImGui::ColorEdit3(u8"光源色", color, ImGuiColorEditFlags_Float);
+            if (ImGui::IsItemActivated()) PushUndoSnapshot();
+            if (colorChanged)
+            {
+                object.pointLightColorR = color[0];
+                object.pointLightColorG = color[1];
+                object.pointLightColorB = color[2];
+                MarkPieceDirty();
+            }
+            float offsetY = object.pointLightOffsetY;
+            const bool offsetChanged = ImGui::DragFloat(u8"光源高さ", &offsetY, 0.05f, -20.0f, 50.0f, "%.2fm");
+            if (ImGui::IsItemActivated()) PushUndoSnapshot();
+            if (offsetChanged)
+            {
+                object.pointLightOffsetY = offsetY;
+                MarkPieceDirty();
+            }
+            float intensity = object.pointLightIntensity;
+            const bool intensityChanged = ImGui::DragFloat(u8"光源強度", &intensity, 0.05f, 0.05f, 10.0f, "%.2f");
+            if (ImGui::IsItemActivated()) PushUndoSnapshot();
+            if (intensityChanged)
+            {
+                object.pointLightIntensity = std::max(0.05f, intensity);
+                MarkPieceDirty();
+            }
+            float range = object.pointLightRange;
+            const bool rangeChanged = ImGui::DragFloat(u8"光源半径", &range, 0.1f, 0.1f, 100.0f, "%.1fm");
+            if (ImGui::IsItemActivated()) PushUndoSnapshot();
+            if (rangeChanged)
+            {
+                object.pointLightRange = std::max(0.1f, range);
+                MarkPieceDirty();
             }
         }
         // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。

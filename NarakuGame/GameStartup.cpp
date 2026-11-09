@@ -50,7 +50,7 @@ namespace
     void MigrateLegacySaveIfNeeded()
     {
         const wchar_t* destinationDirectory = L"Assets\\Save";
-        const wchar_t* destination = L"Assets\\Save\\naraku_proto_save.dat";
+        const wchar_t* destination = L"Assets\\Save\\naraku_save.dat";
         if (GetFileAttributesW(destination) != INVALID_FILE_ATTRIBUTES)
         {
             return;
@@ -60,6 +60,7 @@ namespace
         CreateDirectoryW(destinationDirectory, nullptr);
         const wchar_t* candidates[] =
         {
+            L"Assets\\Save\\naraku_proto_save.dat",
             L"..\\Assets\\Save\\naraku_proto_save.dat",
             L"..\\DX22_Project\\Assets\\Save\\naraku_proto_save.dat",
             L"..\\..\\..\\Assets\\Save\\naraku_proto_save.dat",

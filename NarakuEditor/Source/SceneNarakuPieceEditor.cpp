@@ -378,6 +378,12 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
     case MenuToggleGroundTextures:
         m_showGroundTextures = !m_showGroundTextures;
         return true;
+    case MenuToggleAllFloorLayers:
+        m_showAllFloorLayers = !m_showAllFloorLayers;
+        return true;
+    case MenuToggleFloorPaths:
+        m_showFloorPaths = !m_showFloorPaths;
+        return true;
     default:
         return false;
     }
@@ -403,7 +409,9 @@ void SceneNarakuPieceEditor::SyncNativeMenuState(HMENU menuBar) const
         (m_showHeightGridWindow ? 1U << 7 : 0U) |
         (m_showPieceHierarchyWindow ? 1U << 8 : 0U) |
         (m_showEnvironmentAssetsWindow ? 1U << 9 : 0U) |
-        (m_showGroundTextures ? 1U << 10 : 0U);
+        (m_showGroundTextures ? 1U << 10 : 0U) |
+        (m_showAllFloorLayers ? 1U << 11 : 0U) |
+        (m_showFloorPaths ? 1U << 12 : 0U);
     bool menuChanged = false;
     if (stateMask != m_lastNativeMenuStateMask)
     {
@@ -418,6 +426,8 @@ void SceneNarakuPieceEditor::SyncNativeMenuState(HMENU menuBar) const
         SetMenuCheckState(menuBar, MenuTogglePieceHierarchyWindow, m_showPieceHierarchyWindow);
         SetMenuCheckState(menuBar, MenuToggleEnvironmentAssetsWindow, m_showEnvironmentAssetsWindow);
         SetMenuCheckState(menuBar, MenuToggleGroundTextures, m_showGroundTextures);
+        SetMenuCheckState(menuBar, MenuToggleAllFloorLayers, m_showAllFloorLayers);
+        SetMenuCheckState(menuBar, MenuToggleFloorPaths, m_showFloorPaths);
         m_lastNativeMenuStateMask = stateMask;
         menuChanged = true;
     }
@@ -457,8 +467,10 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
         static_cast<std::size_t>(std::max(0, m_piece.gridDepth));
     const std::size_t expectedCellCount = static_cast<std::size_t>(std::max(0, cellWidth)) *
         static_cast<std::size_t>(std::max(0, cellDepth));
+    const std::vector<float>& activeHeights = GetActiveFloorHeights();
+    const std::vector<NarakuPiece::CellData>& activeCells = GetActiveFloorCells();
     if (cellWidth <= 0 || cellDepth <= 0 || m_piece.cellSize <= 0.0f ||
-        m_piece.heights.size() != expectedHeightCount || m_piece.cells.size() != expectedCellCount)
+        activeHeights.size() != expectedHeightCount || activeCells.size() != expectedCellCount)
     {
         return result;
     }
@@ -474,14 +486,14 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
     const auto isWalkable = [&](int x, int z)
     {
         if (!isInRange(x, z)) return false;
-        const NarakuPiece::CellData& cell = m_piece.cells[static_cast<std::size_t>(cellIndex(x, z))];
-        if (cell.deleted || !cell.walkable || cell.waterDepth == NarakuPiece::WaterDepth::Lake)
+        const NarakuPiece::CellData& cell = activeCells[static_cast<std::size_t>(cellIndex(x, z))];
+        if (cell.deleted || cell.hole || !cell.walkable || cell.waterDepth == NarakuPiece::WaterDepth::Lake)
         {
             return false;
         }
         const auto height = [&](int vertexX, int vertexZ)
         {
-            return m_piece.heights[static_cast<std::size_t>(vertexZ * m_piece.gridWidth + vertexX)];
+            return activeHeights[static_cast<std::size_t>(vertexZ * m_piece.gridWidth + vertexX)];
         };
         return NarakuMap::CalculateMaximumSlopeDegrees(
             height(x, z), height(x + 1, z), height(x, z + 1), height(x + 1, z + 1),
@@ -630,6 +642,125 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
             issue.severity = NarakuPiece::ValidationIssue::Severity::Error;
             issue.message = "environmentObject が未登録モデルを参照しています: " + object.modelId;
             m_validationIssues.push_back(issue);
+        }
+    }
+
+    const int cellWidth = m_piece.gridWidth - 1;
+    const int cellDepth = m_piece.gridDepth - 1;
+    const int cellCount = std::max(0, cellWidth * cellDepth);
+    if (cellCount > 0)
+    {
+        std::vector<int> floorIds{ 0 };
+        for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
+        const auto floorOrdinal = [&floorIds](int floorId)
+        {
+            const auto found = std::find(floorIds.begin(), floorIds.end(), floorId);
+            return found == floorIds.end() ? -1 : static_cast<int>(std::distance(floorIds.begin(), found));
+        };
+        const auto nodeIndex = [cellCount, cellWidth](int ordinal, int x, int z)
+        { return ordinal * cellCount + z * cellWidth + x; };
+        const auto traversable = [&](int floorId, int x, int z)
+        {
+            if (x < 0 || z < 0 || x >= cellWidth || z >= cellDepth) return false;
+            const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+            if (cells == nullptr) return false;
+            const NarakuPiece::CellData& cell = (*cells)[static_cast<size_t>(z * cellWidth + x)];
+            if (cell.deleted || cell.hole || !cell.walkable || cell.waterDepth == NarakuPiece::WaterDepth::Lake)
+                return false;
+            return NarakuMap::CalculateMaximumSlopeDegrees(
+                GetFloorHeight(floorId, x, z), GetFloorHeight(floorId, x + 1, z),
+                GetFloorHeight(floorId, x, z + 1), GetFloorHeight(floorId, x + 1, z + 1),
+                m_piece.cellSize) <= NarakuMap::MaximumWalkableSlopeDegrees;
+        };
+        std::vector<std::vector<int>> links(static_cast<size_t>(floorIds.size() * cellCount));
+        for (int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
+        {
+            for (int z = 0; z < cellDepth; ++z)
+            {
+                for (int x = 0; x < cellWidth; ++x)
+                {
+                    if (!traversable(floorIds[ordinal], x, z)) continue;
+                    const int current = nodeIndex(ordinal, x, z);
+                    static const int dx[] = { 0, 1, 0, -1 };
+                    static const int dz[] = { -1, 0, 1, 0 };
+                    for (int direction = 0; direction < 4; ++direction)
+                    {
+                        const int nx = x + dx[direction];
+                        const int nz = z + dz[direction];
+                        if (traversable(floorIds[ordinal], nx, nz))
+                            links[static_cast<size_t>(current)].push_back(nodeIndex(ordinal, nx, nz));
+                    }
+                }
+            }
+        }
+        for (const NarakuPiece::FloorConnectionData& connection : m_piece.floorConnections)
+        {
+            const int fromOrdinal = floorOrdinal(connection.fromFloorLayerId);
+            const int toOrdinal = floorOrdinal(connection.toFloorLayerId);
+            if (fromOrdinal < 0 || toOrdinal < 0 ||
+                !traversable(connection.fromFloorLayerId, connection.fromCell.x, connection.fromCell.z) ||
+                !traversable(connection.toFloorLayerId, connection.toCell.x, connection.toCell.z)) continue;
+            if (connection.type == NarakuPiece::FloorConnectionType::Walk &&
+                !IsWalkFloorConnectionGeometryValid(connection)) continue;
+            const int fromNode = nodeIndex(fromOrdinal, connection.fromCell.x, connection.fromCell.z);
+            const int toNode = nodeIndex(toOrdinal, connection.toCell.x, connection.toCell.z);
+            links[static_cast<size_t>(fromNode)].push_back(toNode);
+            links[static_cast<size_t>(toNode)].push_back(fromNode);
+        }
+
+        std::vector<unsigned char> reached(links.size(), 0u);
+        std::queue<int> pending;
+        const auto enqueue = [&](int ordinal, int x, int z)
+        {
+            if (!traversable(floorIds[ordinal], x, z)) return;
+            const int index = nodeIndex(ordinal, x, z);
+            if (reached[static_cast<size_t>(index)] != 0u) return;
+            reached[static_cast<size_t>(index)] = 1u;
+            pending.push(index);
+        };
+        for (int x = 0; x < cellWidth; ++x)
+        {
+            if (m_piece.edgeCategories.north != NarakuPiece::StageCategory::Blocked) enqueue(0, x, 0);
+            if (m_piece.edgeCategories.south != NarakuPiece::StageCategory::Blocked) enqueue(0, x, cellDepth - 1);
+        }
+        for (int z = 0; z < cellDepth; ++z)
+        {
+            if (m_piece.edgeCategories.west != NarakuPiece::StageCategory::Blocked) enqueue(0, 0, z);
+            if (m_piece.edgeCategories.east != NarakuPiece::StageCategory::Blocked) enqueue(0, cellWidth - 1, z);
+        }
+        if (m_piece.startReturnCandidate.enabled)
+            enqueue(0, m_piece.startReturnCandidate.cell.x, m_piece.startReturnCandidate.cell.z);
+        if (pending.empty())
+        {
+            for (int z = 0; z < cellDepth && pending.empty(); ++z)
+                for (int x = 0; x < cellWidth && pending.empty(); ++x) enqueue(0, x, z);
+        }
+        while (!pending.empty())
+        {
+            const int current = pending.front();
+            pending.pop();
+            for (int next : links[static_cast<size_t>(current)])
+            {
+                if (reached[static_cast<size_t>(next)] != 0u) continue;
+                reached[static_cast<size_t>(next)] = 1u;
+                pending.push(next);
+            }
+        }
+        for (int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
+        {
+            int unreachableCount = 0;
+            for (int z = 0; z < cellDepth; ++z)
+                for (int x = 0; x < cellWidth; ++x)
+                    if (traversable(floorIds[ordinal], x, z) &&
+                        reached[static_cast<size_t>(nodeIndex(ordinal, x, z))] == 0u) ++unreachableCount;
+            if (unreachableCount > 0)
+            {
+                NarakuPiece::ValidationIssue issue;
+                issue.severity = NarakuPiece::ValidationIssue::Severity::Warning;
+                issue.message = "床ID " + std::to_string(floorIds[ordinal]) + " に到達経路のないセルが " +
+                    std::to_string(unreachableCount) + " 件あります。";
+                m_validationIssues.push_back(issue);
+            }
         }
     }
     m_validationDirty = false;

@@ -26,6 +26,42 @@
 using namespace DirectX;
 #include "NarakuPieceEditorInternal.h"
 
+std::vector<float>& SceneNarakuPieceEditor::GetActiveFloorHeights()
+{
+    if (m_activeFloorLayer <= 0 || m_activeFloorLayer > static_cast<int>(m_piece.additionalFloorLayers.size())) return m_piece.heights;
+    return m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)].heights;
+}
+
+const std::vector<float>& SceneNarakuPieceEditor::GetActiveFloorHeights() const
+{
+    if (m_activeFloorLayer <= 0 || m_activeFloorLayer > static_cast<int>(m_piece.additionalFloorLayers.size())) return m_piece.heights;
+    return m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)].heights;
+}
+
+std::vector<NarakuPiece::CellData>& SceneNarakuPieceEditor::GetActiveFloorCells()
+{
+    if (m_activeFloorLayer <= 0 || m_activeFloorLayer > static_cast<int>(m_piece.additionalFloorLayers.size())) return m_piece.cells;
+    return m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)].cells;
+}
+
+const std::vector<NarakuPiece::CellData>& SceneNarakuPieceEditor::GetActiveFloorCells() const
+{
+    if (m_activeFloorLayer <= 0 || m_activeFloorLayer > static_cast<int>(m_piece.additionalFloorLayers.size())) return m_piece.cells;
+    return m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)].cells;
+}
+
+float SceneNarakuPieceEditor::GetActiveFloorBaseHeight() const
+{
+    if (m_activeFloorLayer <= 0 || m_activeFloorLayer > static_cast<int>(m_piece.additionalFloorLayers.size())) return 0.0f;
+    return m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)].baseHeight;
+}
+
+int SceneNarakuPieceEditor::GetActiveFloorLayerId() const
+{
+    if (m_activeFloorLayer <= 0 || m_activeFloorLayer > static_cast<int>(m_piece.additionalFloorLayers.size())) return 0;
+    return m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)].id;
+}
+
 int SceneNarakuPieceEditor::GetHeightIndex(int x, int z) const
 {
     return z * m_piece.gridWidth + x;
@@ -46,12 +82,13 @@ float SceneNarakuPieceEditor::GetHeight(int x, int z) const
 
     const int index = GetHeightIndex(x, z);
     // 条件に該当する場合は、現在の処理をここで終了します。
-    if (index < 0 || index >= static_cast<int>(m_piece.heights.size()))
+    const std::vector<float>& heights = GetActiveFloorHeights();
+    if (index < 0 || index >= static_cast<int>(heights.size()))
     {
         return 0.0f;
     }
 
-    return m_piece.heights[static_cast<size_t>(index)];
+    return heights[static_cast<size_t>(index)] + GetActiveFloorBaseHeight();
 }
 
 void SceneNarakuPieceEditor::SetHeight(int x, int z, float height)
@@ -65,13 +102,119 @@ void SceneNarakuPieceEditor::SetHeight(int x, int z, float height)
 
     const int index = GetHeightIndex(x, z);
     // 条件に該当する場合は、現在の処理をここで終了します。
-    if (index < 0 || index >= static_cast<int>(m_piece.heights.size()))
+    std::vector<float>& heights = GetActiveFloorHeights();
+    if (index < 0 || index >= static_cast<int>(heights.size()))
     {
         return;
     }
 
-    m_piece.heights[static_cast<size_t>(index)] = ClampFloat(height, -10.0f, 10.0f);
+    const float baseHeight = GetActiveFloorBaseHeight();
+    const float clampedWorldHeight = ClampFloat(height, -60.0f, 60.0f);
+    heights[static_cast<size_t>(index)] = ClampFloat(clampedWorldHeight - baseHeight, -20.0f, 20.0f);
     MarkPieceDirty();
+}
+
+const std::vector<NarakuPiece::CellData>* SceneNarakuPieceEditor::GetFloorCells(int floorLayerId) const
+{
+    if (floorLayerId == 0) return &m_piece.cells;
+    const auto found = std::find_if(m_piece.additionalFloorLayers.begin(), m_piece.additionalFloorLayers.end(),
+        [floorLayerId](const NarakuPiece::FloorLayerData& floor) { return floor.id == floorLayerId; });
+    return found == m_piece.additionalFloorLayers.end() ? nullptr : &found->cells;
+}
+
+const std::vector<float>* SceneNarakuPieceEditor::GetFloorHeights(int floorLayerId) const
+{
+    if (floorLayerId == 0) return &m_piece.heights;
+    const auto found = std::find_if(m_piece.additionalFloorLayers.begin(), m_piece.additionalFloorLayers.end(),
+        [floorLayerId](const NarakuPiece::FloorLayerData& floor) { return floor.id == floorLayerId; });
+    return found == m_piece.additionalFloorLayers.end() ? nullptr : &found->heights;
+}
+
+float SceneNarakuPieceEditor::GetFloorBaseHeight(int floorLayerId) const
+{
+    if (floorLayerId == 0) return 0.0f;
+    const auto found = std::find_if(m_piece.additionalFloorLayers.begin(), m_piece.additionalFloorLayers.end(),
+        [floorLayerId](const NarakuPiece::FloorLayerData& floor) { return floor.id == floorLayerId; });
+    return found == m_piece.additionalFloorLayers.end() ? 0.0f : found->baseHeight;
+}
+
+float SceneNarakuPieceEditor::GetFloorHeight(int floorLayerId, int x, int z) const
+{
+    if (!IsValidVertex(x, z)) return 0.0f;
+    const std::vector<float>* heights = GetFloorHeights(floorLayerId);
+    const int index = GetHeightIndex(x, z);
+    if (heights == nullptr || index < 0 || index >= static_cast<int>(heights->size())) return 0.0f;
+    return GetFloorBaseHeight(floorLayerId) + (*heights)[static_cast<size_t>(index)];
+}
+
+bool SceneNarakuPieceEditor::IsWalkFloorConnectionGeometryValid(
+    const NarakuPiece::FloorConnectionData& connection,
+    float* outMaximumHeightDifference) const
+{
+    if (outMaximumHeightDifference != nullptr) *outMaximumHeightDifference = 0.0f;
+    if (connection.type != NarakuPiece::FloorConnectionType::Walk) return true;
+    if (connection.fromFloorLayerId == connection.toFloorLayerId) return false;
+
+    const int deltaX = connection.toCell.x - connection.fromCell.x;
+    const int deltaZ = connection.toCell.z - connection.fromCell.z;
+    if (std::abs(deltaX) + std::abs(deltaZ) > 1) return false;
+
+    float maximumDifference = 0.0f;
+    const auto compareVertex = [&](int fromX, int fromZ, int toX, int toZ)
+    {
+        maximumDifference = std::max(maximumDifference, std::fabs(
+            GetFloorHeight(connection.fromFloorLayerId, fromX, fromZ) -
+            GetFloorHeight(connection.toFloorLayerId, toX, toZ)));
+    };
+    if (deltaX == 0 && deltaZ == 0)
+    {
+        compareVertex(connection.fromCell.x, connection.fromCell.z, connection.toCell.x, connection.toCell.z);
+        compareVertex(connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z);
+        compareVertex(connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z + 1);
+        compareVertex(connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z + 1);
+    }
+    else if (deltaX == 1)
+    {
+        compareVertex(connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x, connection.toCell.z);
+        compareVertex(connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z + 1);
+    }
+    else if (deltaX == -1)
+    {
+        compareVertex(connection.fromCell.x, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z);
+        compareVertex(connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z + 1);
+    }
+    else if (deltaZ == 1)
+    {
+        compareVertex(connection.fromCell.x, connection.fromCell.z + 1, connection.toCell.x, connection.toCell.z);
+        compareVertex(connection.fromCell.x + 1, connection.fromCell.z + 1, connection.toCell.x + 1, connection.toCell.z);
+    }
+    else
+    {
+        compareVertex(connection.fromCell.x, connection.fromCell.z, connection.toCell.x, connection.toCell.z + 1);
+        compareVertex(connection.fromCell.x + 1, connection.fromCell.z, connection.toCell.x + 1, connection.toCell.z + 1);
+    }
+
+    if (outMaximumHeightDifference != nullptr) *outMaximumHeightDifference = maximumDifference;
+    return maximumDifference < 0.55f;
+}
+
+XMFLOAT3 SceneNarakuPieceEditor::GetFloorVertexWorldPosition(int floorLayerId, int x, int z) const
+{
+    const float offsetX = (static_cast<float>(m_piece.gridWidth - 1) * m_piece.cellSize) * 0.5f;
+    const float offsetZ = (static_cast<float>(m_piece.gridDepth - 1) * m_piece.cellSize) * 0.5f;
+    return { static_cast<float>(x) * m_piece.cellSize - offsetX, GetFloorHeight(floorLayerId, x, z),
+        static_cast<float>(z) * m_piece.cellSize - offsetZ };
+}
+
+XMFLOAT3 SceneNarakuPieceEditor::GetFloorCellWorldPosition(int floorLayerId, int cellX, int cellZ) const
+{
+    const XMFLOAT3 p00 = GetFloorVertexWorldPosition(floorLayerId, cellX, cellZ);
+    const XMFLOAT3 p10 = GetFloorVertexWorldPosition(floorLayerId, cellX + 1, cellZ);
+    const XMFLOAT3 p01 = GetFloorVertexWorldPosition(floorLayerId, cellX, cellZ + 1);
+    const XMFLOAT3 p11 = GetFloorVertexWorldPosition(floorLayerId, cellX + 1, cellZ + 1);
+    return { (p00.x + p10.x + p01.x + p11.x) * 0.25f,
+        (p00.y + p10.y + p01.y + p11.y) * 0.25f,
+        (p00.z + p10.z + p01.z + p11.z) * 0.25f };
 }
 
 XMFLOAT3 SceneNarakuPieceEditor::GetVertexWorldPosition(int x, int z) const
@@ -122,12 +265,13 @@ NarakuPiece::CellData* SceneNarakuPieceEditor::GetCellData(int cellX, int cellZ)
 
     const int index = GetCellIndex(cellX, cellZ);
     // 条件に該当する場合は、現在の処理をここで終了します。
-    if (index < 0 || index >= static_cast<int>(m_piece.cells.size()))
+    std::vector<NarakuPiece::CellData>& cells = GetActiveFloorCells();
+    if (index < 0 || index >= static_cast<int>(cells.size()))
     {
         return nullptr;
     }
 
-    return &m_piece.cells[static_cast<size_t>(index)];
+    return &cells[static_cast<size_t>(index)];
 }
 
 const NarakuPiece::CellData* SceneNarakuPieceEditor::GetCellData(int cellX, int cellZ) const
@@ -140,18 +284,20 @@ const NarakuPiece::CellData* SceneNarakuPieceEditor::GetCellData(int cellX, int 
 
     const int index = GetCellIndex(cellX, cellZ);
     // 条件に該当する場合は、現在の処理をここで終了します。
-    if (index < 0 || index >= static_cast<int>(m_piece.cells.size()))
+    const std::vector<NarakuPiece::CellData>& cells = GetActiveFloorCells();
+    if (index < 0 || index >= static_cast<int>(cells.size()))
     {
         return nullptr;
     }
 
-    return &m_piece.cells[static_cast<size_t>(index)];
+    return &cells[static_cast<size_t>(index)];
 }
 
 int SceneNarakuPieceEditor::FindFishingPointIndexByCell(int cellX, int cellZ) const
 {
     for (size_t index = 0; index < m_piece.fishingPoints.size(); ++index)
-        if (m_piece.fishingPoints[index].shoreCell.x == cellX && m_piece.fishingPoints[index].shoreCell.z == cellZ)
+        if (m_piece.fishingPoints[index].floorLayerId == GetActiveFloorLayerId() &&
+            m_piece.fishingPoints[index].shoreCell.x == cellX && m_piece.fishingPoints[index].shoreCell.z == cellZ)
             return static_cast<int>(index);
     return -1;
 }
@@ -159,9 +305,10 @@ int SceneNarakuPieceEditor::FindFishingPointIndexByCell(int cellX, int cellZ) co
 bool SceneNarakuPieceEditor::IsFishingPointWaterCell(int cellX, int cellZ) const
 {
     return std::any_of(m_piece.fishingPoints.begin(), m_piece.fishingPoints.end(),
-        [cellX, cellZ](const NarakuPiece::FishingPointData& point)
+        [this, cellX, cellZ](const NarakuPiece::FishingPointData& point)
         {
-            return point.waterCell.x == cellX && point.waterCell.z == cellZ;
+            return point.floorLayerId == GetActiveFloorLayerId() &&
+                point.waterCell.x == cellX && point.waterCell.z == cellZ;
         });
 }
 
@@ -196,7 +343,8 @@ int SceneNarakuPieceEditor::FindMiningPointIndexByCell(int cellX, int cellZ) con
     {
         const NarakuPiece::MiningPointData& point = m_piece.miningPoints[index];
         // 条件に該当する場合は、現在の処理をここで終了します。
-        if (point.cell.x == cellX && point.cell.z == cellZ)
+        if (point.floorLayerId == GetActiveFloorLayerId() &&
+            point.cell.x == cellX && point.cell.z == cellZ)
         {
             return static_cast<int>(index);
         }
@@ -366,7 +514,8 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
 
     const bool ropeTool = tool == GridObjectTool::RopeTop ||
         tool == GridObjectTool::RopeBottom ||
-        tool == GridObjectTool::LayerRopePoint;
+        tool == GridObjectTool::LayerRopePoint ||
+        tool == GridObjectTool::HoleRope;
     const bool cellAttributeTool = tool == GridObjectTool::Water;
     // 条件に該当する場合は、`outMessage` の状態を更新します。
     if (!ropeTool && !cellAttributeTool && HasEnvironmentObjectAt(cellX, cellZ))
@@ -448,6 +597,24 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
         }
         return true;
 
+    case GridObjectTool::HoleRope:
+    {
+        if (m_piece.sublayerTag == NarakuPiece::SublayerTag::Lower)
+        {
+            outMessage = u8"下層には穴用ロープを配置できません";
+            return false;
+        }
+        static const int dx[] = { 0, 1, 0, -1 };
+        static const int dz[] = { -1, 0, 1, 0 };
+        for (int direction = 0; direction < 4; ++direction)
+        {
+            const NarakuPiece::CellData* adjacent = GetCellData(cellX + dx[direction], cellZ + dz[direction]);
+            if (adjacent != nullptr && adjacent->hole) return true;
+        }
+        outMessage = u8"穴用ロープは段階穴に隣接する通常セルへ配置してください";
+        return false;
+    }
+
     case GridObjectTool::FishingPoint:
     {
         if (FindMiningPointIndexByCell(cellX, cellZ) >= 0)
@@ -520,6 +687,18 @@ bool SceneNarakuPieceEditor::DeleteSelectedGridObject()
         m_piece.rope.enabled = false;
         MarkPieceDirty();
         SetMessage(u8"ロープを削除しました");
+        return true;
+
+    case GridObjectKind::HoleRope:
+        if (!m_piece.holeRope.enabled)
+        {
+            return false;
+        }
+        PushUndoSnapshot();
+        m_piece.holeRope = {};
+        ClearGridObjectSelection();
+        MarkPieceDirty();
+        SetMessage(u8"穴用ロープ設置を削除しました");
         return true;
 
     case GridObjectKind::StartReturn:
@@ -1050,7 +1229,7 @@ void SceneNarakuPieceEditor::ResetAllVertexHeights()
     EDITOR_PROFILE_FUNCTION();
     PushUndoSnapshot();
     // ピース内の全頂点を初期高さへ戻します。
-    for (float& height : m_piece.heights)
+    for (float& height : GetActiveFloorHeights())
     {
         height = 0.0f;
     }
@@ -1221,6 +1400,9 @@ void SceneNarakuPieceEditor::RestoreEditorSnapshot(const EditorSnapshot& snapsho
 {
     EDITOR_PROFILE_FUNCTION();
     m_piece = snapshot.piece;
+    if (m_activeFloorLayer < 0) m_activeFloorLayer = 0;
+    const int maxFloorLayer = static_cast<int>(m_piece.additionalFloorLayers.size());
+    if (m_activeFloorLayer > maxFloorLayer) m_activeFloorLayer = maxFloorLayer;
     m_selectedX = snapshot.selectedX;
     m_selectedZ = snapshot.selectedZ;
     m_selectedVertices = snapshot.selectedVertices;
@@ -1704,6 +1886,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
         point.cell.z = cellZ;
         point.visualType = ClampInt(m_newMiningVisualType, 0, 3);
         point.initiallyRecorded = m_newMiningInitiallyRecorded;
+        point.floorLayerId = GetActiveFloorLayerId();
         m_piece.miningPoints.push_back(point);
         SelectMiningPoint(static_cast<int>(m_piece.miningPoints.size()) - 1);
         MarkPieceDirty();
@@ -1742,6 +1925,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
         point.id = GenerateFishingPointId();
         point.shoreCell = { cellX, cellZ };
         point.waterCell = waterCell;
+        point.floorLayerId = GetActiveFloorLayerId();
         m_piece.fishingPoints.push_back(point);
         SelectFishingPoint(static_cast<int>(m_piece.fishingPoints.size()) - 1);
         MarkPieceDirty();
@@ -1798,6 +1982,36 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
         MarkPieceDirty();
         SetMessage(u8"層間口ロード地点を設定しました");
         return;
+
+    case GridObjectTool::HoleRope:
+    {
+        static const int dx[] = { 0, 1, 0, -1 };
+        static const int dz[] = { -1, 0, 1, 0 };
+        NarakuPiece::GridPoint holeCell = {};
+        bool found = false;
+        for (int direction = 0; direction < 4; ++direction)
+        {
+            const int holeX = cellX + dx[direction];
+            const int holeZ = cellZ + dz[direction];
+            const NarakuPiece::CellData* adjacent = GetCellData(holeX, holeZ);
+            if (adjacent != nullptr && adjacent->hole)
+            {
+                holeCell = { holeX, holeZ };
+                found = true;
+                break;
+            }
+        }
+        if (!found) return;
+        PushUndoSnapshot();
+        m_piece.holeRope.enabled = true;
+        m_piece.holeRope.supportCell = { cellX, cellZ };
+        m_piece.holeRope.holeCell = holeCell;
+        m_piece.holeRope.floorLayerId = 0;
+        m_selectedGridObjectKind = GridObjectKind::HoleRope;
+        MarkPieceDirty();
+        SetMessage(u8"隣接する段階穴へ穴用ロープを設置しました");
+        return;
+    }
 
     case GridObjectTool::Water:
     {

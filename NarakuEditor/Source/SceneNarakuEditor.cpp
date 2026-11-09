@@ -1440,7 +1440,7 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
     {
         ImGui::TextDisabled(u8"開始深度・段階・エリア番号の指定より優先されます。");
     }
-    const char* areaModes[] = { u8"ゲーム抽選（2～4）", "2", "3", "4" };
+    const char* areaModes[] = { u8"ゲーム抽選（2または4）", "2", "4" };
     if (ImGui::BeginChild("PreviewAreaCounts", ImVec2(0.0f, 120.0f), true))
     {
         for (int stage = 0; stage < 15; ++stage)
@@ -1448,7 +1448,10 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
             ImGui::PushID(stage);
             const char* layer = sublayers[stage % 3];
             ImGui::SetNextItemWidth(150.0f);
-            ImGui::Combo("##count", &m_generatedPreviewAreaCounts[static_cast<std::size_t>(stage)], areaModes, 4);
+            int& storedCount = m_generatedPreviewAreaCounts[static_cast<std::size_t>(stage)];
+            int displayMode = storedCount == 2 ? 1 : (storedCount == 4 ? 2 : 0);
+            if (ImGui::Combo("##count", &displayMode, areaModes, 3))
+                storedCount = displayMode == 1 ? 2 : (displayMode == 2 ? 4 : 0);
             ImGui::SameLine();
             ImGui::Text(u8"第%d層 %s", stage / 3 + 1, layer);
             ImGui::PopID();
@@ -1463,7 +1466,7 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
         const int selectedAreaMode = m_generatedPreviewAreaCounts[static_cast<std::size_t>(selectedStage)];
         if (selectedAreaMode > 0)
         {
-            m_generatedPreviewArea = std::min(m_generatedPreviewArea, selectedAreaMode + 1);
+            m_generatedPreviewArea = std::min(m_generatedPreviewArea, selectedAreaMode);
         }
         if (!m_generatedPreviewSeedFixed)
         {
@@ -2669,7 +2672,7 @@ bool SceneNarakuEditor::TryLaunchPlaytest()
     {
         m_lastIoMessage = u8"保存成功。プレイテストを起動します。";
         AppendOperationLog(m_lastIoMessage);
-        SceneManager::ChangeScene(SceneManager::SCENE_NARAKU_PROTO);
+        SceneManager::ChangeScene(SceneManager::SCENE_NARAKU);
         return true;
     }
 

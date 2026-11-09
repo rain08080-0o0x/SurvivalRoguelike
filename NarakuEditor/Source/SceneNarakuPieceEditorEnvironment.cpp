@@ -481,6 +481,7 @@ int SceneNarakuPieceEditor::FindEnvironmentObjectIndexByCell(int cellX, int cell
     for (size_t index = 0; index < m_piece.environmentObjects.size(); ++index)
     {
         const NarakuPiece::EnvironmentObjectData& object = m_piece.environmentObjects[index];
+        if (object.floorLayerId != GetActiveFloorLayerId()) continue;
         const int assetIndex = FindEnvironmentModelIndexById(object.modelId);
         int footprintX = 1;
         int footprintZ = 1;
@@ -519,6 +520,7 @@ bool SceneNarakuPieceEditor::CanPlaceEnvironmentObject(int cellX, int cellZ, std
     object.scaleX = asset.defaultScale.x;
     object.scaleY = asset.defaultScale.y;
     object.scaleZ = asset.defaultScale.z;
+    object.floorLayerId = GetActiveFloorLayerId();
     return CanPlaceEnvironmentObjectData(object, -1, outMessage);
 }
 
@@ -553,6 +555,7 @@ bool SceneNarakuPieceEditor::CanPlaceEnvironmentObjectData(
             {
                 if (static_cast<int>(otherIndex) == ignoredObjectIndex) continue;
                 const NarakuPiece::EnvironmentObjectData& other = m_piece.environmentObjects[otherIndex];
+                if (other.floorLayerId != object.floorLayerId) continue;
                 const int otherAssetIndex = FindEnvironmentModelIndexById(other.modelId);
                 int otherFootprintX = 1;
                 int otherFootprintZ = 1;
@@ -1005,6 +1008,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentObjects3D() const
     for (size_t index = 0; index < m_piece.environmentObjects.size(); ++index)
     {
         const NarakuPiece::EnvironmentObjectData& object = m_piece.environmentObjects[index];
+        if (object.floorLayerId != GetActiveFloorLayerId()) continue;
         const int assetIndex = FindEnvironmentModelIndexById(object.modelId);
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (assetIndex < 0 || !IsValidCell(object.cell.x, object.cell.z)) continue;
@@ -1064,6 +1068,48 @@ void SceneNarakuPieceEditor::DrawEnvironmentObjects3D() const
                 { center.x, center.y + 0.5f * object.scaleY, center.z },
                 { std::max(0.5f, object.scaleX), std::max(0.5f, object.scaleY), std::max(0.5f, object.scaleZ) },
                 { 0.25f, 0.85f, 1.0f, 1.0f });
+        }
+        if (object.pointLightEnabled)
+        {
+            const XMFLOAT3 lightCenter = {
+                center.x,
+                center.y + object.pointLightOffsetY,
+                center.z };
+            const XMFLOAT4 lightColor = {
+                object.pointLightColorR,
+                object.pointLightColorG,
+                object.pointLightColorB,
+                1.0f };
+            const float markerRadius = 0.20f;
+            Geometory::AddLine(
+                { lightCenter.x - markerRadius, lightCenter.y, lightCenter.z },
+                { lightCenter.x + markerRadius, lightCenter.y, lightCenter.z }, lightColor);
+            Geometory::AddLine(
+                { lightCenter.x, lightCenter.y - markerRadius, lightCenter.z },
+                { lightCenter.x, lightCenter.y + markerRadius, lightCenter.z }, lightColor);
+            Geometory::AddLine(
+                { lightCenter.x, lightCenter.y, lightCenter.z - markerRadius },
+                { lightCenter.x, lightCenter.y, lightCenter.z + markerRadius }, lightColor);
+            if (m_selectedEnvironmentObjectIndex == static_cast<int>(index))
+            {
+                constexpr int segmentCount = 32;
+                const float range = object.pointLightRange;
+                for (int segment = 0; segment < segmentCount; ++segment)
+                {
+                    const float angle0 = XM_2PI * static_cast<float>(segment) / static_cast<float>(segmentCount);
+                    const float angle1 = XM_2PI * static_cast<float>(segment + 1) / static_cast<float>(segmentCount);
+                    const float cos0 = std::cos(angle0);
+                    const float sin0 = std::sin(angle0);
+                    const float cos1 = std::cos(angle1);
+                    const float sin1 = std::sin(angle1);
+                    Geometory::AddLine(
+                        { lightCenter.x + cos0 * range, lightCenter.y, lightCenter.z + sin0 * range },
+                        { lightCenter.x + cos1 * range, lightCenter.y, lightCenter.z + sin1 * range }, lightColor);
+                    Geometory::AddLine(
+                        { lightCenter.x + cos0 * range, lightCenter.y + sin0 * range, lightCenter.z },
+                        { lightCenter.x + cos1 * range, lightCenter.y + sin1 * range, lightCenter.z }, lightColor);
+                }
+            }
         }
     }
 }
@@ -1133,6 +1179,7 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectEditing()
     object.scaleY = asset.defaultScale.y;
     object.scaleZ = asset.defaultScale.z;
     object.rotationQuarterTurns = 0;
+    object.floorLayerId = GetActiveFloorLayerId();
     m_piece.environmentObjects.push_back(object);
     m_selectedEnvironmentObjectIndex = static_cast<int>(m_piece.environmentObjects.size()) - 1;
     MarkPieceDirty();

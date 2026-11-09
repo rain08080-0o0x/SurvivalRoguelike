@@ -404,6 +404,7 @@ namespace
         u8"開始・帰還地点",
         u8"層間口ロープ端点",
         u8"層間口ロード地点",
+        u8"穴用ロープ設置",
         u8"水場属性",
     };
 
@@ -441,9 +442,7 @@ namespace
         u8"前衛拠点",
     };
 
-    /**
-     * @brief 方角の列挙値に対応する表示ラベル一覧です。
-     */
+    /** @brief 方角の列挙値に対応する表示ラベル一覧です。 */
     const char* const kDirectionLabels[] =
     {
         u8"北",
@@ -452,20 +451,28 @@ namespace
         u8"西",
     };
 
-    /** @brief コンパス円の半径です。 */
-    constexpr float kCompassRadius = 30.0f;
+    /** @brief 3Dプレビューの座標軸ラベル一覧です。 */
+    const char* const kPreviewAxisLabels[] =
+    {
+        "X",
+        "Y",
+        "Z",
+    };
 
-    /** @brief プレビュー画像端からコンパス円までの余白です。 */
-    constexpr float kCompassMargin = 12.0f;
+    /** @brief 座標軸ギズモの半径です。 */
+    constexpr float kAxisGizmoRadius = 30.0f;
 
-    /** @brief コンパスの方位線の太さです。 */
-    constexpr float kCompassLineThickness = 1.5f;
+    /** @brief プレビュー画像端から座標軸ギズモまでの余白です。 */
+    constexpr float kAxisGizmoMargin = 12.0f;
 
-    /** @brief コンパス円の内側で方位線を止める余白です。 */
-    constexpr float kCompassLinePadding = 2.0f;
+    /** @brief 座標軸の線の太さです。 */
+    constexpr float kAxisGizmoLineThickness = 1.5f;
 
-    /** @brief コンパス円の外側へ方位文字を離す距離です。 */
-    constexpr float kCompassLabelDistance = 8.0f;
+    /** @brief ギズモ円の内側で座標軸を止める余白です。 */
+    constexpr float kAxisGizmoLinePadding = 2.0f;
+
+    /** @brief ギズモ円の外側へ座標軸ラベルを離す距離です。 */
+    constexpr float kAxisGizmoLabelDistance = 8.0f;
 
     /**
      * @brief 浮動小数点値を指定した最小値と最大値の範囲に収めます。

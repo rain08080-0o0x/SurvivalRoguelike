@@ -26,11 +26,11 @@ $commonFiles = @(
 )
 
 $gameFiles = @(
-    'SceneNarakuProto.cpp', 'SceneNarakuProto.h', 'SceneNarakuProtoImplementation.h',
-    'SceneNarakuResultView.cpp', 'SceneNarakuProto.World.cpp',
-    'SceneNarakuProto.Exploration.cpp', 'SceneNarakuProto.Rendering.cpp',
-    'SceneNarakuProto.Town.cpp', 'SceneNarakuProto.Quests.cpp',
-    'SceneNarakuProto.Persistence.cpp', 'SceneNarakuProto.Rules.cpp'
+    'SceneNaraku.cpp', 'SceneNaraku.h', 'SceneNarakuImplementation.h',
+    'SceneNarakuResultView.cpp', 'SceneNaraku.World.cpp',
+    'SceneNaraku.Exploration.cpp', 'SceneNaraku.Rendering.cpp',
+    'SceneNaraku.Town.cpp', 'SceneNaraku.Quests.cpp',
+    'SceneNaraku.Persistence.cpp', 'SceneNaraku.Rules.cpp', 'SceneNaraku.Combat.cpp'
 )
 
 function Sync-FileSet {

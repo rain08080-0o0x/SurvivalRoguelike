@@ -77,7 +77,7 @@ namespace
         case SceneManager::SceneType::SCENE_NEW_BOSS_EDITOR:     return "NewLastBoss";
         case SceneManager::SceneType::SCENE_NARAKU_EDITOR:       return "NarakuEditor";
         case SceneManager::SceneType::SCENE_NARAKU_PIECE_EDITOR: return "NarakuPieceEditor";
-        case SceneManager::SceneType::SCENE_NARAKU_PROTO:        return "NarakuProto";
+        case SceneManager::SceneType::SCENE_NARAKU:        return "Naraku";
         default:                                                 return "Unknown";
         }
     }

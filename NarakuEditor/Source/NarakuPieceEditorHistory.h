@@ -45,6 +45,7 @@ public:
         StartReturn,
         LayerRopePoint,
         LayerLoadPoint,
+        HoleRope,
         Water,
     };
 
@@ -57,6 +58,7 @@ public:
         StartReturn,
         LayerRopePoint,
         LayerLoadPoint,
+        HoleRope,
     };
 
     struct Snapshot

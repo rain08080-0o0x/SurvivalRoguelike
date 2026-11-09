@@ -10,7 +10,7 @@
 #include "SceneManager.h"
 #include "SceneNarakuEditor.h"
 #include "SceneNarakuPieceEditor.h"
-#include "SceneNarakuProto.h"
+#include "SceneNaraku.h"
 #include "SceneAttackEditor.h"
 #include <cstring>
 #include <fstream>
@@ -146,6 +146,8 @@ namespace
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuPieceEditor::MenuTogglePreviewWindow, L"3D\x30D7\x30EC\x30D3\x30E5\x30FC");
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuPieceEditor::MenuToggleHeightGridWindow, L"\x9AD8\x3055\x30B0\x30EA\x30C3\x30C9");
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuPieceEditor::MenuToggleGroundTextures, L"\x5730\x5F62\x30C6\x30AF\x30B9\x30C1\x30E3\x8868\x793A");
+		AppendMenuW(viewMenu, MF_STRING, SceneNarakuPieceEditor::MenuToggleAllFloorLayers, L"\x5168\x3066\x306E\x5E8A\x3092\x8868\x793A");
+		AppendMenuW(viewMenu, MF_STRING, SceneNarakuPieceEditor::MenuToggleFloorPaths, L"\x5E8A\x9593\x63A5\x7D9A\x30FB\x5230\x9054\x7D4C\x8DEF\x3092\x8868\x793A");
 		AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuPieceEditor::MenuTogglePieceHierarchyWindow, L"\x5C0F\x30B9\x30C6\x30FC\x30B8Hierarchy");
 		AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
@@ -244,7 +246,7 @@ namespace
 			targetMenu = g_attackEditorMenuBar;
 			SetWindowTextW(hWnd, L"奈落塔 - 攻撃エディタ");
 		}
-		else if (SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU_PROTO)
+		else if (SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU)
 		{
 			targetMenu = g_editorMenuBar;
 		}
@@ -301,9 +303,9 @@ namespace
 		}
 		if (commandId == MenuShowNarakuOverview)
 		{
-			if (SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU_PROTO)
+			if (SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU)
 			{
-				if (auto* preview = dynamic_cast<SceneNarakuProto*>(SceneManager::GetScene()))
+				if (auto* preview = dynamic_cast<SceneNaraku*>(SceneManager::GetScene()))
 				{
 					preview->SetEditorPreviewOverview(true);
 				}
@@ -313,9 +315,9 @@ namespace
 			return true;
 		}
 		if (commandId == SceneNarakuEditor::MenuStartGeneratedWalkPreview &&
-			SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU_PROTO)
+			SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU)
 		{
-			if (auto* preview = dynamic_cast<SceneNarakuProto*>(SceneManager::GetScene()))
+			if (auto* preview = dynamic_cast<SceneNaraku*>(SceneManager::GetScene()))
 			{
 				preview->SetEditorPreviewOverview(false);
 			}
@@ -327,9 +329,9 @@ namespace
 			return true;
 		}
 		if (commandId == MenuRestartNarakuPreview &&
-			SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU_PROTO)
+			SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU)
 		{
-			if (auto* preview = dynamic_cast<SceneNarakuProto*>(SceneManager::GetScene()))
+			if (auto* preview = dynamic_cast<SceneNaraku*>(SceneManager::GetScene()))
 			{
 				preview->ReturnEditorPreviewToStart();
 			}
@@ -490,7 +492,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	if (lpCmdLine != nullptr && std::strstr(lpCmdLine, "--verify-generation") != nullptr)
 	{
 		std::string verifyError;
-		const bool verified = SceneNarakuProto::VerifyPreviewGenerationDeterminism(verifyError);
+		const bool verified = SceneNaraku::VerifyPreviewGenerationDeterminism(verifyError);
 		if (!verified)
 		{
 			OutputDebugStringA(verifyError.c_str());

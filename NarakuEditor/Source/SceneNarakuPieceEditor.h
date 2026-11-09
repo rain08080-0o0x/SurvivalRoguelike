@@ -81,7 +81,11 @@ public:
         /** @brief Assetsウィンドウの表示状態を切り替えます。 */
         MenuToggleEnvironmentAssetsWindow,
         /** @brief 3Dプレビューの地形テクスチャ表示を切り替えます。 */
-        MenuToggleGroundTextures
+        MenuToggleGroundTextures,
+        /** @brief 3Dプレビューへ全床レイヤーを表示します。 */
+        MenuToggleAllFloorLayers,
+        /** @brief 床間接続と到達経路の表示を切り替えます。 */
+        MenuToggleFloorPaths
     };
 
     /**
@@ -280,6 +284,16 @@ private:
      * @return 3Dプレビュー描画やピッキングに使う頂点のワールド座標です。
      */
     DirectX::XMFLOAT3 GetVertexWorldPosition(int x, int z) const;
+
+    float GetFloorHeight(int floorLayerId, int x, int z) const;
+    bool IsWalkFloorConnectionGeometryValid(
+        const NarakuPiece::FloorConnectionData& connection,
+        float* outMaximumHeightDifference = nullptr) const;
+    DirectX::XMFLOAT3 GetFloorVertexWorldPosition(int floorLayerId, int x, int z) const;
+    DirectX::XMFLOAT3 GetFloorCellWorldPosition(int floorLayerId, int cellX, int cellZ) const;
+    const std::vector<NarakuPiece::CellData>* GetFloorCells(int floorLayerId) const;
+    const std::vector<float>* GetFloorHeights(int floorLayerId) const;
+    float GetFloorBaseHeight(int floorLayerId) const;
 
     /**
      * @brief エディタ全体を統括するメインウィンドウを描画します。
@@ -712,10 +726,8 @@ private:
     /** @brief 登録済み環境モデルを3Dプレビューへ描画します。 */
     void DrawEnvironmentObjects3D() const;
 
-    /**
-     * @brief 3Dプレビュー画像上にカメラ追従の方位コンパスを描画します。
-     */
-    void DrawPreviewCompass() const;
+    /** @brief 3Dプレビュー画像上にカメラ追従のXYZ座標軸を描画します。 */
+    void DrawPreviewAxisGizmo() const;
 
     /**
      * @brief 現在のピース形状をオフスクリーンのテクスチャへ描画します。
@@ -807,11 +819,11 @@ private:
     void UpdateCameraMatrices();
 
     /**
-     * @brief ワールド方位ベクトルをプレビュー上の画面方向へ変換します。
-     * @param worldDirection 変換対象のワールド方位ベクトルです。
+     * @brief ワールド座標軸をプレビュー上の画面方向へ変換します。
+     * @param worldDirection 変換対象のワールド座標軸ベクトルです。
      * @return プレビュー画面上の単位方向です。
      */
-    DirectX::XMFLOAT2 GetCompassScreenDirection(const DirectX::XMFLOAT3& worldDirection) const;
+    DirectX::XMFLOAT2 GetAxisScreenDirection(const DirectX::XMFLOAT3& worldDirection) const;
 
     /**
      * @brief 3Dプレビューカメラを既定の向きと距離に戻します。
@@ -996,6 +1008,13 @@ private:
      * @return 対象セルの読み取り専用データへのポインタです。無効座標時はnullptrを返します。
      */
     const NarakuPiece::CellData* GetCellData(int cellX, int cellZ) const;
+
+    std::vector<float>& GetActiveFloorHeights();
+    const std::vector<float>& GetActiveFloorHeights() const;
+    std::vector<NarakuPiece::CellData>& GetActiveFloorCells();
+    const std::vector<NarakuPiece::CellData>& GetActiveFloorCells() const;
+    float GetActiveFloorBaseHeight() const;
+    int GetActiveFloorLayerId() const;
 
     /**
      * @brief 指定セルが現在の複数選択対象に含まれているか判定します。
@@ -1197,6 +1216,15 @@ private:
 private:
     /** @brief 編集中の奈落ピース本体データです。 */
     NarakuPiece::PieceData m_piece;
+
+    /** @brief 編集対象床です。0は主床、1以上は追加床です。 */
+    int m_activeFloorLayer = 0;
+
+    /** @brief 床間接続の作成中に保持する始点です。 */
+    bool m_floorConnectionStartSet = false;
+    int m_floorConnectionStartLayerId = 0;
+    NarakuPiece::GridPoint m_floorConnectionStartCell;
+    NarakuPiece::FloorConnectionType m_newFloorConnectionType = NarakuPiece::FloorConnectionType::Walk;
 
     /** @brief 単一選択中頂点のX方向グリッド座標です。 */
     int m_selectedX = 0;
@@ -1436,6 +1464,8 @@ private:
 
     /** @brief 3Dプレビューで地形テクスチャを表示するかどうかです。 */
     bool m_showGroundTextures = true;
+    bool m_showAllFloorLayers = false;
+    bool m_showFloorPaths = true;
 
     /** @brief 現在フレームでプレビュー画像がホバーされているかどうかです。 */
     bool m_previewImageHovered = false;

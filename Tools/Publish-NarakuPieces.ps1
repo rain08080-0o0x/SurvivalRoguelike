@@ -1,6 +1,6 @@
 ﻿param(
     [ValidateSet('Publish', 'Restore')][string]$Action = 'Publish',
-    [string]$EditorAssetsPath = 'Assets',
+    [string]$EditorAssetsPath = '',
     [string]$GameAssetsPath = '',
     [string]$GameOutputRoot = ''
 )
@@ -9,10 +9,14 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-$editorAssets = if ([IO.Path]::IsPathRooted($EditorAssetsPath)) {
-    [IO.Path]::GetFullPath($EditorAssetsPath)
+$editorAssets = if ($EditorAssetsPath) {
+    if ([IO.Path]::IsPathRooted($EditorAssetsPath)) {
+        [IO.Path]::GetFullPath($EditorAssetsPath)
+    } else {
+        [IO.Path]::GetFullPath((Join-Path (Get-Location) $EditorAssetsPath))
+    }
 } else {
-    [IO.Path]::GetFullPath((Join-Path (Get-Location) $EditorAssetsPath))
+    Join-Path $repositoryRoot 'NarakuEditor\Assets'
 }
 $gameAssets = if ($GameAssetsPath) {
     if ([IO.Path]::IsPathRooted($GameAssetsPath)) {

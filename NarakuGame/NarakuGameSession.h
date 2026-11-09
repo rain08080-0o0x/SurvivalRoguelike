@@ -1,13 +1,16 @@
 #pragma once
 
-class SceneNarakuProto;
+class SceneNaraku;
 
 class NarakuGameSession
 {
 public:
     static NarakuGameSession& Instance();
 
-    SceneNarakuProto& GetRuntime();
+    SceneNaraku& GetRuntime();
+    bool HasSave() const;
+    bool StartNewGame();
+    bool ContinueGame();
     void Shutdown();
 
 private:
@@ -16,5 +19,5 @@ private:
     NarakuGameSession(const NarakuGameSession&) = delete;
     NarakuGameSession& operator=(const NarakuGameSession&) = delete;
 
-    SceneNarakuProto* m_runtime = nullptr;
+    SceneNaraku* m_runtime = nullptr;
 };

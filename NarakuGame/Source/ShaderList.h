@@ -11,14 +11,18 @@ class ShaderList
 public:
 	struct ExtendedLight
 	{
+		static constexpr int MaxPointLights = 8;
 		DirectX::XMFLOAT4 directionalColor = { 1, 1, 1, 1 };
 		DirectX::XMFLOAT4 directionalDirection = { 0, -1, 0, 0 };
-		DirectX::XMFLOAT4 pointColorEnabled = {};
-		DirectX::XMFLOAT4 pointPositionRange = {};
+		DirectX::XMFLOAT4 pointColorEnabled[MaxPointLights] = {};
+		DirectX::XMFLOAT4 pointPositionRange[MaxPointLights] = {};
 		DirectX::XMFLOAT4 spotColorEnabled = {};
 		DirectX::XMFLOAT4 spotPositionRange = {};
 		DirectX::XMFLOAT4 spotDirectionInnerCos = {};
 		DirectX::XMFLOAT4 spotOuterCos = {};
+		DirectX::XMFLOAT4 atmosphereColorStrength = {};
+		DirectX::XMFLOAT4 atmosphereOriginStart = {};
+		DirectX::XMFLOAT4 atmosphereRange = { 1, 0, 0, 0 };
 	};
 	enum VSKind
 	{

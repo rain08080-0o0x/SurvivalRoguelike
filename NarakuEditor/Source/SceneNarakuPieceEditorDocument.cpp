@@ -89,7 +89,7 @@ void SceneNarakuPieceEditor::UpdateMainWindowTitle() const
         return;
     }
 
-    std::wstring title = L"NarakuProto - PieceEditor - ";
+    std::wstring title = L"Naraku - PieceEditor - ";
     title += GetDisplayFileName();
     // 条件に該当する場合は、`title` の状態を更新します。
     if (m_isPieceDirty)
@@ -294,6 +294,7 @@ void SceneNarakuPieceEditor::ApplyLoadedPiece(const NarakuPiece::PieceData& load
     EDITOR_PROFILE_FUNCTION();
     ReleaseSurfaceFacilityPreviewModel();
     m_piece = loadedPiece;
+    m_activeFloorLayer = 0;
     ClearTerrainSelection();
     m_selectedX = ClampInt(0, 0, m_piece.gridWidth - 1);
     m_selectedZ = ClampInt(0, 0, m_piece.gridDepth - 1);
@@ -317,6 +318,7 @@ void SceneNarakuPieceEditor::CreateNewPiece(
     EDITOR_PROFILE_FUNCTION();
     ReleaseSurfaceFacilityPreviewModel();
     m_piece = NarakuPiece::CreateDefaultPiece(sizePreset);
+    m_activeFloorLayer = 0;
     // 対象コレクションの各要素を順に処理します。
     for (NarakuPiece::CellData& cell : m_piece.cells)
     {

@@ -1,6 +1,7 @@
 #include "NarakuGameSession.h"
 
-#include "SceneNarakuProto.h"
+#include "SceneNaraku.h"
+#include <memory>
 
 NarakuGameSession& NarakuGameSession::Instance()
 {
@@ -13,13 +14,34 @@ NarakuGameSession::~NarakuGameSession()
     Shutdown();
 }
 
-SceneNarakuProto& NarakuGameSession::GetRuntime()
+SceneNaraku& NarakuGameSession::GetRuntime()
 {
     if (m_runtime == nullptr)
     {
-        m_runtime = new SceneNarakuProto();
+        m_runtime = new SceneNaraku();
     }
     return *m_runtime;
+}
+
+bool NarakuGameSession::HasSave() const
+{
+    return SceneNaraku::HasSavedProgress();
+}
+
+bool NarakuGameSession::StartNewGame()
+{
+    auto runtime = std::make_unique<SceneNaraku>(false);
+    if (!runtime->CreateNewProgress()) return false;
+    m_runtime = runtime.release();
+    return true;
+}
+
+bool NarakuGameSession::ContinueGame()
+{
+    auto runtime = std::make_unique<SceneNaraku>();
+    if (!runtime->m_progressReady) return false;
+    m_runtime = runtime.release();
+    return true;
 }
 
 void NarakuGameSession::Shutdown()

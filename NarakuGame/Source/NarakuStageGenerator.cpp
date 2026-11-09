@@ -8,6 +8,7 @@
 #undef min
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <sstream>
 #include <string>
@@ -109,6 +110,7 @@ namespace
         int gridZ = 0;
         bool usesCentralFallback = false;
         bool isStartReturnPlacement = false;
+        bool usesHoleTransition = false;
     };
 
     struct LayerPointCandidate
@@ -885,14 +887,6 @@ namespace
         return gridZ * gridWidth + gridX;
     }
 
-    void DisableCellVertices(NarakuMap::TerrainLayer& layer, int cellX, int cellZ)
-    {
-        layer.vertexEnabled[GetVertexIndex(layer.gridWidth, cellX, cellZ)] = 0u;
-        layer.vertexEnabled[GetVertexIndex(layer.gridWidth, cellX + 1, cellZ)] = 0u;
-        layer.vertexEnabled[GetVertexIndex(layer.gridWidth, cellX, cellZ + 1)] = 0u;
-        layer.vertexEnabled[GetVertexIndex(layer.gridWidth, cellX + 1, cellZ + 1)] = 0u;
-    }
-
     NarakuMap::Vec2 ComputeCellCenterWorld(const NarakuMap::TerrainLayer& layer, int cellX, int cellZ)
     {
         const float minX = layer.center.x - (static_cast<float>(layer.gridWidth - 1) * layer.cellSize * 0.5f);
@@ -1015,7 +1009,13 @@ namespace
         return NarakuMap::IsCellWalkable(layer, cellX, cellZ);
     }
 
-    NarakuMap::TerrainLayer BuildTerrainLayer(const GridPlacement& placement, int gridSize, int layerId)
+    NarakuMap::TerrainLayer BuildTerrainLayer(
+        const GridPlacement& placement,
+        int gridSize,
+        int layerId,
+        const std::vector<float>* floorHeights = nullptr,
+        const std::vector<NarakuPiece::CellData>* floorCells = nullptr,
+        float baseWorldY = 0.0f)
     {
         const NarakuPiece::PieceData& piece = placement.piece->data;
 
@@ -1026,9 +1026,11 @@ namespace
         layer.cellSize = piece.cellSize;
         layer.center.x = ComputeLayerCenterCoord(placement.gridX, gridSize, piece.gridWidth - 1, piece.cellSize);
         layer.center.z = ComputeLayerCenterCoord(placement.gridZ, gridSize, piece.gridDepth - 1, piece.cellSize);
-        layer.layerDepth = 0.0f;
-        layer.groundTextureId = piece.cells.empty() ? 0 : piece.cells.front().groundTextureId;
-        layer.heights = piece.heights;
+        layer.layerDepth = baseWorldY == 0.0f ? 0.0f : -baseWorldY;
+        layer.baseWorldY = baseWorldY;
+        const std::vector<NarakuPiece::CellData>& cells = floorCells != nullptr ? *floorCells : piece.cells;
+        layer.groundTextureId = cells.empty() ? 0 : cells.front().groundTextureId;
+        layer.heights = floorHeights != nullptr ? *floorHeights : piece.heights;
 
         NarakuMap::EnsureLayerHeights(layer);
         NarakuMap::EnsureLayerVertexEnabled(layer);
@@ -1040,16 +1042,19 @@ namespace
         {
             for (int cellX = 0; cellX < piece.gridWidth - 1; ++cellX)
             {
-                const NarakuPiece::CellData& cell = piece.cells[GetCellIndex(piece, cellX, cellZ)];
+                const NarakuPiece::CellData& cell = cells[GetCellIndex(piece, cellX, cellZ)];
                 std::uint32_t flags = NarakuMap::CellAttributeNone;
                 if (cell.deleted)
                 {
                     flags |= NarakuMap::CellAttributeRemoved;
-                    DisableCellVertices(layer, cellX, cellZ);
                 }
                 if (!cell.walkable)
                 {
                     flags |= NarakuMap::CellAttributeBlocked;
+                }
+                if (cell.hole)
+                {
+                    flags |= NarakuMap::CellAttributeHole;
                 }
                 if (!cell.enemySpawnAllowed)
                 {
@@ -1083,12 +1088,17 @@ namespace
         return layer;
     }
 
-    void AppendMiningPoints(const GridPlacement& placement, const NarakuMap::TerrainLayer& layer, NarakuMap::MapData& mapData)
+    void AppendMiningPoints(
+        const GridPlacement& placement,
+        const NarakuMap::TerrainLayer& layer,
+        int floorLayerId,
+        NarakuMap::MapData& mapData)
     {
         const NarakuPiece::PieceData& piece = placement.piece->data;
         for (size_t index = 0; index < piece.miningPoints.size(); ++index)
         {
             const NarakuPiece::MiningPointData& piecePoint = piece.miningPoints[index];
+            if (piecePoint.floorLayerId != floorLayerId) continue;
             NarakuMap::MiningPoint mapPoint = {};
             mapPoint.xz = ComputeCellCenterWorld(layer, piecePoint.cell.x, piecePoint.cell.z);
             mapPoint.layerId = layer.id;
@@ -1110,19 +1120,25 @@ namespace
         }
     }
 
-    void AppendFishingPoints(const GridPlacement& placement, const NarakuMap::TerrainLayer& layer, NarakuMap::MapData& mapData)
+    void AppendFishingPoints(
+        const GridPlacement& placement,
+        const NarakuMap::TerrainLayer& layer,
+        int floorLayerId,
+        const std::vector<NarakuPiece::CellData>& floorCells,
+        NarakuMap::MapData& mapData)
     {
         const NarakuPiece::PieceData& piece = placement.piece->data;
         const int cellWidth = piece.gridWidth - 1;
         for (size_t index = 0; index < piece.fishingPoints.size(); ++index)
         {
             const NarakuPiece::FishingPointData& piecePoint = piece.fishingPoints[index];
+            if (piecePoint.floorLayerId != floorLayerId) continue;
             NarakuMap::FishingPoint mapPoint = {};
             mapPoint.xz = ComputeCellCenterWorld(layer, piecePoint.shoreCell.x, piecePoint.shoreCell.z);
             mapPoint.layerId = layer.id;
             const int waterIndex = piecePoint.waterCell.z * cellWidth + piecePoint.waterCell.x;
-            mapPoint.lake = waterIndex >= 0 && waterIndex < static_cast<int>(piece.cells.size()) &&
-                piece.cells[static_cast<size_t>(waterIndex)].waterDepth == NarakuPiece::WaterDepth::Lake;
+            mapPoint.lake = waterIndex >= 0 && waterIndex < static_cast<int>(floorCells.size()) &&
+                floorCells[static_cast<size_t>(waterIndex)].waterDepth == NarakuPiece::WaterDepth::Lake;
             mapPoint.id = piecePoint.id.empty()
                 ? piece.id + "_fishing_" + std::to_string(index)
                 : piecePoint.id;
@@ -1130,11 +1146,16 @@ namespace
         }
     }
 
-    void AppendEnvironmentObjects(const GridPlacement& placement, const NarakuMap::TerrainLayer& layer, NarakuMap::MapData& mapData)
+    void AppendEnvironmentObjects(
+        const GridPlacement& placement,
+        const NarakuMap::TerrainLayer& layer,
+        int floorLayerId,
+        NarakuMap::MapData& mapData)
     {
         const NarakuPiece::PieceData& piece = placement.piece->data;
         for (const NarakuPiece::EnvironmentObjectData& pieceObject : piece.environmentObjects)
         {
+            if (pieceObject.floorLayerId != floorLayerId) continue;
             NarakuMap::EnvironmentObject mapObject = {};
             mapObject.modelId = pieceObject.modelId;
             mapObject.xz = ComputeCellCenterWorld(layer, pieceObject.cell.x, pieceObject.cell.z);
@@ -1144,11 +1165,22 @@ namespace
             mapObject.scaleZ = pieceObject.scaleZ;
             mapObject.rotationQuarterTurns = pieceObject.rotationQuarterTurns;
             mapObject.footprintAnchored = true;
+            mapObject.pointLightEnabled = pieceObject.pointLightEnabled;
+            mapObject.pointLightOffsetY = pieceObject.pointLightOffsetY;
+            mapObject.pointLightColorR = pieceObject.pointLightColorR;
+            mapObject.pointLightColorG = pieceObject.pointLightColorG;
+            mapObject.pointLightColorB = pieceObject.pointLightColorB;
+            mapObject.pointLightIntensity = pieceObject.pointLightIntensity;
+            mapObject.pointLightRange = pieceObject.pointLightRange;
             mapData.environmentObjects.push_back(mapObject);
         }
     }
 
-    void AppendRopePoint(const GridPlacement& placement, const NarakuMap::TerrainLayer& layer, NarakuMap::MapData& mapData)
+    void AppendRopePoint(
+        const GridPlacement& placement,
+        const NarakuMap::TerrainLayer& layer,
+        NarakuMap::MapData& mapData,
+        const NarakuMap::TerrainLayer* upperFloor = nullptr)
     {
         const NarakuPiece::PieceData& piece = placement.piece->data;
         if (!piece.rope.enabled)
@@ -1157,15 +1189,111 @@ namespace
         }
 
         NarakuMap::RopePoint rope = {};
-        rope.topXZ = ComputeCellCenterWorld(layer, piece.rope.top.x, piece.rope.top.z);
+        const NarakuMap::TerrainLayer& topLayer = upperFloor != nullptr ? *upperFloor : layer;
+        rope.topXZ = ComputeCellCenterWorld(topLayer, piece.rope.top.x, piece.rope.top.z);
         rope.bottomXZ = ComputeCellCenterWorld(layer, piece.rope.bottom.x, piece.rope.bottom.z);
-        rope.topLayerId = layer.id;
+        rope.topLayerId = topLayer.id;
         rope.bottomLayerId = layer.id;
         mapData.ropes.push_back(rope);
     }
 
+    void AppendFloorConnections(
+        const GridPlacement& placement,
+        size_t primaryLayerIndex,
+        NarakuMap::MapData& mapData)
+    {
+        const NarakuPiece::PieceData& piece = placement.piece->data;
+        const auto findLayer = [&](int pieceFloorLayerId) -> const NarakuMap::TerrainLayer*
+        {
+            if (pieceFloorLayerId == 0)
+                return primaryLayerIndex < mapData.terrainLayers.size() ? &mapData.terrainLayers[primaryLayerIndex] : nullptr;
+            for (size_t index = 0; index < piece.additionalFloorLayers.size(); ++index)
+            {
+                if (piece.additionalFloorLayers[index].id != pieceFloorLayerId) continue;
+                const size_t runtimeIndex = primaryLayerIndex + 1u + index;
+                return runtimeIndex < mapData.terrainLayers.size() ? &mapData.terrainLayers[runtimeIndex] : nullptr;
+            }
+            return nullptr;
+        };
+
+        for (const NarakuPiece::FloorConnectionData& connection : piece.floorConnections)
+        {
+            const NarakuMap::TerrainLayer* fromLayer = findLayer(connection.fromFloorLayerId);
+            const NarakuMap::TerrainLayer* toLayer = findLayer(connection.toFloorLayerId);
+            if (fromLayer == nullptr || toLayer == nullptr) continue;
+            const NarakuMap::Vec2 fromXZ = ComputeCellCenterWorld(*fromLayer, connection.fromCell.x, connection.fromCell.z);
+            const NarakuMap::Vec2 toXZ = ComputeCellCenterWorld(*toLayer, connection.toCell.x, connection.toCell.z);
+            if (connection.type == NarakuPiece::FloorConnectionType::Walk)
+            {
+                mapData.floorWalkConnections.push_back({ fromXZ, toXZ, fromLayer->id, toLayer->id });
+                continue;
+            }
+
+            NarakuMap::RopePoint rope = {};
+            if (fromLayer->baseWorldY >= toLayer->baseWorldY)
+            {
+                rope = { fromXZ, toXZ, fromLayer->id, toLayer->id };
+            }
+            else
+            {
+                rope = { toXZ, fromXZ, toLayer->id, fromLayer->id };
+            }
+            mapData.ropes.push_back(rope);
+        }
+    }
+
+    bool AppendPieceSeamConnections(
+        const NarakuMap::TerrainLayer& first,
+        const NarakuMap::TerrainLayer& second,
+        bool east,
+        NarakuMap::MapData& mapData)
+    {
+        constexpr float maximumWalkingSeamStep = 0.55f;
+        const int cellCount = east ? first.gridHeight - 1 : first.gridWidth - 1;
+        bool connected = false;
+        for (int offset = 0; offset < cellCount; ++offset)
+        {
+            const int firstX = east ? first.gridWidth - 2 : offset;
+            const int firstZ = east ? offset : first.gridHeight - 2;
+            const int secondX = east ? 0 : offset;
+            const int secondZ = east ? offset : 0;
+            if (!NarakuMap::IsCellWalkable(first, firstX, firstZ) ||
+                !NarakuMap::IsCellWalkable(second, secondX, secondZ))
+            {
+                continue;
+            }
+            const int edgeX = firstX + (east ? 1 : 0);
+            const int edgeZ = firstZ + (east ? 0 : 1);
+            const int dx = east ? 0 : 1;
+            const int dz = east ? 1 : 0;
+            if (std::fabs(NarakuMap::GetVertexHeight(first, edgeX, edgeZ) -
+                    NarakuMap::GetVertexHeight(second, secondX, secondZ)) > maximumWalkingSeamStep ||
+                std::fabs(NarakuMap::GetVertexHeight(first, edgeX + dx, edgeZ + dz) -
+                    NarakuMap::GetVertexHeight(second, secondX + dx, secondZ + dz)) > maximumWalkingSeamStep)
+            {
+                continue;
+            }
+            mapData.floorWalkConnections.push_back({
+                ComputeCellCenterWorld(first, firstX, firstZ),
+                ComputeCellCenterWorld(second, secondX, secondZ), first.id, second.id });
+            connected = true;
+        }
+        return connected;
+    }
+
     void AppendLayerGatePoint(const GridPlacement& placement, const NarakuMap::TerrainLayer& layer, NarakuMap::MapData& mapData)
     {
+        if (placement.usesHoleTransition && placement.piece->data.holeRope.enabled)
+        {
+            const NarakuPiece::HoleRopeData& holeRope = placement.piece->data.holeRope;
+            NarakuMap::LayerGatePoint gate = {};
+            gate.isEntry = false;
+            gate.ropeXZ = ComputeCellCenterWorld(layer, holeRope.holeCell.x, holeRope.holeCell.z);
+            gate.loadXZ = ComputeCellCenterWorld(layer, holeRope.supportCell.x, holeRope.supportCell.z);
+            gate.layerId = layer.id;
+            mapData.layerGates.push_back(gate);
+            return;
+        }
         const NarakuPiece::LayerTransitionData& transition = placement.piece->data.layerTransition;
         if (transition.role == NarakuPiece::LayerTransitionRole::None || !transition.ropePointEnabled)
         {
@@ -1206,13 +1334,38 @@ namespace
             lhs.edgeCategories.west == rhs.edgeCategories.west;
     }
 
-    bool InjectLayerTransitionPiece(
-        NarakuPiece::LayerTransitionRole role,
+    bool HasWalkableReplacementEdges(
+        const GridPlacement& placement,
+        const LoadedPiece& candidate,
+        const std::vector<GridPlacement>& placements)
+    {
+        using NarakuPiece::Direction;
+        const auto matches = [&](int dx, int dz, Direction edge, Direction opposite)
+        {
+            const GridPlacement* neighbor = FindPlacement(
+                placements, placement.gridX + dx, placement.gridZ + dz);
+            return neighbor == nullptr || NarakuPiece::AreOpposingEdgeHeightsCompatible(
+                candidate.data, edge, neighbor->piece->data, opposite);
+        };
+        return matches(0, -1, Direction::North, Direction::South) &&
+            matches(0, 1, Direction::South, Direction::North) &&
+            matches(-1, 0, Direction::West, Direction::East) &&
+            matches(1, 0, Direction::East, Direction::West);
+    }
+
+    bool InjectLayerTransitionPieces(
+        int entryCount,
+        int exitCount,
+        int& remainingChoices,
         const std::vector<LoadedPiece>& candidates,
         std::vector<GridPlacement>& placements,
         const NarakuStageGenerator::AreaGenerationContext* context,
         std::stringstream& logStream)
     {
+        if (entryCount == 0 && exitCount == 0) return true;
+        if (remainingChoices <= 0) return false;
+        const auto role = entryCount > 0
+            ? NarakuPiece::LayerTransitionRole::Entry : NarakuPiece::LayerTransitionRole::Exit;
         struct Replacement
         {
             size_t placementIndex = 0;
@@ -1221,7 +1374,10 @@ namespace
         std::vector<Replacement> replacements;
         for (const LoadedPiece& candidate : candidates)
         {
-            if (candidate.data.layerTransition.role != role || !IsPieceEligibleForArea(candidate, context))
+            const bool regularTransition = candidate.data.layerTransition.role == role &&
+                candidate.data.layerTransition.ropePointEnabled;
+            const bool holeTransition = role == NarakuPiece::LayerTransitionRole::Exit && candidate.data.holeRope.enabled;
+            if ((!regularTransition && !holeTransition) || !IsPieceEligibleForArea(candidate, context))
             {
                 continue;
             }
@@ -1230,8 +1386,10 @@ namespace
                 const GridPlacement& placement = placements[index];
                 if (placement.isStartReturnPlacement ||
                     placement.piece->data.layerTransition.role != NarakuPiece::LayerTransitionRole::None ||
+                    placement.usesHoleTransition ||
                     placement.piece->data.baseType != NarakuPiece::BaseType::None ||
-                    !HasSameEdgeCategories(placement.piece->data, candidate.data))
+                    !HasSameEdgeCategories(placement.piece->data, candidate.data) ||
+                    !HasWalkableReplacementEdges(placement, candidate, placements))
                 {
                     continue;
                 }
@@ -1246,21 +1404,29 @@ namespace
             return false;
         }
 
-        int highestPriority = 0;
+        std::rotate(replacements.begin(),
+            replacements.begin() + std::rand() % static_cast<int>(replacements.size()), replacements.end());
+        std::stable_sort(replacements.begin(), replacements.end(), [context](const Replacement& lhs, const Replacement& rhs)
+        {
+            return GetPieceAreaPriority(*lhs.piece, context) > GetPieceAreaPriority(*rhs.piece, context);
+        });
         for (const Replacement& replacement : replacements)
-            highestPriority = std::max(highestPriority, GetPieceAreaPriority(*replacement.piece, context));
-        replacements.erase(
-            std::remove_if(
-                replacements.begin(), replacements.end(),
-                [context, highestPriority](const Replacement& replacement)
-                {
-                    return GetPieceAreaPriority(*replacement.piece, context) < highestPriority;
-                }),
-            replacements.end());
-
-        const Replacement& selected = replacements[std::rand() % static_cast<int>(replacements.size())];
-        placements[selected.placementIndex].piece = selected.piece;
-        return true;
+        {
+            if (remainingChoices <= 0) break;
+            --remainingChoices;
+            GridPlacement& placement = placements[replacement.placementIndex];
+            const GridPlacement previous = placement;
+            placement.piece = replacement.piece;
+            placement.usesHoleTransition =
+                role == NarakuPiece::LayerTransitionRole::Exit && replacement.piece->data.holeRope.enabled;
+            if (InjectLayerTransitionPieces(entryCount - (entryCount > 0), exitCount - (entryCount == 0),
+                remainingChoices, candidates, placements, context, logStream))
+            {
+                return true;
+            }
+            placement = previous;
+        }
+        return false;
     }
 
     bool InjectBasePiece(
@@ -1282,7 +1448,8 @@ namespace
             if (candidate.data.baseType == type &&
                 candidate.data.layerTransition.role == NarakuPiece::LayerTransitionRole::None &&
                 IsPieceEligibleForArea(candidate, context) &&
-                HasSameEdgeCategories(target->piece->data, candidate.data))
+                HasSameEdgeCategories(target->piece->data, candidate.data) &&
+                HasWalkableReplacementEdges(*target, candidate, placements))
             {
                 matches.push_back(&candidate);
             }
@@ -1330,6 +1497,15 @@ namespace
             return false;
         }
 
+        // 開始地点と帰還地点を兼ねるため、穴や急斜面を越えずに出入りできる隣接セルが必要。
+        if (!IsCellUsableForPoint(layer, cellX - 1, cellZ) &&
+            !IsCellUsableForPoint(layer, cellX + 1, cellZ) &&
+            !IsCellUsableForPoint(layer, cellX, cellZ - 1) &&
+            !IsCellUsableForPoint(layer, cellX, cellZ + 1))
+        {
+            return false;
+        }
+
         LayerPointCandidate candidate = {};
         candidate.point = BuildLayerPoint(layer, { cellX, cellZ });
         candidate.placementIndex = placementIndex;
@@ -1349,10 +1525,11 @@ namespace
         {
             const NarakuPiece::PieceData& piece = placements[placementIndex].piece->data;
             const NarakuPiece::StartReturnCandidate& startReturn = piece.startReturnCandidate;
+            bool appended = false;
             if (startReturn.enabled)
             {
                 // Editorで指定された開始・帰還候補セルを優先候補として追加する。
-                TryAppendCandidateFromCell(
+                appended = TryAppendCandidateFromCell(
                     placements,
                     layers,
                     placementIndex,
@@ -1361,10 +1538,9 @@ namespace
                     true,
                     candidates);
             }
-            else if (placements[placementIndex].isStartReturnPlacement)
+            if (!appended && placements[placementIndex].isStartReturnPlacement)
             {
                 const NarakuMap::TerrainLayer& layer = layers[placementIndex];
-                bool appended = false;
                 for (int cellZ = 0; cellZ < layer.gridHeight - 1 && !appended; ++cellZ)
                 {
                     for (int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
@@ -1512,6 +1688,14 @@ namespace NarakuStageGenerator
         }
 
         std::vector<GridPlacement> placements;
+        NarakuPiece::BaseType requiredBase = NarakuPiece::BaseType::None;
+        if (context != nullptr && context->areaNumber == 2)
+        {
+            if (context->depth == 2 && context->sublayer == 1)
+                requiredBase = NarakuPiece::BaseType::SecondBase;
+            else if (context->depth == 5 && context->sublayer == 2)
+                requiredBase = NarakuPiece::BaseType::ForwardBase;
+        }
         const std::vector<NarakuPiece::GridPoint> startPositions = BuildStartPositions(gridSize);
         const auto tryBuildPlacements = [&](bool allowCentralFallback, int attemptIndex) -> bool
         {
@@ -1550,7 +1734,14 @@ namespace NarakuStageGenerator
                     placements.push_back(placement);
                 }
             }
-            return true;
+            if (requiredBase != NarakuPiece::BaseType::None &&
+                !InjectBasePiece(requiredBase, candidates, placements, context, logStream))
+            {
+                return false;
+            }
+            int remainingGateChoices = 256;
+            return InjectLayerTransitionPieces(
+                layerEntryCount, layerExitCount, remainingGateChoices, candidates, placements, context, logStream);
         };
 
         constexpr int kMaximumNormalAttempts = 100;
@@ -1580,64 +1771,71 @@ namespace NarakuStageGenerator
             return false;
         }
 
-        NarakuPiece::BaseType requiredBase = NarakuPiece::BaseType::None;
-        if (context != nullptr && context->areaNumber == 2)
-        {
-            if (context->depth == 2 && context->sublayer == 1)
-                requiredBase = NarakuPiece::BaseType::SecondBase;
-            else if (context->depth == 5 && context->sublayer == 2)
-                requiredBase = NarakuPiece::BaseType::ForwardBase;
-        }
-        if (requiredBase != NarakuPiece::BaseType::None &&
-            !InjectBasePiece(requiredBase, candidates, placements, context, logStream))
-        {
-            if (outError != nullptr) *outError = logStream.str();
-            return false;
-        }
-
-        for (int index = 0; index < layerEntryCount; ++index)
-        {
-            if (!InjectLayerTransitionPiece(NarakuPiece::LayerTransitionRole::Entry, candidates, placements, context, logStream))
-            {
-                if (outError != nullptr) *outError = logStream.str();
-                return false;
-            }
-        }
-        for (int index = 0; index < layerExitCount; ++index)
-        {
-            if (!InjectLayerTransitionPiece(NarakuPiece::LayerTransitionRole::Exit, candidates, placements, context, logStream))
-            {
-                if (outError != nullptr) *outError = logStream.str();
-                return false;
-            }
-        }
-
         NarakuMap::MapData mapData = {};
         mapData.autoFallStartHeight = 0.90f;
         mapData.pieceNames.resize(placements.size());
+        std::vector<NarakuMap::TerrainLayer> primaryLayers;
+        primaryLayers.reserve(placements.size());
 
         for (size_t index = 0; index < placements.size(); ++index)
         {
             const GridPlacement& placement = placements[index];
+            const size_t primaryLayerIndex = mapData.terrainLayers.size();
             
             std::wstring wpath = placement.piece->sourcePath;
             size_t lastSlash = wpath.find_last_of(L"\\/");
             std::wstring wfilename = (lastSlash == std::wstring::npos) ? wpath : wpath.substr(lastSlash + 1);
             mapData.pieceNames[index] = WideToUtf8(wfilename);
 
-            NarakuMap::TerrainLayer layer = BuildTerrainLayer(placement, gridSize, static_cast<int>(index));
-            AppendMiningPoints(placement, layer, mapData);
-            AppendFishingPoints(placement, layer, mapData);
-            AppendEnvironmentObjects(placement, layer, mapData);
-            AppendRopePoint(placement, layer, mapData);
+            NarakuMap::TerrainLayer layer = BuildTerrainLayer(
+                placement, gridSize, static_cast<int>(mapData.terrainLayers.size()));
+            AppendMiningPoints(placement, layer, 0, mapData);
+            AppendFishingPoints(placement, layer, 0, placement.piece->data.cells, mapData);
+            AppendEnvironmentObjects(placement, layer, 0, mapData);
             AppendLayerGatePoint(placement, layer, mapData);
             AppendBasePoint(placement, layer, mapData);
+            primaryLayers.push_back(layer);
             mapData.terrainLayers.push_back(layer);
+
+            for (const NarakuPiece::FloorLayerData& floor : placement.piece->data.additionalFloorLayers)
+            {
+                NarakuMap::TerrainLayer additional = BuildTerrainLayer(
+                    placement,
+                    gridSize,
+                    static_cast<int>(mapData.terrainLayers.size()),
+                    &floor.heights,
+                    &floor.cells,
+                    floor.baseHeight);
+                AppendMiningPoints(placement, additional, floor.id, mapData);
+                AppendFishingPoints(placement, additional, floor.id, floor.cells, mapData);
+                AppendEnvironmentObjects(placement, additional, floor.id, mapData);
+                mapData.terrainLayers.push_back(std::move(additional));
+            }
+            const NarakuMap::TerrainLayer* upperFloor = placement.piece->data.additionalFloorLayers.empty()
+                ? nullptr : &mapData.terrainLayers.back();
+            AppendRopePoint(placement, layer, mapData, upperFloor);
+            AppendFloorConnections(placement, primaryLayerIndex, mapData);
+        }
+
+        for (int z = 0; z < gridSize; ++z)
+        {
+            for (int x = 0; x < gridSize; ++x)
+            {
+                const int index = z * gridSize + x;
+                const auto& layer = primaryLayers[index];
+                if ((x + 1 < gridSize && !AppendPieceSeamConnections(layer, primaryLayers[index + 1], true, mapData)) ||
+                    (z + 1 < gridSize && !AppendPieceSeamConnections(layer, primaryLayers[index + gridSize], false, mapData)))
+                {
+                    if (outError != nullptr) *outError = "no walkable floor connection at piece (" +
+                        std::to_string(x) + ", " + std::to_string(z) + ")";
+                    return false;
+                }
+            }
         }
 
         if (!TrySelectStartAndReturnPoints(
             placements,
-            mapData.terrainLayers,
+            primaryLayers,
             mapData.playerStartPoint,
             mapData.returnPoint,
             outError))

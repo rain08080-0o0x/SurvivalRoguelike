@@ -103,7 +103,11 @@ void ShaderList::SetLight(DirectX::XMFLOAT4 color, DirectX::XMFLOAT3 dir)
 	DirectX::XMStoreFloat4(&param[1], DirectX::XMVector3Normalize(
 		DirectX::XMVectorSet(dir.x, dir.y, dir.z, 0.0f)
 	));
-	for (int i = 0; i < PS_KIND_MAX; ++i)
+	ExtendedLight extended;
+	extended.directionalColor = param[0];
+	extended.directionalDirection = param[1];
+	m_pPS[PS_LAMBERT]->WriteBuffer(1, &extended);
+	for (int i = PS_SPECULAR; i < PS_KIND_MAX; ++i)
 	{
 		m_pPS[i]->WriteBuffer(1, param);
 	}
@@ -230,12 +234,15 @@ cbuffer Light : register(b1)
 {
 	float4 lightDiffuse;
 	float4 lightDir;
-	float4 pointColorEnabled;
-	float4 pointPositionRange;
+	float4 pointColorEnabled[8];
+	float4 pointPositionRange[8];
 	float4 spotColorEnabled;
 	float4 spotPositionRange;
 	float4 spotDirectionInnerCos;
 	float4 spotOuterCos;
+	float4 atmosphereColorStrength;
+	float4 atmosphereOriginStart;
+	float4 atmosphereRange;
 };
 Texture2D tex : register(t0);
 SamplerState samp : register(s0);
@@ -248,11 +255,16 @@ float4 main(PS_IN pin) : SV_TARGET
 	float3 L = normalize(-lightDir);
 	float dotNL = saturate((dot(N, L) + 0.5f) / 1.5f);
 	float3 illumination = lightDiffuse.rgb * dotNL;
-	float3 toPoint = pointPositionRange.xyz - pin.wPos.xyz;
-	float pointDistance = length(toPoint);
-	float pointAttenuation = pow(saturate(1.0f - pointDistance / max(0.001f, pointPositionRange.w)), 2.0f);
-	illumination += pointColorEnabled.rgb * pointColorEnabled.w * pointAttenuation *
-		saturate((dot(N, normalize(toPoint)) + 0.5f) / 1.5f);
+	[unroll]
+	for (int pointIndex = 0; pointIndex < 8; ++pointIndex)
+	{
+		float3 toPoint = pointPositionRange[pointIndex].xyz - pin.wPos.xyz;
+		float pointDistance = length(toPoint);
+		float pointAttenuation = pow(saturate(
+			1.0f - pointDistance / max(0.001f, pointPositionRange[pointIndex].w)), 2.0f);
+		illumination += pointColorEnabled[pointIndex].rgb * pointColorEnabled[pointIndex].w * pointAttenuation *
+			saturate((dot(N, normalize(toPoint)) + 0.5f) / 1.5f);
+	}
 	float3 fromSpot = pin.wPos.xyz - spotPositionRange.xyz;
 	float spotDistance = length(fromSpot);
 	float spotCone = smoothstep(spotOuterCos.x, spotDirectionInnerCos.w,
@@ -266,6 +278,11 @@ float4 main(PS_IN pin) : SV_TARGET
 	color.rgb += objSpecular.rgb * illumination *
 		pow(saturate(max(illumination.r, max(illumination.g, illumination.b))),
 		max(0.01f, objSpecular.a) * 0.5f) * 0.5f;
+	float atmosphereDistance = length(pin.wPos.xyz - atmosphereOriginStart.xyz);
+	float atmosphereAmount = saturate(
+		(atmosphereDistance - atmosphereOriginStart.w) / max(0.001f, atmosphereRange.x));
+	color.rgb = lerp(color.rgb, atmosphereColorStrength.rgb,
+		atmosphereAmount * atmosphereColorStrength.w);
 	return color;
 })EOT";
 	m_pPS[PS_LAMBERT] = new PixelShader();
