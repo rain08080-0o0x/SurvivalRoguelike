@@ -77,14 +77,13 @@ std::wstring SceneNarakuPieceEditor::BuildEditingStatusLabel() const
 void SceneNarakuPieceEditor::UpdateMainWindowTitle() const
 {
     EDITOR_PROFILE_FUNCTION();
-    HWND mainWindow = ::GetActiveWindow();
-    // 条件に該当する場合は、`mainWindow` の状態を更新します。
-    if (mainWindow == nullptr)
-    {
-        mainWindow = ::GetForegroundWindow();
-    }
-    // 条件に該当する場合は、現在の処理をここで終了します。
-    if (mainWindow == nullptr)
+    HWND mainWindow = ImGui::GetCurrentContext() != nullptr
+        ? static_cast<HWND>(ImGui::GetMainViewport()->PlatformHandleRaw)
+        : ::GetActiveWindow();
+    DWORD ownerProcess = 0;
+    if (mainWindow == nullptr ||
+        ::GetWindowThreadProcessId(mainWindow, &ownerProcess) == 0 ||
+        ownerProcess != ::GetCurrentProcessId())
     {
         return;
     }
