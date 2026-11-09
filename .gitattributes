@@ -61,3 +61,6 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# Windows fonts are local build assets and must not be included in source archives.
+/DX22_Project/Assets/Fonts export-ignore

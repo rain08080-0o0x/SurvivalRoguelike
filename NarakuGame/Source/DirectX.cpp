@@ -5,6 +5,7 @@
 #include "imgui.h"
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
+#include <string>
 
 //--- グローバル変数
 ID3D11Device*				g_pDevice;
@@ -398,8 +399,31 @@ void InitImGui(HWND hWnd)
 
 	ImGui_ImplWin32_Init(hWnd);
 	ImGui_ImplDX11_Init(g_pDevice, g_pContext);
-	float fontSize = 18.0f;
-	ImFont* font = io.Fonts->AddFontFromFileTTF("Assets/Fonts/meiryob.ttc", fontSize, NULL, io.Fonts->GetGlyphRangesJapanese());
+	const float fontSize = 18.0f;
+	ImFont* font = nullptr;
+#if !defined(NARAKU_GAME_BUILD)
+	const DWORD localFont = GetFileAttributesW(L"Assets/Fonts/meiryob.ttc");
+	if (localFont != INVALID_FILE_ATTRIBUTES && (localFont & FILE_ATTRIBUTE_DIRECTORY) == 0)
+		font = io.Fonts->AddFontFromFileTTF("Assets/Fonts/meiryob.ttc", fontSize, nullptr, io.Fonts->GetGlyphRangesJapanese());
+#endif
+	wchar_t windowsDirectory[MAX_PATH] = {};
+	const UINT directoryLength = GetWindowsDirectoryW(windowsDirectory, MAX_PATH);
+	if (font == nullptr && directoryLength > 0 && directoryLength < MAX_PATH)
+	{
+		const std::wstring fontDirectory = std::wstring(windowsDirectory) + L"\\Fonts\\";
+		const wchar_t* fontFiles[] = { L"meiryob.ttc", L"meiryo.ttc", L"YuGothM.ttc", L"msgothic.ttc" };
+		for (const wchar_t* file : fontFiles)
+		{
+			const std::wstring path = fontDirectory + file;
+			const DWORD attributes = GetFileAttributesW(path.c_str());
+			if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+			char pathUtf8[MAX_PATH * 4] = {};
+			if (WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, pathUtf8,
+				static_cast<int>(sizeof(pathUtf8)), nullptr, nullptr) == 0) continue;
+			font = io.Fonts->AddFontFromFileTTF(pathUtf8, fontSize, nullptr, io.Fonts->GetGlyphRangesJapanese());
+			if (font != nullptr) break;
+		}
+	}
 	if (font == nullptr) {
 		io.Fonts->AddFontDefault();
 	}
