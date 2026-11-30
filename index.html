@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>奈落塔 地形エディタ</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <h1>奈落塔 地形エディタ</h1>
+    <label>階層 <select id="layer"></select></label>
+    <div class="files">
+      <button id="open">開く</button><input type="file" id="file" accept=".json" hidden>
+      <button id="save">編集データを保存</button>
+      <button id="export" class="primary">ゲーム用に書き出す</button>
+    </div>
+  </header>
+  <main>
+    <aside>
+      <label>編集ツール
+        <select id="tool">
+          <option value="view">見る</option><option value="raise">地形を盛る</option>
+          <option value="lower">地形を削る</option><option value="flatten">地形をならす</option>
+          <option value="road">道を作る</option><option value="building">建物</option><option value="checkpoint">中継地点</option>
+        </select>
+      </label>
+      <section data-tools="raise lower flatten" hidden>
+        <label>ブラシ半径 (m) <input id="radius" type="number" min="0.2" max="30" step="0.1" value="5"></label>
+        <label id="strengthLabel">盛り・削り量 (m) <input id="strength" type="number" min="0.1" max="11" step="0.1" value="1"></label>
+      </section>
+      <section data-tools="road" hidden>
+        <label>幅 (m) <input id="width" type="number" min="0.4" max="9" step="0.1" value="2"></label>
+        <label>路面の高さ補正 (m) <input id="grade" type="number" min="-1" max="3" step="0.1" value="0"></label>
+        <button id="commitRoad">道を確定</button><button id="clearRoad">点を取り消す</button>
+      </section>
+      <section data-tools="building" hidden>
+        <p id="selection">建物を選択してください。</p>
+        <label>回転 (度) <input id="angle" type="number" value="0" step="15"></label>
+        <button id="rotate">回転を適用</button><button id="move">移動先を選ぶ</button>
+        <button id="copy">複製先を選ぶ</button><button id="remove">削除</button>
+      </section>
+      <section data-tools="checkpoint" hidden>
+        <label>配置する中継地点 <select id="checkpoint"></select></label>
+      </section>
+      <div class="history"><button id="undo">元に戻す</button><button id="resetView">視点を戻す</button></div>
+      <label>投影 <select id="projection"><option value="perspective">透視投影</option><option value="orthographic">平行投影</option></select></label>
+      <p id="hint"></p>
+    </aside>
+    <div class="view">
+      <canvas id="terrain" tabindex="0" aria-label="奈落の3D編集ビュー"></canvas>
+      <canvas id="marks" aria-hidden="true"></canvas>
+      <div class="controls">左クリックで編集 · Alt＋左で回転 · 中ドラッグで平行移動 · ホイールで拡大縮小 · 透視投影では右＋WASD・QEで移動</div>
+    </div>
+  </main>
+  <footer role="status" id="status">地形を読み込んでいます…</footer>
+  <script type="module" src="./editor.mjs"></script>
+</body>
+</html>
