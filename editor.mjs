@@ -486,7 +486,7 @@ canvas.onpointerdown=event=>{
   canvas.setPointerCapture(event.pointerId);
   const mode=event.button===1?'pan':event.button===0?(event.altKey?'orbit':'edit'):
     event.altKey?'zoom':perspective?'fly':'orbit';
-  drag={x:event.clientX,y:event.clientY,mode,distance:0};
+  drag={x:event.clientX,y:event.clientY,mode,button:event.button,distance:0};
   if(mode==='fly')requestAnimationFrame(fly);
 };
 canvas.onpointermove=event=>{
@@ -494,7 +494,7 @@ canvas.onpointermove=event=>{
   const dx=event.clientX-drag.x, dy=event.clientY-drag.y;
   drag.x=event.clientX; drag.y=event.clientY; drag.distance+=Math.hypot(dx,dy);
   if (drag.distance<4) return;
-  if (drag.mode==='orbit'||drag.mode==='fly') aim(dx,dy,drag.mode==='fly');
+  if (drag.mode==='orbit'||drag.mode==='fly') aim(dx,drag.button===2?-dy:dy,drag.mode==='fly');
   else if(drag.mode==='zoom')zoom(-dy*0.012);
   else if(drag.mode==='pan') {
     const {right,up}=basis(), units=span*2/canvas.clientHeight;
