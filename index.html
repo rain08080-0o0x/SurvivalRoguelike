@@ -23,6 +23,7 @@
           <option value="view">見る</option><option value="raise">地形を盛る</option>
           <option value="lower">地形を削る</option><option value="flatten">地形をならす</option>
           <option value="road">道を作る</option><option value="building">建物</option><option value="checkpoint">中継地点</option>
+          <option value="objects">Assetsを配置</option>
         </select>
       </label>
       <section data-tools="raise lower flatten" hidden>
@@ -43,6 +44,14 @@
       <section data-tools="checkpoint" hidden>
         <label>配置する中継地点 <select id="checkpoint"></select></label>
       </section>
+      <section data-tools="objects" hidden>
+        <label>Assetsの検索 <input id="assetSearch" type="search" placeholder="名前で絞り込み"></label>
+        <label>Assets <select id="assets" size="6"></select></label>
+        <label>配置時の向き <select id="objectTurn"><option value="0">0°</option><option value="1">90°</option>
+          <option value="2">180°</option><option value="3">270°</option></select></label>
+        <label>この層の配置済みオブジェクト <select id="placedObjects" size="4"></select></label>
+        <button id="turnObject">向きを適用</button><button id="moveObject">移動先を選ぶ</button><button id="removeObject">削除</button>
+      </section>
       <div class="history"><button id="undo">元に戻す</button><button id="resetView">視点を戻す</button></div>
       <label>投影 <select id="projection"><option value="perspective">透視投影</option><option value="orthographic">平行投影</option></select></label>
       <p id="hint"></p>
@@ -53,7 +62,9 @@
       <div class="controls">左クリックで編集 · Alt＋左で回転 · 中ドラッグで平行移動 · ホイールで拡大縮小 · 透視投影では右＋WASD・QEで移動</div>
     </div>
   </main>
-  <footer role="status" id="status">地形を読み込んでいます…</footer>
+  <footer><div role="status" id="status">地形を読み込んでいます…</div>
+    <details><summary>処理時間</summary><output id="timings">計測待ち</output></details>
+  </footer>
   <script type="module" src="./editor.mjs"></script>
 </body>
 </html>

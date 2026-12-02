@@ -6,7 +6,7 @@ export const layers = [
   { region: 'layer-5', folder: 'Layer5', label: '第5層', low: -6200, high: -5350, focus: [0, -5528, 0] },
 ];
 
-export const emptyProject = () => ({ version: 1, brushes: [], roads: [], buildings: [], checkpoints: [] });
+export const emptyProject = () => ({ version: 1, brushes: [], roads: [], buildings: [], checkpoints: [], objects: [] });
 const point = p => Array.isArray(p) && p.length === 3 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 10000);
 
 export function validateProject(project) {
@@ -39,6 +39,18 @@ export function validateProject(project) {
   for (const c of project.checkpoints)
     if (!Number.isInteger(c.index) || c.index < 0 || c.index > 100 || !point(c.position))
       throw new Error('中継地点の値が不正です。');
+  const objects=project.objects??[];
+  if(!Array.isArray(objects)||objects.length>300)throw Error('配置オブジェクトは300件までです。');
+  const ids=new Set();
+  for(const object of objects){
+    if(!object || typeof object.id!=='string'||!/^object:[a-zA-Z0-9-]{1,80}$/.test(object.id)||
+      ids.has(object.id)||!objectAssets.has(object.asset)||!Number.isInteger(object.layer)||
+      !layers[object.layer]||!point(object.position)||!Number.isInteger(object.turn)||object.turn<0||object.turn>3)
+      throw Error('配置オブジェクトに不正な値があります。');
+    const {low,high}=layers[object.layer];
+    if(object.position[1]<low||object.position[1]>high)throw Error('配置先が選択中の層の高さから外れています。');
+    ids.add(object.id);
+  }
   return project;
 }
 
@@ -126,3 +138,4 @@ export function visitEditedTerrain(base, project, visit, visitCollision = () => 
   const changes = new Map(project.checkpoints.map(c => [c.index, c.position]));
   return base.anchors.map((a, index) => ({ layer: a.layer, feet: changes.get(index) ?? sculpt(a.feet, project.brushes) }));
 }
+import { objectAssets } from './object-catalog.mjs';

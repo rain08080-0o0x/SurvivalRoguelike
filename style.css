@@ -10,5 +10,6 @@ aside label{display:grid;gap:5px;margin-bottom:12px}aside button{margin:0 4px 6p
 .history{margin-top:17px;padding-top:12px;border-top:1px solid var(--edge)}#hint,#selection,.controls{color:var(--soft);line-height:1.55}
 .view{position:relative;overflow:hidden;background:#50666d}.view canvas{width:100%;height:100%;position:absolute;touch-action:none}#marks{pointer-events:none}
 .controls{position:absolute;bottom:10px;left:10px;padding:6px 9px;background:#101d25e8;border-radius:4px;pointer-events:none}
-footer{padding:9px 16px;border-top:1px solid var(--edge);overflow-wrap:anywhere;white-space:pre-wrap}footer[data-error=true]{color:#ffc3ae}
+footer{padding:9px 16px;border-top:1px solid var(--edge);overflow-wrap:anywhere;white-space:pre-wrap}#status[data-error=true]{color:#ffc3ae}
+footer details{color:var(--soft)}footer summary{cursor:pointer}
 @media(max-width:700px){header{gap:8px}.files{margin-left:0}main{grid-template-columns:182px 1fr}aside{padding:9px}.controls{display:none}}

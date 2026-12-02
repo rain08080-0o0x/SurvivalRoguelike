@@ -1,4 +1,5 @@
 import { emptyProject, layers, validateProject } from './terrain-edits.mjs';
+import { objectCatalog, objectAssets } from './object-catalog.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('terrain'), marks = $('marks'), ink = marks.getContext('2d');
@@ -68,6 +69,17 @@ let data = new Float32Array(), metadata = { anchors: [], buildings: [] }, layerI
 let yaw = 0.55, pitch = 0.82, span = 1000, center = [...layers[0].focus];
 let perspective = true;
 let selected = 0, placement = '', road = [];
+let movingObject = '';
+const measurements={};
+function showTiming() {
+  const ms=value=>`${value.toFixed(1)} ms`;
+  const {preview,exportJob}=measurements;
+  const lines=[];
+  if(preview)lines.push(`最近の編集・プレビュー ${ms(preview.total)} ｜ 地形準備 ${ms(preview.generation)} ｜ メッシュ更新 ${ms(preview.preview)} ｜ GPU転送呼出 ${ms(preview.upload)}`);
+  if(exportJob)lines.push(`ZIP書き出し ${ms(exportJob.total)} ｜ `+
+    Object.entries(exportJob.parts).map(([part,value])=>`${part} ${ms(value)}`).join(' ｜ '));
+  $('timings').textContent=lines.join('\n');
+}
 let previewPending = false;
 const hints = {
   view:'ドラッグで地形を見回せます。',
@@ -77,6 +89,7 @@ const hints = {
   road:'床を順にクリックして道の経由点を置き、「道を確定」を押します。',
   building:'既存の建物をクリックして選択します。移動と複製では、次に配置先の床をクリックします。',
   checkpoint:'移動する中継地点を選択してから、配置先の床をクリックします。',
+  objects:'Assetsを選び、床をクリックして配置します。配置済み一覧から移動・回転・削除できます。',
 };
 for (const [i,layer] of layers.entries()) $('layer').add(new Option(layer.label,i));
 
@@ -132,6 +145,16 @@ function draw() {
     ink.beginPath(); ink.arc(x,y,4*ratio,0,2*Math.PI); ink.fill();
     ink.strokeText(`中継 ${i+1}`,x+7*ratio,y-5*ratio); ink.fillText(`中継 ${i+1}`,x+7*ratio,y-5*ratio);
   }
+  for(const object of project.objects??[]){
+    if(object.layer!==layerIndex)continue;
+    const marker=screen(object.position);
+    if(!marker)continue;
+    const asset=objectAssets.get(object.asset),[x,y]=marker;
+    const chosen=$('placedObjects').value===object.id;
+    ink.fillStyle=asset.color;ink.strokeStyle='#152b36';ink.lineWidth=3*ratio;
+    ink.beginPath();ink.arc(x,y,(chosen?7:5)*ratio,0,2*Math.PI);ink.fill();
+    ink.strokeText(asset.label,x+8*ratio,y-5*ratio);ink.fillText(asset.label,x+8*ratio,y-5*ratio);
+  }
   if (road.length) {
     ink.strokeStyle='#ffe2aa'; ink.fillStyle='#ffe2aa'; ink.lineWidth=2*ratio;
     const markers=road.map(screen);
@@ -175,11 +198,12 @@ function download(blob,filename) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function refresh() {
+  const started=performance.now();
   const request = ++previewSequence;
   previewPending = true;
   const saved = $('checkpoint').value;
   try {
-    const {data:vertices,anchors,buildings}=await run('preview',layerIndex);
+    const {data:vertices,anchors,buildings,timing}=await run('preview',layerIndex);
     if (request !== previewSequence) return;
     metadata={anchors,buildings};
     data=vertices;
@@ -188,7 +212,11 @@ async function refresh() {
       if (checkpointInLayer(i,anchor)) $('checkpoint').add(new Option(`中継 ${i+1}`,i));
     });
     if ([...$('checkpoint').options].some(option => option.value === saved)) $('checkpoint').value = saved;
+    updatePlacedObjects();
+    const upload=performance.now();
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+    measurements.preview={...timing,upload:performance.now()-upload,total:performance.now()-started};
+    showTiming();
     status(`${layers[layerIndex].label} · ${Math.round(data.length/18).toLocaleString()} 三角形 · 編集 ${revision} 件`);
     draw();
   } catch (error) {
@@ -276,7 +304,17 @@ function editAt(event) {
     point[1]+=Number($('grade').value)/0.075;
     road.push(point); status(`道路の経由点 ${road.length} 個`); draw(); return;
   }
-  if (tool==='checkpoint') {
+  if(tool==='objects'){
+    if(!hasStandingArea(point))return status('オブジェクトを置くには周囲にも床が必要です。',true);
+    const asset=$('assets').value, turn=Number($('objectTurn').value);
+    if(movingObject){
+      const id=movingObject;
+      if(change(p=>{p.objects.find(v=>v.id===id).position=point;}))movingObject='';
+    }else{
+      if(!objectAssets.has(asset))return status('Assetsから配置するものを選んでください。',true);
+      change(p=>(p.objects??=[]).push({id:'object:'+crypto.randomUUID(),asset,layer:layerIndex,position:point,turn}));
+    }
+  } else if (tool==='checkpoint') {
     if ($('checkpoint').value==='') return status('この層に編集対象の中継地点はありません。',true);
     if (!hasStandingArea(point)) return status('中継地点を置くには周囲にも床が必要です。',true);
     const index=Number($('checkpoint').value);
@@ -310,6 +348,7 @@ function resetView() {
 }
 $('layer').onchange=()=>{
   layerIndex=Number($('layer').value); selected=0; placement=''; road=[];
+  movingObject='';
   $('selection').textContent='建物を選択してください。';
   resetView(); refresh();
 };
@@ -317,7 +356,43 @@ $('tool').onchange=()=>{
   const tool=$('tool').value;
   for (const element of document.querySelectorAll('[data-tools]')) element.hidden=!element.dataset.tools.split(' ').includes(tool);
   $('strengthLabel').hidden=tool==='flatten';
-  $('hint').textContent=hints[tool]; placement='';
+  $('hint').textContent=hints[tool]; placement=''; movingObject='';
+};
+function updateAssets(){
+  const search=$('assetSearch').value.trim().toLowerCase(),list=$('assets'),previous=list.value;
+  list.replaceChildren();
+  for(const [kind,title] of [['enemy','敵'],['mining','採掘'],['model','環境モデル']]){
+    const group=document.createElement('optgroup');group.label=title;
+    for(const asset of objectCatalog)if(asset.kind===kind&&(asset.label+asset.id).toLowerCase().includes(search))
+      group.append(new Option(asset.label,asset.id));
+    if(group.children.length)list.append(group);
+  }
+  if([...list.options].some(option=>option.value===previous))list.value=previous;
+}
+function updatePlacedObjects(){
+  const list=$('placedObjects'),previous=list.value;
+  list.replaceChildren();
+  for(const [index,object] of (project.objects??[]).entries())if(object.layer===layerIndex)
+    list.add(new Option(`${index+1}. ${objectAssets.get(object.asset).label}`,object.id));
+  if([...list.options].some(option=>option.value===previous))list.value=previous;
+}
+$('assetSearch').oninput=updateAssets;
+$('placedObjects').onchange=()=>{
+  const object=(project.objects??[]).find(value=>value.id===$('placedObjects').value);
+  if(object)$('objectTurn').value=object.turn;
+  movingObject='';draw();
+};
+$('moveObject').onclick=()=>{
+  if(!$('placedObjects').value)return status('移動するオブジェクトを選んでください。',true);
+  movingObject=$('placedObjects').value;status('移動先の床をクリックしてください。');
+};
+$('turnObject').onclick=()=>{
+  const id=$('placedObjects').value;
+  if(id)change(p=>{p.objects.find(value=>value.id===id).turn=Number($('objectTurn').value);});
+};
+$('removeObject').onclick=()=>{
+  const id=$('placedObjects').value;
+  if(id && change(p=>{p.objects=p.objects.filter(value=>value.id!==id);}))movingObject='';
 };
 $('clearRoad').onclick=()=>{ road.pop(); draw(); };
 $('commitRoad').onclick=()=>{
@@ -352,10 +427,14 @@ $('file').onchange=async()=>{
 };
 $('save').onclick=()=>download(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}),'naraku-terrain.json');
 $('export').onclick=async()=>{
+  const started=performance.now();
   $('export').disabled=true;
   status('描画・衝突・中継地点データを書き出しています…');
   try {
-    download(await run('export'),'naraku-terrain-game.zip');
+    const {zip,timing}=await run('export');
+    download(zip,'naraku-terrain-game.zip');
+    measurements.exportJob={parts:timing,total:performance.now()-started};
+    showTiming();
     status('ゲーム用ZIPを書き出しました。');
   }
   catch (error) { status(error.message,true); }
@@ -428,4 +507,5 @@ canvas.onpointercancel=()=>{drag=null;keys.clear();};
 canvas.addEventListener('wheel',event=>{event.preventDefault();zoom(event.deltaY*0.001);},{passive:false});
 new ResizeObserver(draw).observe(canvas);
 $('tool').onchange();
+updateAssets();
 refresh();

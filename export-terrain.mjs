@@ -1,4 +1,5 @@
-import { captureTerrain, visitEditedTerrain } from './terrain-edits.mjs';
+import { captureTerrain, layers, visitEditedTerrain } from './terrain-edits.mjs';
+import { objectAssets } from './object-catalog.mjs';
 
 function concat(parts) {
   const result = new Uint8Array(parts.reduce((n,p)=>n+p.length,0));
@@ -225,6 +226,14 @@ if (region === 'upper-layers') {
     transform(walk.anchors.find(anchor => anchor.layer === 'forest').feet)];
   write('upper-layers-route.txt',
     route.map(point => point.join(' ')).join('\n') + '\n');
+}
+if(project){
+  const objects=(project.objects??[]).filter(object=>layers[object.layer].region===region);
+  const records=objects.map(object=>{
+    const asset=objectAssets.get(object.asset);
+    return [asset.kind,asset.id,...transform(object.position),object.turn].join(' ');
+  });
+  write('objects.txt', ['NARAKU_WEB_OBJECTS 1',...records].join('\n')+'\n');
 }
 write('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
 return manifest;
