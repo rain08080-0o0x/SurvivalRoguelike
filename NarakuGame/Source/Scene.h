@@ -4,12 +4,18 @@
 class Scene
 {
 public:
+	/// @brief RootUpdateを処理する。
 	void RootUpdate();
+	/// @brief Root 描画を処理する。
 	void RootDraw();
 
+	/// @brief Scene のインスタンスを初期化する。
 	Scene();
+	/// @brief Scene が破棄されるときに保持している状態を終了する。
 	virtual ~Scene();
+	/// @brief Updateを処理する。
 	virtual void Update() = 0;
+	/// @brief 描画を処理する。
 	virtual void Draw() = 0;
 
 

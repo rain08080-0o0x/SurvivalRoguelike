@@ -158,14 +158,22 @@ namespace NarakuPiece
     struct SurfaceFacilityData
     {
         SurfaceFacilityType type = SurfaceFacilityType::None;
+        /// cell は セルを保持し、関連する処理で状態や値を参照するために使う。
         GridPoint cell;
         Direction facing = Direction::South;
+        /// modelPath は モデル パスを保持し、関連する処理で状態や値を参照するために使う。
         std::string modelPath;
+        /// offsetX は オフセット X座標を保持し、関連する処理で状態や値を参照するために使う。
         float offsetX = 0.0f;
+        /// offsetY は オフセット Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float offsetY = 0.0f;
+        /// offsetZ は オフセット Z座標を保持し、関連する処理で状態や値を参照するために使う。
         float offsetZ = 0.0f;
+        /// scaleX は 倍率 X座標を保持し、関連する処理で状態や値を参照するために使う。
         float scaleX = 1.0f;
+        /// scaleY は 倍率 Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float scaleY = 1.0f;
+        /// scaleZ は 倍率 Z座標を保持し、関連する処理で状態や値を参照するために使う。
         float scaleZ = 1.0f;
         int rotationQuarterTurns = 0;
     };
@@ -284,9 +292,13 @@ namespace NarakuPiece
     /** @brief 異なる床レイヤー上のセル同士を結ぶ接続です。 */
     struct FloorConnectionData
     {
+        /// fromFloorLayerId は from 床 レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int fromFloorLayerId = 0;
+        /// fromCell は from セルを保持し、関連する処理で状態や値を参照するために使う。
         GridPoint fromCell;
+        /// toFloorLayerId は to 床 レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int toFloorLayerId = 0;
+        /// toCell は to セルを保持し、関連する処理で状態や値を参照するために使う。
         GridPoint toCell;
         FloorConnectionType type = FloorConnectionType::Walk;
     };
@@ -294,9 +306,13 @@ namespace NarakuPiece
     /** @brief 上側の通常セルから隣接する段階穴へ垂らすロープ設備です。 */
     struct HoleRopeData
     {
+        /// enabled は 有効のフラグ。対象の状態を表すために使う。
         bool enabled = false;
+        /// supportCell は 支持 セルを保持し、関連する処理で状態や値を参照するために使う。
         GridPoint supportCell;
+        /// holeCell は hole セルを保持し、関連する処理で状態や値を参照するために使う。
         GridPoint holeCell;
+        /// floorLayerId は 床 レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int floorLayerId = 0;
     };
 
@@ -315,15 +331,20 @@ namespace NarakuPiece
         /** @brief 探索開始時から地図へ記録する場合はtrueです。 */
         bool initiallyRecorded = false;
 
+        /// floorLayerId は 床 レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int floorLayerId = 0;
     };
 
     /** @brief 歩行可能な陸地・溜りから、隣接する池・湖を対象にする釣り地点です。 */
     struct FishingPointData
     {
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string id;
+        /// shoreCell は shore セルを保持し、関連する処理で状態や値を参照するために使う。
         GridPoint shoreCell;
+        /// waterCell は water セルを保持し、関連する処理で状態や値を参照するために使う。
         GridPoint waterCell;
+        /// floorLayerId は 床 レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int floorLayerId = 0;
     };
 
@@ -348,6 +369,7 @@ namespace NarakuPiece
         /** @brief Y軸回りの90度単位の回転数です。 */
         int rotationQuarterTurns = 0;
 
+        /// floorLayerId は 床 レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int floorLayerId = 0;
 
         /** @brief 配置モデルを中心とする固定点光源を有効にします。 */
@@ -358,11 +380,14 @@ namespace NarakuPiece
 
         /** @brief 点光源の色です。 */
         float pointLightColorR = 1.0f;
+        /// pointLightColorG は 地点 光 色 Gを保持し、関連する処理で状態や値を参照するために使う。
         float pointLightColorG = 0.55f;
+        /// pointLightColorB は 地点 光 色 Bを保持し、関連する処理で状態や値を参照するために使う。
         float pointLightColorB = 0.20f;
 
         /** @brief 点光源の強度と到達距離です。 */
         float pointLightIntensity = 1.0f;
+        /// pointLightRange は 地点 光 範囲を保持し、関連する処理で状態や値を参照するために使う。
         float pointLightRange = 8.0f;
     };
 
@@ -479,7 +504,9 @@ namespace NarakuPiece
 
         /** @brief 拠点モデルの描画位置を小ステージ中心からずらす量です。 */
         float baseModelOffsetX = 0.0f;
+        /// baseModelOffsetY は base モデル オフセット Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float baseModelOffsetY = 0.0f;
+        /// baseModelOffsetZ は base モデル オフセット Z座標を保持し、関連する処理で状態や値を参照するために使う。
         float baseModelOffsetZ = 0.0f;
 
         /** @brief 採掘ポイント一覧です。 */
@@ -537,8 +564,10 @@ namespace NarakuPiece
     /** @brief JSON文字列からステージカテゴリを読み取ります。 */
     bool TryParseStageCategory(const std::string& text, StageCategory& out);
 
+    /// @brief Parse 床 Categoryの条件を満たす場合に処理する。
     bool TryParseFloorCategory(const std::string& text, FloorCategory& out);
 
+    /// @brief Parse 床 Connection Typeの条件を満たす場合に処理する。
     bool TryParseFloorConnectionType(const std::string& text, FloorConnectionType& out);
 
     /** @brief JSON文字列から水場深度を読み取ります。 */
@@ -553,6 +582,7 @@ namespace NarakuPiece
     /** @brief JSON文字列から拠点種別を読み取ります。 */
     bool TryParseBaseType(const std::string& text, BaseType& out);
 
+    /// @brief Parse 地表 Facility Typeの条件を満たす場合に処理する。
     bool TryParseSurfaceFacilityType(const std::string& text, SurfaceFacilityType& out);
 
     /** @brief JSON文字列から方角を読み取ります。 */
@@ -587,7 +617,9 @@ namespace NarakuPiece
     /** @brief 指定階層のCompletedフォルダへの相対パスを返します。 */
     std::wstring GetCompletedDirectoryRelativePath(int abyssLayer);
 
+    /// @brief 地表 Drafts Directory Relative パスを取得する。
     std::wstring GetSurfaceDraftsDirectoryRelativePath();
+    /// @brief 地表 Completed Directory Relative パスを取得する。
     std::wstring GetSurfaceCompletedDirectoryRelativePath();
 
     /** @brief 小ステージのファイル名を正規化し、json拡張子を付与します。 */
@@ -599,7 +631,9 @@ namespace NarakuPiece
     /** @brief Completedフォルダ内の小ステージパスを作成します。 */
     std::wstring MakeCompletedPiecePath(int abyssLayer, const std::wstring& fileName);
 
+    /// @brief 地表 Draft 小ステージ パスを生成する。
     std::wstring MakeSurfaceDraftPiecePath(const std::wstring& fileName);
+    /// @brief 地表 Completed 小ステージ パスを生成する。
     std::wstring MakeSurfaceCompletedPiecePath(const std::wstring& fileName);
 
     /** @brief 相対パスを実際のファイルシステム上のパスへ解決します。 */

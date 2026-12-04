@@ -14,7 +14,9 @@
 class Transfer
 {
 private:
+	/// @brief Transfer のインスタンスを初期化する。
 	Transfer() = default;
+	/// @brief Transfer が破棄されるときに保持している状態を終了する。
 	~Transfer() = default;
 
 	/**
@@ -38,23 +40,38 @@ private:
 	};
 	struct PlayerInfo
 	{
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 pos;
+		/// size は サイズを保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 size;
+		/// velocity は 速度を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 velocity;
+		/// hp は HPを保持し、関連する処理で状態や値を参照するために使う。
 		float hp = 0.0f;
+		/// maxHp は 最大 HPを保持し、関連する処理で状態や値を参照するために使う。
 		float maxHp = 0.0f;
+		/// moveSpeed は 移動 速度を保持し、関連する処理で状態や値を参照するために使う。
 		float moveSpeed = 0.0f;
+		/// dashDistance は dash 距離を保持し、関連する処理で状態や値を参照するために使う。
 		float dashDistance = 0.0f;
+		/// dashCooldown は dashCooldownを保持し、更新時の経過や発動の可否を判定するために使う。
 		float dashCooldown = 0.0f;
+		/// dashDuration は dashDurationを保持し、更新時の経過や発動の可否を判定するために使う。
 		float dashDuration = 0.0f;
+		/// stageSize は ステージ サイズを保持し、処理対象の数や範囲を決めるために使う。
 		float stageSize = 0.0f;
+		/// color は 色を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT4 color;
+		/// lcokColor は lcok 色を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT2 lcokColor;
 	};
 	struct EnemyInfo
 	{
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 pos{ 0.0f, 0.0f, 0.0f };
+		/// hp は HPを保持し、関連する処理で状態や値を参照するために使う。
 		float hp = 0.0f;
+		/// maxHp は 最大 HPを保持し、関連する処理で状態や値を参照するために使う。
 		float maxHp = 0.0f;
 		int state = -1;
 		int type = -1;
@@ -63,11 +80,16 @@ private:
 
 	struct DiceInfo
 	{
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 pos;
+		/// size は サイズを保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 size;
+		/// velocity は 速度を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 velocity;
 		DirectX::XMFLOAT4 rot;
+		/// color は 色を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT4 color;
+		/// lcokColor は lcok 色を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT2 lcokColor;
 		const float ground = 0.0f;
 		// ここからtest用		   
@@ -79,8 +101,11 @@ private:
 	};
 	struct UIobj
 	{
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT2 pos;
+		/// size は サイズを保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT2 size;
+		/// color は 色を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT4 color = { 1,1,1,1 };
 	};
 	struct UIInfo
@@ -89,19 +114,29 @@ private:
 	};
 	struct ModelInfo
 	{
+		/// subAngle は sub 角度を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 subAngle;
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 pos;
+		/// size は サイズを保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 size;
 		DirectX::XMFLOAT3 rotate;
 	};
 	struct ModelBodyInfo
 	{
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 pos;
+		/// size は サイズを保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 size;
+		/// angle は 角度を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 angle;
+		/// jointRightArmPos は joint Right Arm 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 jointRightArmPos;
+		/// jointLeftArmPos は joint Left Arm 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 jointLeftArmPos;
+		/// jointRightLegPos は joint Right Leg 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 jointRightLegPos;
+		/// jointLeftLegPos は joint Left Leg 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 jointLeftLegPos;
 	};
 	struct ModelEditer
@@ -118,14 +153,18 @@ private:
 	};
 	struct Tyabudai
 	{
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 pos;
+		/// size は サイズを保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 size;
 		DirectX::XMFLOAT3 rotate;
 	};
 	struct Arrow
 	{
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 pos;
 		DirectX::XMFLOAT3 rotate;
+		/// scale は 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3 scale;
 	};
 	/**
@@ -134,141 +173,247 @@ private:
 	struct GameplayTuning
 	{
 		// Stage / wave progression.
+		/// enemyCount は 敵 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int enemyCount = 3;
+		/// waveMax は wave 最大を保持し、関連する処理で状態や値を参照するために使う。
 		int waveMax = 3;
+		/// waveEnemyAddPerWave は wave 敵 Add Per Waveを保持し、関連する処理で状態や値を参照するために使う。
 		int waveEnemyAddPerWave = 1;
+		/// upgradeStepEasySmall は upgrade ステップ Easy Smallを保持し、関連する処理で状態や値を参照するために使う。
 		int upgradeStepEasySmall = 1;
+		/// upgradeStepEasyLarge は upgrade ステップ Easy Largeを保持し、関連する処理で状態や値を参照するために使う。
 		int upgradeStepEasyLarge = 2;
+		/// upgradeStepNormalSmall は upgrade ステップ 法線 Smallを保持し、関連する処理で状態や値を参照するために使う。
 		int upgradeStepNormalSmall = 2;
+		/// upgradeStepNormalLarge は upgrade ステップ 法線 Largeを保持し、関連する処理で状態や値を参照するために使う。
 		int upgradeStepNormalLarge = 3;
+		/// upgradeStepHardSmall は upgrade ステップ Hard Smallを保持し、関連する処理で状態や値を参照するために使う。
 		int upgradeStepHardSmall = 3;
+		/// upgradeStepHardLarge は upgrade ステップ Hard Largeを保持し、関連する処理で状態や値を参照するために使う。
 		int upgradeStepHardLarge = 5;
+		/// groundTileSize は ground Tile サイズを保持し、処理対象の数や範囲を決めるために使う。
 		float groundTileSize = 1.0f;
+		/// cameraIntroDuration は カメラ Intro Durationを保持し、更新時の経過や発動の可否を判定するために使う。
 		float cameraIntroDuration = 1.20f;
+		/// cameraIntroFocusDistance は カメラ Intro Focus 距離を保持し、関連する処理で状態や値を参照するために使う。
 		float cameraIntroFocusDistance = 2.80f;
 
 		// Player attack / combat feedback.
+		/// attackWindup は 攻撃 Windupを保持し、関連する処理で状態や値を参照するために使う。
 		float attackWindup = 0.04f;
+		/// attackDuration は 攻撃 Durationを保持し、更新時の経過や発動の可否を判定するために使う。
 		float attackDuration = 0.12f;
+		/// attackRecovery は 攻撃 Recoveryを保持し、関連する処理で状態や値を参照するために使う。
 		float attackRecovery = 0.10f;
+		/// attackCooldown は 攻撃 Cooldownを保持し、更新時の経過や発動の可否を判定するために使う。
 		float attackCooldown = 0.24f;
+		/// skill1Cooldown は skill1Cooldownを保持し、更新時の経過や発動の可否を判定するために使う。
 		float skill1Cooldown = 4.0f;
+		/// skill2Cooldown は skill2Cooldownを保持し、更新時の経過や発動の可否を判定するために使う。
 		float skill2Cooldown = 9.0f;
+		/// screenShakeHitThreshold は screen Shake 命中 閾値を保持し、関連する処理で状態や値を参照するために使う。
 		int screenShakeHitThreshold = 3;
+		/// screenShakeDuration は screenShakeDurationを保持し、更新時の経過や発動の可否を判定するために使う。
 		float screenShakeDuration = 0.18f;
 		float screenShakeAmplitude = 0.20f;
+		/// attackSweepDegrees は 攻撃 Sweep Degreesを保持し、関連する処理で状態や値を参照するために使う。
 		float attackSweepDegrees = 120.0f;
+		/// attackSweepRadiusScale は 攻撃 Sweep 半径 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float attackSweepRadiusScale = 1.25f;
+		/// attackWidthScale は 攻撃 幅 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float attackWidthScale = 1.2f;
+		/// attackDepthScale は 攻撃 深度 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float attackDepthScale = 1.0f;
+		/// attackHitStop は 攻撃 命中 Stopを保持し、関連する処理で状態や値を参照するために使う。
 		float attackHitStop = 0.05f;
+		/// attackKnockback は 攻撃 Knockbackを保持し、関連する処理で状態や値を参照するために使う。
 		float attackKnockback = 0.45f;
+		/// attackHitFlash は 攻撃 命中 Flashを保持し、関連する処理で状態や値を参照するために使う。
 		float attackHitFlash = 0.10f;
+		/// attackTrailInterval は 攻撃 Trail Intervalを保持し、関連する処理で状態や値を参照するために使う。
 		float attackTrailInterval = 0.02f;
+		/// attackTrailLife は 攻撃 Trail Lifeを保持し、関連する処理で状態や値を参照するために使う。
 		float attackTrailLife = 0.16f;
+		/// attackTrailScale は 攻撃 Trail 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float attackTrailScale = 0.75f;
+		/// playerDamageFlash は プレイヤー ダメージ Flashを保持し、関連する処理で状態や値を参照するために使う。
 		float playerDamageFlash = 0.20f;
+		/// playerDamageInvincible は プレイヤー ダメージ Invincibleを保持し、関連する処理で状態や値を参照するために使う。
 		float playerDamageInvincible = 0.35f;
+		/// playerDamageFlashScale は プレイヤー ダメージ Flash 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float playerDamageFlashScale = 1.65f;
+		/// enemyDefeatFlash は 敵 Defeat Flashを保持し、関連する処理で状態や値を参照するために使う。
 		float enemyDefeatFlash = 0.28f;
+		/// enemyDefeatFlashScale は 敵 Defeat Flash 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float enemyDefeatFlashScale = 1.60f;
 
 		// Audio / player-facing presentation.
 		float volumeMaster = 1.0f;
 		float volumeBgm = 0.7f;
 		float volumeSe = 1.0f;
+		/// directionMarkerAlpha は 方向 Marker Alphaを保持し、関連する処理で状態や値を参照するために使う。
 		float directionMarkerAlpha = 0.92f;
+		/// directionMarkerOverlapAlpha は 方向 Marker Overlap Alphaを保持し、関連する処理で状態や値を参照するために使う。
 		float directionMarkerOverlapAlpha = 0.45f;
 
 		// Boss UI / base stats.
+		/// bossHpBarWidthRate は boss HP Bar 幅 Rateを保持し、関連する処理で状態や値を参照するために使う。
 		float bossHpBarWidthRate = 0.42f;
+		/// bossHpBarHeightRate は boss HP Bar 高さ Rateを保持し、関連する処理で状態や値を参照するために使う。
 		float bossHpBarHeightRate = 0.045f;
+		/// bossGuardBarOffsetX は boss Guard Bar オフセット X座標を保持し、関連する処理で状態や値を参照するために使う。
 		float bossGuardBarOffsetX = 0.0f;
+		/// bossGuardBarOffsetY は boss Guard Bar オフセット Y座標を保持し、関連する処理で状態や値を参照するために使う。
 		float bossGuardBarOffsetY = 6.0f;
+		/// bossGuardBarWidthRate は boss Guard Bar 幅 Rateを保持し、関連する処理で状態や値を参照するために使う。
 		float bossGuardBarWidthRate = 0.42f;
+		/// bossGuardBarHeightRate は boss Guard Bar 高さ Rateを保持し、関連する処理で状態や値を参照するために使う。
 		float bossGuardBarHeightRate = 0.018f;
+		/// bossSizeAreaScale は boss サイズ エリア 倍率を保持し、処理対象の数や範囲を決めるために使う。
 		float bossSizeAreaScale = 6.0f;
+		/// bossMaxHp は boss 最大 HPを保持し、関連する処理で状態や値を参照するために使う。
 		int bossMaxHp = 180;
+		/// bossAttackTelegraph は boss 攻撃 Telegraphを保持し、関連する処理で状態や値を参照するために使う。
 		float bossAttackTelegraph = 1.0f;
+		/// bossAttackJumpOutTime は boss 攻撃 Jump Out 時間を保持し、関連する処理で状態や値を参照するために使う。
 		float bossAttackJumpOutTime = 0.5f;
+		/// bossAttackDashDuration は boss 攻撃 Dash Durationを保持し、更新時の経過や発動の可否を判定するために使う。
 		float bossAttackDashDuration = 0.35f;
+		/// bossAttackCooldown は boss 攻撃 Cooldownを保持し、更新時の経過や発動の可否を判定するために使う。
 		float bossAttackCooldown = 1.15f;
+		/// bossAttackLanePlayerScale は boss 攻撃 Lane プレイヤー 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float bossAttackLanePlayerScale = 3.0f;
+		/// bossAttackDamage は boss 攻撃 ダメージを保持し、関連する処理で状態や値を参照するために使う。
 		float bossAttackDamage = 20.0f;
+		/// bossAttackHitStop は boss 攻撃 命中 Stopを保持し、関連する処理で状態や値を参照するために使う。
 		float bossAttackHitStop = 0.08f;
+		/// bossHitShakeDuration は boss 命中 Shake Durationを保持し、更新時の経過や発動の可否を判定するために使う。
 		float bossHitShakeDuration = 0.18f;
+		/// bossHitShakeAmplitude は boss 命中 Shake Amplitudeを保持し、関連する処理で状態や値を参照するために使う。
 		float bossHitShakeAmplitude = 0.23f;
+		/// bossGuardInitialMax は boss Guard Initial 最大を保持し、関連する処理で状態や値を参照するために使う。
 		float bossGuardInitialMax = 14.0f;
+		/// bossGuardFinalMax は boss Guard Final 最大を保持し、関連する処理で状態や値を参照するために使う。
 		float bossGuardFinalMax = 24.0f;
+		/// bossGuardRecoverStep は boss Guard Recover ステップを保持し、関連する処理で状態や値を参照するために使う。
 		float bossGuardRecoverStep = 2.0f;
+		/// bossDamageScaleNormal は boss ダメージ 倍率 法線を保持し、関連する処理で状態や値を参照するために使う。
 		float bossDamageScaleNormal = 0.20f;
+		/// bossDamageScaleBroken は boss ダメージ 倍率 Brokenを保持し、関連する処理で状態や値を参照するために使う。
 		float bossDamageScaleBroken = 2.20f;
 		float bossBreakRecoverSec = 8.0f;
 
 		// Boss attack tuning.
 		float bossDashNarrowTelegraph = 1.0f;
 		float bossDashWideTelegraph = 2.0f;
+		/// bossDashWideWidthRate は boss Dash Wide 幅 Rateを保持し、関連する処理で状態や値を参照するために使う。
 		float bossDashWideWidthRate = 0.50f;
+		/// bossRandomRainCount は boss Random Rain 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int bossRandomRainCount = 5;
 		float bossRandomRainTelegraph = 1.0f;
+		/// bossRandomRainRadiusScale は boss Random Rain 半径 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float bossRandomRainRadiusScale = 1.6f;
+		/// bossSummonMin は boss Summon 最小を保持し、関連する処理で状態や値を参照するために使う。
 		int bossSummonMin = 5;
+		/// bossSummonMax は boss Summon 最大を保持し、関連する処理で状態や値を参照するために使う。
 		int bossSummonMax = 10;
 		float bossSummonTelegraph = 1.0f;
+		/// bossTrackingDropCount は boss Tracking Drop 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int bossTrackingDropCount = 5;
 		float bossTrackingDropTelegraph = 1.0f;
+		/// bossTrackingDropRadiusScale は boss Tracking Drop 半径 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float bossTrackingDropRadiusScale = 3.0f;
 		float bossUltimateCrossTelegraph = 1.0f;
+		/// bossUltimateCrossLaneScale は boss Ultimate Cross Lane 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float bossUltimateCrossLaneScale = 1.0f;
+		/// bossUltimateStompCount は boss Ultimate Stomp 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int bossUltimateStompCount = 5;
 		float bossUltimateStompTelegraph = 3.0f;
 		float bossUltimateStompRepeatTelegraph = 3.0f;
+		/// bossUltimateStompRadiusScale は boss Ultimate Stomp 半径 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float bossUltimateStompRadiusScale = 3.0f;
 		float bossUltimateFieldTelegraph = 7.0f;
+		/// bossUltimateFieldSafeScale は boss Ultimate Field Safe 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float bossUltimateFieldSafeScale = 2.0f;
 
 		// Enemy behavior / projectile tuning.
+		/// enemyAttackWindup は 敵 攻撃 Windupを保持し、関連する処理で状態や値を参照するために使う。
 		float enemyAttackWindup = 0.55f;
+		/// enemyAttackCooldown は 敵 攻撃 Cooldownを保持し、更新時の経過や発動の可否を判定するために使う。
 		float enemyAttackCooldown = 1.00f;
+		/// enemyAttackRangeMin は 敵 攻撃 範囲 最小を保持し、関連する処理で状態や値を参照するために使う。
 		float enemyAttackRangeMin = 0.8f;
+		/// enemyAttackRangeScale は 敵 攻撃 範囲 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float enemyAttackRangeScale = 1.35f;
+		/// enemyAttackDamage は 敵 攻撃 ダメージを保持し、関連する処理で状態や値を参照するために使う。
 		float enemyAttackDamage = 1.0f;
+		/// enemyMoveSpeed は 敵 移動 速度を保持し、関連する処理で状態や値を参照するために使う。
 		float enemyMoveSpeed = 1.2f;
+		/// waveEnemyMoveSpeedAdd は wave 敵 移動 速度 Addを保持し、関連する処理で状態や値を参照するために使う。
 		float waveEnemyMoveSpeedAdd = 0.15f;
+		/// waveEnemyAttackDamageScalePerWave は wave 敵 攻撃 ダメージ 倍率 Per Waveを保持し、関連する処理で状態や値を参照するために使う。
 		float waveEnemyAttackDamageScalePerWave = 0.20f;
+		/// enemyProjectileSpeed は 敵 Projectile 速度を保持し、関連する処理で状態や値を参照するために使う。
 		float enemyProjectileSpeed = 6.5f;
+		/// enemyProjectileLife は 敵 Projectile Lifeを保持し、関連する処理で状態や値を参照するために使う。
 		float enemyProjectileLife = 1.4f;
+		/// enemyProjectileRadius は 敵 Projectile 半径を保持し、関連する処理で状態や値を参照するために使う。
 		float enemyProjectileRadius = 0.22f;
+		/// enemyProjectileDamageScale は 敵 Projectile ダメージ 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float enemyProjectileDamageScale = 0.85f;
+		/// enemySeparationRadius は 敵 Separation 半径を保持し、関連する処理で状態や値を参照するために使う。
 		float enemySeparationRadius = 1.1f;
+		/// enemySeparationWeight は 敵 Separation Weightを保持し、関連する処理で状態や値を参照するために使う。
 		float enemySeparationWeight = 0.8f;
+		/// enemySeparationMaxOffset は 敵 Separation 最大 オフセットを保持し、関連する処理で状態や値を参照するために使う。
 		float enemySeparationMaxOffset = 0.8f;
+		/// enemySpawnRingScale は 敵 Spawn Ring 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float enemySpawnRingScale = 0.35f;
+		/// enemySpawnJitterScale は 敵 Spawn Jitter 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float enemySpawnJitterScale = 0.10f;
+		/// enemySpawnMinPlayerDist は 敵 Spawn 最小 プレイヤー Distを保持し、関連する処理で状態や値を参照するために使う。
 		float enemySpawnMinPlayerDist = 1.5f;
+		/// enemySpawnMinEnemyDist は 敵 Spawn 最小 敵 Distを保持し、関連する処理で状態や値を参照するために使う。
 		float enemySpawnMinEnemyDist = 0.9f;
 
 		// Push-out resolution tuning.
 		float pushSlop = 0.01f;
+		/// playerPushShare は プレイヤー Push Shareを保持し、関連する処理で状態や値を参照するために使う。
 		float playerPushShare = 0.55f;
+		/// enemyPushShare は 敵 Push Shareを保持し、関連する処理で状態や値を参照するために使う。
 		float enemyPushShare = 0.45f;
 
 		// Challenge stage tuning.
+		/// challengeNoDamageDuration は challenge No ダメージ Durationを保持し、更新時の経過や発動の可否を判定するために使う。
 		float challengeNoDamageDuration = 18.0f;
+		/// challengeNoDamageAttackInterval は challenge No ダメージ 攻撃 Intervalを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeNoDamageAttackInterval = 1.10f;
+		/// challengeNoDamageTelegraph は challenge No ダメージ Telegraphを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeNoDamageTelegraph = 0.90f;
+		/// challengeNoDamageRadius は challenge No ダメージ 半径を保持し、関連する処理で状態や値を参照するために使う。
 		float challengeNoDamageRadius = 1.20f;
+		/// challengeNoDamageDamage は challenge No ダメージ ダメージを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeNoDamageDamage = 1.0f;
+		/// challengeNoDamageBurstCount は challenge No ダメージ Burst 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int challengeNoDamageBurstCount = 2;
+		/// challengeDefenseDuration は challengeDefenseDurationを保持し、更新時の経過や発動の可否を判定するために使う。
 		float challengeDefenseDuration = 25.0f;
+		/// challengeDefenseBeaconMaxHp は challenge Defense Beacon 最大 HPを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeDefenseBeaconMaxHp = 25.0f;
+		/// challengeDefenseBeaconRadius は challenge Defense Beacon 半径を保持し、関連する処理で状態や値を参照するために使う。
 		float challengeDefenseBeaconRadius = 0.90f;
+		/// challengeDefenseBeaconContactDamage は challenge Defense Beacon Contact ダメージを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeDefenseBeaconContactDamage = 2.0f;
 		float challengeDefenseSpawnInterval = 1.40f;
+		/// challengeDefenseEnemyMoveSpeed は challenge Defense 敵 移動 速度を保持し、関連する処理で状態や値を参照するために使う。
 		float challengeDefenseEnemyMoveSpeed = 0.32f;
+		/// challengeDefenseSpeedHpBonusRate は challenge Defense 速度 HP Bonus Rateを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeDefenseSpeedHpBonusRate = 0.10f;
+		/// challengeDefenseRangedHpBonusRate は challenge Defense Ranged HP Bonus Rateを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeDefenseRangedHpBonusRate = 0.30f;
+		/// challengeDefenseTankHpBonusRate は challenge Defense Tank HP Bonus Rateを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeDefenseTankHpBonusRate = 0.50f;
+		/// challengeDefenseEnemyCap は challenge Defense 敵 Capを保持し、関連する処理で状態や値を参照するために使う。
 		int challengeDefenseEnemyCap = 8;
 	};
 
@@ -278,89 +423,143 @@ private:
 	struct GameplayDebug
 	{
 		// Player attack runtime state.
+		/// attackSwingId は 攻撃 Swing IDを保持し、関連する処理で状態や値を参照するために使う。
 		int attackSwingId = 0;
+		/// swingHitCount は swing 命中 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int swingHitCount = 0;
+		/// attackActive は 攻撃 有効を保持し、関連する処理で状態や値を参照するために使う。
 		int attackActive = 0;
 
 		// Wave / difficulty state.
+		/// currentWave は 現在 Waveを保持し、関連する処理で状態や値を参照するために使う。
 		int currentWave = 1;
+		/// maxWave は 最大 Waveを保持し、関連する処理で状態や値を参照するために使う。
 		int maxWave = 1;
+		/// enemiesAlive は 敵一覧 Aliveを保持し、関連する処理で状態や値を参照するために使う。
 		int enemiesAlive = 0;
+		/// enemiesTarget は 敵一覧 対象を保持し、関連する処理で状態や値を参照するために使う。
 		int enemiesTarget = 0;
 		int difficultyPreset = 1; // 0:Easy 1:Normal 2:Hard
+		/// effectiveEnemyBaseCount は effective 敵 Base 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int effectiveEnemyBaseCount = 3;
+		/// effectiveEnemyAddPerWave は effective 敵 Add Per Waveを保持し、関連する処理で状態や値を参照するために使う。
 		int effectiveEnemyAddPerWave = 1;
+		/// effectiveEnemyAttackDamage は effective 敵 攻撃 ダメージを保持し、関連する処理で状態や値を参照するために使う。
 		float effectiveEnemyAttackDamage = 1.0f;
+		/// playerAttackDamage は プレイヤー 攻撃 ダメージを保持し、関連する処理で状態や値を参照するために使う。
 		int playerAttackDamage = 1;
+		/// playerAttackCooldownScale は プレイヤー 攻撃 Cooldown 倍率を保持し、更新時の経過や発動の可否を判定するために使う。
 		float playerAttackCooldownScale = 1.0f;
+		/// playerEvadeCooldownScale は プレイヤー Evade Cooldown 倍率を保持し、更新時の経過や発動の可否を判定するために使う。
 		float playerEvadeCooldownScale = 1.0f;
+		/// cooldownRateAttack は cooldown Rate 攻撃を保持し、更新時の経過や発動の可否を判定するために使う。
 		float cooldownRateAttack = 1.0f;
+		/// cooldownRateEvade は cooldownRateEvadeを保持し、更新時の経過や発動の可否を判定するために使う。
 		float cooldownRateEvade = 1.0f;
+		/// cooldownRateSkill1 は cooldownRateSkill1を保持し、更新時の経過や発動の可否を判定するために使う。
 		float cooldownRateSkill1 = 1.0f;
+		/// cooldownRateSkill2 は cooldownRateSkill2を保持し、更新時の経過や発動の可否を判定するために使う。
 		float cooldownRateSkill2 = 1.0f;
+		/// playerEvading は プレイヤー Evadingを保持し、関連する処理で状態や値を参照するために使う。
 		int playerEvading = 0;
 
 		// Roguelike upgrade state.
+		/// stageClearCount は ステージ Clear 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int stageClearCount = 0;
+		/// attackPowerLevel は 攻撃 Power Levelを保持し、関連する処理で状態や値を参照するために使う。
 		int attackPowerLevel = 0;
+		/// attackSpeedLevel は 攻撃 速度 Levelを保持し、関連する処理で状態や値を参照するために使う。
 		int attackSpeedLevel = 0;
+		/// evadeCooldownLevel は evadeCooldownLevelを保持し、更新時の経過や発動の可否を判定するために使う。
 		int evadeCooldownLevel = 0;
+		/// lastUpgradeType は 末尾 Upgrade Typeを保持し、関連する処理で状態や値を参照するために使う。
 		int lastUpgradeType = -1; // UpgradeType
 		int upgradeSelectionPending = 0;
 		int upgradeRerollRemain = 0;
 		int upgradeOffer0 = -1;
 		int upgradeOffer1 = -1;
 		int upgradeOffer2 = -1;
+		/// rewardSelectionIndex は 報酬 Selection インデックスを保持し、一覧から対象を特定するために使う。
 		int rewardSelectionIndex = 0;
 
 		// Run timer / boss request state.
+		/// runElapsedSec は run 経過 Secを保持し、関連する処理で状態や値を参照するために使う。
 		float runElapsedSec = 0.0f;
 		float runRecordedSec = 0.0f;
+		/// runTimerRunning は run タイマー Runningを保持し、更新時の経過や発動の可否を判定するために使う。
 		int runTimerRunning = 0;
 		int requestBossBattle = 0;
+		/// bossBattleActive は boss Battle 有効を保持し、関連する処理で状態や値を参照するために使う。
 		int bossBattleActive = 0;
+		/// bossHp は boss HPを保持し、関連する処理で状態や値を参照するために使う。
 		float bossHp = 0.0f;
+		/// bossMaxHp は boss 最大 HPを保持し、関連する処理で状態や値を参照するために使う。
 		float bossMaxHp = 0.0f;
 		float bossGuard = 0.0f;
+		/// bossGuardMax は boss Guard 最大を保持し、関連する処理で状態や値を参照するために使う。
 		float bossGuardMax = 0.0f;
 		int bossBroken = 0;
+		/// bossHpEditRequest は boss HP Edit Requestを保持し、関連する処理で状態や値を参照するために使う。
 		int bossHpEditRequest = 0;
+		/// bossHpEditValue は boss HP Edit 値を保持し、関連する処理で状態や値を参照するために使う。
 		int bossHpEditValue = 0;
+		/// bossMaxHpEditValue は boss 最大 HP Edit 値を保持し、関連する処理で状態や値を参照するために使う。
 		int bossMaxHpEditValue = 0;
+		/// showBossResultTimer は show Boss 結果 タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
 		int showBossResultTimer = 0;
+		/// cursorHoverTarget は cursor Hover 対象を保持し、関連する処理で状態や値を参照するために使う。
 		char cursorHoverTarget[64] = "-";
 
 		// Pause / title UI runtime state.
+		/// pauseMenuOpen は pause Menu 開くを保持し、関連する処理で状態や値を参照するために使う。
 		int pauseMenuOpen = 0;
+		/// pauseTabIndex は pause Tab インデックスを保持し、一覧から対象を特定するために使う。
 		int pauseTabIndex = 0;      // 0:Game 1:Upgrades 2:Settings
 		int pauseMenuSelection = 0; // 0: Continue, 1: Option, 2: Title
 		int pauseMenuRequest = 0;   // 0: None, 1: Continue, 2: Title, 3: Option
+		/// pauseOptionOpen は pause Option 開くを保持し、関連する処理で状態や値を参照するために使う。
 		int pauseOptionOpen = 0;
 		int pauseOptionSelection = 0; // 0:Master 1:BGM 2:SE 3:Display 4:Back
 		int pauseOptionRequestClose = 0;
+		/// titleOptionOpen は title Option 開くを保持し、関連する処理で状態や値を参照するために使う。
 		int titleOptionOpen = 0;
 		int titleOptionSelection = 0; // 0:Master 1:BGM 2:SE 3:Display 4:KeyConfig 5:EffectDebug 6:Back
 		int titleOptionRequestClose = 0;
+		/// titleKeyConfigOpen は title キー Config 開くを保持し、関連する処理で状態や値を参照するために使う。
 		int titleKeyConfigOpen = 0;
+		/// titleKeyConfigRequestOpen は title キー Config Request 開くを保持し、関連する処理で状態や値を参照するために使う。
 		int titleKeyConfigRequestOpen = 0;
+		/// titleDifficultyOpen は title Difficulty 開くを保持し、関連する処理で状態や値を参照するために使う。
 		int titleDifficultyOpen = 0;
 		int titleDifficultySelection = 1; // 0:Easy 1:Normal 2:Hard
+		/// titlePreparationOpen は title Preparation 開くを保持し、関連する処理で状態や値を参照するために使う。
 		int titlePreparationOpen = 0;
+		/// pauseMenuUiScale は pause Menu Ui 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float pauseMenuUiScale = 1.0f;
+		/// pauseMenuFontScale は pause Menu Font 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float pauseMenuFontScale = 1.0f;
+		/// pauseMenuButtonScale は pause Menu ボタン 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		float pauseMenuButtonScale = 1.0f;
 
 		// Challenge runtime / debug state.
 		int requestChallengeType = 0; // 0:None 1:NoDamage 2:Defense
+		/// challengeActive は challenge 有効を保持し、関連する処理で状態や値を参照するために使う。
 		int challengeActive = 0;
 		int challengeType = 0;
 		int challengeSuccess = 0;
+		/// challengeRewardCount は challenge 報酬 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int challengeRewardCount = 0;
+		/// challengeHitCount は challenge 命中 件数を保持し、処理対象の数や範囲を決めるために使う。
 		int challengeHitCount = 0;
+		/// challengeElapsedSec は challenge 経過 Secを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeElapsedSec = 0.0f;
+		/// challengeDurationSec は challengeDurationSecを保持し、更新時の経過や発動の可否を判定するために使う。
 		float challengeDurationSec = 0.0f;
+		/// challengeBeaconHp は challenge Beacon HPを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeBeaconHp = 0.0f;
+		/// challengeBeaconMaxHp は challenge Beacon 最大 HPを保持し、関連する処理で状態や値を参照するために使う。
 		float challengeBeaconMaxHp = 0.0f;
+		/// challengeReturnToGameAfterReward は challenge Return To ゲーム 変更後 報酬を保持し、関連する処理で状態や値を参照するために使う。
 		int challengeReturnToGameAfterReward = 0;
 	};
 
@@ -792,30 +991,45 @@ public:
 			XInputY = 0x8000
 		};
 
+		/// moveUp は 移動 Upを保持し、関連する処理で状態や値を参照するために使う。
 		int moveUp = 'W';
+		/// moveDown は 移動 Downを保持し、関連する処理で状態や値を参照するために使う。
 		int moveDown = 'S';
+		/// moveLeft は 移動 Leftを保持し、関連する処理で状態や値を参照するために使う。
 		int moveLeft = 'A';
+		/// moveRight は 移動 Rightを保持し、関連する処理で状態や値を参照するために使う。
 		int moveRight = 'D';
 		int dash = VK_SHIFT;
+		/// attack は 攻撃を保持し、関連する処理で状態や値を参照するために使う。
 		int attack = 'F';
 		int skill1 = 'O';
 		int skill2 = 'P';
 		int reroll = 'R';
 		int xinputConfirm = XInputA;
 		int xinputDash = XInputA;
+		/// xinputAttack は xinput 攻撃を保持し、関連する処理で状態や値を参照するために使う。
 		int xinputAttack = XInputB;
 		int xinputSkill1 = XInputY;
 		int xinputSkill2 = XInputX;
 		int xinputReroll = XInputY;
 		int xinputTabPrev = XInputLeftShoulder;
+		/// xinputTabNext は xinput Tab 次を保持し、関連する処理で状態や値を参照するために使う。
 		int xinputTabNext = XInputRightShoulder;
+		/// directInputConfirm は direct 入力 Confirmを保持し、関連する処理で状態や値を参照するために使う。
 		int directInputConfirm = 0;
+		/// directInputDash は direct 入力 Dashを保持し、関連する処理で状態や値を参照するために使う。
 		int directInputDash = 0;
+		/// directInputAttack は direct 入力 攻撃を保持し、関連する処理で状態や値を参照するために使う。
 		int directInputAttack = 1;
+		/// directInputSkill1 は direct 入力 Skill1を保持し、関連する処理で状態や値を参照するために使う。
 		int directInputSkill1 = 3;
+		/// directInputSkill2 は direct 入力 Skill2を保持し、関連する処理で状態や値を参照するために使う。
 		int directInputSkill2 = 2;
+		/// directInputReroll は direct 入力 Rerollを保持し、関連する処理で状態や値を参照するために使う。
 		int directInputReroll = 3;
+		/// directInputTabPrev は direct 入力 Tab Prevを保持し、関連する処理で状態や値を参照するために使う。
 		int directInputTabPrev = 4;
+		/// directInputTabNext は direct 入力 Tab 次を保持し、関連する処理で状態や値を参照するために使う。
 		int directInputTabNext = 5;
 	};
 public:
@@ -825,6 +1039,7 @@ public:
 	 */
 	static Transfer& GetInstance()
 	{
+		// instance は instanceを保持し、処理結果として呼び出し元へ返す。
 		static Transfer instance;
 		return instance;
 	}
@@ -1193,9 +1408,12 @@ public:
 	 */
 	const char* GetGameplayTuningPath() const;
 public:
+	/// player は プレイヤーを保持し、関連する処理で状態や値を参照するために使う。
 	PlayerInfo player;
+	/// enemy は 敵を保持し、関連する処理で状態や値を参照するために使う。
 	EnemyInfo enemy;
 	DiceInfo dice;
+	/// camera は カメラを保持し、関連する処理で状態や値を参照するために使う。
 	CameraInfo camera{ { 0.0f, 6.0f, -6.0f },{ 0.0f, 0.0f, 0.0f } };
 	/** @brief ゲーム用カメラの初期値・保存値です。 */
 	CameraInfo cameraGame{ { 0.0f, 6.0f, -6.0f },{ 0.0f, 0.0f, 0.0f } };
@@ -1205,6 +1423,7 @@ public:
 	int cameraMode = 0;
 	ObjectfromAtoB obj;
 	UIInfo diceui;
+	/// mousePos は mouse 位置を保持し、関連する処理で状態や値を参照するために使う。
 	DirectX::XMFLOAT2 mousePos;
 	UIobj yukari;
 	UIobj fuki;

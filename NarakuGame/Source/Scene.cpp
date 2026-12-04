@@ -1,8 +1,10 @@
 ﻿#include "Scene.h"
 
+// Scene のインスタンスを初期化する。
 Scene::Scene()
 {
 }
+// Scene が破棄されるときに保持している状態を終了する。
 Scene::~Scene()
 {
 }
@@ -21,10 +23,12 @@ Scene::~Scene()
 //		m_pFade->Start(1, false);
 //}
 
+// Updateを処理する。
 void Scene::RootUpdate()
 {
 	Update();
 }
+// 描画を処理する。
 void Scene::RootDraw()
 {
 	Draw();

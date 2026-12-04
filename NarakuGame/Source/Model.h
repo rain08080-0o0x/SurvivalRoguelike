@@ -56,6 +56,7 @@ private:
 	{
 		DirectX::XMFLOAT3	translate;
 		DirectX::XMFLOAT4	quaternion;
+		/// scale は 倍率を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3	scale;
 	};
 	using Key			= std::pair<float, Transform>;
@@ -65,6 +66,7 @@ private:
 	// アニメーションとボーンの関連付け情報
 	struct Channel
 	{
+		/// index は インデックスを保持し、関連する処理で状態や値を参照するために使う。
 		NodeIndex	index;
 		Timeline	timeline;
 	};
@@ -86,11 +88,15 @@ public:
 	// 頂点情報
 	struct Vertex
 	{
+		/// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3	pos;
+		/// normal は 法線を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT3	normal;
 		DirectX::XMFLOAT2	uv;
+		/// color は 色を保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMFLOAT4	color;
 		float				weight[4];
+		/// index は インデックスを保持し、関連する処理で状態や値を参照するために使う。
 		unsigned int		index[4];
 	};
 	using Vertices	= std::vector<Vertex>;
@@ -99,7 +105,9 @@ public:
 	// 頂点の骨変形情報
 	struct Bone
 	{
+		/// index は インデックスを保持し、関連する処理で状態や値を参照するために使う。
 		NodeIndex index;
+		/// invOffset は inv オフセットを保持し、関連する処理で状態や値を参照するために使う。
 		DirectX::XMMATRIX invOffset;
 	};
 	using Bones = std::vector<Bone>;
@@ -107,10 +115,13 @@ public:
 	// メッシュ
 	struct Mesh
 	{
+		/// vertices は 頂点一覧を保持し、関連する処理で状態や値を参照するために使う。
 		Vertices		vertices;
 		Indices			indices;
+		/// materialID は マテリアル IDを保持し、関連する処理で状態や値を参照するために使う。
 		unsigned int	materialID;
 		Bones			bones;
+		/// pMesh は p メッシュを保持し、関連する処理で状態や値を参照するために使う。
 		MeshBuffer*		pMesh;
 	};
 	using Meshes = std::vector<Mesh>;
@@ -137,20 +148,31 @@ public:
 	using Animations = std::vector<Animation>;
 
 public:
+	/// @brief Model のインスタンスを初期化する。
 	Model();
+	/// @brief Model が破棄されるときに保持している状態を終了する。
 	~Model();
+	/// @brief Resetを処理する。
 	void Reset();
+	/// @brief 頂点 シェーダーを設定する。
 	void SetVertexShader(VertexShader* vs);
+	/// @brief Pixel シェーダーを設定する。
 	void SetPixelShader(PixelShader* ps);
+	/// @brief Load の条件を判定して結果を返す。
 	bool Load(const char* file, float scale = 1.0f, Flip flip = Flip::None);
+	/// @brief Staticを読み込む。
 	bool LoadStatic(const char* file, float scale = 1.0f, Flip flip = Flip::None);
+	/// @brief 描画を処理する。
 	void Draw(int meshNo = -1);
 
 	//--- 各種情報取得
 	const Mesh* GetMesh(unsigned int index);
+	/// @brief メッシュ Numを取得する。
 	uint32_t GetMeshNum();
 	const Material* GetMaterial(unsigned int index);
+	/// @brief マテリアル Numを取得する。
 	uint32_t GetMaterialNum();
+	/// @brief Boneを取得する。
 	DirectX::XMMATRIX GetBone(NodeIndex index);
 	const Animation* GetAnimation(AnimeNo no);
 
@@ -179,7 +201,9 @@ public:
 	AnimeNo GetBlendNo();
 
 #ifdef _DEBUG
+	/// @brief Errorを取得する。
 	static std::string GetError();
+	/// @brief Boneを描画する。
 	void DrawBone();
 #endif
 
@@ -187,16 +211,24 @@ public:
 private:
 	// 各種生成
 	void MakeMesh(const void* ptr, float scale, Flip flip);
+	/// @brief Assimpから色とテクスチャを読み取り描画用マテリアルを作る。
 	void MakeMaterial(const void* ptr, std::string directory);
+	/// @brief Bone_Nodesを生成する。
 	void MakeBoneNodes(const void* ptr);
+	/// @brief Weightを生成する。
 	void MakeWeight(const void* ptr, int meshIdx);
 
 	// 内部計算
 	bool AnimeNoCheck(AnimeNo no);
+	/// @brief Animeを初期化する。
 	void InitAnime(AnimeNo no);
+	/// @brief Animeを算出する。
 	void CalcAnime(AnimeTransform kind, AnimeNo no);
+	/// @brief Animeの状態を進める。
 	void UpdateAnime(AnimeNo no, float tick);
+	/// @brief Bonesを算出する。
 	void CalcBones(NodeIndex node, const DirectX::XMMATRIX parent);
+	/// @brief Lerp 変換を処理する。
 	void LerpTransform(Transform* pOut, const Transform& a, const Transform& b, float rate);
 
 private:
@@ -204,10 +236,12 @@ private:
 	static PixelShader*		m_pDefPS;		// デフォルトピクセルシェーダー
 	static unsigned int		m_shaderRef;	// シェーダー参照数
 #ifdef _DEBUG
+	/// m_errorStr は エラー Strを保持し、関連する処理で状態や値を参照するために使う。
 	static std::string m_errorStr;	
 #endif
 
 private:
+	/// m_loadScale は load 倍率を保持し、関連する処理で状態や値を参照するために使う。
 	float			m_loadScale;	// 
 	Flip			m_loadFlip;		// 
 

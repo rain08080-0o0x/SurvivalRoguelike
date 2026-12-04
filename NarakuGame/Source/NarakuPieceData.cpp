@@ -18,10 +18,15 @@
 
 namespace
 {
+    // kCurrentPieceVersion は k 現在 小ステージ Versionの固定値。対応する処理の既定値や計算の基準にする。
     constexpr int kCurrentPieceVersion = 4;
+    // kPieceRootDirectoryRelativePath は k 小ステージ Root Directory Relative パスを保持し、関連する処理で状態や値を参照するために使う。
     const wchar_t* kPieceRootDirectoryRelativePath = L"Assets\\Naraku\\Pieces";
+    // kDraftDirectoryName は k Draft Directory 名前を保持し、処理結果として呼び出し元へ返す。
     const wchar_t* kDraftDirectoryName = L"Drafts";
+    // kCompletedDirectoryName は k Completed Directory 名前を保持し、処理結果として呼び出し元へ返す。
     const wchar_t* kCompletedDirectoryName = L"Completed";
+    // kDefaultPieceFileName は k 既定 小ステージ ファイル 名前を保持し、処理結果として呼び出し元へ返す。
     const wchar_t* kDefaultPieceFileName = L"default_piece.json";
 
     struct JsonValue
@@ -36,11 +41,17 @@ namespace
             TypeObject
         };
 
+        /// type は typeを保持し、条件を満たすか判定するために使う。
         Type type = TypeNull;
+        /// boolValue は bool 値のフラグ。条件分岐の切り替えに使う。
         bool boolValue = false;
+        /// numberValue は number 値を保持し、処理結果として呼び出し元へ返す。
         double numberValue = 0.0;
+        /// stringValue は string 値を保持し、処理結果として呼び出し元へ返す。
         std::string stringValue;
+        /// arrayValue は array 値を保持し、reserve に渡すときに使う。
         std::vector<JsonValue> arrayValue;
+        /// objectValue は オブジェクト 値を保持し、条件を満たすか判定するために使う。
         std::map<std::string, JsonValue> objectValue;
     };
 
@@ -90,11 +101,13 @@ namespace
     class JsonParser
     {
     public:
+        // JsonParserを処理する。
         explicit JsonParser(const std::string& text)
             : m_text(text)
         {
         }
 
+        // Parse の条件を判定して結果を返す。
         bool Parse(JsonValue& outValue)
         {
             SkipWs();
@@ -103,13 +116,16 @@ namespace
                 return false;
             }
 
+            // SkipWsを処理する。
             SkipWs();
             return m_pos == m_text.size();
         }
 
     private:
+        // SkipWsを処理する。
         void SkipWs()
         {
+            // 条件 (m_pos < m_text.size() && std::isspace(static_cast<unsigned char>(m_text[m_pos]))  など を満たす間繰り返す。
             while (m_pos < m_text.size() &&
                    std::isspace(static_cast<unsigned char>(m_text[m_pos])) != 0)
             {
@@ -117,18 +133,22 @@ namespace
             }
         }
 
+        // Match の条件を判定して結果を返す。
         bool Match(const char* literal)
         {
+            // length は length から取得した 長さ。後続処理を続けられるか判定するために使う。
             const size_t length = std::char_traits<char>::length(literal);
             if (m_text.compare(m_pos, length, literal) != 0)
             {
                 return false;
             }
 
+            // m_posを更新する。
             m_pos += length;
             return true;
         }
 
+        // 値を解析する。
         bool ParseValue(JsonValue& outValue)
         {
             SkipWs();
@@ -137,6 +157,8 @@ namespace
                 return false;
             }
 
+            // cを用意する。
+            // c は cを保持し、条件を満たすか判定するために使う。
             const char c = m_text[m_pos];
             if (c == '{') return ParseObject(outValue);
             if (c == '[') return ParseArray(outValue);
@@ -170,6 +192,7 @@ namespace
             return false;
         }
 
+        // オブジェクトを解析する。
         bool ParseObject(JsonValue& outValue)
         {
             if (m_text[m_pos] != '{')
@@ -187,15 +210,18 @@ namespace
                 return true;
             }
 
+            // 条件 (m_pos < m_text.size()) を満たす間繰り返す。各回で SkipWsを処理する。outValue.objectValue[key]を更新する。
             while (m_pos < m_text.size())
             {
                 SkipWs();
+                // key は キーを保持し、配列や一覧の参照位置を指定する。
                 std::string key;
                 if (!ParseString(key))
                 {
                     return false;
                 }
 
+                // SkipWsを処理する。
                 SkipWs();
                 if (m_pos >= m_text.size() || m_text[m_pos] != ':')
                 {
@@ -203,12 +229,14 @@ namespace
                 }
 
                 ++m_pos;
+                // value は 値を保持し、条件を満たすか判定するために使う。
                 JsonValue value;
                 if (!ParseValue(value))
                 {
                     return false;
                 }
 
+                // outValue.objectValue[key]を更新する。
                 outValue.objectValue[key] = value;
                 SkipWs();
                 if (m_pos >= m_text.size())
@@ -216,12 +244,14 @@ namespace
                     return false;
                 }
 
+                // 条件 (m_text[m_pos] == '}') を確認する。
                 if (m_text[m_pos] == '}')
                 {
                     ++m_pos;
                     return true;
                 }
 
+                // 条件 (m_text[m_pos] != ',') を確認する。
                 if (m_text[m_pos] != ',')
                 {
                     return false;
@@ -230,9 +260,11 @@ namespace
                 ++m_pos;
             }
 
+            // falseを返す。
             return false;
         }
 
+        // Arrayを解析する。
         bool ParseArray(JsonValue& outValue)
         {
             if (m_text[m_pos] != '[')
@@ -250,14 +282,17 @@ namespace
                 return true;
             }
 
+            // 条件 (m_pos < m_text.size()) を満たす間繰り返す。各回で push_backを処理する。SkipWsを処理する。
             while (m_pos < m_text.size())
             {
+                // value は 値を保持し、条件を満たすか判定するために使う。
                 JsonValue value;
                 if (!ParseValue(value))
                 {
                     return false;
                 }
 
+                // push_backを処理する。
                 outValue.arrayValue.push_back(value);
                 SkipWs();
                 if (m_pos >= m_text.size())
@@ -265,12 +300,14 @@ namespace
                     return false;
                 }
 
+                // 条件 (m_text[m_pos] == ']') を確認する。
                 if (m_text[m_pos] == ']')
                 {
                     ++m_pos;
                     return true;
                 }
 
+                // 条件 (m_text[m_pos] != ',') を確認する。
                 if (m_text[m_pos] != ',')
                 {
                     return false;
@@ -279,9 +316,11 @@ namespace
                 ++m_pos;
             }
 
+            // falseを返す。
             return false;
         }
 
+        // Stringを解析する。
         bool ParseString(std::string& outText)
         {
             if (m_text[m_pos] != '"')
@@ -291,14 +330,17 @@ namespace
 
             ++m_pos;
             outText.clear();
+            // 条件 (m_pos < m_text.size()) を満たす間繰り返す。各回で push_backを処理する。code 地点を更新する。
             while (m_pos < m_text.size())
             {
+                // c は cを保持し、条件を満たすか判定するために使う。
                 const char c = m_text[m_pos++];
                 if (c == '"')
                 {
                     return true;
                 }
 
+                // 条件 (c == '\\') を確認する。
                 if (c == '\\')
                 {
                     if (m_pos >= m_text.size())
@@ -306,7 +348,10 @@ namespace
                         return false;
                     }
 
+                    // escapeを用意する。
+                    // escape は escapeを保持し、条件を満たすか判定するために使う。
                     const char escape = m_text[m_pos++];
+                    // (escape) に応じて '"' と '\\' と '/' と 'b' と 'f' などの処理を振り分ける。
                     switch (escape)
                     {
                     case '"': outText.push_back('"'); break;
@@ -324,9 +369,13 @@ namespace
                             return false;
                         }
 
+                        // code 地点を用意する。
+                        // codePoint は code 地点を保持し、AppendUtf8CodePoint に渡すときに使う。
                         unsigned int codePoint = 0;
-                        for (int i = 0; i < 4; ++i)
+                        // iが4未満の範囲を順に処理する。各回で code 地点を更新する。
+                        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 4; ++i)
                         {
+                            // digit は HexDigitValue から取得した digit。後続処理を続けられるか判定するために使う。
                             const int digit = HexDigitValue(m_text[m_pos + i]);
                             if (digit < 0)
                             {
@@ -344,29 +393,36 @@ namespace
                     continue;
                 }
 
+                // push_backを処理する。
                 outText.push_back(c);
             }
 
+            // falseを返す。
             return false;
         }
 
+        // Numberを解析する。
         bool ParseNumber(double& outNumber)
         {
+            // start は 開始を保持し、strtod に渡すときに使う。
             const size_t start = m_pos;
             if (m_text[m_pos] == '-')
             {
                 ++m_pos;
             }
 
+            // 条件 (m_pos < m_text.size() && std::isdigit(static_cast<unsigned char>(m_text[m_pos]))  など を満たす間繰り返す。
             while (m_pos < m_text.size() &&
                    std::isdigit(static_cast<unsigned char>(m_text[m_pos])) != 0)
             {
                 ++m_pos;
             }
 
+            // 条件 (m_pos < m_text.size() && m_text[m_pos] == '.') を確認する。
             if (m_pos < m_text.size() && m_text[m_pos] == '.')
             {
                 ++m_pos;
+                // 条件 (m_pos < m_text.size() && std::isdigit(static_cast<unsigned char>(m_text[m_pos]))  など を満たす間繰り返す。
                 while (m_pos < m_text.size() &&
                        std::isdigit(static_cast<unsigned char>(m_text[m_pos])) != 0)
                 {
@@ -374,6 +430,7 @@ namespace
                 }
             }
 
+            // 条件 (m_pos < m_text.size() && (m_text[m_pos] == 'e' || m_text[m_pos] == 'E')) を確認する。
             if (m_pos < m_text.size() && (m_text[m_pos] == 'e' || m_text[m_pos] == 'E'))
             {
                 ++m_pos;
@@ -382,6 +439,7 @@ namespace
                     ++m_pos;
                 }
 
+                // 条件 (m_pos < m_text.size() && std::isdigit(static_cast<unsigned char>(m_text[m_pos]))  など を満たす間繰り返す。
                 while (m_pos < m_text.size() &&
                        std::isdigit(static_cast<unsigned char>(m_text[m_pos])) != 0)
                 {
@@ -389,11 +447,13 @@ namespace
                 }
             }
 
+            // outNumberを更新する。
             outNumber = std::strtod(m_text.c_str() + start, nullptr);
             return true;
         }
 
         const std::string& m_text;
+        /// m_pos は 位置を保持し、配列や一覧の参照位置を指定する。
         size_t m_pos = 0;
     };
 
@@ -402,13 +462,16 @@ namespace
      */
     bool ReadWholeFile(const wchar_t* path, std::string& outText)
     {
+        // fp は fpを保持し、条件を満たすか判定するために使う。
         FILE* fp = nullptr;
         if (_wfopen_s(&fp, path, L"rb") != 0 || fp == nullptr)
         {
             return false;
         }
 
+        // fseekを処理する。
         std::fseek(fp, 0, SEEK_END);
+        // fileSize は ftell から取得した ファイル サイズ。resize に渡すときに使う。
         const long fileSize = std::ftell(fp);
         std::fseek(fp, 0, SEEK_SET);
         outText.resize(fileSize > 0 ? static_cast<size_t>(fileSize) : 0u);
@@ -432,12 +495,14 @@ namespace
      */
     bool WriteWholeFile(const wchar_t* path, const std::string& text)
     {
+        // fp は fpを保持し、条件を満たすか判定するために使う。
         FILE* fp = nullptr;
         if (_wfopen_s(&fp, path, L"wb") != 0 || fp == nullptr)
         {
             return false;
         }
 
+        // 条件 (!text.empty()) を確認する。
         if (!text.empty())
         {
             std::fwrite(text.data(), 1, text.size(), fp);
@@ -452,10 +517,14 @@ namespace
      */
     std::string BuildCurrentTimestamp()
     {
+        // now は time から取得した now。localtime_s に渡すときに使う。
         std::time_t now = std::time(nullptr);
+        // localTime は local 時間を保持し、localtime_s に渡すときに使う。
         std::tm localTime = {};
         localtime_s(&localTime, &now);
 
+        // buffer[20]を用意する。
+        // buffer は バッファを保持し、処理結果として呼び出し元へ返す。
         char buffer[20] = {};
         std::strftime(buffer, sizeof(buffer), "%Y/%m/%d %H:%M:%S", &localTime);
         return std::string(buffer);
@@ -477,6 +546,7 @@ namespace
             return true;
         }
 
+        // path.size() >= 2 && ((path[0] == L'\\' && path[1] == L'\\') || (path[0] == L'/' && などを返す。
         return path.size() >= 2 &&
                ((path[0] == L'\\' && path[1] == L'\\') ||
                 (path[0] == L'/' && path[1] == L'/'));
@@ -492,28 +562,37 @@ namespace
             return false;
         }
 
+        // 現在 パスを用意する。
         std::wstring currentPath(filePath);
+        // lastSlash は find_last_of から取得した 末尾 Slash。後続処理を続けられるか判定するために使う。
         const size_t lastSlash = currentPath.find_last_of(L"\\/");
         if (lastSlash == std::wstring::npos)
         {
             return false;
         }
 
+        // resizeを処理する。
         currentPath.resize(lastSlash);
         if (currentPath.empty())
         {
             return false;
         }
 
+        // partial パスを用意する。
+        // partialPath は partial パスを保持し、CreateDirectoryW に渡すときに使う。
         std::wstring partialPath;
         if (currentPath.size() >= 2 && currentPath[1] == L':')
         {
             partialPath.assign(currentPath.begin(), currentPath.begin() + 2);
         }
 
+        // segment 開始を用意する。
+        // segmentStart は segment 開始を保持し、配列や一覧の参照位置を指定する。
         size_t segmentStart = partialPath.empty() ? 0u : 2u;
+        // 条件 (segmentStart < currentPath.size()) を満たす間繰り返す。各回で push_backを処理する。appendを処理する。
         while (segmentStart < currentPath.size())
         {
+            // 条件 (segmentStart < currentPath.size() && (currentPath[segmentStart] == L'\\' || curre など を満たす間繰り返す。各回で push_backを処理する。
             while (segmentStart < currentPath.size() &&
                    (currentPath[segmentStart] == L'\\' || currentPath[segmentStart] == L'/'))
             {
@@ -521,7 +600,10 @@ namespace
                 ++segmentStart;
             }
 
+            // segmentEndを用意する。
+            // segmentEnd は segment 終了を保持し、配列や一覧の参照位置を指定する。
             size_t segmentEnd = segmentStart;
+            // 条件 (segmentEnd < currentPath.size() && currentPath[segmentEnd] != L'\\' && currentPat など を満たす間繰り返す。
             while (segmentEnd < currentPath.size() &&
                    currentPath[segmentEnd] != L'\\' &&
                    currentPath[segmentEnd] != L'/')
@@ -529,15 +611,18 @@ namespace
                 ++segmentEnd;
             }
 
+            // 条件 (segmentEnd > segmentStart) を確認する。
             if (segmentEnd > segmentStart)
             {
                 partialPath.append(currentPath.substr(segmentStart, segmentEnd - segmentStart));
                 ::CreateDirectoryW(partialPath.c_str(), nullptr);
             }
 
+            // segment 開始を更新する。
             segmentStart = segmentEnd;
         }
 
+        // trueを返す。
         return true;
     }
 
@@ -546,6 +631,7 @@ namespace
      */
     void AppendIndent(std::ostringstream& out, int indent)
     {
+        // iがindent未満の範囲を順に処理する。
         for (int i = 0; i < indent; ++i)
         {
             out << "  ";
@@ -557,10 +643,13 @@ namespace
      */
     std::string EscapeJsonString(const std::string& text)
     {
+        // escaped は escapedを保持し、処理結果として呼び出し元へ返す。
         std::string escaped;
         escaped.reserve(text.size());
+        // textの要素数分を順に処理する。各回で escapedを更新する。push_backを処理する。
         for (char c : text)
         {
+            // (c) に応じて '\\' と '"' と '\n' と '\r' と '\t' などの処理を振り分ける。
             switch (c)
             {
             case '\\': escaped += "\\\\"; break;
@@ -577,6 +666,7 @@ namespace
     template<typename T>
     bool GetObjectValue(const JsonValue& objectValue, const char* key, const T*& outValue);
 
+    // オブジェクト Value<Json Value>を取得する。
     template<>
     bool GetObjectValue<JsonValue>(const JsonValue& objectValue, const char* key, const JsonValue*& outValue)
     {
@@ -585,12 +675,15 @@ namespace
             return false;
         }
 
+        // itを用意する。
+        // it は find から取得した it。後続処理を続けられるか判定するために使う。
         const auto it = objectValue.objectValue.find(key);
         if (it == objectValue.objectValue.end())
         {
             return false;
         }
 
+        // out 値を更新する。
         outValue = &it->second;
         return true;
     }
@@ -600,12 +693,14 @@ namespace
      */
     bool GetNumber(const JsonValue& objectValue, const char* key, double& outNumber)
     {
+        // value は 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* value = nullptr;
         if (!GetObjectValue<JsonValue>(objectValue, key, value) || value->type != JsonValue::TypeNumber)
         {
             return false;
         }
 
+        // outNumberを更新する。
         outNumber = value->numberValue;
         return true;
     }
@@ -615,12 +710,14 @@ namespace
      */
     bool GetBool(const JsonValue& objectValue, const char* key, bool& outBool)
     {
+        // value は 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* value = nullptr;
         if (!GetObjectValue<JsonValue>(objectValue, key, value) || value->type != JsonValue::TypeBool)
         {
             return false;
         }
 
+        // outBoolを更新する。
         outBool = value->boolValue;
         return true;
     }
@@ -630,12 +727,14 @@ namespace
      */
     bool GetString(const JsonValue& objectValue, const char* key, std::string& outText)
     {
+        // value は 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* value = nullptr;
         if (!GetObjectValue<JsonValue>(objectValue, key, value) || value->type != JsonValue::TypeString)
         {
             return false;
         }
 
+        // outTextを更新する。
         outText = value->stringValue;
         return true;
     }
@@ -665,7 +764,9 @@ namespace
      */
     std::wstring FormatLayerDirectoryName(int abyssLayer)
     {
+        // buffer は バッファを保持し、処理結果として呼び出し元へ返す。
         wchar_t buffer[32] = {};
+        // safeLayer は safe レイヤーを保持し、_snwprintf_s に渡すときに使う。
         const int safeLayer = std::max(1, abyssLayer);
         _snwprintf_s(buffer, _TRUNCATE, L"Layer%d", safeLayer);
         return std::wstring(buffer);
@@ -689,12 +790,14 @@ namespace
      */
     std::wstring GetFileNamePart(const std::wstring& path)
     {
+        // slashPos は find_last_of から取得した slash 位置。処理結果として呼び出し元に返す。
         const size_t slashPos = path.find_last_of(L"\\/");
         if (slashPos == std::wstring::npos)
         {
             return path;
         }
 
+        // path.substr(slashPos + 1)を返す。
         return path.substr(slashPos + 1);
     }
 
@@ -703,8 +806,10 @@ namespace
      */
     std::wstring SanitizeDirectorySegment(std::wstring segment)
     {
+        // segmentの要素数分を順に処理する。各回で chを更新する。
         for (wchar_t& ch : segment)
         {
+            // invalid は invalidのフラグ。条件分岐の切り替えに使う。
             const bool invalid =
                 ch == L'<' || ch == L'>' || ch == L':' || ch == L'"' ||
                 ch == L'/' || ch == L'\\' || ch == L'|' || ch == L'?' ||
@@ -715,11 +820,13 @@ namespace
             }
         }
 
+        // 条件 (segment.empty() || segment == L"." || segment == L"..") を確認する。
         if (segment.empty() || segment == L"." || segment == L"..")
         {
             return L"_";
         }
 
+        // segmentを返す。
         return segment;
     }
 
@@ -733,19 +840,28 @@ namespace
             return BuildDirectoryRelativePath(1, kDraftDirectoryName) + L"\\" + kDefaultPieceFileName;
         }
 
+        // ファイル Nameを用意する。
+        // fileName は NormalizePieceFileName から取得した ファイル 名前。処理結果として呼び出し元に返す。
         const std::wstring fileName = NarakuPiece::NormalizePieceFileName(GetFileNamePart(path));
+        // normalizedPath は normalized パスを保持し、関連する処理で状態や値を参照するために使う。
         const std::wstring normalizedPath = path;
+        // slashPos は find_last_of から取得した slash 位置。後続処理を続けられるか判定するために使う。
         const size_t slashPos = normalizedPath.find_last_of(L"\\/");
         if (slashPos == std::wstring::npos)
         {
             return fileName;
         }
 
+        // directoryを用意する。
+        // directory は substr から取得した directory。replace に渡すときに使う。
         std::wstring directory = normalizedPath.substr(0, slashPos);
         std::replace(directory.begin(), directory.end(), L'/', L'\\');
         std::wstringstream stream(directory);
+        // segment は segmentを保持し、条件を満たすか判定するために使う。
         std::wstring segment;
+        // safeDirectory は safeDirectoryを保持し、処理結果として呼び出し元へ返す。
         std::wstring safeDirectory;
+        // 条件 (std::getline(stream, segment, L'\\')) を満たす間繰り返す。各回で safeDirectoryを更新する。
         while (std::getline(stream, segment, L'\\'))
         {
             if (segment.empty())
@@ -753,6 +869,8 @@ namespace
                 continue;
             }
 
+            // sanitizedを用意する。
+            // sanitized は SanitizeDirectorySegment から取得した sanitized。後続の計算や参照に使う。
             const std::wstring sanitized = SanitizeDirectorySegment(segment);
             if (!safeDirectory.empty())
             {
@@ -761,6 +879,7 @@ namespace
             safeDirectory += sanitized;
         }
 
+        // safeDirectory.empty() ? fileName : safeDirectory + L"\\" + fileNameを返す。
         return safeDirectory.empty() ? fileName : safeDirectory + L"\\" + fileName;
     }
 
@@ -769,12 +888,15 @@ namespace
      */
     bool LoadGridPoint(const JsonValue& objectValue, const char* key, NarakuPiece::GridPoint& outPoint)
     {
+        // pointValue は 地点 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* pointValue = nullptr;
         if (!GetObjectValue<JsonValue>(objectValue, key, pointValue) || pointValue->type != JsonValue::TypeObject)
         {
             return false;
         }
 
+        // numberを用意する。
+        // number は numberを保持し、条件を満たすか判定するために使う。
         double number = 0.0;
         if (GetNumber(*pointValue, "x", number))
         {
@@ -794,6 +916,7 @@ namespace
                   NarakuPiece::ValidationIssue::Severity severity,
                   const char* message)
     {
+        // issue は issueを作業値として保持し、処理中に更新する。
         NarakuPiece::ValidationIssue issue;
         issue.severity = severity;
         issue.message = message;
@@ -803,8 +926,10 @@ namespace
 
 namespace NarakuPiece
 {
+    // Stringへ変換する。
     const char* ToString(SizePreset value)
     {
+        // (value) に応じて SizePreset::Size8x8 と SizePreset::Size16x16 と SizePreset::Size24x24 と SizePreset::Size32x32 と 既定値 などの処理を振り分ける。
         switch (value)
         {
         case SizePreset::Size8x8: return "8x8";
@@ -815,8 +940,10 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(StageRole value)
     {
+        // (value) に応じて StageRole::Normal と StageRole::StartReturn と StageRole::Base と StageRole::Relay と 既定値 などの処理を振り分ける。
         switch (value)
         {
         case StageRole::Normal: return "normal";
@@ -827,8 +954,10 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(StageCategory value)
     {
+        // (value) に応じて StageCategory::PlainHigh と StageCategory::PlainLow と StageCategory::Cliff と StageCategory::HeightHigh と StageCategory::HeightLow などの処理を振り分ける。
         switch (value)
         {
         case StageCategory::PlainHigh: return "plain_high";
@@ -842,8 +971,10 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(FloorCategory value)
     {
+        // (value) に応じて FloorCategory::Normal と FloorCategory::Bridge と FloorCategory::Platform と 既定値 などの処理を振り分ける。
         switch (value)
         {
         case FloorCategory::Normal: return "normal";
@@ -853,13 +984,16 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(FloorConnectionType value)
     {
         return value == FloorConnectionType::Rope ? "rope" : "walk";
     }
 
+    // Stringへ変換する。
     const char* ToString(WaterDepth value)
     {
+        // (value) に応じて WaterDepth::Puddle と WaterDepth::Pond と WaterDepth::Lake と 既定値 などの処理を振り分ける。
         switch (value)
         {
         case WaterDepth::Puddle: return "puddle";
@@ -869,8 +1003,10 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(LayerTransitionRole value)
     {
+        // (value) に応じて LayerTransitionRole::Entry と LayerTransitionRole::Exit と 既定値 などの処理を振り分ける。
         switch (value)
         {
         case LayerTransitionRole::Entry: return "entry";
@@ -879,8 +1015,10 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(SublayerTag value)
     {
+        // (value) に応じて SublayerTag::Upper と SublayerTag::Middle と SublayerTag::Lower と 既定値 などの処理を振り分ける。
         switch (value)
         {
         case SublayerTag::Upper: return "upper";
@@ -890,8 +1028,10 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(BaseType value)
     {
+        // (value) に応じて BaseType::SecondBase と BaseType::ForwardBase と 既定値 などの処理を振り分ける。
         switch (value)
         {
         case BaseType::SecondBase: return "second_base";
@@ -900,8 +1040,10 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(SurfaceFacilityType value)
     {
+        // (value) に応じて SurfaceFacilityType::Home と SurfaceFacilityType::Shop と SurfaceFacilityType::Armory と SurfaceFacilityType::RestaurantQuestDesk と SurfaceFacilityType::AbyssEntrance などの処理を振り分ける。
         switch (value)
         {
         case SurfaceFacilityType::Home: return "home";
@@ -913,8 +1055,10 @@ namespace NarakuPiece
         }
     }
 
+    // Stringへ変換する。
     const char* ToString(Direction value)
     {
+        // (value) に応じて Direction::North と Direction::South と Direction::East と Direction::West と 既定値 などの処理を振り分ける。
         switch (value)
         {
         case Direction::North: return "north";
@@ -925,6 +1069,7 @@ namespace NarakuPiece
         }
     }
 
+    // Parse サイズ Presetの条件を満たす場合に処理する。
     bool TryParseSizePreset(const std::string& text, SizePreset& out)
     {
         if (text == "8x8")
@@ -950,6 +1095,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse ステージ Roleの条件を満たす場合に処理する。
     bool TryParseStageRole(const std::string& text, StageRole& out)
     {
         if (text == "normal")
@@ -975,6 +1121,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse ステージ Categoryの条件を満たす場合に処理する。
     bool TryParseStageCategory(const std::string& text, StageCategory& out)
     {
         if (text == "plain_high")
@@ -1015,6 +1162,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse 床 Categoryの条件を満たす場合に処理する。
     bool TryParseFloorCategory(const std::string& text, FloorCategory& out)
     {
         if (text == "unspecified") { out = FloorCategory::Unspecified; return true; }
@@ -1024,6 +1172,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse 床 Connection Typeの条件を満たす場合に処理する。
     bool TryParseFloorConnectionType(const std::string& text, FloorConnectionType& out)
     {
         if (text == "walk") { out = FloorConnectionType::Walk; return true; }
@@ -1031,6 +1180,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse 水場 深度の条件を満たす場合に処理する。
     bool TryParseWaterDepth(const std::string& text, WaterDepth& out)
     {
         if (text == "none") { out = WaterDepth::None; return true; }
@@ -1040,6 +1190,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse レイヤー Transition Roleの条件を満たす場合に処理する。
     bool TryParseLayerTransitionRole(const std::string& text, LayerTransitionRole& out)
     {
         if (text == "none") { out = LayerTransitionRole::None; return true; }
@@ -1048,6 +1199,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse_Sublayer_Tagの条件を満たす場合に処理する。
     bool TryParseSublayerTag(const std::string& text, SublayerTag& out)
     {
         if (text == "none") { out = SublayerTag::None; return true; }
@@ -1057,6 +1209,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse_Base_Typeの条件を満たす場合に処理する。
     bool TryParseBaseType(const std::string& text, BaseType& out)
     {
         if (text == "none") { out = BaseType::None; return true; }
@@ -1065,6 +1218,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse 地表 Facility Typeの条件を満たす場合に処理する。
     bool TryParseSurfaceFacilityType(const std::string& text, SurfaceFacilityType& out)
     {
         if (text == "none") { out = SurfaceFacilityType::None; return true; }
@@ -1076,6 +1230,7 @@ namespace NarakuPiece
         return false;
     }
 
+    // Parse_Directionの条件を満たす場合に処理する。
     bool TryParseDirection(const std::string& text, Direction& out)
     {
         if (text == "north")
@@ -1101,8 +1256,10 @@ namespace NarakuPiece
         return false;
     }
 
+    // Grid サイズを取得する。
     int GetGridSize(SizePreset preset)
     {
+        // (preset) に応じて SizePreset::Size8x8 と SizePreset::Size16x16 と SizePreset::Size24x24 と SizePreset::Size32x32 と 既定値 などの処理を振り分ける。
         switch (preset)
         {
         case SizePreset::Size8x8: return 8;
@@ -1113,9 +1270,12 @@ namespace NarakuPiece
         }
     }
 
+    // 既定 小ステージを作成する。
     PieceData CreateDefaultPiece(SizePreset preset)
     {
+        // data は データを保持し、処理結果として呼び出し元へ返す。
         PieceData data;
+        // gridSize は GetGridSize から取得した grid サイズ。resize に渡すときに使う。
         const int gridSize = GetGridSize(preset);
         data.version = kCurrentPieceVersion;
         data.id = "piece_0001";
@@ -1147,30 +1307,40 @@ namespace NarakuPiece
 
     namespace
     {
+        // Edge_Heightsを取得する。
         std::vector<float> GetEdgeHeights(const PieceData& data, Direction edge)
         {
+            // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
             std::vector<float> result;
             if (data.gridWidth <= 0 || data.gridDepth <= 0 ||
                 data.heights.size() != static_cast<std::size_t>(data.gridWidth * data.gridDepth)) return result;
             if (edge == Direction::North || edge == Direction::South)
             {
+                // z は Z座標を保持し、配列や一覧の参照位置を指定する。
                 const int z = edge == Direction::North ? 0 : data.gridDepth - 1;
+                // xがdata.gridWidth未満の範囲を順に処理する。各回で push_backを処理する。
                 for (int x = 0; x < data.gridWidth; ++x)
                     result.push_back(data.heights[static_cast<std::size_t>(z * data.gridWidth + x)]);
             }
             else
             {
+                // x は X座標を保持し、配列や一覧の参照位置を指定する。
                 const int x = edge == Direction::West ? 0 : data.gridWidth - 1;
+                // zがdata.gridDepth未満の範囲を順に処理する。各回で push_backを処理する。
                 for (int z = 0; z < data.gridDepth; ++z)
                     result.push_back(data.heights[static_cast<std::size_t>(z * data.gridWidth + x)]);
             }
             return result;
         }
 
+        // Edge_Cellsを取得する。
         std::vector<const CellData*> GetEdgeCells(const PieceData& data, Direction edge)
         {
+            // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
             std::vector<const CellData*> result;
+            // cellWidth は セル 幅を保持し、配列や一覧の参照位置を指定する。
             const int cellWidth = std::max(0, data.gridWidth - 1);
+            // cellDepth は セル 深度を保持し、条件を満たすか判定するために使う。
             const int cellDepth = std::max(0, data.gridDepth - 1);
             if (cellWidth <= 0 || cellDepth <= 0 ||
                 data.cells.size() != static_cast<std::size_t>(cellWidth * cellDepth))
@@ -1178,36 +1348,50 @@ namespace NarakuPiece
                 return result;
             }
 
+            // 条件 (edge == Direction::North || edge == Direction::South) を確認する。
             if (edge == Direction::North || edge == Direction::South)
             {
+                // z は Z座標を保持し、配列や一覧の参照位置を指定する。
                 const int z = edge == Direction::North ? 0 : cellDepth - 1;
+                // xがcellWidth未満の範囲を順に処理する。各回で push_backを処理する。
                 for (int x = 0; x < cellWidth; ++x)
                     result.push_back(&data.cells[static_cast<std::size_t>(z * cellWidth + x)]);
             }
             else
             {
+                // x は X座標を保持し、配列や一覧の参照位置を指定する。
                 const int x = edge == Direction::West ? 0 : cellWidth - 1;
+                // zがcellDepth未満の範囲を順に処理する。各回で push_backを処理する。
                 for (int z = 0; z < cellDepth; ++z)
                     result.push_back(&data.cells[static_cast<std::size_t>(z * cellWidth + x)]);
             }
             return result;
         }
 
+        // Comparable Edge セルに該当するか判定する。
         bool IsComparableEdgeCell(const CellData& first, const CellData& second)
         {
+            // bothWalkable は bothWalkableのフラグ。判定結果として呼び出し元に返す。
             const bool bothWalkable = !first.deleted && first.walkable && !second.deleted && second.walkable;
+            // bothWater は bothWaterのフラグ。判定結果として呼び出し元に返す。
             const bool bothWater = !first.deleted && first.waterDepth != WaterDepth::None &&
                 !second.deleted && second.waterDepth != WaterDepth::None;
             return bothWalkable || bothWater;
         }
 
+        // Edge_Categoryを算出する。
         StageCategory CalculateEdgeCategory(const PieceData& data, Direction edge)
         {
+            // cellWidth は セル 幅を保持し、関連する処理で状態や値を参照するために使う。
             const int cellWidth = std::max(0, data.gridWidth - 1);
+            // cellDepth は セル 深度を保持し、関連する処理で状態や値を参照するために使う。
             const int cellDepth = std::max(0, data.gridDepth - 1);
+            // total は totalを保持し、条件を満たすか判定するために使う。 water は waterを保持し、条件を満たすか判定するために使う。 nonWalkable は nonWalkableを保持し、条件を満たすか判定するために使う。
             int total = 0, water = 0, nonWalkable = 0;
+            // countCell は 件数 セルを保持し、関連する処理で状態や値を参照するために使う。
             auto countCell = [&](int x, int z)
             {
+                // index は インデックスを保持し、配列や一覧の参照位置を指定する。
                 const std::size_t index = static_cast<std::size_t>(z * cellWidth + x);
                 if (index >= data.cells.size()) return;
                 const CellData& cell = data.cells[index];
@@ -1217,19 +1401,25 @@ namespace NarakuPiece
             };
             if (edge == Direction::North || edge == Direction::South)
             {
+                // z は Z座標を保持し、countCell に渡すときに使う。
                 const int z = edge == Direction::North ? 0 : cellDepth - 1;
+                // xがcellWidth未満の範囲を順に処理する。各回で 件数 セルを処理する。
                 for (int x = 0; x < cellWidth; ++x) countCell(x, z);
             }
             else
             {
+                // x は X座標を保持し、countCell に渡すときに使う。
                 const int x = edge == Direction::West ? 0 : cellWidth - 1;
+                // zがcellDepth未満の範囲を順に処理する。各回で 件数 セルを処理する。
                 for (int z = 0; z < cellDepth; ++z) countCell(x, z);
             }
             if (total > 0 && static_cast<float>(water) / static_cast<float>(total) >= 0.8f)
                 return StageCategory::Water;
             if (total > 0 && nonWalkable == total) return StageCategory::Blocked;
+            // heights は GetEdgeHeights から取得した heights。後続処理を続けられるか判定するために使う。
             const std::vector<float> heights = GetEdgeHeights(data, edge);
             if (heights.empty()) return StageCategory::PlainLow;
+            // average は averageを保持し、条件を満たすか判定するために使う。
             const float average = std::accumulate(heights.begin(), heights.end(), 0.0f) /
                 static_cast<float>(heights.size());
             if (average <= -6.0f || average >= 6.0f) return StageCategory::Cliff;
@@ -1240,40 +1430,55 @@ namespace NarakuPiece
         }
     }
 
+    // Edge_Categoriesを算出する。
     EdgeCategories CalculateEdgeCategories(const PieceData& data)
     {
         return {CalculateEdgeCategory(data, Direction::North), CalculateEdgeCategory(data, Direction::South),
             CalculateEdgeCategory(data, Direction::East), CalculateEdgeCategory(data, Direction::West)};
     }
 
+    // Edge 高さ 範囲を取得する。
     float GetEdgeHeightRange(const PieceData& data, Direction edge)
     {
+        // heights は GetEdgeHeights から取得した heights。後続処理を続けられるか判定するために使う。
         const std::vector<float> heights = GetEdgeHeights(data, edge);
         if (heights.empty()) return 0.0f;
+        // limits は minmax_element から取得した limits。処理結果として呼び出し元に返す。
         const auto limits = std::minmax_element(heights.begin(), heights.end());
         return *limits.second - *limits.first;
     }
 
+    // AreOpposingEdgeHeightsCompatible の条件を判定して結果を返す。
     bool AreOpposingEdgeHeightsCompatible(
         const PieceData& first, Direction firstEdge,
         const PieceData& second, Direction secondEdge)
     {
+        // firstHeights は GetEdgeHeights から取得した 先頭 Heights。後続処理を続けられるか判定するために使う。
         const std::vector<float> firstHeights = GetEdgeHeights(first, firstEdge);
+        // secondHeights は GetEdgeHeights から取得した secondHeights。後続処理を続けられるか判定するために使う。
         const std::vector<float> secondHeights = GetEdgeHeights(second, secondEdge);
+        // firstCells は GetEdgeCells から取得した 先頭 Cells。後続処理を続けられるか判定するために使う。
         const std::vector<const CellData*> firstCells = GetEdgeCells(first, firstEdge);
+        // secondCells は GetEdgeCells から取得した secondCells。後続処理を続けられるか判定するために使う。
         const std::vector<const CellData*> secondCells = GetEdgeCells(second, secondEdge);
         if (firstHeights.size() != secondHeights.size() || firstHeights.empty()) return false;
         if (firstCells.size() != secondCells.size() || firstCells.size() + 1 != firstHeights.size()) return false;
 
+        // compared Any 頂点を用意する。
+        // comparedAnyVertex は compared Any 頂点のフラグ。条件分岐の切り替えに使う。
         bool comparedAnyVertex = false;
-        for (std::size_t index = 0; index < firstHeights.size(); ++index)
+        // firstHeightsの要素数分を順に処理する。各回で compared Any 頂点を更新する。
+        for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < firstHeights.size(); ++index)
         {
+            // previousCellComparable は 直前 セル Comparableのフラグ。条件分岐の切り替えに使う。
             const bool previousCellComparable = index > 0 &&
                 IsComparableEdgeCell(*firstCells[index - 1], *secondCells[index - 1]);
+            // nextCellComparable は 次 セル Comparableのフラグ。条件分岐の切り替えに使う。
             const bool nextCellComparable = index < firstCells.size() &&
                 IsComparableEdgeCell(*firstCells[index], *secondCells[index]);
             if (!previousCellComparable && !nextCellComparable) continue;
 
+            // compared Any 頂点を更新する。
             comparedAnyVertex = true;
             if (std::fabs(firstHeights[index] - secondHeights[index]) >= 3.0f)
                 return false;
@@ -1282,10 +1487,12 @@ namespace NarakuPiece
 
         // 3mの辺分類とは別に、双方向に歩いて渡れる境界セルを確保する。
         constexpr float maximumWalkingSeamStep = 0.55f;
+        // walkable は walkableを保持し、処理結果として呼び出し元へ返す。
         const auto walkable = [](const CellData& cell)
         {
             return !cell.deleted && cell.walkable && !cell.hole && cell.waterDepth != WaterDepth::Lake;
         };
+        // firstCellsの要素数分を順に処理する。
         for (std::size_t index = 0; index < firstCells.size(); ++index)
         {
             if (walkable(*firstCells[index]) && walkable(*secondCells[index]) &&
@@ -1298,11 +1505,15 @@ namespace NarakuPiece
         return false;
     }
 
+    // 小ステージ データの整合性を検証する。
     std::vector<ValidationIssue> ValidatePieceData(const PieceData& data)
     {
+        // issues は issuesを保持し、処理結果として呼び出し元へ返す。
         std::vector<ValidationIssue> issues;
+        // expectedGridSize は GetGridSize から取得した 期待 Grid サイズ。後続処理を続けられるか判定するために使う。
         const int expectedGridSize = GetGridSize(data.sizePreset);
 
+        // 条件 (data.id.empty()) を確認する。
         if (data.id.empty())
         {
             AddIssue(issues, ValidationIssue::Severity::Error, "id が空です。");
@@ -1324,6 +1535,8 @@ namespace NarakuPiece
             AddIssue(issues, ValidationIssue::Severity::Error, "gridWidth / gridDepth は正の値である必要があります。");
         }
 
+        // expected 高さ 件数を用意する。
+        // expectedHeightCount は 期待 高さ 件数を保持し、条件を満たすか判定するために使う。
         const size_t expectedHeightCount =
             static_cast<size_t>(std::max(0, data.gridWidth)) *
             static_cast<size_t>(std::max(0, data.gridDepth));
@@ -1332,25 +1545,32 @@ namespace NarakuPiece
             AddIssue(issues, ValidationIssue::Severity::Error, "heights の要素数が gridWidth * gridDepth と一致していません。");
         }
 
+        // expected セル 件数を用意する。
+        // expectedCellCount は GetExpectedCellCount から取得した 期待 セル 件数。後続処理を続けられるか判定するために使う。
         const size_t expectedCellCount = GetExpectedCellCount(data);
         if (data.cells.size() != expectedCellCount)
         {
             AddIssue(issues, ValidationIssue::Severity::Error, "cells の要素数が (gridWidth - 1) * (gridDepth - 1) と一致していません。");
         }
+        // calculatedEdges は CalculateEdgeCategories から取得した calculatedEdges。後続の計算や参照に使う。
         const EdgeCategories calculatedEdges = CalculateEdgeCategories(data);
+        // edgeMismatch は edgeMismatchのフラグ。条件分岐の切り替えに使う。
         const bool edgeMismatch = calculatedEdges.north != data.edgeCategories.north ||
             calculatedEdges.south != data.edgeCategories.south || calculatedEdges.east != data.edgeCategories.east ||
             calculatedEdges.west != data.edgeCategories.west;
         if (edgeMismatch)
             AddIssue(issues, ValidationIssue::Severity::Warning, "保存済みの辺カテゴリが地形からの自動算出値と一致しません。");
+        // {Direction::North, Direction::South, Direction::East, Direction::West}の要素数分を順に処理する。各回で Issueを加える。
         for (Direction edge : {Direction::North, Direction::South, Direction::East, Direction::West})
             if (GetEdgeHeightRange(data, edge) >= 3.0f)
             {
+                // message は messageを保持し、AddIssue に渡すときに使う。
                 const std::string message = std::string(ToString(edge)) +
                     " 辺の頂点高低差が3以上のため接続候補が制限されます。";
                 AddIssue(issues, ValidationIssue::Severity::Warning,
                     message.c_str());
             }
+        // data.cellsの要素数分を順に処理する。各回で Issueを加える。
         for (const CellData& cell : data.cells)
         {
             if (cell.groundTextureId < 0)
@@ -1374,12 +1594,16 @@ namespace NarakuPiece
             }
         }
 
+        // 条件 (data.sublayerTag == SublayerTag::Lower) を確認する。
         if (data.sublayerTag == SublayerTag::Lower)
         {
+            // hasHole は hasHoleのフラグ。条件分岐の切り替えに使う。
             const bool hasHole = std::any_of(data.cells.begin(), data.cells.end(), [](const CellData& cell) { return cell.hole; });
             if (hasHole) AddIssue(issues, ValidationIssue::Severity::Error, "下層には段階穴を配置できません。");
         }
 
+        // is Known 床 レイヤー IDを用意する。
+        // isKnownFloorLayerId は is Known 床 レイヤー IDを保持し、条件を満たすか判定するために使う。
         const auto isKnownFloorLayerId = [&data](int floorLayerId)
         {
             if (floorLayerId == 0) return true;
@@ -1388,22 +1612,28 @@ namespace NarakuPiece
                 data.additionalFloorLayers.end(),
                 [floorLayerId](const FloorLayerData& floor) { return floor.id == floorLayerId; });
         };
+        // getFloorCells は get 床 Cellsを保持し、関連する処理で状態や値を参照するために使う。
         const auto getFloorCells = [&data](int floorLayerId) -> const std::vector<CellData>*
         {
             if (floorLayerId == 0) return &data.cells;
+            // found は find_if から取得した found。処理結果として呼び出し元に返す。
             const auto found = std::find_if(
                 data.additionalFloorLayers.begin(),
                 data.additionalFloorLayers.end(),
                 [floorLayerId](const FloorLayerData& floor) { return floor.id == floorLayerId; });
             return found == data.additionalFloorLayers.end() ? nullptr : &found->cells;
         };
+        // tryGetFloorHeight は try Get 床 高さを保持し、条件を満たすか判定するために使う。
         const auto tryGetFloorHeight = [&data](int floorLayerId, int x, int z, float& outHeight)
         {
             if (x < 0 || z < 0 || x >= data.gridWidth || z >= data.gridDepth) return false;
+            // heights は heightsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
             const std::vector<float>* heights = &data.heights;
+            // baseHeight は base 高さを作業値として保持し、処理中に更新する。
             float baseHeight = 0.0f;
             if (floorLayerId != 0)
             {
+                // found は find_if から取得した found。後続処理を続けられるか判定するために使う。
                 const auto found = std::find_if(
                     data.additionalFloorLayers.begin(), data.additionalFloorLayers.end(),
                     [floorLayerId](const FloorLayerData& floor) { return floor.id == floorLayerId; });
@@ -1411,23 +1641,33 @@ namespace NarakuPiece
                 heights = &found->heights;
                 baseHeight = found->baseHeight;
             }
+            // index は インデックスを保持し、配列や一覧の参照位置を指定する。
             const int index = z * data.gridWidth + x;
             if (index < 0 || index >= static_cast<int>(heights->size())) return false;
             outHeight = baseHeight + (*heights)[static_cast<size_t>(index)];
             return true;
         };
+        // isWalkConnectionGeometryValid は is Walk Connection Geometry 有効を保持し、条件を満たすか判定するために使う。
         const auto isWalkConnectionGeometryValid = [&tryGetFloorHeight](const FloorConnectionData& connection)
         {
             if (connection.fromFloorLayerId == connection.toFloorLayerId) return false;
+            // deltaX は 差分 X座標を保持し、条件を満たすか判定するために使う。
             const int deltaX = connection.toCell.x - connection.fromCell.x;
+            // deltaZ は 差分 Z座標を保持し、条件を満たすか判定するために使う。
             const int deltaZ = connection.toCell.z - connection.fromCell.z;
             if (std::abs(deltaX) + std::abs(deltaZ) > 1) return false;
 
+            // maximumDifferenceを用意する。
+            // maximumDifference は 最大 Differenceを保持し、処理結果として呼び出し元へ返す。
             float maximumDifference = 0.0f;
+            // valid は 有効のフラグ。判定結果として呼び出し元に返す。
             bool valid = true;
+            // compareVertex は compare 頂点を保持し、関連する処理で状態や値を参照するために使う。
             const auto compareVertex = [&](int fromX, int fromZ, int toX, int toZ)
             {
+                // fromHeight は from 高さを保持し、条件を満たすか判定するために使う。
                 float fromHeight = 0.0f;
+                // toHeight は to 高さを保持し、条件を満たすか判定するために使う。
                 float toHeight = 0.0f;
                 if (!tryGetFloorHeight(connection.fromFloorLayerId, fromX, fromZ, fromHeight) ||
                     !tryGetFloorHeight(connection.toFloorLayerId, toX, toZ, toHeight))
@@ -1467,6 +1707,7 @@ namespace NarakuPiece
             return valid && maximumDifference < 0.55f;
         };
 
+        // data.additionalFloorLayersの要素数分を順に処理する。各回で Issueを加える。
         for (const FloorLayerData& floor : data.additionalFloorLayers)
         {
             if (floor.id <= 0) AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーIDは1以上である必要があります。");
@@ -1485,23 +1726,29 @@ namespace NarakuPiece
                 { return height < -20.0f || height > 20.0f; }))
                 AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーの相対頂点高さは-20から20の範囲で指定してください。");
             if (std::any_of(floor.heights.begin(), floor.heights.end(), [&floor](float height)
-                { const float worldY = floor.baseHeight + height; return worldY < -60.0f || worldY > 60.0f; }))
+                { /* worldY は world Y座標を保持し、処理結果として呼び出し元へ返す。 */ const float worldY = floor.baseHeight + height; return worldY < -60.0f || worldY > 60.0f; }))
                 AddIssue(issues, ValidationIssue::Severity::Error, "追加床レイヤーの最終Yは-60から60の範囲で指定してください。");
         }
 
+        // 条件 (std::any_of(data.heights.begin(), data.heights.end(), [](float height) { return h など を確認する。
         if (std::any_of(data.heights.begin(), data.heights.end(), [](float height)
             { return height < -20.0f || height > 20.0f; }))
             AddIssue(issues, ValidationIssue::Severity::Error, "主床の頂点高さは-20から20の範囲で指定してください。");
 
+        // is Traversable Connection セルを用意する。
+        // isTraversableConnectionCell は is Traversable Connection セルを保持し、条件を満たすか判定するために使う。
         const auto isTraversableConnectionCell = [&data, &getFloorCells](int floorLayerId, const GridPoint& cell)
         {
             if (!IsCellInRange(data, cell)) return false;
+            // cells は getFloorCells から取得した cells。後続処理を続けられるか判定するために使う。
             const std::vector<CellData>* cells = getFloorCells(floorLayerId);
             if (cells == nullptr) return false;
+            // cellWidth は セル 幅を保持し、配列や一覧の参照位置を指定する。
             const int cellWidth = data.gridWidth - 1;
             const CellData& value = (*cells)[static_cast<size_t>(cell.z * cellWidth + cell.x)];
             return !value.deleted && !value.hole && value.walkable && value.waterDepth != WaterDepth::Lake;
         };
+        // data.floorConnectionsの要素数分を順に処理する。各回で Issueを加える。
         for (const FloorConnectionData& connection : data.floorConnections)
         {
             if (!isKnownFloorLayerId(connection.fromFloorLayerId) || !isKnownFloorLayerId(connection.toFloorLayerId))
@@ -1517,8 +1764,11 @@ namespace NarakuPiece
                     "徒歩床間接続は同座標または直交隣接セルを選び、共有辺の高さ差を0.55m未満にしてください。");
             else if (connection.type == FloorConnectionType::Rope)
             {
+                // cellWidth は セル 幅を保持し、配列や一覧の参照位置を指定する。
                 const int cellWidth = data.gridWidth - 1;
+                // fromCells は getFloorCells から取得した fromCells。後続の計算や参照に使う。
                 const std::vector<CellData>* fromCells = getFloorCells(connection.fromFloorLayerId);
+                // toCells は getFloorCells から取得した toCells。後続の計算や参照に使う。
                 const std::vector<CellData>* toCells = getFloorCells(connection.toFloorLayerId);
                 const CellData& from = (*fromCells)[static_cast<size_t>(connection.fromCell.z * cellWidth + connection.fromCell.x)];
                 const CellData& to = (*toCells)[static_cast<size_t>(connection.toCell.z * cellWidth + connection.toCell.x)];
@@ -1527,8 +1777,10 @@ namespace NarakuPiece
             }
         }
 
+        // data.additionalFloorLayersの要素数分を順に処理する。各回で Issueを加える。
         for (const FloorLayerData& floor : data.additionalFloorLayers)
         {
+            // endpointCount は endpoint 件数を保持し、条件を満たすか判定するために使う。
             const int endpointCount = static_cast<int>(std::count_if(
                 data.floorConnections.begin(), data.floorConnections.end(), [&floor](const FloorConnectionData& connection)
                 { return connection.fromFloorLayerId == floor.id || connection.toFloorLayerId == floor.id; }));
@@ -1538,6 +1790,7 @@ namespace NarakuPiece
                 AddIssue(issues, ValidationIssue::Severity::Error, "足場カテゴリの床には徒歩接続またはロープ接続が必要です。");
         }
 
+        // 条件 (data.holeRope.enabled) を確認する。
         if (data.holeRope.enabled)
         {
             if (data.sublayerTag == SublayerTag::Lower)
@@ -1546,8 +1799,10 @@ namespace NarakuPiece
                 AddIssue(issues, ValidationIssue::Severity::Error, "穴用ロープの設置セルまたは対象穴が範囲外です。");
             else
             {
+                // cellWidth は セル 幅を保持し、配列や一覧の参照位置を指定する。
                 const int cellWidth = data.gridWidth - 1;
                 const CellData& target = data.cells[static_cast<size_t>(data.holeRope.holeCell.z * cellWidth + data.holeRope.holeCell.x)];
+                // distance は 距離を保持し、条件を満たすか判定するために使う。
                 const int distance = std::abs(data.holeRope.supportCell.x - data.holeRope.holeCell.x) +
                     std::abs(data.holeRope.supportCell.z - data.holeRope.holeCell.z);
                 if (!target.hole || distance != 1)
@@ -1555,6 +1810,7 @@ namespace NarakuPiece
             }
         }
 
+        // 条件 (data.miningPoints.empty()) を確認する。
         if (data.miningPoints.empty())
         {
             AddIssue(issues, ValidationIssue::Severity::Warning, "miningPoints が 0 件です。1〜5 件を推奨します。");
@@ -1564,6 +1820,7 @@ namespace NarakuPiece
             AddIssue(issues, ValidationIssue::Severity::Error, "miningPoints は 5 件以下である必要があります。");
         }
 
+        // data.miningPointsの要素数分を順に処理する。各回で Issueを加える。
         for (size_t index = 0; index < data.miningPoints.size(); ++index)
         {
             const MiningPointData& point = data.miningPoints[index];
@@ -1579,6 +1836,7 @@ namespace NarakuPiece
                 AddIssue(issues, ValidationIssue::Severity::Error, "miningPoint の floorLayerId が存在しません。");
         }
 
+        // 条件 (data.rope.enabled) を確認する。
         if (data.rope.enabled)
         {
             if (!IsCellInRange(data, data.rope.top) || !IsCellInRange(data, data.rope.bottom))
@@ -1587,6 +1845,7 @@ namespace NarakuPiece
             }
         }
 
+        // 条件 (data.layerTransition.role != LayerTransitionRole::None) を確認する。
         if (data.layerTransition.role != LayerTransitionRole::None)
         {
             if (!data.layerTransition.ropePointEnabled || !IsCellInRange(data, data.layerTransition.ropePoint))
@@ -1600,9 +1859,11 @@ namespace NarakuPiece
             }
         }
 
+        // data.fishingPointsの要素数分を順に処理する。各回で Issueを加える。
         for (size_t index = 0; index < data.fishingPoints.size(); ++index)
         {
             const FishingPointData& point = data.fishingPoints[index];
+            // floorCells は getFloorCells から取得した 床 Cells。後続処理を続けられるか判定するために使う。
             const std::vector<CellData>* floorCells = getFloorCells(point.floorLayerId);
             if (floorCells == nullptr)
             {
@@ -1614,9 +1875,11 @@ namespace NarakuPiece
                 AddIssue(issues, ValidationIssue::Severity::Error, "fishingPoint のセルが範囲外です。");
                 continue;
             }
+            // cellWidth は セル 幅を保持し、配列や一覧の参照位置を指定する。
             const int cellWidth = data.gridWidth - 1;
             const CellData& shore = (*floorCells)[static_cast<size_t>(point.shoreCell.z * cellWidth + point.shoreCell.x)];
             const CellData& water = (*floorCells)[static_cast<size_t>(point.waterCell.z * cellWidth + point.waterCell.x)];
+            // distance は 距離を保持し、条件を満たすか判定するために使う。
             const int distance = std::abs(point.shoreCell.x - point.waterCell.x) +
                 std::abs(point.shoreCell.z - point.waterCell.z);
             if (shore.deleted || !shore.walkable ||
@@ -1630,12 +1893,14 @@ namespace NarakuPiece
                 AddIssue(issues, ValidationIssue::Severity::Error, "釣り地点の岸セルと水面セルは隣接している必要があります。");
             if (point.id.empty())
                 AddIssue(issues, ValidationIssue::Severity::Warning, "fishingPoint の id が空です。");
+            // overlapsMining は overlapsMiningのフラグ。条件分岐の切り替えに使う。
             const bool overlapsMining = std::any_of(data.miningPoints.begin(), data.miningPoints.end(),
                 [&](const MiningPointData& mining)
                 {
                     return mining.floorLayerId == point.floorLayerId &&
                         mining.cell.x == point.shoreCell.x && mining.cell.z == point.shoreCell.z;
                 });
+            // overlapsEnvironment は overlaps 環境のフラグ。条件分岐の切り替えに使う。
             const bool overlapsEnvironment = std::any_of(data.environmentObjects.begin(), data.environmentObjects.end(),
                 [&](const EnvironmentObjectData& object)
                 {
@@ -1647,16 +1912,20 @@ namespace NarakuPiece
             {
                 return cell.x == point.shoreCell.x && cell.z == point.shoreCell.z;
             };
+            // overlapsRope は overlaps ロープのフラグ。条件分岐の切り替えに使う。
             const bool overlapsRope = point.floorLayerId == 0 && data.rope.enabled &&
                 (overlapsShore(data.rope.top) || overlapsShore(data.rope.bottom));
+            // overlapsStartReturn は overlaps 開始 Returnのフラグ。条件分岐の切り替えに使う。
             const bool overlapsStartReturn = point.floorLayerId == 0 && data.startReturnCandidate.enabled &&
                 overlapsShore(data.startReturnCandidate.cell);
+            // overlapsLayerTransition は overlaps レイヤー Transitionのフラグ。条件分岐の切り替えに使う。
             const bool overlapsLayerTransition = point.floorLayerId == 0 &&
                 ((data.layerTransition.ropePointEnabled && overlapsShore(data.layerTransition.ropePoint)) ||
                     (data.layerTransition.loadPointEnabled && overlapsShore(data.layerTransition.loadPoint)));
             if (overlapsMining || overlapsEnvironment || overlapsRope ||
                 overlapsStartReturn || overlapsLayerTransition)
                 AddIssue(issues, ValidationIssue::Severity::Error, "釣り地点が別の配置物と重なっています。");
+            // data.fishingPointsの要素数分を順に処理する。各回で Issueを加える。
             for (size_t other = index + 1; other < data.fishingPoints.size(); ++other)
             {
                 if (data.fishingPoints[other].shoreCell.x == point.shoreCell.x &&
@@ -1666,9 +1935,11 @@ namespace NarakuPiece
             }
         }
 
+        // data.environmentObjectsの要素数分を順に処理する。各回で Issueを加える。
         for (size_t index = 0; index < data.environmentObjects.size(); ++index)
         {
             const EnvironmentObjectData& object = data.environmentObjects[index];
+            // floorCells は getFloorCells から取得した 床 Cells。後続処理を続けられるか判定するために使う。
             const std::vector<CellData>* floorCells = getFloorCells(object.floorLayerId);
             if (floorCells == nullptr)
             {
@@ -1684,7 +1955,9 @@ namespace NarakuPiece
                 AddIssue(issues, ValidationIssue::Severity::Error, "environmentObject の cell が範囲外です。");
                 continue;
             }
+            // cellWidth は セル 幅を保持し、配列や一覧の参照位置を指定する。
             const int cellWidth = std::max(0, data.gridWidth - 1);
+            // cellIndex は セル インデックスを保持し、配列や一覧の参照位置を指定する。
             const int cellIndex = object.cell.z * cellWidth + object.cell.x;
             if (cellIndex >= 0 && cellIndex < static_cast<int>(floorCells->size()) &&
                 (*floorCells)[static_cast<size_t>(cellIndex)].deleted)
@@ -1702,6 +1975,7 @@ namespace NarakuPiece
                     "environmentObject の固定点光源は強度と到達距離に 0 より大きい値が必要です。");
             }
 
+            // data.environmentObjectsの要素数分を順に処理する。各回で Issueを加える。
             for (size_t otherIndex = index + 1; otherIndex < data.environmentObjects.size(); ++otherIndex)
             {
                 const EnvironmentObjectData& other = data.environmentObjects[otherIndex];
@@ -1713,6 +1987,8 @@ namespace NarakuPiece
                 }
             }
 
+            // overlaps 採掘を用意する。
+            // overlapsMining は overlapsMiningのフラグ。条件分岐の切り替えに使う。
             const bool overlapsMining = std::any_of(
                 data.miningPoints.begin(), data.miningPoints.end(),
                 [&](const MiningPointData& point)
@@ -1720,9 +1996,11 @@ namespace NarakuPiece
                     return point.floorLayerId == object.floorLayerId &&
                         point.cell.x == object.cell.x && point.cell.z == object.cell.z;
                 });
+            // overlapsStartReturn は overlaps 開始 Returnのフラグ。条件分岐の切り替えに使う。
             const bool overlapsStartReturn = object.floorLayerId == 0 && data.startReturnCandidate.enabled &&
                 data.startReturnCandidate.cell.x == object.cell.x &&
                 data.startReturnCandidate.cell.z == object.cell.z;
+            // overlapsLoadPoint は overlaps Load 地点のフラグ。条件分岐の切り替えに使う。
             const bool overlapsLoadPoint = object.floorLayerId == 0 && data.layerTransition.loadPointEnabled &&
                 data.layerTransition.loadPoint.x == object.cell.x &&
                 data.layerTransition.loadPoint.z == object.cell.z;
@@ -1732,6 +2010,7 @@ namespace NarakuPiece
             }
         }
 
+        // 条件 (data.stageRole == StageRole::StartReturn && !data.startReturnCandidate.enabled) を確認する。
         if (data.stageRole == StageRole::StartReturn && !data.startReturnCandidate.enabled)
         {
             AddIssue(issues, ValidationIssue::Severity::Error, "stageRole が StartReturn の場合は startReturnCandidate.enabled が必要です。");
@@ -1745,6 +2024,7 @@ namespace NarakuPiece
             AddIssue(issues, ValidationIssue::Severity::Error, "stageRole が Base の場合は baseType が必要です。");
         }
 
+        // 条件 (data.isSurface) を確認する。
         if (data.isSurface)
         {
             if (data.sizePreset != SizePreset::Size8x8 || data.gridWidth != 8 || data.gridDepth != 8)
@@ -1765,12 +2045,14 @@ namespace NarakuPiece
                 {
                     AddIssue(issues, ValidationIssue::Severity::Error, "地上施設モデルはAssets基準の相対パスで指定してください。");
                 }
+                // overlapsMining は overlapsMiningのフラグ。条件分岐の切り替えに使う。
                 const bool overlapsMining = std::any_of(data.miningPoints.begin(), data.miningPoints.end(),
                     [&](const MiningPointData& point)
                     {
                         return point.cell.x >= cell.x && point.cell.x < cell.x + 2 &&
                             point.cell.z >= cell.z && point.cell.z < cell.z + 2;
                     });
+                // overlapsEnvironment は overlaps 環境のフラグ。条件分岐の切り替えに使う。
                 const bool overlapsEnvironment = std::any_of(data.environmentObjects.begin(), data.environmentObjects.end(),
                     [&](const EnvironmentObjectData& object)
                     {
@@ -1782,16 +2064,20 @@ namespace NarakuPiece
             }
         }
 
+        // 条件 (data.startReturnCandidate.enabled && !IsCellInRange(data, data.startReturnCandida など を確認する。
         if (data.startReturnCandidate.enabled && !IsCellInRange(data, data.startReturnCandidate.cell))
         {
             AddIssue(issues, ValidationIssue::Severity::Error, "startReturnCandidate.cell が範囲外です。");
         }
 
+        // issuesを返す。
         return issues;
     }
 
+    // Validation_Errorが存在するか判定する。
     bool HasValidationError(const std::vector<ValidationIssue>& issues)
     {
+        // issuesの要素数分を順に処理する。
         for (const ValidationIssue& issue : issues)
         {
             if (issue.severity == ValidationIssue::Severity::Error)
@@ -1802,26 +2088,31 @@ namespace NarakuPiece
         return false;
     }
 
+    // Drafts Directory Relative パスを取得する。
     std::wstring GetDraftsDirectoryRelativePath(int abyssLayer)
     {
         return BuildDirectoryRelativePath(abyssLayer, kDraftDirectoryName);
     }
 
+    // Completed Directory Relative パスを取得する。
     std::wstring GetCompletedDirectoryRelativePath(int abyssLayer)
     {
         return BuildDirectoryRelativePath(abyssLayer, kCompletedDirectoryName);
     }
 
+    // 地表 Drafts Directory Relative パスを取得する。
     std::wstring GetSurfaceDraftsDirectoryRelativePath()
     {
         return L"Assets\\Naraku\\Pieces\\Surface\\Drafts";
     }
 
+    // 地表 Completed Directory Relative パスを取得する。
     std::wstring GetSurfaceCompletedDirectoryRelativePath()
     {
         return L"Assets\\Naraku\\Pieces\\Surface\\Completed";
     }
 
+    // 小ステージ ファイル Nameを正規化する。
     std::wstring NormalizePieceFileName(std::wstring fileName)
     {
         fileName = GetFileNamePart(fileName);
@@ -1830,8 +2121,10 @@ namespace NarakuPiece
             fileName = kDefaultPieceFileName;
         }
 
+        // ファイル Nameの要素数分を順に処理する。各回で chを更新する。
         for (wchar_t& ch : fileName)
         {
+            // invalid は invalidのフラグ。条件分岐の切り替えに使う。
             const bool invalid =
                 ch == L'<' || ch == L'>' || ch == L':' || ch == L'"' ||
                 ch == L'/' || ch == L'\\' || ch == L'|' || ch == L'?' ||
@@ -1842,11 +2135,14 @@ namespace NarakuPiece
             }
         }
 
+        // 条件 (fileName == L"." || fileName == L"..") を確認する。
         if (fileName == L"." || fileName == L"..")
         {
             fileName = kDefaultPieceFileName;
         }
 
+        // extensionを用意する。
+        // extension は extensionを保持し、条件を満たすか判定するために使う。
         const std::wstring extension = L".json";
         if (fileName.size() < extension.size() ||
             _wcsicmp(fileName.c_str() + fileName.size() - extension.size(), extension.c_str()) != 0)
@@ -1854,29 +2150,35 @@ namespace NarakuPiece
             fileName += extension;
         }
 
+        // ファイル Nameを返す。
         return fileName;
     }
 
+    // Draft 小ステージ パスを生成する。
     std::wstring MakeDraftPiecePath(int abyssLayer, const std::wstring& fileName)
     {
         return GetDraftsDirectoryRelativePath(abyssLayer) + L"\\" + NormalizePieceFileName(fileName);
     }
 
+    // Completed 小ステージ パスを生成する。
     std::wstring MakeCompletedPiecePath(int abyssLayer, const std::wstring& fileName)
     {
         return GetCompletedDirectoryRelativePath(abyssLayer) + L"\\" + NormalizePieceFileName(fileName);
     }
 
+    // 地表 Draft 小ステージ パスを生成する。
     std::wstring MakeSurfaceDraftPiecePath(const std::wstring& fileName)
     {
         return GetSurfaceDraftsDirectoryRelativePath() + L"\\" + NormalizePieceFileName(fileName);
     }
 
+    // 地表 Completed 小ステージ パスを生成する。
     std::wstring MakeSurfaceCompletedPiecePath(const std::wstring& fileName)
     {
         return GetSurfaceCompletedDirectoryRelativePath() + L"\\" + NormalizePieceFileName(fileName);
     }
 
+    // 小ステージ パス For ファイル Systemを解決する。
     std::wstring ResolvePiecePathForFileSystem(const std::wstring& relativeOrAbsolutePath)
     {
         if (relativeOrAbsolutePath.empty())
@@ -1884,16 +2186,20 @@ namespace NarakuPiece
             return ResolveProjectRelativePath(MakeDraftPiecePath(1, L"").c_str());
         }
 
+        // 条件 (IsAbsolutePath(relativeOrAbsolutePath)) を確認する。
         if (IsAbsolutePath(relativeOrAbsolutePath))
         {
             return relativeOrAbsolutePath;
         }
 
+        // ResolveProjectRelativePath(NormalizeRelativePiecePath(relativeOrAbsolutePath))を返す。
         return ResolveProjectRelativePath(NormalizeRelativePiecePath(relativeOrAbsolutePath));
     }
 
+    // 小ステージ データを保存する。
     bool SavePieceData(const PieceData& data, const std::wstring& relativeOrAbsolutePath, std::string* outError)
     {
+        // fileSystemPath は ResolvePiecePathForFileSystem から取得した ファイル System パス。後続処理を続けられるか判定するために使う。
         const std::wstring fileSystemPath = ResolvePiecePathForFileSystem(relativeOrAbsolutePath);
         if (!EnsureDirectoryTreeForFile(fileSystemPath.c_str()))
         {
@@ -1904,7 +2210,10 @@ namespace NarakuPiece
             return false;
         }
 
+        // lastModifiedを用意する。
+        // lastModified は 末尾 Modifiedを保持し、EscapeJsonString に渡すときに使う。
         const std::string lastModified = data.lastModified.empty() ? BuildCurrentTimestamp() : data.lastModified;
+        // out は outを保持し、条件を満たすか判定するために使う。
         std::ostringstream out;
         out << "{\n";
         AppendIndent(out, 1);
@@ -1967,6 +2276,7 @@ namespace NarakuPiece
         out << "},\n";
         AppendIndent(out, 1);
         out << "\"heights\": [";
+        // data.heightsの要素数分を順に処理する。
         for (size_t i = 0; i < data.heights.size(); ++i)
         {
             if (i > 0)
@@ -1978,6 +2288,7 @@ namespace NarakuPiece
         out << "],\n";
         AppendIndent(out, 1);
         out << "\"cells\": [\n";
+        // data.cellsの要素数分を順に処理する。各回で Indentを末尾に追加する。
         for (size_t i = 0; i < data.cells.size(); ++i)
         {
             const CellData& cell = data.cells[i];
@@ -1998,6 +2309,7 @@ namespace NarakuPiece
         out << "],\n";
         AppendIndent(out, 1);
         out << "\"additionalFloorLayers\": [\n";
+        // data.additionalFloorLayersの要素数分を順に処理する。各回で Indentを末尾に追加する。
         for (size_t layerIndex = 0; layerIndex < data.additionalFloorLayers.size(); ++layerIndex)
         {
             const FloorLayerData& layer = data.additionalFloorLayers[layerIndex];
@@ -2005,12 +2317,14 @@ namespace NarakuPiece
             out << "{ \"id\": " << layer.id
                 << ", \"category\": \"" << ToString(layer.category)
                 << "\", \"baseHeight\": " << layer.baseHeight << ", \"heights\": [";
+            // layer.heightsの要素数分を順に処理する。
             for (size_t i = 0; i < layer.heights.size(); ++i)
             {
                 if (i > 0) out << ", ";
                 out << layer.heights[i];
             }
             out << "], \"cells\": [\n";
+            // layer.cellsの要素数分を順に処理する。各回で Indentを末尾に追加する。
             for (size_t i = 0; i < layer.cells.size(); ++i)
             {
                 const CellData& cell = layer.cells[i];
@@ -2032,6 +2346,7 @@ namespace NarakuPiece
         out << "],\n";
         AppendIndent(out, 1);
         out << "\"floorConnections\": [\n";
+        // data.floorConnectionsの要素数分を順に処理する。各回で Indentを末尾に追加する。
         for (size_t connectionIndex = 0; connectionIndex < data.floorConnections.size(); ++connectionIndex)
         {
             const FloorConnectionData& connection = data.floorConnections[connectionIndex];
@@ -2083,6 +2398,7 @@ namespace NarakuPiece
         out << "},\n";
         AppendIndent(out, 1);
         out << "\"miningPoints\": [\n";
+        // data.miningPointsの要素数分を順に処理する。各回で Indentを末尾に追加する。
         for (size_t i = 0; i < data.miningPoints.size(); ++i)
         {
             const MiningPointData& point = data.miningPoints[i];
@@ -2100,6 +2416,7 @@ namespace NarakuPiece
         out << "],\n";
         AppendIndent(out, 1);
         out << "\"fishingPoints\": [\n";
+        // data.fishingPointsの要素数分を順に処理する。各回で Indentを末尾に追加する。
         for (size_t i = 0; i < data.fishingPoints.size(); ++i)
         {
             const FishingPointData& point = data.fishingPoints[i];
@@ -2114,6 +2431,7 @@ namespace NarakuPiece
         out << "],\n";
         AppendIndent(out, 1);
         out << "\"environmentObjects\": [\n";
+        // data.environmentObjectsの要素数分を順に処理する。各回で Indentを末尾に追加する。
         for (size_t i = 0; i < data.environmentObjects.size(); ++i)
         {
             const EnvironmentObjectData& object = data.environmentObjects[i];
@@ -2166,6 +2484,7 @@ namespace NarakuPiece
         out << "}\n";
         out << "}\n";
 
+        // 条件 (!WriteWholeFile(fileSystemPath.c_str(), out.str())) を確認する。
         if (!WriteWholeFile(fileSystemPath.c_str(), out.str()))
         {
             if (outError != nullptr)
@@ -2175,12 +2494,16 @@ namespace NarakuPiece
             return false;
         }
 
+        // trueを返す。
         return true;
     }
 
+    // 小ステージ データを読み込む。
     bool LoadPieceData(const std::wstring& relativeOrAbsolutePath, PieceData& outData, std::string* outError)
     {
+        // jsonText は json テキストを保持し、条件を満たすか判定するために使う。
         std::string jsonText;
+        // fileSystemPath は ResolvePiecePathForFileSystem から取得した ファイル System パス。後続処理を続けられるか判定するために使う。
         const std::wstring fileSystemPath = ResolvePiecePathForFileSystem(relativeOrAbsolutePath);
         if (!ReadWholeFile(fileSystemPath.c_str(), jsonText))
         {
@@ -2191,6 +2514,8 @@ namespace NarakuPiece
             return false;
         }
 
+        // root 値を用意する。
+        // rootValue は root 値を保持し、条件を満たすか判定するために使う。
         JsonValue rootValue;
         JsonParser parser(jsonText);
         if (!parser.Parse(rootValue))
@@ -2202,6 +2527,7 @@ namespace NarakuPiece
             return false;
         }
 
+        // 条件 (rootValue.type != JsonValue::TypeObject) を確認する。
         if (rootValue.type != JsonValue::TypeObject)
         {
             if (outError != nullptr)
@@ -2211,11 +2537,17 @@ namespace NarakuPiece
             return false;
         }
 
+        // loaded データを用意する。
+        // loadedData は CreateDefaultPiece から取得した loaded データ。後続処理を続けられるか判定するために使う。
         PieceData loadedData = CreateDefaultPiece();
+        // number は numberを保持し、条件を満たすか判定するために使う。
         double number = 0.0;
+        // text は テキストを保持し、条件を満たすか判定するために使う。
         std::string text;
+        // boolValue は bool 値のフラグ。条件分岐の切り替えに使う。
         bool boolValue = false;
 
+        // 条件 (GetNumber(rootValue, "version", number)) を確認する。
         if (GetNumber(rootValue, "version", number))
         {
             loadedData.version = static_cast<int>(number);
@@ -2243,6 +2575,7 @@ namespace NarakuPiece
         if (GetBool(rootValue, "isSurface", boolValue)) loadedData.isSurface = boolValue;
         if (GetString(rootValue, "sizePreset", text))
         {
+            // preset は presetを保持し、条件を満たすか判定するために使う。
             SizePreset preset = loadedData.sizePreset;
             if (TryParseSizePreset(text, preset))
             {
@@ -2263,6 +2596,7 @@ namespace NarakuPiece
         }
         if (GetString(rootValue, "stageRole", text))
         {
+            // role は roleを保持し、条件を満たすか判定するために使う。
             StageRole role = loadedData.stageRole;
             if (TryParseStageRole(text, role))
             {
@@ -2271,6 +2605,7 @@ namespace NarakuPiece
         }
         if (GetString(rootValue, "stageCategory", text))
         {
+            // category は categoryを保持し、条件を満たすか判定するために使う。
             StageCategory category = loadedData.stageCategory;
             if (TryParseStageCategory(text, category))
             {
@@ -2286,6 +2621,8 @@ namespace NarakuPiece
             TryParseBaseType(text, loadedData.baseType);
         }
 
+        // * baseModelOffsetValueを用意する。
+        // baseModelOffsetValue は base モデル オフセット 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* baseModelOffsetValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "baseModelOffset", baseModelOffsetValue) &&
             baseModelOffsetValue->type == JsonValue::TypeObject)
@@ -2295,6 +2632,8 @@ namespace NarakuPiece
             if (GetNumber(*baseModelOffsetValue, "z", number)) loadedData.baseModelOffsetZ = static_cast<float>(number);
         }
 
+        // * edgeCategoriesValueを用意する。
+        // edgeCategoriesValue は edge Categories 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* edgeCategoriesValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "edgeCategories", edgeCategoriesValue) &&
             edgeCategoriesValue->type == JsonValue::TypeObject)
@@ -2317,6 +2656,8 @@ namespace NarakuPiece
             }
         }
 
+        // * lockedEdgesValueを用意する。
+        // lockedEdgesValue は locked Edges 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* lockedEdgesValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "lockedEdges", lockedEdgesValue) &&
             lockedEdgesValue->type == JsonValue::TypeObject)
@@ -2327,12 +2668,15 @@ namespace NarakuPiece
             if (GetBool(*lockedEdgesValue, "west", boolValue)) loadedData.lockedEdges.west = boolValue;
         }
 
+        // * heightsValueを用意する。
+        // heightsValue は heights 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* heightsValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "heights", heightsValue) &&
             heightsValue->type == JsonValue::TypeArray)
         {
             loadedData.heights.clear();
             loadedData.heights.reserve(heightsValue->arrayValue.size());
+            // heightsValue->arrayValueの要素数分を順に処理する。各回で push_backを処理する。
             for (const JsonValue& heightValue : heightsValue->arrayValue)
             {
                 loadedData.heights.push_back(
@@ -2340,12 +2684,15 @@ namespace NarakuPiece
             }
         }
 
+        // * cellsValueを用意する。
+        // cellsValue は cells 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* cellsValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "cells", cellsValue) &&
             cellsValue->type == JsonValue::TypeArray)
         {
             loadedData.cells.clear();
             loadedData.cells.reserve(cellsValue->arrayValue.size());
+            // cellsValue->arrayValueの要素数分を順に処理する。各回で push_backを処理する。cell.deletedを更新する。
             for (const JsonValue& cellValue : cellsValue->arrayValue)
             {
                 if (cellValue.type != JsonValue::TypeObject)
@@ -2354,6 +2701,8 @@ namespace NarakuPiece
                     continue;
                 }
 
+                // セルを用意する。
+                // cell は セルを保持し、条件を満たすか判定するために使う。
                 CellData cell;
                 if (GetBool(cellValue, "deleted", boolValue))
                 {
@@ -2391,29 +2740,38 @@ namespace NarakuPiece
             }
         }
 
+        // * additionalFloorsValueを用意する。
+        // additionalFloorsValue は additional Floors 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* additionalFloorsValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "additionalFloorLayers", additionalFloorsValue) &&
             additionalFloorsValue->type == JsonValue::TypeArray)
         {
             loadedData.additionalFloorLayers.clear();
+            // additionalFloorsValue->arrayValueの要素数分を順に処理する。各回で layer.idを更新する。Parse 床 Categoryの条件を満たす場合に処理する。
             for (const JsonValue& layerValue : additionalFloorsValue->arrayValue)
             {
                 if (layerValue.type != JsonValue::TypeObject) continue;
+                // layer は レイヤーを保持し、TryParseFloorCategory に渡すときに使う。
                 FloorLayerData layer;
                 if (GetNumber(layerValue, "id", number)) layer.id = static_cast<int>(number);
                 if (GetString(layerValue, "category", text)) TryParseFloorCategory(text, layer.category);
                 if (GetNumber(layerValue, "baseHeight", number)) layer.baseHeight = static_cast<float>(number);
+                // floorHeights は 床 Heightsを保持し、条件を満たすか判定するために使う。
                 const JsonValue* floorHeights = nullptr;
                 if (GetObjectValue<JsonValue>(layerValue, "heights", floorHeights) && floorHeights->type == JsonValue::TypeArray)
                 {
+                    // floorHeights->arrayValueの要素数分を順に処理する。各回で push_backを処理する。
                     for (const JsonValue& value : floorHeights->arrayValue)
                         layer.heights.push_back(value.type == JsonValue::TypeNumber ? static_cast<float>(value.numberValue) : 0.0f);
                 }
+                // floorCells は 床 Cellsを保持し、条件を満たすか判定するために使う。
                 const JsonValue* floorCells = nullptr;
                 if (GetObjectValue<JsonValue>(layerValue, "cells", floorCells) && floorCells->type == JsonValue::TypeArray)
                 {
+                    // floorCells->arrayValueの要素数分を順に処理する。各回で cell.deletedを更新する。cell.walkableを更新する。
                     for (const JsonValue& value : floorCells->arrayValue)
                     {
+                        // cell は セルを保持し、条件を満たすか判定するために使う。
                         CellData cell;
                         if (value.type == JsonValue::TypeObject)
                         {
@@ -2429,6 +2787,7 @@ namespace NarakuPiece
                         layer.cells.push_back(cell);
                     }
                 }
+                // vertexCount は 頂点 件数を保持し、resize に渡すときに使う。
                 const size_t vertexCount = static_cast<size_t>(loadedData.gridWidth) * static_cast<size_t>(loadedData.gridDepth);
                 layer.heights.resize(vertexCount, 0.0f);
                 layer.cells.resize(GetExpectedCellCount(loadedData));
@@ -2436,14 +2795,18 @@ namespace NarakuPiece
             }
         }
 
+        // * floorConnectionsValueを用意する。
+        // floorConnectionsValue は 床 Connections 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* floorConnectionsValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "floorConnections", floorConnectionsValue) &&
             floorConnectionsValue->type == JsonValue::TypeArray)
         {
             loadedData.floorConnections.clear();
+            // floorConnectionsValue->arrayValueの要素数分を順に処理する。各回で connection.fromFloorLayerIdを更新する。Grid 地点を読み込む。
             for (const JsonValue& value : floorConnectionsValue->arrayValue)
             {
                 if (value.type != JsonValue::TypeObject) continue;
+                // connection は connectionを保持し、LoadGridPoint に渡すときに使う。
                 FloorConnectionData connection;
                 if (GetNumber(value, "fromFloorLayerId", number)) connection.fromFloorLayerId = static_cast<int>(number);
                 LoadGridPoint(value, "fromCell", connection.fromCell);
@@ -2454,6 +2817,8 @@ namespace NarakuPiece
             }
         }
 
+        // * ropeValueを用意する。
+        // ropeValue は ロープ 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* ropeValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "rope", ropeValue) && ropeValue->type == JsonValue::TypeObject)
         {
@@ -2465,6 +2830,8 @@ namespace NarakuPiece
             LoadGridPoint(*ropeValue, "bottom", loadedData.rope.bottom);
         }
 
+        // * holeRopeValueを用意する。
+        // holeRopeValue は hole ロープ 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* holeRopeValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "holeRope", holeRopeValue) && holeRopeValue->type == JsonValue::TypeObject)
         {
@@ -2474,6 +2841,8 @@ namespace NarakuPiece
             if (GetNumber(*holeRopeValue, "floorLayerId", number)) loadedData.holeRope.floorLayerId = static_cast<int>(number);
         }
 
+        // * layerTransitionValueを用意する。
+        // layerTransitionValue は レイヤー Transition 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* layerTransitionValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "layerTransition", layerTransitionValue) &&
             layerTransitionValue->type == JsonValue::TypeObject)
@@ -2494,12 +2863,15 @@ namespace NarakuPiece
             LoadGridPoint(*layerTransitionValue, "loadPoint", loadedData.layerTransition.loadPoint);
         }
 
+        // * miningPointsValueを用意する。
+        // miningPointsValue は mining 地点一覧 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* miningPointsValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "miningPoints", miningPointsValue) &&
             miningPointsValue->type == JsonValue::TypeArray)
         {
             loadedData.miningPoints.clear();
             loadedData.miningPoints.reserve(miningPointsValue->arrayValue.size());
+            // miningPointsValue->arrayValueの要素数分を順に処理する。各回で point.idを更新する。Grid 地点を読み込む。
             for (const JsonValue& pointValue : miningPointsValue->arrayValue)
             {
                 if (pointValue.type != JsonValue::TypeObject)
@@ -2507,6 +2879,8 @@ namespace NarakuPiece
                     continue;
                 }
 
+                // 地点を用意する。
+                // point は 地点を保持し、LoadGridPoint に渡すときに使う。
                 MiningPointData point;
                 if (GetString(pointValue, "id", text))
                 {
@@ -2526,14 +2900,18 @@ namespace NarakuPiece
             }
         }
 
+        // * fishingPointsValueを用意する。
+        // fishingPointsValue は fishing 地点一覧 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* fishingPointsValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "fishingPoints", fishingPointsValue) &&
             fishingPointsValue->type == JsonValue::TypeArray)
         {
             loadedData.fishingPoints.clear();
+            // fishingPointsValue->arrayValueの要素数分を順に処理する。各回で point.idを更新する。Grid 地点を読み込む。
             for (const JsonValue& pointValue : fishingPointsValue->arrayValue)
             {
                 if (pointValue.type != JsonValue::TypeObject) continue;
+                // point は 地点を保持し、LoadGridPoint に渡すときに使う。
                 FishingPointData point;
                 if (GetString(pointValue, "id", text)) point.id = text;
                 LoadGridPoint(pointValue, "shoreCell", point.shoreCell);
@@ -2543,12 +2921,15 @@ namespace NarakuPiece
             }
         }
 
+        // * environmentObjectsValueを用意する。
+        // environmentObjectsValue は 環境 Objects 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* environmentObjectsValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "environmentObjects", environmentObjectsValue) &&
             environmentObjectsValue->type == JsonValue::TypeArray)
         {
             loadedData.environmentObjects.clear();
             loadedData.environmentObjects.reserve(environmentObjectsValue->arrayValue.size());
+            // environmentObjectsValue->arrayValueの要素数分を順に処理する。各回で object.modelIdを更新する。Grid 地点を読み込む。
             for (const JsonValue& objectValue : environmentObjectsValue->arrayValue)
             {
                 if (objectValue.type != JsonValue::TypeObject)
@@ -2556,12 +2937,15 @@ namespace NarakuPiece
                     continue;
                 }
 
+                // オブジェクトを用意する。
+                // object は オブジェクトを保持し、LoadGridPoint に渡すときに使う。
                 EnvironmentObjectData object;
                 if (GetString(objectValue, "modelId", text))
                 {
                     object.modelId = text;
                 }
                 LoadGridPoint(objectValue, "cell", object.cell);
+                // scaleValue は 倍率 値を保持し、条件を満たすか判定するために使う。
                 const JsonValue* scaleValue = nullptr;
                 if (GetObjectValue<JsonValue>(objectValue, "scale", scaleValue) &&
                     scaleValue->type == JsonValue::TypeObject)
@@ -2573,12 +2957,14 @@ namespace NarakuPiece
                 if (GetNumber(objectValue, "rotationQuarterTurns", number))
                     object.rotationQuarterTurns = (static_cast<int>(number) % 4 + 4) % 4;
                 if (GetNumber(objectValue, "floorLayerId", number)) object.floorLayerId = static_cast<int>(number);
+                // pointLightValue は 地点 光 値を保持し、条件を満たすか判定するために使う。
                 const JsonValue* pointLightValue = nullptr;
                 if (GetObjectValue<JsonValue>(objectValue, "pointLight", pointLightValue) &&
                     pointLightValue->type == JsonValue::TypeObject)
                 {
                     if (GetBool(*pointLightValue, "enabled", boolValue)) object.pointLightEnabled = boolValue;
                     if (GetNumber(*pointLightValue, "offsetY", number)) object.pointLightOffsetY = static_cast<float>(number);
+                    // colorValue は 色 値を保持し、条件を満たすか判定するために使う。
                     const JsonValue* colorValue = nullptr;
                     if (GetObjectValue<JsonValue>(*pointLightValue, "color", colorValue) &&
                         colorValue->type == JsonValue::TypeObject)
@@ -2594,6 +2980,8 @@ namespace NarakuPiece
             }
         }
 
+        // * startReturnValueを用意する。
+        // startReturnValue は 開始 Return 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* startReturnValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "startReturnCandidate", startReturnValue) &&
             startReturnValue->type == JsonValue::TypeObject)
@@ -2609,6 +2997,8 @@ namespace NarakuPiece
             }
         }
 
+        // * surfaceFacilityValueを用意する。
+        // surfaceFacilityValue は surface Facility 値を保持し、条件を満たすか判定するために使う。
         const JsonValue* surfaceFacilityValue = nullptr;
         if (GetObjectValue<JsonValue>(rootValue, "surfaceFacility", surfaceFacilityValue) &&
             surfaceFacilityValue->type == JsonValue::TypeObject)
@@ -2620,6 +3010,7 @@ namespace NarakuPiece
                 TryParseDirection(text, loadedData.surfaceFacility.facing);
             if (GetString(*surfaceFacilityValue, "modelPath", text))
                 loadedData.surfaceFacility.modelPath = text;
+            // offsetValue は オフセット 値を保持し、条件を満たすか判定するために使う。
             const JsonValue* offsetValue = nullptr;
             if (GetObjectValue<JsonValue>(*surfaceFacilityValue, "offset", offsetValue) &&
                 offsetValue->type == JsonValue::TypeObject)
@@ -2628,6 +3019,7 @@ namespace NarakuPiece
                 if (GetNumber(*offsetValue, "y", number)) loadedData.surfaceFacility.offsetY = static_cast<float>(number);
                 if (GetNumber(*offsetValue, "z", number)) loadedData.surfaceFacility.offsetZ = static_cast<float>(number);
             }
+            // scaleValue は 倍率 値を保持し、条件を満たすか判定するために使う。
             const JsonValue* scaleValue = nullptr;
             if (GetObjectValue<JsonValue>(*surfaceFacilityValue, "scale", scaleValue) &&
                 scaleValue->type == JsonValue::TypeObject)
@@ -2640,6 +3032,8 @@ namespace NarakuPiece
                 loadedData.surfaceFacility.rotationQuarterTurns = static_cast<int>(number);
         }
 
+        // expected セル 件数を用意する。
+        // expectedCellCount は GetExpectedCellCount から取得した 期待 セル 件数。後続処理を続けられるか判定するために使う。
         const size_t expectedCellCount = GetExpectedCellCount(loadedData);
         if (loadedData.cells.size() < expectedCellCount)
         {
@@ -2650,8 +3044,10 @@ namespace NarakuPiece
             loadedData.cells.resize(expectedCellCount);
         }
 
+        // 条件 (loadedData.version < 3) を確認する。
         if (loadedData.version < 3)
         {
+            // loadedData.cellsの要素数分を順に処理する。各回で cell.holeを更新する。cell.walkableを更新する。
             for (CellData& cell : loadedData.cells)
             {
                 if (!cell.deleted && !cell.walkable && cell.waterDepth != WaterDepth::Lake)
@@ -2667,6 +3063,7 @@ namespace NarakuPiece
         if (loadedData.version < 4)
         {
             loadedData.mainFloorCategory = FloorCategory::Normal;
+            // loadedData.additionalFloorLayersの要素数分を順に処理する。各回で floor.categoryを更新する。
             for (FloorLayerData& floor : loadedData.additionalFloorLayers)
             {
                 floor.category = FloorCategory::Normal;
@@ -2674,6 +3071,7 @@ namespace NarakuPiece
         }
         loadedData.version = kCurrentPieceVersion;
 
+        // out データを更新する。
         outData = loadedData;
         return true;
     }
