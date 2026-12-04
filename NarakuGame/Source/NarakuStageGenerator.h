@@ -1,4 +1,5 @@
-﻿#pragma once
+﻿// Naraku ステージ Generatorに関する宣言と定義をまとめる。
+#pragma once
 
 #include <string>
 
@@ -11,8 +12,10 @@ namespace NarakuStageGenerator
 {
     struct AreaGenerationContext
     {
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         int depth = 1;
         int sublayer = 0;
+        /// areaNumber は エリア Numberを保持し、処理対象の数や範囲を決めるために使う。
         int areaNumber = 1;
     };
 

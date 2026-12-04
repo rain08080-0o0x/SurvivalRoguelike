@@ -1,4 +1,5 @@
-﻿#pragma once
+﻿// Naraku マップ データに関する宣言と定義をまとめる。
+#pragma once
 
 #include <cstdint>
 #include <string>
@@ -157,7 +158,9 @@ namespace NarakuMap
     {
         Vec2 fromXZ;
         Vec2 toXZ;
+        /// fromLayerId は from レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int fromLayerId = 0;
+        /// toLayerId は to レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int toLayerId = 0;
     };
 
@@ -194,17 +197,23 @@ namespace NarakuMap
     struct FishingPoint
     {
         Vec2 xz;
+        /// layerId は レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int layerId = 0;
+        /// lake は lakeのフラグ。対象の状態を表すために使う。
         bool lake = false;
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string id;
     };
 
     /** @brief 生成エリア内に配置された層入口または層出口です。 */
     struct LayerGatePoint
     {
+        /// isEntry は isEntryのフラグ。対象の状態を表すために使う。
         bool isEntry = false;
+        /// ropeXZ は ロープ XZを保持し、関連する処理で状態や値を参照するために使う。
         Vec2 ropeXZ;
         Vec2 loadXZ;
+        /// layerId は レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int layerId = 0;
     };
 
@@ -219,10 +228,14 @@ namespace NarakuMap
     {
         BaseType type = BaseType::SecondBase;
         Vec2 xz;
+        /// layerId は レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int layerId = 0;
         int footprintCells = 2;
+        /// modelOffsetX は モデル オフセット X座標を保持し、関連する処理で状態や値を参照するために使う。
         float modelOffsetX = 0.0f;
+        /// modelOffsetY は モデル オフセット Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float modelOffsetY = 0.0f;
+        /// modelOffsetZ は モデル オフセット Z座標を保持し、関連する処理で状態や値を参照するために使う。
         float modelOffsetZ = 0.0f;
     };
 
@@ -240,18 +253,57 @@ namespace NarakuMap
 
         /** @brief モデルへ適用する軸別倍率です。 */
         float scaleX = 1.0f;
+        /// scaleY は 倍率 Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float scaleY = 1.0f;
+        /// scaleZ は 倍率 Z座標を保持し、関連する処理で状態や値を参照するために使う。
         float scaleZ = 1.0f;
+        /// offsetY は オフセット Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float offsetY = 0.0f;
+        /** @brief falseの場合は地形高の代わりにworldYを使い、offsetYを加算します。 */
+        bool followTerrain = true;
+        /// worldY は world Y座標を保持し、関連する処理で状態や値を参照するために使う。
+        float worldY = 0.0f;
         int rotationQuarterTurns = 0;
+        /// footprintAnchored は footprintAnchoredのフラグ。対象の状態を表すために使う。
         bool footprintAnchored = false;
+        /// pointLightEnabled は 地点 光 有効のフラグ。対象の状態を表すために使う。
         bool pointLightEnabled = false;
+        /// pointLightOffsetY は 地点 光 オフセット Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float pointLightOffsetY = 1.0f;
+        /// pointLightColorR は 地点 光 色 Rを保持し、関連する処理で状態や値を参照するために使う。
         float pointLightColorR = 1.0f;
+        /// pointLightColorG は 地点 光 色 Gを保持し、関連する処理で状態や値を参照するために使う。
         float pointLightColorG = 0.55f;
+        /// pointLightColorB は 地点 光 色 Bを保持し、関連する処理で状態や値を参照するために使う。
         float pointLightColorB = 0.20f;
+        /// pointLightIntensity は 地点 光 Intensityを保持し、関連する処理で状態や値を参照するために使う。
         float pointLightIntensity = 1.0f;
+        /// pointLightRange は 地点 光 範囲を保持し、関連する処理で状態や値を参照するために使う。
         float pointLightRange = 8.0f;
+    };
+
+    enum class CollisionBoxRole { Solid, Floor, Wall, Ceiling };
+
+    /** @brief マップ内の独立したボックスです。座標・寸法はワールド単位、回転はY軸の度数です。 */
+    struct CollisionBox
+    {
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
+        std::string id;
+        /// centerX は 中心 X座標を保持し、関連する処理で状態や値を参照するために使う。
+        float centerX = 0.0f;
+        /// centerY は 中心 Y座標を保持し、関連する処理で状態や値を参照するために使う。
+        float centerY = 0.0f;
+        /// centerZ は 中心 Z座標を保持し、関連する処理で状態や値を参照するために使う。
+        float centerZ = 0.0f;
+        /// sizeX は サイズ X座標を保持し、関連する処理で状態や値を参照するために使う。
+        float sizeX = 1.0f;
+        /// sizeY は サイズ Y座標を保持し、関連する処理で状態や値を参照するために使う。
+        float sizeY = 1.0f;
+        /// sizeZ は サイズ Z座標を保持し、関連する処理で状態や値を参照するために使う。
+        float sizeZ = 1.0f;
+        /// rotationYDegrees は rotation Y座標 Degreesを保持し、関連する処理で状態や値を参照するために使う。
+        float rotationYDegrees = 0.0f;
+        CollisionBoxRole role = CollisionBoxRole::Solid;
     };
 
     /**
@@ -305,6 +357,8 @@ namespace NarakuMap
 
         /** @brief 小ステージから統合された環境オブジェクト一覧です。 */
         std::vector<EnvironmentObject> environmentObjects;
+        /// collisionBoxes は 衝突判定 Boxesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+        std::vector<CollisionBox> collisionBoxes;
 
         /** @brief プレイヤー開始地点です。 */
         LayerPoint playerStartPoint;
