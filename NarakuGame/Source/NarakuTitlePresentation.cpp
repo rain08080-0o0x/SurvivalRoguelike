@@ -345,6 +345,8 @@ ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, con
         const ImVec2 frameSize(width * 0.72f * scale, width * 0.24f * scale);
         const ImVec2 frameOrigin(art.x + width * 0.5f - frameSize.x * 0.5f,
             art.y + height * 0.31f + floatY - frameSize.y * 0.5f);
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered())
+            m_impl->ApplyLogoGust(ImGui::GetMousePos(), frameOrigin, frameSize);
         m_impl->DrawTitleFrame(draw, frameOrigin, frameSize,
             IM_COL32(255, 255, 255, static_cast<int>(p * 255)));
     }

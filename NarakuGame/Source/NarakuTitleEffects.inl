@@ -313,6 +313,39 @@
     static constexpr float TitleFrameHeight = 724.0f;
     static constexpr float LogoFlagTop = 480.0f, LogoFlagBottom = 710.0f;
 
+    void ApplyLogoGust(ImVec2 mouse, ImVec2 topLeft, ImVec2 size)
+    {
+        const float clickedX = (mouse.x - topLeft.x) / size.x * TitleFrameColumns[5];
+        const float clickedY = (mouse.y - topLeft.y) / size.y * TitleFrameHeight;
+        if (clickedY < 392.0f || clickedY > 662.0f || logoFlags[0].empty()) return;
+
+        for (int flag = 0; flag < 2; ++flag)
+        {
+            auto& points = logoFlags[flag];
+            const float x0 = TitleFrameColumns[1 + flag * 2], x1 = TitleFrameColumns[2 + flag * 2];
+            const float tip = (std::max)(0.0f, (clickedY - 550.0f) / 112.0f);
+            const float center = flag == 0 ? 297.0f - 22.0f * tip : 1881.0f + 7.0f * tip;
+            const float windY = (std::max)(clickedY, LogoFlagTop + 24.0f);
+            const int row = static_cast<int>((windY - LogoFlagTop) / (LogoFlagBottom - LogoFlagTop) * (FlagColumns - 1));
+            const auto& centerPoint = points[(FlagRows / 2) * FlagColumns + row];
+            const float sway = 19.0f * std::tanh((centerPoint.position.z - centerPoint.rest.z) * 0.95f);
+            const float localX = clickedX - (clickedY >= LogoFlagTop ? sway : 0.0f);
+            if (std::fabs(localX - center) > 39.0f - 30.0f * tip) continue;
+
+            for (int col = 0; col < FlagRows; ++col)
+                for (int y = 1; y < FlagColumns; ++y)
+                {
+                    auto& point = points[col * FlagColumns + y];
+                    const float dx = (x0 + (x1 - x0) * col / (FlagRows - 1) - localX) / 58.0f;
+                    const float dy = (LogoFlagTop + (LogoFlagBottom - LogoFlagTop) * y / (FlagColumns - 1) - windY) / 90.0f;
+                    const float weight = (std::max)(0.0f, 1.0f - dx * dx - dy * dy);
+                    point.velocity.z -= 15.0f * weight * weight;
+                    point.velocity.y += 3.0f * weight * weight;
+                }
+            return;
+        }
+    }
+
     void DrawTitleFrame(ImDrawList* draw, ImVec2 topLeft, ImVec2 size, ImU32 color) const
     {
         const auto texture = reinterpret_cast<ImTextureID>(frame.GetResource());
