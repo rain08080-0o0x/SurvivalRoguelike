@@ -1,0 +1,19 @@
+Title assets
+
+Props (tent, barrel, box, workbench, bucket and pickaxe)
+Kenney, Survival Kit 2.0, CC0 1.0
+https://opengameart.org/content/survival-kit
+Converted from the OBJ models with palette colors baked into the vertices.
+See Kenney-License.txt.
+
+Forest Slope HDRI
+Andreas Mischok / Poly Haven, CC0 1.0
+https://polyhaven.com/a/forest_slope
+Converted to a cube map when the title loads.
+
+Birds and Wind - Ambient
+Spring Spring, OpenGameArt, CC0 1.0
+https://opengameart.org/content/birds-and-wind-ambient-birds-wind-and-synth
+Converted to PCM and looped with a crossfade.
+
+The confirmation sound is synthesized by the title scene.
