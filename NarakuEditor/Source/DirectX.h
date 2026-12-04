@@ -36,15 +36,24 @@ IDXGISwapChain* GetSwapChain();
 RenderTarget* GetDefaultRTV();
 DepthStencil* GetDefaultDSV();
 
+/// @brief Direct_Xを初期化する。
 HRESULT InitDirectX(HWND hWnd, UINT width, UINT height, bool fullscreen);
+/// @brief Direct_Xを終了処理で解放する。
 void UninitDirectX();
+/// @brief 描画 Direct Xを開始する。
 void BeginDrawDirectX();
+/// @brief 描画 Direct Xを終える。
 void EndDrawDirectX();
 
+/// @brief 描画 Targetsを設定する。
 void SetRenderTargets(UINT num, RenderTarget** ppViews, DepthStencil* pView);
+/// @brief Culling モードを設定する。
 void SetCullingMode(D3D11_CULL_MODE cull);
+/// @brief 深度 Testを設定する。
 void SetDepthTest(bool enable);
+/// @brief Blend モードを設定する。
 void SetBlendMode(BlendMode blend);
+/// @brief Sampler 状態を設定する。
 void SetSamplerState(SamplerState state);
 
 // リサイズ用
@@ -52,8 +61,11 @@ void OnResizeDirectX(UINT width, UINT height);
 
 // ImGui関連
 void InitImGui(HWND hWnd);
+/// @brief Im_Guiを終了する。
 void ShutdownImGui();
+/// @brief Im Gui フレームを開始する。
 void BeginImGuiFrame();
+/// @brief Im Gui 描画 データを描画する。
 void RenderImGuiDrawData();
 
 #endif

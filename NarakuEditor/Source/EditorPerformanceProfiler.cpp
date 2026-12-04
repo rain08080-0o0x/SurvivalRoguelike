@@ -8,30 +8,47 @@
 
 namespace
 {
+    // kAveragePreviousWeight は k Average 直前 Weightの固定値。対応する処理の既定値や計算の基準にする。
     constexpr double kAveragePreviousWeight = 0.85;
+    // kAverageSampleWeight は kAverageSampleWeightの固定値。対応する処理の既定値や計算の基準にする。
     constexpr double kAverageSampleWeight = 0.15;
 
     struct ProfileEntry
     {
+        /// name は 名前を保持し、配列や一覧の参照位置を指定する。
         std::string name;
+        /// currentFrameMilliseconds は 現在 フレーム Millisecondsを作業値として保持し、処理中に更新する。
         double currentFrameMilliseconds = 0.0;
+        /// previousFrameMilliseconds は 直前 フレーム Millisecondsを保持し、処理結果として呼び出し元へ返す。
         double previousFrameMilliseconds = 0.0;
+        /// averageMilliseconds は averageMillisecondsを保持し、条件を満たすか判定するために使う。
         double averageMilliseconds = 0.0;
+        /// maximumMilliseconds は 最大 Millisecondsを保持し、Text に渡すときに使う。
         double maximumMilliseconds = 0.0;
+        /// currentFrameCalls は 現在 フレーム Callsを保持し、条件を満たすか判定するために使う。
         unsigned int currentFrameCalls = 0;
+        /// previousFrameCalls は 直前 フレーム Callsを保持し、条件を満たすか判定するために使う。
         unsigned int previousFrameCalls = 0;
     };
 
     using ProfileEntries = std::unordered_map<std::string, ProfileEntry>;
 
+    // g_windowEntries は ウィンドウ Entriesを保持し、処理結果として呼び出し元へ返す。
     ProfileEntries g_windowEntries;
+    // g_classEntries は g_classEntriesを保持し、処理結果として呼び出し元へ返す。
     ProfileEntries g_classEntries;
+    // g_functionEntries は g_functionEntriesを保持し、処理結果として呼び出し元へ返す。
     ProfileEntries g_functionEntries;
+    // g_classCallDepths は g_classCallDepthsを保持し、条件を満たすか判定するために使う。
     std::unordered_map<std::string, unsigned int> g_classCallDepths;
+    // g_target は 対象を保持し、条件を満たすか判定するために使う。
     EditorPerformanceProfiler::Target g_target = EditorPerformanceProfiler::Target::None;
+    // g_showProfilerWindow は show Profiler ウィンドウのフラグ。条件分岐の切り替えに使う。
     bool g_showProfilerWindow = false;
+    // g_showOnlyActiveEntries は show Only 有効 Entriesのフラグ。条件分岐の切り替えに使う。
     bool g_showOnlyActiveEntries = true;
 
+    // Category category)を処理する。
     ProfileEntries& GetEntries(EditorPerformanceProfiler::Category category)
     {
         // 計測分類ごとに対応する保存先を選択します。
@@ -47,6 +64,7 @@ namespace
         }
     }
 
+    // entry.previousFrameMillisecondsを更新する。entry.previousFrameCallsを更新する。
     void FinalizeEntries(ProfileEntries& entries)
     {
         // 登録済みの全項目について直前フレームの統計値を確定します。
@@ -73,11 +91,13 @@ namespace
                     std::max(entry.maximumMilliseconds, entry.currentFrameMilliseconds);
             }
 
+            // entry.currentFrameMillisecondsを更新する。
             entry.currentFrameMilliseconds = 0.0;
             entry.currentFrameCalls = 0;
         }
     }
 
+    // Entriesを空にする。
     void ClearEntries()
     {
         g_windowEntries.clear();
@@ -86,8 +106,10 @@ namespace
         g_classCallDepths.clear();
     }
 
+    // 対象 Nameを取得する。
     const char* GetTargetName(EditorPerformanceProfiler::Target target)
     {
+        // (target) に応じて EditorPerformanceProfiler::Target::StageEditor と EditorPerformanceProfiler::Target::PieceEditor と EditorPerformanceProfiler::Target::AttackEditor と EditorPerformanceProfiler::Target::GeneratedPreview と EditorPerformanceProfiler::Target::None などの処理を振り分ける。
         switch (target)
         {
         case EditorPerformanceProfiler::Target::StageEditor:
@@ -104,8 +126,10 @@ namespace
         }
     }
 
+    // Entry_Tableを描画する。
     void DrawEntryTable(ProfileEntries& entries, const char* tableId, ImGuiTextFilter& filter)
     {
+        // sortedEntries は sortedEntriesを保持し、sort に渡すときに使う。
         std::vector<const ProfileEntry*> sortedEntries;
         sortedEntries.reserve(entries.size());
 
@@ -135,6 +159,8 @@ namespace
                 return left->name < right->name;
             });
 
+        // table フラグを用意する。
+        // tableFlags は table フラグを保持し、条件を満たすか判定するために使う。
         const ImGuiTableFlags tableFlags =
             ImGuiTableFlags_Borders |
             ImGuiTableFlags_RowBg |
@@ -146,6 +172,7 @@ namespace
             return;
         }
 
+        // TableSetupScrollFreezeを処理する。
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableSetupColumn(u8"名前", ImGuiTableColumnFlags_WidthStretch, 3.0f);
         ImGui::TableSetupColumn(u8"前フレーム ms", ImGuiTableColumnFlags_WidthFixed, 105.0f);
@@ -170,9 +197,11 @@ namespace
             ImGui::Text("%u", entry->previousFrameCalls);
         }
 
+        // Tableを終える。
         ImGui::EndTable();
     }
 
+    // ExtractClassNameを処理する。
     std::string ExtractClassName(const char* functionName)
     {
         if (functionName == nullptr)
@@ -180,7 +209,9 @@ namespace
             return std::string();
         }
 
+        // fullNameを用意する。
         const std::string fullName(functionName);
+        // separator は rfind から取得した separator。処理結果として呼び出し元に返す。
         const size_t separator = fullName.rfind("::");
         if (separator == std::string::npos)
         {
@@ -190,6 +221,7 @@ namespace
     }
 }
 
+// フレームを開始する。
 void EditorPerformanceProfiler::BeginFrame()
 {
     if (!g_showProfilerWindow)
@@ -201,6 +233,7 @@ void EditorPerformanceProfiler::BeginFrame()
     FinalizeEntries(g_functionEntries);
 }
 
+// 対象を設定する。
 void EditorPerformanceProfiler::SetTarget(Target target)
 {
     if (g_target == target)
@@ -208,15 +241,18 @@ void EditorPerformanceProfiler::SetTarget(Target target)
         return;
     }
 
+    // 対象を更新する。
     g_target = target;
     ClearEntries();
 }
 
+// Recording_Enabledに該当するか判定する。
 bool EditorPerformanceProfiler::IsRecordingEnabled()
 {
     return g_showProfilerWindow;
 }
 
+// entry.nameを更新する。entry.currentFrameMillisecondsを更新する。
 void EditorPerformanceProfiler::Record(Category category, const char* name, double elapsedMilliseconds)
 {
     if (name == nullptr || name[0] == '\0')
@@ -224,6 +260,7 @@ void EditorPerformanceProfiler::Record(Category category, const char* name, doub
         return;
     }
 
+    // & entriesを用意する。
     ProfileEntries& entries = GetEntries(category);
     ProfileEntry& entry = entries[name];
     if (entry.name.empty())
@@ -234,6 +271,7 @@ void EditorPerformanceProfiler::Record(Category category, const char* name, doub
     ++entry.currentFrameCalls;
 }
 
+// EnterClass の条件を判定して結果を返す。
 bool EditorPerformanceProfiler::EnterClass(const std::string& className)
 {
     if (className.empty())
@@ -241,14 +279,18 @@ bool EditorPerformanceProfiler::EnterClass(const std::string& className)
         return false;
     }
 
+    // & depthを用意する。
     unsigned int& depth = g_classCallDepths[className];
+    // isOutermostCall は isOutermostCallのフラグ。判定結果として呼び出し元に返す。
     const bool isOutermostCall = depth == 0;
     ++depth;
     return isOutermostCall;
 }
 
+// ExitClassを処理する。
 void EditorPerformanceProfiler::ExitClass(const std::string& className)
 {
+    // found は find から取得した found。後続処理を続けられるか判定するために使う。
     const auto found = g_classCallDepths.find(className);
     if (found == g_classCallDepths.end())
     {
@@ -262,6 +304,7 @@ void EditorPerformanceProfiler::ExitClass(const std::string& className)
     }
 }
 
+// ウィンドウを描画する。
 void EditorPerformanceProfiler::DrawWindow()
 {
     // F3入力で閉じた計測ウィンドウも再表示できるようにします。
@@ -278,6 +321,7 @@ void EditorPerformanceProfiler::DrawWindow()
         return;
     }
 
+    // Next ウィンドウ サイズを設定する。
     ImGui::SetNextWindowSize(ImVec2(760.0f, 520.0f), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin(u8"Editor 処理時間", &g_showProfilerWindow))
     {
@@ -285,8 +329,11 @@ void EditorPerformanceProfiler::DrawWindow()
         return;
     }
 
+    // Textを処理する。
     ImGui::Text(u8"計測対象: %s", GetTargetName(g_target));
 
+    // filterを用意する。
+    // filter は filterを保持し、DrawEntryTable に渡すときに使う。
     static ImGuiTextFilter filter;
     filter.Draw(u8"絞り込み", 260.0f);
     ImGui::SameLine();
@@ -319,9 +366,11 @@ void EditorPerformanceProfiler::DrawWindow()
         ImGui::EndTabBar();
     }
 
+    // Endを処理する。
     ImGui::End();
 }
 
+// EditorPerformanceScope のインスタンスを初期化する。
 EditorPerformanceScope::EditorPerformanceScope(
     EditorPerformanceProfiler::Category category,
     const char* name)
@@ -334,6 +383,7 @@ EditorPerformanceScope::EditorPerformanceScope(
         return;
     }
 
+    // m_startedAtを更新する。
     m_startedAt = Clock::now();
     if (m_category == EditorPerformanceProfiler::Category::Function)
     {
@@ -342,6 +392,7 @@ EditorPerformanceScope::EditorPerformanceScope(
     }
 }
 
+// EditorPerformanceScope が破棄されるときに保持している状態を終了する。
 EditorPerformanceScope::~EditorPerformanceScope()
 {
     if (!m_active)
@@ -349,10 +400,14 @@ EditorPerformanceScope::~EditorPerformanceScope()
         return;
     }
 
+    // finishedAtを用意する。
+    // finishedAt は now から取得した finishedAt。後続の計算や参照に使う。
     const Clock::time_point finishedAt = Clock::now();
+    // elapsedMilliseconds は count から取得した 経過 Milliseconds。Record に渡すときに使う。
     const double elapsedMilliseconds =
         std::chrono::duration<double, std::milli>(finishedAt - m_startedAt).count();
 
+    // 記録を処理する。
     EditorPerformanceProfiler::Record(m_category, m_name, elapsedMilliseconds);
     if (m_category == EditorPerformanceProfiler::Category::Function)
     {

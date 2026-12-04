@@ -1,3 +1,4 @@
+// Definesに関する宣言と定義をまとめる。
 #ifndef __DEFINES_H__
 #define __DEFINES_H__
 
@@ -25,6 +26,7 @@ static const char* APP_TITLE = u8"プロトタイプ";
 
 // 画面サイズ
 static const int SCREEN_WIDTH = 1280;
+// SCREEN_HEIGHT は SCREEN 高さを保持し、関連する処理で状態や値を参照するために使う。
 static const int SCREEN_HEIGHT = 720;
 
 // グリッドサイズ（デバッグ用）

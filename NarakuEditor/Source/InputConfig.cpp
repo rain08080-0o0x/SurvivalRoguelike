@@ -4,20 +4,25 @@
 #include <Xinput.h>
 #include <unordered_map>
 
+// Instance()を取得する。
 InputConfig& InputConfig::GetInstance()
 {
+    // instance は instanceを保持し、処理結果として呼び出し元へ返す。
     static InputConfig instance;
     return instance;
 }
 
+// InputConfig のインスタンスを初期化する。
 InputConfig::InputConfig()
 {
     SetDefaults();
     LoadFromFile();
 }
 
+// 既定 Bindingsを取得する。
 InputBindings InputConfig::GetDefaultBindings()
 {
+    // b は bを保持し、処理結果として呼び出し元へ返す。
     InputBindings b{};
 
     // --- キーボード＆マウス初期値 ---
@@ -68,19 +73,24 @@ InputBindings InputConfig::GetDefaultBindings()
     b.dinputBindings[static_cast<int>(GameAction::CameraZoomHold)] = 4;
     b.dinputBindings[static_cast<int>(GameAction::ToggleLight)] = -1;
 
+    // bを返す。
     return b;
 }
 
+// Defaultsを設定する。
 void InputConfig::SetDefaults()
 {
     m_bindings = GetDefaultBindings();
 }
 
+// Bindingを取得する。
 int InputConfig::GetBinding(GameAction action, int deviceType) const
 {
+    // idx は idxを保持し、配列や一覧の参照位置を指定する。
     const int idx = static_cast<int>(action);
     if (idx < 0 || idx >= static_cast<int>(GameAction::Count)) return (deviceType == 2 ? -1 : 0);
 
+    // (deviceType) に応じて 0 と 1 と 2 と 既定値 などの処理を振り分ける。
     switch (deviceType)
     {
     case 0: return m_bindings.kbmBindings[idx];
@@ -90,11 +100,14 @@ int InputConfig::GetBinding(GameAction action, int deviceType) const
     }
 }
 
+// Bindingを設定する。
 void InputConfig::SetBinding(GameAction action, int deviceType, int code)
 {
+    // idx は idxを保持し、配列や一覧の参照位置を指定する。
     const int idx = static_cast<int>(action);
     if (idx < 0 || idx >= static_cast<int>(GameAction::Count)) return;
 
+    // (deviceType) に応じて 0 と 1 と 2 などの処理を振り分ける。
     switch (deviceType)
     {
     case 0: m_bindings.kbmBindings[idx] = code; break;
@@ -103,21 +116,31 @@ void InputConfig::SetBinding(GameAction action, int deviceType, int code)
     }
 }
 
+// From ファイルを読み込む。
 bool InputConfig::LoadFromFile(const char* filepath)
 {
     std::ifstream file(filepath);
     if (!file.is_open()) return false;
 
+    // 線を用意する。
+    // line は lineを保持し、条件を満たすか判定するために使う。
     std::string line;
+    // 条件 (std::getline(file, line)) を満たす間繰り返す。各回で 値を更新する。m_bindings.rightStickXAxisを更新する。
     while (std::getline(file, line))
     {
         if (line.empty() || line[0] == '#' || line[0] == ';') continue;
 
+        // eqPosを用意する。
+        // eqPos は find から取得した eq 位置。後続処理を続けられるか判定するために使う。
         const size_t eqPos = line.find('=');
         if (eqPos == std::string::npos) continue;
 
+        // キーを用意する。
+        // key は substr から取得した キー。後続処理を続けられるか判定するために使う。
         const std::string key = line.substr(0, eqPos);
+        // valStr は substr から取得した valStr。stoi に渡すときに使う。
         const std::string valStr = line.substr(eqPos + 1);
+        // value は 値を保持し、条件を満たすか判定するために使う。
         int value = 0;
         try {
             value = std::stoi(valStr, nullptr, 0); // 16進数(0x)も対応
@@ -125,6 +148,7 @@ bool InputConfig::LoadFromFile(const char* filepath)
             continue;
         }
 
+        // 条件 (key == "DIN_RightStickX") を確認する。
         if (key == "DIN_RightStickX") { if (value >= 0 && value < 6) m_bindings.rightStickXAxis = value; continue; }
         if (key == "DIN_RightStickY") { if (value >= 0 && value < 6) m_bindings.rightStickYAxis = value; continue; }
         if (key == "DIN_InvertY") { m_bindings.rightStickInvertY = value != 0; continue; }
@@ -132,18 +156,21 @@ bool InputConfig::LoadFromFile(const char* filepath)
         // key format: "KBM_ActionIdx", "XIN_ActionIdx", "DIN_ActionIdx"
         if (key.rfind("KBM_", 0) == 0)
         {
+            // act は actを保持し、配列や一覧の参照位置を指定する。
             int act = std::stoi(key.substr(4));
             if (act >= 0 && act < static_cast<int>(GameAction::Count))
                 m_bindings.kbmBindings[act] = value;
         }
         else if (key.rfind("XIN_", 0) == 0)
         {
+            // act は actを保持し、配列や一覧の参照位置を指定する。
             int act = std::stoi(key.substr(4));
             if (act >= 0 && act < static_cast<int>(GameAction::Count))
                 m_bindings.xinputBindings[act] = value;
         }
         else if (key.rfind("DIN_", 0) == 0)
         {
+            // act は actを保持し、配列や一覧の参照位置を指定する。
             int act = std::stoi(key.substr(4));
             if (act >= 0 && act < static_cast<int>(GameAction::Count))
                 m_bindings.dinputBindings[act] = value;
@@ -153,6 +180,7 @@ bool InputConfig::LoadFromFile(const char* filepath)
     return true;
 }
 
+// To ファイルを保存する。
 bool InputConfig::SaveToFile(const char* filepath) const
 {
     std::ofstream file(filepath);
@@ -161,6 +189,7 @@ bool InputConfig::SaveToFile(const char* filepath) const
     file << "# Naraku Game Input Configuration\n\n";
 
     file << "[KeyboardMouse]\n";
+    // iがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。
     for (int i = 0; i < static_cast<int>(GameAction::Count); ++i)
     {
         file << "KBM_" << i << "=" << m_bindings.kbmBindings[i]
@@ -168,6 +197,7 @@ bool InputConfig::SaveToFile(const char* filepath) const
     }
 
     file << "\n[XInput]\n";
+    // iがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。
     for (int i = 0; i < static_cast<int>(GameAction::Count); ++i)
     {
         file << "XIN_" << i << "=" << m_bindings.xinputBindings[i]
@@ -175,6 +205,7 @@ bool InputConfig::SaveToFile(const char* filepath) const
     }
 
     file << "\n[DirectInput]\n";
+    // iがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。
     for (int i = 0; i < static_cast<int>(GameAction::Count); ++i)
     {
         file << "DIN_" << i << "=" << m_bindings.dinputBindings[i]
@@ -188,8 +219,10 @@ bool InputConfig::SaveToFile(const char* filepath) const
     return file.good();
 }
 
+// 操作 Nameを取得する。
 const char* InputConfig::GetActionName(GameAction action)
 {
+    // (action) に応じて GameAction::MoveUp と GameAction::MoveDown と GameAction::MoveLeft と GameAction::MoveRight と GameAction::Attack などの処理を振り分ける。
     switch (action)
     {
     case GameAction::MoveUp:         return u8"上移動";
@@ -210,8 +243,10 @@ const char* InputConfig::GetActionName(GameAction action)
     }
 }
 
+// 操作 Descriptionを取得する。
 const char* InputConfig::GetActionDescription(GameAction action)
 {
+    // (action) に応じて GameAction::Attack と GameAction::Interact と GameAction::Jump と GameAction::DashStep と GameAction::Skill などの処理を振り分ける。
     switch (action)
     {
     case GameAction::Attack:         return u8"前方60度範囲へ攻撃（マウス方向または向いている方向）";
@@ -228,6 +263,7 @@ const char* InputConfig::GetActionDescription(GameAction action)
     }
 }
 
+// Kbm キー Nameを取得する。
 std::string InputConfig::GetKbmKeyName(int code)
 {
     if (code == 0) return u8"なし";
@@ -245,6 +281,7 @@ std::string InputConfig::GetKbmKeyName(int code)
     if (code == VK_LEFT) return u8"← (Left)";
     if (code == VK_RIGHT) return u8"→ (Right)";
 
+    // 条件 (code >= 'A' && code <= 'Z') を確認する。
     if (code >= 'A' && code <= 'Z')
     {
         return std::string(1, static_cast<char>(code));
@@ -254,11 +291,14 @@ std::string InputConfig::GetKbmKeyName(int code)
         return std::string(1, static_cast<char>(code));
     }
 
+    // bufを用意する。
+    // buf は bufを保持し、処理結果として呼び出し元へ返す。
     char buf[32];
     snprintf(buf, sizeof(buf), "Key(0x%X)", code);
     return buf;
 }
 
+// X 入力 ボタン Nameを取得する。
 std::string InputConfig::GetXInputButtonName(int code)
 {
     if (code == 0) return u8"なし";
@@ -279,11 +319,14 @@ std::string InputConfig::GetXInputButtonName(int code)
     if (code == XINPUT_GAMEPAD_DPAD_LEFT) return u8"十字キー左";
     if (code == XINPUT_GAMEPAD_DPAD_RIGHT) return u8"十字キー右";
 
+    // bufを用意する。
+    // buf は bufを保持し、処理結果として呼び出し元へ返す。
     char buf[32];
     snprintf(buf, sizeof(buf), "Btn(0x%X)", code);
     return buf;
 }
 
+// D 入力 ボタン Nameを取得する。
 std::string InputConfig::GetDInputButtonName(int code)
 {
     if (code < 0) return u8"なし";
@@ -296,16 +339,21 @@ std::string InputConfig::GetDInputButtonName(int code)
     if (code == DINPUT_AXIS_RZ_POS) return "RZ Axis +";
     if (code == DINPUT_AXIS_RZ_NEG) return "RZ Axis -";
 
+    // bufを用意する。
+    // buf は bufを保持し、処理結果として呼び出し元へ返す。
     char buf[32];
     snprintf(buf, sizeof(buf), "Button %d", code + 1);
     return buf;
 }
 
+// 操作 Prompt Textを取得する。
 std::string InputConfig::GetActionPromptText(GameAction action, ActiveInputDevice activeDevice, bool isDirectInput) const
 {
+    // idx は idxを保持し、配列や一覧の参照位置を指定する。
     const int idx = static_cast<int>(action);
     if (idx < 0 || idx >= static_cast<int>(GameAction::Count)) return "";
 
+    // 条件 (activeDevice == ActiveInputDevice::KeyboardMouse) を確認する。
     if (activeDevice == ActiveInputDevice::KeyboardMouse)
     {
         return "[" + GetKbmKeyName(m_bindings.kbmBindings[idx]) + "]";

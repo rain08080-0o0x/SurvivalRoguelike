@@ -3,8 +3,10 @@
 #include<vector>
 using namespace std;
 
+// VERTEX_CYLINDER は 頂点 CYLINDERを保持し、関連する処理で状態や値を参照するために使う。
 const int VERTEX_CYLINDER = 10;
 
+// ボックスを生成する。
 void Geometory::MakeBox()
 {
 	//--- 頂点の作成
@@ -69,14 +71,20 @@ void Geometory::MakeBox()
 	m_pBox->Create(desc);
 }
 
+// Cylinderを生成する。
 void Geometory::MakeCylinder()
 {
 	//--- 円柱の頂点とインデックスの作成
 	const int circleVtx = 16; // 円周の分割数
+	// radius は 半径を保持し、関連する処理で状態や値を参照するために使う。
 	const float radius = 0.5f;
+	// height は 高さを保持し、関連する処理で状態や値を参照するために使う。
 	const float height = 1.0f;
 
+	// vtxVecを用意する。
+	// vtxVec は vtxVecの一覧。対応する要素を取り出すときや順番に処理するときに使う。
 	std::vector<Vertex> vtxVec;
+	// idxVec は idxVecの一覧。対応する要素を取り出すときや順番に処理するときに使う。
 	std::vector<int> idxVec;
 
 	// 頂点インデックス:
@@ -91,8 +99,11 @@ void Geometory::MakeCylinder()
 	// 上面外周
 	for (int i = 0; i < circleVtx; ++i)
 	{
+		// angle は 角度を保持し、cosf に渡すときに使う。
 		float angle = 2.0f * 3.14159f * i / circleVtx;
+		// x は X座標を保持し、関連する処理で状態や値を参照するために使う。
 		float x = radius * cosf(angle);
+		// z は Z座標を保持し、関連する処理で状態や値を参照するために使う。
 		float z = radius * sinf(angle);
 		// UV: 上面は中央から外側へ同心円状に
 		float u = 0.5f + 0.5f * cosf(angle);
@@ -117,8 +128,11 @@ void Geometory::MakeCylinder()
 	// 下面外周
 	for (int i = 0; i < circleVtx; ++i)
 	{
+		// angle は 角度を保持し、cosf に渡すときに使う。
 		float angle = 2.0f * 3.14159f * i / circleVtx;
+		// x は X座標を保持し、関連する処理で状態や値を参照するために使う。
 		float x = radius * cosf(angle);
+		// z は Z座標を保持し、関連する処理で状態や値を参照するために使う。
 		float z = radius * sinf(angle);
 		// UV: 下面も中央から外側へ同心円状に
 		float u = 0.5f + 0.5f * cosf(-angle);
@@ -132,6 +146,7 @@ void Geometory::MakeCylinder()
 
 	// 下面のインデックス（扇型）
 	int bottomStart = bottomCenterIdx + 1;
+	// iがbottomStart + circleVtx - 1未満の範囲を順に処理する。各回で push_backを処理する。
 	for (int i = bottomStart; i < bottomStart + circleVtx - 1; ++i)
 	{
 		idxVec.push_back(bottomCenterIdx);
@@ -144,10 +159,14 @@ void Geometory::MakeCylinder()
 
 	// 側面の上の頂点
 	int sideTopStart = vtxVec.size();
+	// iがcircleVtx未満の範囲を順に処理する。各回で push_backを処理する。
 	for (int i = 0; i < circleVtx; ++i)
 	{
+		// angle は 角度を保持し、cosf に渡すときに使う。
 		float angle = 2.0f * 3.14159f * i / circleVtx;
+		// x は X座標を保持し、関連する処理で状態や値を参照するために使う。
 		float x = radius * cosf(angle);
+		// z は Z座標を保持し、関連する処理で状態や値を参照するために使う。
 		float z = radius * sinf(angle);
 		// UV: U方向は円周方向(0～1)、V方向は高さ1.0
 		vtxVec.push_back({ {x, height / 2.0f, z}, {i / (float)circleVtx, 1.0f} });
@@ -155,10 +174,14 @@ void Geometory::MakeCylinder()
 
 	// 側面の下の頂点
 	int sideBottomStart = vtxVec.size();
+	// iがcircleVtx未満の範囲を順に処理する。各回で push_backを処理する。
 	for (int i = 0; i < circleVtx; ++i)
 	{
+		// angle は 角度を保持し、cosf に渡すときに使う。
 		float angle = 2.0f * 3.14159f * i / circleVtx;
+		// x は X座標を保持し、関連する処理で状態や値を参照するために使う。
 		float x = radius * cosf(angle);
+		// z は Z座標を保持し、関連する処理で状態や値を参照するために使う。
 		float z = radius * sinf(angle);
 		// UV: U方向は円周方向(0～1)、V方向は高さ0.0
 		vtxVec.push_back({ {x, -height / 2.0f, z}, {i / (float)circleVtx, 0.0f} });
@@ -167,6 +190,7 @@ void Geometory::MakeCylinder()
 	// 側面のインデックス
 	for (int i = 0; i < circleVtx; ++i)
 	{
+		// next は 次を保持し、関連する処理で状態や値を参照するために使う。
 		int next = (i + 1) % circleVtx;
 		// 四角形を2つの三角形に分割
 		// 上側の三角形
@@ -192,6 +216,7 @@ void Geometory::MakeCylinder()
 	m_pCylinder->Create(desc);
 }
 
+// Sphereを生成する。
 void Geometory::MakeSphere()
 {
 	//--- 頂点の作成

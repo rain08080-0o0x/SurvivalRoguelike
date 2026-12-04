@@ -49,6 +49,7 @@ public:
     static void DrawWindow();
 
 private:
+    /// @brief EditorPerformanceProfiler のインスタンスを初期化する。
     EditorPerformanceProfiler() = delete;
 };
 
@@ -58,20 +59,28 @@ private:
 class EditorPerformanceScope
 {
 public:
+    /// @brief エディタ Performance Scopeを処理する。
     EditorPerformanceScope(EditorPerformanceProfiler::Category category, const char* name);
+    /// @brief EditorPerformanceScope が破棄されるときに保持している状態を終了する。
     ~EditorPerformanceScope();
 
+    /// @brief エディタ Performance Scopeを処理する。
     EditorPerformanceScope(const EditorPerformanceScope&) = delete;
+    /// @brief & operator=(const エディタ Performance Scope&)を処理する。
     EditorPerformanceScope& operator=(const EditorPerformanceScope&) = delete;
 
 private:
     using Clock = std::chrono::steady_clock;
 
     EditorPerformanceProfiler::Category m_category;
+    /// m_name は 名前を保持し、関連する処理で状態や値を参照するために使う。
     const char* m_name;
+    /// m_className は class 名前を保持し、関連する処理で状態や値を参照するために使う。
     std::string m_className;
     Clock::time_point m_startedAt;
+    /// m_recordsClass は m_recordsClassのフラグ。対象の状態を表すために使う。
     bool m_recordsClass = false;
+    /// m_active は 有効のフラグ。対象の状態を表すために使う。
     bool m_active = false;
 };
 

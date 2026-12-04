@@ -17,8 +17,10 @@ protected:
 		Pixel
 	};
 protected:
+	/// @brief Shader のインスタンスを初期化する。
 	Shader(Kind kind);
 public:
+	/// @brief Shader が破棄されるときに保持している状態を終了する。
 	virtual ~Shader();
 public:
 	// シェーダーファイル(*.cso)を読み込む処理
@@ -35,6 +37,7 @@ public:
 	virtual void Bind(void) = 0;
 
 private:
+	/// @brief Makeを処理する。
 	HRESULT Make(void* pData, UINT size);
 protected:
 	// シェーダーファイルを読み込んだ後、シェーダーの種類別に処理を行う
@@ -43,7 +46,9 @@ protected:
 private:
 	Kind m_kind;
 protected:
+	/// m_pBuffers は m_pBuffersの一覧。対応する要素を取り出すときや順番に処理するときに使う。
 	std::vector<ID3D11Buffer*> m_pBuffers;
+	/// m_pTextures は m_pTexturesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
 	std::vector<ID3D11ShaderResourceView*> m_pTextures;
 };
 
@@ -52,14 +57,19 @@ protected:
 class VertexShader : public Shader
 {
 public:
+	/// @brief 頂点 シェーダーを処理する。
 	VertexShader();
+	/// @brief VertexShader が破棄されるときに保持している状態を終了する。
 	~VertexShader();
+	/// @brief Bindを処理する。
 	void Bind(void);
 protected:
+	/// @brief シェーダーを生成する。
 	HRESULT MakeShader(void* pData, UINT size);
 
 private:
 	ID3D11VertexShader* m_pVS;
+	/// m_pInputLayout は p 入力 レイアウトを保持し、関連する処理で状態や値を参照するために使う。
 	ID3D11InputLayout* m_pInputLayout;
 };
 //----------
@@ -67,10 +77,14 @@ private:
 class PixelShader : public Shader
 {
 public:
+	/// @brief Pixel シェーダーを処理する。
 	PixelShader();
+	/// @brief PixelShader が破棄されるときに保持している状態を終了する。
 	~PixelShader();
+	/// @brief Bindを処理する。
 	void Bind(void);
 protected:
+	/// @brief シェーダーを生成する。
 	HRESULT MakeShader(void* pData, UINT size);
 private:
 	ID3D11PixelShader* m_pPS;
