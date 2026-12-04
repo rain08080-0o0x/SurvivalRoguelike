@@ -4,6 +4,7 @@
 
 namespace
 {
+    // kEnvironmentModelCatalogPath は k 環境 モデル Catalog パスの固定値。対応する処理の既定値や計算の基準にする。
     constexpr const char* kEnvironmentModelCatalogPath = "Assets/Naraku/environment_models.cfg";
     /**
      * @brief ネイティブメニュー項目のチェック状態を更新します。
@@ -35,6 +36,7 @@ namespace
     HWND GetPreviewHostWindow()
     {
         EDITOR_PROFILE_FUNCTION();
+        // window は GetActiveWindow から取得した ウィンドウ。処理結果として呼び出し元に返す。
         HWND window = ::GetActiveWindow();
         // 条件に該当する場合は、`window` の状態を更新します。
         if (window == nullptr)
@@ -52,6 +54,7 @@ namespace
     std::wstring GetDirectoryPart(const std::wstring& path)
     {
         EDITOR_PROFILE_FUNCTION();
+        // slashPos は find_last_of から取得した slash 位置。処理結果として呼び出し元に返す。
         const size_t slashPos = path.find_last_of(L"\\/");
         return (slashPos == std::wstring::npos) ? std::wstring() : path.substr(0, slashPos);
     }
@@ -64,6 +67,7 @@ namespace
     std::wstring GetFileNamePart(const std::wstring& path)
     {
         EDITOR_PROFILE_FUNCTION();
+        // slashPos は find_last_of から取得した slash 位置。処理結果として呼び出し元に返す。
         const size_t slashPos = path.find_last_of(L"\\/");
         return (slashPos == std::wstring::npos) ? path : path.substr(slashPos + 1);
     }
@@ -76,6 +80,7 @@ namespace
     bool HasJsonExtension(const std::wstring& path)
     {
         EDITOR_PROFILE_FUNCTION();
+        // dotPos は find_last_of から取得した dot 位置。後続処理を続けられるか判定するために使う。
         const size_t dotPos = path.find_last_of(L'.');
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (dotPos == std::wstring::npos)
@@ -83,6 +88,8 @@ namespace
             return false;
         }
 
+        // extensionを用意する。
+        // extension は substr から取得した extension。処理結果として呼び出し元に返す。
         std::wstring extension = path.substr(dotPos);
         std::transform(extension.begin(), extension.end(), extension.begin(),
             [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
@@ -119,6 +126,7 @@ namespace
     bool HasInvalidFileNameChar(const std::wstring& fileName)
     {
         EDITOR_PROFILE_FUNCTION();
+        // kInvalidChars は kInvalidCharsを保持し、条件を満たすか判定するために使う。
         static const wchar_t* kInvalidChars = L"\\/:*?\"<>|";
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (fileName.empty())
@@ -142,6 +150,7 @@ namespace
             }
         }
 
+        // fileName == L"." || fileName == L".."を返す。
         return fileName == L"." || fileName == L"..";
     }
 
@@ -152,10 +161,14 @@ namespace
     std::wstring BuildCurrentDateTimeString()
     {
         EDITOR_PROFILE_FUNCTION();
+        // now は time から取得した now。localtime_s に渡すときに使う。
         std::time_t now = std::time(nullptr);
+        // localTime は local 時間を保持し、localtime_s に渡すときに使う。
         std::tm localTime = {};
         localtime_s(&localTime, &now);
 
+        // buffer[20]を用意する。
+        // buffer は バッファを保持し、処理結果として呼び出し元へ返す。
         wchar_t buffer[20] = {};
         std::wcsftime(buffer, std::size(buffer), L"%Y/%m/%d %H:%M:%S", &localTime);
         return std::wstring(buffer);
@@ -199,6 +212,7 @@ namespace
     bool PathExists(const std::wstring& path)
     {
         EDITOR_PROFILE_FUNCTION();
+        // attributes は GetFileAttributesW から取得した attributes。処理結果として呼び出し元に返す。
         const DWORD attributes = ::GetFileAttributesW(path.c_str());
         return attributes != INVALID_FILE_ATTRIBUTES;
     }
@@ -217,6 +231,7 @@ namespace
             return true;
         }
 
+        // path.size() >= 2 && ((path[0] == L'\\' && path[1] == L'\\') || (path[0] == L'/' && などを返す。
         return path.size() >= 2 &&
             ((path[0] == L'\\' && path[1] == L'\\') || (path[0] == L'/' && path[1] == L'/'));
     }
@@ -228,6 +243,7 @@ namespace
     std::wstring GetPieceHierarchyProjectRoot()
     {
         EDITOR_PROFILE_FUNCTION();
+        // currentDirectory は 現在 Directoryを保持し、処理結果として呼び出し元へ返す。
         wchar_t currentDirectory[MAX_PATH] = {};
         if (::GetCurrentDirectoryW(MAX_PATH, currentDirectory) == 0)
         {
@@ -250,6 +266,8 @@ namespace
             return false;
         }
 
+        // normalized パスを用意する。
+        // normalizedPath は NormalizePathSeparators から取得した normalized パス。処理結果として呼び出し元に返す。
         std::wstring normalizedPath = NormalizePathSeparators(directoryPath);
         std::replace(normalizedPath.begin(), normalizedPath.end(), L'/', L'\\');
         // 条件に該当する場合は、現在の処理をここで終了します。
@@ -258,6 +276,8 @@ namespace
             return true;
         }
 
+        // 開始 インデックスを用意する。
+        // startIndex は 開始 インデックスを保持し、一覧から対象を特定するために使う。
         size_t startIndex = 0;
         // 条件に該当する場合は、`startIndex` の状態を更新します。
         if (normalizedPath.size() >= 2 && normalizedPath[1] == L':')
@@ -285,7 +305,9 @@ namespace
         // 継続条件を満たす間、対象処理を繰り返します。
         while (startIndex < normalizedPath.size())
         {
+            // separatorIndex は separator インデックスを保持し、一覧から対象を特定するために使う。
             const size_t separatorIndex = normalizedPath.find(L'\\', startIndex);
+            // partialPath は partial パスを保持し、条件を満たすか判定するために使う。
             const std::wstring partialPath = (separatorIndex == std::wstring::npos)
                 ? normalizedPath
                 : normalizedPath.substr(0, separatorIndex);
@@ -295,6 +317,7 @@ namespace
                 // 条件に該当する場合は、対応する編集処理を実行します。
                 if (!::CreateDirectoryW(partialPath.c_str(), nullptr))
                 {
+                    // error は GetLastError から取得した エラー。後続処理を続けられるか判定するために使う。
                     const DWORD error = ::GetLastError();
                     // 条件に該当する場合は、現在の処理をここで終了します。
                     if (error != ERROR_ALREADY_EXISTS)
@@ -312,28 +335,47 @@ namespace
             startIndex = separatorIndex + 1;
         }
 
+        // PathExists(normalizedPath)を返す。
         return PathExists(normalizedPath);
     }
 
 
+    // kPickThresholdPx は k Pick 閾値 Pxの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kPickThresholdPx = 16.0f;
+    // kCellPickThresholdPx は k セル Pick 閾値 Pxの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kCellPickThresholdPx = 24.0f;
+    // kDragSelectThresholdPx は k Drag Select 閾値 Pxの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kDragSelectThresholdPx = 8.0f;
+    // kSelectionMarkerHeight は k Selection Marker 高さの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kSelectionMarkerHeight = 0.9f;
+    // kCellOverlayYOffset は k セル Overlay Y座標 オフセットの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kCellOverlayYOffset = 0.08f;
+    // kMinCameraPitch は k 最小 カメラ 上下角の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kMinCameraPitch = -1.45f;
+    // kMaxCameraPitch は k 最大 カメラ 上下角の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kMaxCameraPitch = 1.45f;
+    // kMinCameraDistance は k 最小 カメラ 距離の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kMinCameraDistance = 4.0f;
+    // kMaxCameraDistance は k 最大 カメラ 距離の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kMaxCameraDistance = 160.0f;
+    // kCameraOrbitSpeed は k カメラ Orbit 速度の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kCameraOrbitSpeed = 0.010f;
+    // kCameraPanScaleFactor は k カメラ Pan 倍率 Factorの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kCameraPanScaleFactor = 0.0025f;
+    // kCameraFovDegrees は k カメラ Fov Degreesの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kCameraFovDegrees = 60.0f;
+    // kCameraNearPlane は k カメラ Near Planeの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kCameraNearPlane = 0.1f;
+    // kCameraFarPlane は k カメラ Far Planeの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kCameraFarPlane = 500.0f;
+    // kMaxUndoHistory は k 最大 Undo Historyの固定値。対応する処理の既定値や計算の基準にする。
     constexpr size_t kMaxUndoHistory = 64;
 
+    // kInitialCameraYaw は k Initial カメラ 水平角の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kInitialCameraYaw = DirectX::XM_PIDIV4;
+    // kInitialCameraPitch は k Initial カメラ 上下角の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kInitialCameraPitch = 0.540420f;
+    // kInitialCameraDistance は k Initial カメラ 距離の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kInitialCameraDistance = 34.985710f;
 
     /**
@@ -343,8 +385,11 @@ namespace
     XMFLOAT2 GetEditorViewportSize()
     {
         EDITOR_PROFILE_FUNCTION();
+        // displaySize は display サイズを保持し、処理対象の数や範囲を決めるために使う。
         const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
+        // width は 幅を保持し、処理結果として呼び出し元へ返す。
         const float width = (displaySize.x > 1.0f) ? displaySize.x : static_cast<float>(SCREEN_WIDTH);
+        // height は 高さを保持し、処理結果として呼び出し元へ返す。
         const float height = (displaySize.y > 1.0f) ? displaySize.y : static_cast<float>(SCREEN_HEIGHT);
         return { width, height };
     }
@@ -408,6 +453,7 @@ namespace
         u8"水場属性",
     };
 
+    // kLayerTransitionRoleLabels は k レイヤー Transition Role Labelsを保持し、関連する処理で状態や値を参照するために使う。
     const char* const kLayerTransitionRoleLabels[] =
     {
         u8"なし",
@@ -415,6 +461,7 @@ namespace
         u8"層出口",
     };
 
+    // kAbyssLayerLabels は k Abyss レイヤー Labelsを保持し、関連する処理で状態や値を参照するために使う。
     const char* const kAbyssLayerLabels[] =
     {
         u8"指定なし",
@@ -507,6 +554,7 @@ namespace
     bool IsShortcutTriggered(bool isPressed, bool& previousPressed)
     {
         EDITOR_PROFILE_FUNCTION();
+        // triggered は triggeredのフラグ。判定結果として呼び出し元に返す。
         const bool triggered = isPressed && !previousPressed;
         previousPressed = isPressed;
         return triggered;

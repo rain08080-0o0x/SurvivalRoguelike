@@ -139,39 +139,60 @@ private:
     /** @brief Assetsウィンドウへ登録する環境モデル情報です。 */
     struct EnvironmentModelAsset
     {
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string id;
+        /// name は 名前を保持し、関連する処理で状態や値を参照するために使う。
         std::string name;
+        /// path は パスを保持し、関連する処理で状態や値を参照するために使う。
         std::string path;
+        /// defaultScale は 既定 倍率を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 defaultScale = { 1.0f, 1.0f, 1.0f };
+        /// footprintX は footprint X座標を保持し、関連する処理で状態や値を参照するために使う。
         int footprintX = 1;
+        /// footprintZ は footprint Z座標を保持し、関連する処理で状態や値を参照するために使う。
         int footprintZ = 1;
+        /// colliderEnabled は collider 有効のフラグ。対象の状態を表すために使う。
         bool colliderEnabled = false;
+        /// colliderCenter は collider 中心を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 colliderCenter = {};
+        /// colliderSize は collider サイズを保持し、処理対象の数や範囲を決めるために使う。
         DirectX::XMFLOAT3 colliderSize = { 1.0f, 1.0f, 1.0f };
+        /// model は モデルを保持し、関連する処理で状態や値を参照するために使う。
         Model* model = nullptr;
+        /// boundsMin は 境界 最小を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 boundsMin = { -0.5f, 0.0f, -0.5f };
+        /// boundsMax は 境界 最大を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 boundsMax = { 0.5f, 1.0f, 0.5f };
         DirectX::XMFLOAT3 previewAnchor = {};
+        /// hasBounds は has 境界のフラグ。対象の状態を表すために使う。
         bool hasBounds = false;
+        /// thumbnailRenderTarget は thumbnail Render 対象を保持し、関連する処理で状態や値を参照するために使う。
         RenderTarget* thumbnailRenderTarget = nullptr;
+        /// thumbnailDepthStencil は thumbnail 深度 Stencilを保持し、関連する処理で状態や値を参照するために使う。
         DepthStencil* thumbnailDepthStencil = nullptr;
+        /// thumbnailSize は thumbnail サイズを保持し、処理対象の数や範囲を決めるために使う。
         unsigned int thumbnailSize = 0;
+        /// thumbnailDirty は thumbnailDirtyのフラグ。対象の状態を表すために使う。
         bool thumbnailDirty = true;
     };
 
     /** @brief 小ステージ中央へ表示する拠点モデル資源です。 */
     struct BasePreviewModelResource
     {
+        /// model は モデルを保持し、関連する処理で状態や値を参照するために使う。
         Model* model = nullptr;
         DirectX::XMFLOAT3 placementAnchor = {};
+        /// horizontalSize は horizontal サイズを保持し、処理対象の数や範囲を決めるために使う。
         float horizontalSize = 1.0f;
     };
 
     /** @brief 水場の半透明面を構成する1頂点です。 */
     struct WaterOverlayVertex
     {
+        /// position は 位置を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 position = {};
         DirectX::XMFLOAT2 uv = {};
+        /// color は 色を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT4 color = {};
     };
 
@@ -199,7 +220,9 @@ private:
     /** @brief Hierarchyウィンドウで再利用する表示用情報です。 */
     struct PieceHierarchyDisplayEntry
     {
+        /// sourceIndex は 元 インデックスを保持し、一覧から対象を特定するために使う。
         size_t sourceIndex = 0;
+        /// normalizedRelativePath は normalized Relative パスを保持し、関連する処理で状態や値を参照するために使う。
         std::wstring normalizedRelativePath;
         std::string label;
         std::string tooltip;
@@ -208,7 +231,9 @@ private:
     /** @brief 通常経路から到達できない歩行可能領域の検出結果です。 */
     struct UnreachableWalkableResult
     {
+        /// cells は cellsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<CellSelection> cells;
+        /// regionCount は region 件数を保持し、処理対象の数や範囲を決めるために使う。
         int regionCount = 0;
     };
 
@@ -285,14 +310,19 @@ private:
      */
     DirectX::XMFLOAT3 GetVertexWorldPosition(int x, int z) const;
 
+    /// @brief 床 高さを取得する。
     float GetFloorHeight(int floorLayerId, int x, int z) const;
+    /// @brief Walk 床 Connection Geometry Validに該当するか判定する。
     bool IsWalkFloorConnectionGeometryValid(
         const NarakuPiece::FloorConnectionData& connection,
         float* outMaximumHeightDifference = nullptr) const;
+    /// @brief 床 頂点 ワールド 位置を取得する。
     DirectX::XMFLOAT3 GetFloorVertexWorldPosition(int floorLayerId, int x, int z) const;
+    /// @brief 床 セル ワールド 位置を取得する。
     DirectX::XMFLOAT3 GetFloorCellWorldPosition(int floorLayerId, int cellX, int cellZ) const;
     const std::vector<NarakuPiece::CellData>* GetFloorCells(int floorLayerId) const;
     const std::vector<float>* GetFloorHeights(int floorLayerId) const;
+    /// @brief 床 Base 高さを取得する。
     float GetFloorBaseHeight(int floorLayerId) const;
 
     /**
@@ -1013,7 +1043,9 @@ private:
     const std::vector<float>& GetActiveFloorHeights() const;
     std::vector<NarakuPiece::CellData>& GetActiveFloorCells();
     const std::vector<NarakuPiece::CellData>& GetActiveFloorCells() const;
+    /// @brief 有効 床 Base 高さを取得する。
     float GetActiveFloorBaseHeight() const;
+    /// @brief 有効 床 レイヤー IDを取得する。
     int GetActiveFloorLayerId() const;
 
     /**
@@ -1087,8 +1119,11 @@ private:
      * @return 見つかった採掘ポイントのインデックスです。未配置なら-1を返します。
      */
     int FindMiningPointIndexByCell(int cellX, int cellZ) const;
+    /// @brief Fishing 地点 インデックス By セルを検索する。
     int FindFishingPointIndexByCell(int cellX, int cellZ) const;
+    /// @brief Fishing 地点 水場 セルに該当するか判定する。
     bool IsFishingPointWaterCell(int cellX, int cellZ) const;
+    /// @brief Change Fishing セル 水場 深度が可能か判定する。
     bool CanChangeFishingCellWaterDepth(
         int cellX,
         int cellZ,
@@ -1100,6 +1135,7 @@ private:
      * @return 保存データへ設定する採掘ポイントIDです。
      */
     std::string GenerateMiningPointId() const;
+    /// @brief Fishing 地点 IDを生成する。
     std::string GenerateFishingPointId() const;
 
     /**
@@ -1112,6 +1148,7 @@ private:
      * @param index 選択する採掘ポイントの配列インデックスです。
      */
     void SelectMiningPoint(int index);
+    /// @brief Fishing 地点を選択する。
     void SelectFishingPoint(int index);
 
     /**
@@ -1222,8 +1259,11 @@ private:
 
     /** @brief 床間接続の作成中に保持する始点です。 */
     bool m_floorConnectionStartSet = false;
+    /// m_floorConnectionStartLayerId は 床 Connection 開始 レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
     int m_floorConnectionStartLayerId = 0;
+    /// m_floorConnectionStartCell は 床 Connection 開始 セルを保持し、関連する処理で状態や値を参照するために使う。
     NarakuPiece::GridPoint m_floorConnectionStartCell;
+    /// m_newFloorConnectionType は new 床 Connection Typeを保持し、関連する処理で状態や値を参照するために使う。
     NarakuPiece::FloorConnectionType m_newFloorConnectionType = NarakuPiece::FloorConnectionType::Walk;
 
     /** @brief 単一選択中頂点のX方向グリッド座標です。 */
@@ -1261,6 +1301,7 @@ private:
 
     /** @brief 現在選択中の採掘ポイントインデックスです。 */
     int m_selectedMiningPointIndex = -1;
+    /// m_selectedFishingPointIndex は 選択 Fishing 地点 インデックスを保持し、一覧から対象を特定するために使う。
     int m_selectedFishingPointIndex = -1;
 
     /** @brief Assetsウィンドウへ登録済みの環境モデル一覧です。 */
@@ -1268,19 +1309,26 @@ private:
 
     /** @brief 第二拠点、前衛拠点の順に保持するプレビュー用モデルです。 */
     std::array<BasePreviewModelResource, 2> m_basePreviewModels = {};
+    /// m_surfaceFacilityPreviewModel は surface Facility Preview モデルを保持し、関連する処理で状態や値を参照するために使う。
     mutable Model* m_surfaceFacilityPreviewModel = nullptr;
+    /// m_surfaceFacilityPreviewPath は surface Facility Preview パスを保持し、関連する処理で状態や値を参照するために使う。
     mutable std::string m_surfaceFacilityPreviewPath;
     mutable DirectX::XMFLOAT3 m_surfaceFacilityPreviewAnchor = {};
+    /// m_surfaceFacilityPreviewWriteTime は surface Facility Preview Write 時間を保持し、関連する処理で状態や値を参照するために使う。
     mutable unsigned long long m_surfaceFacilityPreviewWriteTime = 0;
 
+    /// WaterOverlayVertexCapacity は Water Overlay 頂点 Capacityを保持し、関連する処理で状態や値を参照するために使う。
     static constexpr std::size_t WaterOverlayVertexCapacity = 15u * 15u * 6u;
     /** @brief 16x16小ステージ内の水場面をまとめて描画する動的バッファです。 */
     MeshBuffer* m_waterOverlayMesh = nullptr;
     VertexShader* m_waterOverlayVS = nullptr;
     PixelShader* m_waterOverlayPS = nullptr;
+    /// m_waterOverlayTexture は water Overlay テクスチャを保持し、関連する処理で状態や値を参照するために使う。
     Texture* m_waterOverlayTexture = nullptr;
+    /// m_waterOverlayVertices は water Overlay 頂点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
     mutable std::array<WaterOverlayVertex, WaterOverlayVertexCapacity> m_waterOverlayVertices = {};
 
+    /// GroundTextureCount は Ground テクスチャ 件数を保持し、処理対象の数や範囲を決めるために使う。
     static constexpr std::size_t GroundTextureCount = 4u;
     /** @brief 草地、土、岩、湿地の地形プレビュー用テクスチャです。 */
     std::array<Texture*, GroundTextureCount> m_groundTextures = {};
@@ -1299,13 +1347,21 @@ private:
 
     /** @brief モデル登録・設定モーダルで編集する既定サイズです。 */
     DirectX::XMFLOAT3 m_environmentModelScaleInput = { 1.0f, 1.0f, 1.0f };
+    /// m_environmentModelFootprintInput は 環境 モデル Footprint 入力を保持し、関連する処理で状態や値を参照するために使う。
     int m_environmentModelFootprintInput[2] = { 1, 1 };
+    /// m_environmentModelColliderEnabledInput は 環境 モデル Collider 有効 入力のフラグ。対象の状態を表すために使う。
     bool m_environmentModelColliderEnabledInput = false;
+    /// m_environmentModelColliderCenterInput は 環境 モデル Collider 中心 入力を保持し、関連する処理で状態や値を参照するために使う。
     DirectX::XMFLOAT3 m_environmentModelColliderCenterInput = {};
+    /// m_environmentModelColliderSizeInput は 環境 モデル Collider サイズ 入力を保持し、処理対象の数や範囲を決めるために使う。
     DirectX::XMFLOAT3 m_environmentModelColliderSizeInput = { 1.0f, 1.0f, 1.0f };
+    /// m_environmentModelPopupCameraYaw は 環境 モデル Popup カメラ 水平角を保持し、関連する処理で状態や値を参照するために使う。
     float m_environmentModelPopupCameraYaw = DirectX::XMConvertToRadians(140.0f);
+    /// m_environmentModelPopupCameraPitch は 環境 モデル Popup カメラ 上下角を保持し、関連する処理で状態や値を参照するために使う。
     float m_environmentModelPopupCameraPitch = DirectX::XMConvertToRadians(25.0f);
+    /// m_environmentModelPopupCameraZoom は 環境 モデル Popup カメラ Zoomを保持し、関連する処理で状態や値を参照するために使う。
     float m_environmentModelPopupCameraZoom = 2.60f;
+    /// m_environmentModelPopupCameraTargetOffset は 環境 モデル Popup カメラ 対象 オフセットを保持し、関連する処理で状態や値を参照するために使う。
     DirectX::XMFLOAT3 m_environmentModelPopupCameraTargetOffset = {};
 
     /** @brief 次回描画でモデル設定モーダルを開く要求です。 */
@@ -1319,12 +1375,16 @@ private:
 
     /** @brief 新規登録モデルの頂点境界とプレビュー基準点です。 */
     DirectX::XMFLOAT3 m_environmentModelPopupBoundsMin = { -0.5f, 0.0f, -0.5f };
+    /// m_environmentModelPopupBoundsMax は 環境 モデル Popup 境界 最大を保持し、関連する処理で状態や値を参照するために使う。
     DirectX::XMFLOAT3 m_environmentModelPopupBoundsMax = { 0.5f, 1.0f, 0.5f };
+    /// m_environmentModelPopupPreviewAnchor は 環境 モデル Popup Preview Anchorを保持し、関連する処理で状態や値を参照するために使う。
     DirectX::XMFLOAT3 m_environmentModelPopupPreviewAnchor = {};
 
     /** @brief モデル設定画面のモデルビュー描画先です。 */
     RenderTarget* m_environmentModelPopupRenderTarget = nullptr;
+    /// m_environmentModelPopupDepthStencil は 環境 モデル Popup 深度 Stencilを保持し、関連する処理で状態や値を参照するために使う。
     DepthStencil* m_environmentModelPopupDepthStencil = nullptr;
+    /// m_environmentModelPopupPreviewSize は 環境 モデル Popup Preview サイズを保持し、処理対象の数や範囲を決めるために使う。
     unsigned int m_environmentModelPopupPreviewSize = 0;
 
     /** @brief Assetsウィンドウのモデルタイル表示寸法です。 */
@@ -1464,7 +1524,9 @@ private:
 
     /** @brief 3Dプレビューで地形テクスチャを表示するかどうかです。 */
     bool m_showGroundTextures = true;
+    /// m_showAllFloorLayers は show All 床 Layersのフラグ。対象の状態を表すために使う。
     bool m_showAllFloorLayers = false;
+    /// m_showFloorPaths は show 床 Pathsのフラグ。対象の状態を表すために使う。
     bool m_showFloorPaths = true;
 
     /** @brief 現在フレームでプレビュー画像がホバーされているかどうかです。 */

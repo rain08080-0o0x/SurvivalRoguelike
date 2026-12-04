@@ -2,6 +2,7 @@
 
 #include "EditorPerformanceProfiler.h"
 
+// エディタ PROFILE FUNCTIONを処理する。push_backを処理する。
 void NarakuPieceEditorHistory::Push(const Snapshot& snapshot)
 {
     EDITOR_PROFILE_FUNCTION();
@@ -10,6 +11,7 @@ void NarakuPieceEditorHistory::Push(const Snapshot& snapshot)
     m_redoStack.clear();
 }
 
+// Undoの条件を満たす場合に処理する。
 bool NarakuPieceEditorHistory::TryUndo(const Snapshot& currentSnapshot, Snapshot& outSnapshot)
 {
     EDITOR_PROFILE_FUNCTION();
@@ -19,6 +21,7 @@ bool NarakuPieceEditorHistory::TryUndo(const Snapshot& currentSnapshot, Snapshot
         return false;
     }
 
+    // push_backを処理する。
     m_redoStack.push_back(currentSnapshot);
     Trim(m_redoStack);
     outSnapshot = m_undoStack.back();
@@ -26,6 +29,7 @@ bool NarakuPieceEditorHistory::TryUndo(const Snapshot& currentSnapshot, Snapshot
     return true;
 }
 
+// Redoの条件を満たす場合に処理する。
 bool NarakuPieceEditorHistory::TryRedo(const Snapshot& currentSnapshot, Snapshot& outSnapshot)
 {
     EDITOR_PROFILE_FUNCTION();
@@ -35,6 +39,7 @@ bool NarakuPieceEditorHistory::TryRedo(const Snapshot& currentSnapshot, Snapshot
         return false;
     }
 
+    // push_backを処理する。
     m_undoStack.push_back(currentSnapshot);
     Trim(m_undoStack);
     outSnapshot = m_redoStack.back();
@@ -42,6 +47,7 @@ bool NarakuPieceEditorHistory::TryRedo(const Snapshot& currentSnapshot, Snapshot
     return true;
 }
 
+// エディタ PROFILE FUNCTIONを処理する。clearを処理する。
 void NarakuPieceEditorHistory::Clear()
 {
     EDITOR_PROFILE_FUNCTION();
@@ -49,30 +55,35 @@ void NarakuPieceEditorHistory::Clear()
     m_redoStack.clear();
 }
 
+// Undoが可能か判定する。
 bool NarakuPieceEditorHistory::CanUndo() const
 {
     EDITOR_PROFILE_FUNCTION();
     return !m_undoStack.empty();
 }
 
+// Redoが可能か判定する。
 bool NarakuPieceEditorHistory::CanRedo() const
 {
     EDITOR_PROFILE_FUNCTION();
     return !m_redoStack.empty();
 }
 
+// Undo 件数を取得する。
 size_t NarakuPieceEditorHistory::GetUndoCount() const
 {
     EDITOR_PROFILE_FUNCTION();
     return m_undoStack.size();
 }
 
+// Redo 件数を取得する。
 size_t NarakuPieceEditorHistory::GetRedoCount() const
 {
     EDITOR_PROFILE_FUNCTION();
     return m_redoStack.size();
 }
 
+// エディタ PROFILE FUNCTIONを処理する。eraseを処理する。
 void NarakuPieceEditorHistory::Trim(std::vector<Snapshot>& stack)
 {
     EDITOR_PROFILE_FUNCTION();
@@ -82,6 +93,8 @@ void NarakuPieceEditorHistory::Trim(std::vector<Snapshot>& stack)
         return;
     }
 
+    // overflow 件数を用意する。
+    // overflowCount は overflow 件数を保持し、erase に渡すときに使う。
     const size_t overflowCount = stack.size() - kMaximumHistoryCount;
     stack.erase(stack.begin(), stack.begin() + overflowCount);
 }

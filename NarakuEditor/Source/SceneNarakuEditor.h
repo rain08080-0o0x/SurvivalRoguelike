@@ -1,4 +1,5 @@
-﻿#pragma once
+﻿// シーン Naraku エディタに関する宣言と定義をまとめる。
+#pragma once
 
 #include "Scene.h"
 #include "NarakuMapData.h"
@@ -1190,7 +1191,9 @@ private:
     /** @brief 歩行開始する親深度、上中下、エリア番号です。 */
     int m_generatedPreviewDepth = 1;
     int m_generatedPreviewSublayer = 0;
+    /// m_generatedPreviewArea は generated Preview エリアを保持し、関連する処理で状態や値を参照するために使う。
     int m_generatedPreviewArea = 1;
+    /// m_generatedPreviewSpawnAtReturnArea は generated Preview Spawn At Return エリアのフラグ。対象の状態を表すために使う。
     bool m_generatedPreviewSpawnAtReturnArea = false;
 
     /** @brief 各段階のエリア数です。0はゲームと同じ2または4の均等抽選です。 */
