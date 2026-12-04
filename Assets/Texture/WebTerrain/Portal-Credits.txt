@@ -1,0 +1,12 @@
+Portal sprite sheet
+
+PixelFX, arcane/portal, MIT.
+https://github.com/patch-gg/pixelfx/blob/5294518ce7c72e48b6100a744596e0acf57f2826/src/fx/arcane/portal.js
+See PixelFX-LICENSE.txt.
+
+The source effect credits Hugo Duprez / Sprite Fusion (MIT)
+for the dithered light ramp and disc texture.
+https://www.spritefusion.com/pixel-art-vfx/black-hole
+
+Exported at 15 fps with a blue palette. 36 frames, 6 columns,
+152 x 116 pixels per frame, ground pivot (76, 106).

@@ -1,0 +1,10 @@
+NARAKU_WEB_OBJECTS 1
+mining relic_ore 62.7338 57.2095 129.977 0
+mining relic_ore -8.88857 43.488 85.1656 0
+mining relic_ore -37.5126 38.0708 36.5789 0
+mining relic_ore -17.3309 25.8992 -2.20205 0
+mining relic_ore 40.4909 8.83963 -7.41737 0
+mining relic_ore 36.6766 9.30962 -8.17608 0
+facility surface_shop 96.31783 61.89895 139.21354 0
+facility surface_armory 79.79658 61.94059 145.97118 0
+facility surface_restaurant 86.2775 61.9182 143.1386 0

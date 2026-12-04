@@ -1,0 +1,81 @@
+{
+  "stage": "source-extraction",
+  "region": "layer-5",
+  "sourceSha256": "afb2c9d3f2dbdaf54585659200bb081b2461ee484aba656389658e7bd5731081",
+  "sourceBounds": {
+    "min": [
+      -4000,
+      -6200,
+      -4000
+    ],
+    "max": [
+      4000,
+      -5350,
+      4000
+    ]
+  },
+  "sourceOrigin": [
+    -637.38,
+    -497.02,
+    -110.6
+  ],
+  "scale": 0.075,
+  "gameAxes": [
+    "+X",
+    "+Y",
+    "+Z"
+  ],
+  "modelImportFlip": "ZFlip",
+  "renderTriangles": 15462,
+  "collisionTriangles": 5133,
+  "colorGroups": 27,
+  "collisionKinds": {
+    "terrain": 5061,
+    "floor": 24,
+    "wall": 48
+  },
+  "start": [
+    103.45057276059961,
+    -385.0488713639131,
+    80.75010489901184
+  ],
+  "campEntrance": [
+    0,
+    0,
+    0
+  ],
+  "anchors": [
+    {
+      "layer": "basins",
+      "feet": [
+        115.7298463843212,
+        -364.8719035229348,
+        97.72425980806979
+      ]
+    },
+    {
+      "layer": "lake",
+      "feet": [
+        103.45057276059961,
+        -385.0488713639131,
+        80.75010489901184
+      ]
+    },
+    {
+      "layer": "lake",
+      "feet": [
+        38.16225,
+        -383.6272499999999,
+        -3.1050000000000004
+      ]
+    },
+    {
+      "layer": "lake",
+      "feet": [
+        47.8035,
+        -377.35350000000005,
+        8.295
+      ]
+    }
+  ]
+}

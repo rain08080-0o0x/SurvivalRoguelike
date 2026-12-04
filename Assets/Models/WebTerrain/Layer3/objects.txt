@@ -1,0 +1,5 @@
+NARAKU_WEB_OBJECTS 1
+mining relic_ore 55.4035 -50.6985 27.045 0
+mining relic_ore 56.89225 -92.7345 -15.19125 0
+mining relic_ore 27.6535 -135.561 5.67 0
+mining relic_ore 65.1535 -183.80475 27.42 0

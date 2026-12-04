@@ -1,0 +1,58 @@
+{
+  "stage": "source-extraction",
+  "sourceSha256": "afb2c9d3f2dbdaf54585659200bb081b2461ee484aba656389658e7bd5731081",
+  "sourceBounds": {
+    "min": [
+      -850,
+      -800,
+      -300
+    ],
+    "max": [
+      -200,
+      -250,
+      150
+    ]
+  },
+  "sourceOrigin": [
+    -637.38,
+    -497.02,
+    -110.6
+  ],
+  "scale": 0.075,
+  "gameAxes": [
+    "+X",
+    "+Y",
+    "+Z"
+  ],
+  "modelImportFlip": "ZFlip",
+  "renderTriangles": 15490,
+  "collisionTriangles": 6761,
+  "colorGroups": 40,
+  "collisionKinds": {
+    "terrain": 2474,
+    "wall": 1204,
+    "street": 59,
+    "floor": 72,
+    "tree": 2952
+  },
+  "start": [
+    22.524749999999997,
+    0.0007499999999993178,
+    3.9869999999999997
+  ],
+  "campEntrance": [
+    0,
+    0,
+    0
+  ],
+  "anchors": [
+    {
+      "layer": "shelf",
+      "feet": [
+        30.5535,
+        -5.586000000000001,
+        4.919999999999999
+      ]
+    }
+  ]
+}
