@@ -9,10 +9,12 @@
 
 using namespace SceneNarakuImplementation;
 
+// フレーム Effectsの状態を進める。
 void SceneNaraku::UpdateFrameEffects()
 {
     m_centerNotificationTimer = std::max(0.0f, m_centerNotificationTimer - kDt);
     m_characterAnimationTime += kDt;
+    // m_jumpEffectsの要素数分を順に処理する。各回で effect.remainingTimeを更新する。
     for (JumpEffect& effect : m_jumpEffects)
     {
         effect.remainingTime -= kDt;
@@ -24,6 +26,7 @@ void SceneNaraku::UpdateFrameEffects()
             [](const JumpEffect& effect) { return effect.remainingTime <= 0.0f; }),
         m_jumpEffects.end());
 }
+// 衝突判定 デバッグ Toggleの状態を進める。
 void SceneNaraku::UpdateCollisionDebugToggle()
 {
 #if defined(_DEBUG) || defined(NARAKU_EDITOR_BUILD)
@@ -35,6 +38,7 @@ void SceneNaraku::UpdateCollisionDebugToggle()
 #endif
 }
 
+// Overlay メニューの状態を進める。
 void SceneNaraku::UpdateOverlayMenu()
 {
     if (m_mode == Mode::Explore || m_mode == Mode::Surface)
@@ -63,24 +67,26 @@ void SceneNaraku::UpdateOverlayMenu()
         return;
     }
 
+    // 条件 (m_mode != Mode::Inventory || m_inputSettings.IsRebinding()) を確認する。
     if (m_mode != Mode::Inventory || m_inputSettings.IsRebinding())
     {
         return;
     }
 
+    // 条件 (IsActionUITabPrevTrigger() && !IsActionMenuMapTrigger() && !IsActionMenuSettingsT など を確認する。
     if (IsActionUITabPrevTrigger() && !IsActionMenuMapTrigger() && !IsActionMenuSettingsTrigger())
     {
-        if (m_activeMenuTab == MenuTab::Map) m_activeMenuTab = MenuTab::Settings;
-        else if (m_activeMenuTab == MenuTab::Settings) m_activeMenuTab = MenuTab::Inventory;
-        else m_activeMenuTab = MenuTab::Map;
+        // count は 件数を保持し、関連する処理で状態や値を参照するために使う。
+        const int count = static_cast<int>(MenuTab::Count);
+        m_activeMenuTab = static_cast<MenuTab>((static_cast<int>(m_activeMenuTab) + count - 1) % count);
         m_inventoryMapShowingMap = (m_activeMenuTab == MenuTab::Map);
         if (m_activeMenuTab == MenuTab::Settings) m_inputSettings.OnOpen();
     }
     else if (IsActionUITabNextTrigger() && !IsActionMenuMapTrigger() && !IsActionMenuSettingsTrigger())
     {
-        if (m_activeMenuTab == MenuTab::Map) m_activeMenuTab = MenuTab::Inventory;
-        else if (m_activeMenuTab == MenuTab::Inventory) m_activeMenuTab = MenuTab::Settings;
-        else m_activeMenuTab = MenuTab::Map;
+        // count は 件数を保持し、関連する処理で状態や値を参照するために使う。
+        const int count = static_cast<int>(MenuTab::Count);
+        m_activeMenuTab = static_cast<MenuTab>((static_cast<int>(m_activeMenuTab) + 1) % count);
         m_inventoryMapShowingMap = (m_activeMenuTab == MenuTab::Map);
         if (m_activeMenuTab == MenuTab::Settings) m_inputSettings.OnOpen();
     }
@@ -106,6 +112,7 @@ void SceneNaraku::UpdateOverlayMenu()
     }
 }
 
+// Portable 照明 For 有効 モードの状態を進める。
 void SceneNaraku::UpdatePortableLightForActiveMode()
 {
     if ((m_mode == Mode::Explore || m_mode == Mode::Surface) && IsActionToggleLightTrigger())
@@ -118,10 +125,12 @@ void SceneNaraku::UpdatePortableLightForActiveMode()
     }
 }
 
+// 深度 Direction アニメーションの状態を進める。レイヤー Transitionの状態を進める。
 void SceneNaraku::Update()
 {
     UpdateDepthDirectionAnimation(kDt);
 
+    // 条件 (m_screenFadePhase != ScreenFadePhase::None) を確認する。
     if (m_screenFadePhase != ScreenFadePhase::None)
     {
         if (m_screenFadeAction == ScreenFadeAction::LayerTransition && m_mode == Mode::LayerTransition)
@@ -131,8 +140,10 @@ void SceneNaraku::Update()
         return;
     }
 
+    // フレーム Effectsの状態を進める。
     UpdateFrameEffects();
 
+    // 条件 (m_mode == Mode::Loading) を確認する。
     if (m_mode == Mode::Loading)
     {
         UpdateLoading();
@@ -144,8 +155,10 @@ void SceneNaraku::Update()
         return;
     }
 
+    // ワールド Clock And Questsの状態を進める。
     UpdateWorldClockAndQuests(kDt);
 
+    // 衝突判定 デバッグ Toggleの状態を進める。
     UpdateCollisionDebugToggle();
     UpdateOverlayMenu();
     UpdatePortableLightForActiveMode();
@@ -158,6 +171,7 @@ void SceneNaraku::Update()
     else if (m_mode == Mode::Surface) UpdateSurface(kDt);
 }
 
+// Exploreの状態を進める。
 void SceneNaraku::UpdateExplore(float dt)
 {
 #if defined(NARAKU_EDITOR_BUILD)
@@ -216,7 +230,10 @@ void SceneNaraku::UpdateExplore(float dt)
     // 敵の追跡と体当たりを更新します。
     UpdateEnemies(dt);
 
+    // 現在 Equipment Bonusを用意する。
+    // currentEquipmentBonus は GetEquipmentBonus から取得した 現在 Equipment Bonus。後続の計算や参照に使う。
     const EquipmentBonus currentEquipmentBonus = GetEquipmentBonus();
+    // hpRecoveryPerSecond は HP Recovery Per Secondを保持し、条件を満たすか判定するために使う。
     const float hpRecoveryPerSecond = currentEquipmentBonus.hpRecoveryPerSecond +
         GetMaxHp() * currentEquipmentBonus.hpRecoveryMaxRatioPerSecond;
     if (hpRecoveryPerSecond > 0.0f && m_player.hp > 0.0f)
@@ -236,6 +253,7 @@ void SceneNaraku::UpdateExplore(float dt)
 
     // リザルト用に今回の最大深度を記録します。
     m_result.maxDepth = std::max(m_result.maxDepth, GetCurrentDepth());
+    // currentDepth は 現在 深度を保持し、配列や一覧の参照位置を指定する。
     const int currentDepth = GetCurrentDepth();
     if (currentDepth > m_maxReachedDepth)
     {
@@ -252,6 +270,7 @@ void SceneNaraku::UpdateExplore(float dt)
     if (m_player.hp <= 0.0f && m_mode == Mode::Explore) StartDeath(u8"体力が0になりました。", DeathCause::Other);
 }
 
+// Presentation シーンを取得する。
 SceneNaraku::PresentationScene SceneNaraku::GetPresentationScene() const
 {
     if (m_mode == Mode::SaveError)
@@ -271,16 +290,21 @@ SceneNaraku::PresentationScene SceneNaraku::GetPresentationScene() const
     return PresentationScene::Dive;
 }
 
+// Run 入力の状態を進める。
 SceneNaraku::RunInputState SceneNaraku::UpdateRunInput(
     float dt,
     bool isMining,
     bool inLandingRecovery)
 {
+    // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
     RunInputState result;
     result.shiftPressed = !isMining && IsShiftPress();
+    // shiftStarted は shiftStartedのフラグ。条件分岐の切り替えに使う。
     const bool shiftStarted = result.shiftPressed && !m_shiftWasPressed;
+    // shiftReleased は shiftReleasedのフラグ。条件分岐の切り替えに使う。
     const bool shiftReleased = !result.shiftPressed && m_shiftWasPressed;
 
+    // 条件 (shiftStarted) を確認する。
     if (shiftStarted)
     {
         m_shiftPendingStep = true;
@@ -288,6 +312,7 @@ SceneNaraku::RunInputState SceneNaraku::UpdateRunInput(
         m_shiftRunCommitted = false;
     }
 
+    // 条件 (m_shiftPendingStep) を確認する。
     if (m_shiftPendingStep)
     {
         m_shiftHold += dt;
@@ -311,6 +336,7 @@ SceneNaraku::RunInputState SceneNaraku::UpdateRunInput(
         result.wantsRun = true;
     }
 
+    // 条件 (!result.shiftPressed) を確認する。
     if (!result.shiftPressed)
     {
         m_shiftPendingStep = false;
@@ -319,6 +345,7 @@ SceneNaraku::RunInputState SceneNaraku::UpdateRunInput(
     }
     return result;
 }
+// ロープ 移動の状態を進める。
 bool SceneNaraku::UpdateRopeMovement(
     float dt,
     float inputY,
@@ -351,6 +378,7 @@ bool SceneNaraku::UpdateRopeMovement(
         // A/Dが押された瞬間はスタミナがなくてもロープから横へ離脱できるようにします。
         bool leaveLeft = false, leaveRight = false;
         GetActionMoveTriggers(leaveLeft, leaveRight);
+        // wantsLeaveRope は wants Leave ロープのフラグ。条件分岐の切り替えに使う。
         const bool wantsLeaveRope = !isMining && (leaveLeft || leaveRight);
 
         // ロープから離れる時は、掴まり状態を解除して少しだけ横へずらします。
@@ -373,12 +401,19 @@ bool SceneNaraku::UpdateRopeMovement(
             // ロープ昇降のスタミナを消費します。
             SpendStamina(m_debugPlayerParams.ropeCostPerSecond * dt);
 
+            // traversalを用意する。
+            // traversal は GetRopeTraversalEndpoints から取得した traversal。Distance に渡すときに使う。
             const RopeTraversalEndpoints traversal = GetRopeTraversalEndpoints(rope);
+            // horizontalLength は Distance から取得した horizontal 長さ。sqrt に渡すときに使う。
             const float horizontalLength = Distance(traversal.topPosition, traversal.bottomPosition);
+            // verticalLength は vertical 長さを保持し、sqrt に渡すときに使う。
             const float verticalLength = traversal.bottomWorldY - traversal.topWorldY;
+            // ropeLength は ロープ 長さを保持し、処理対象の数や範囲を決めるために使う。
             const float ropeLength = std::max(0.001f, std::sqrt(horizontalLength * horizontalLength + verticalLength * verticalLength));
+            // newProgress は new 進捗を保持し、条件を満たすか判定するために使う。
             const float newProgress = m_ropeProgress + depthInput * GetRopeSpeed(depthInput < 0.0f) * dt / ropeLength;
 
+            // 条件 (newProgress <= 0.0f && depthInput < 0.0f) を確認する。
             if (newProgress <= 0.0f && depthInput < 0.0f)
             {
                 m_ropeProgress = 0.0f;
@@ -398,15 +433,21 @@ bool SceneNaraku::UpdateRopeMovement(
             }
             else
             {
+                // targetProgress は 対象 進捗を保持し、GetRopePosition に渡すときに使う。
                 const float targetProgress = std::max(0.0f, std::min(1.0f, newProgress));
+                // targetPosition は GetRopePosition から取得した 対象 位置。後続処理を続けられるか判定するために使う。
                 const Vec2 targetPosition = GetRopePosition(m_activeRope, targetProgress);
+                // targetFeetWorldY は GetRopePlayerFeetWorldY から取得した 対象 Feet World Y座標。後続の計算や参照に使う。
                 const float targetFeetWorldY = GetRopePlayerFeetWorldY(m_activeRope, targetProgress);
+                // bottomLayerIndex は bottom レイヤー インデックスを保持し、一覧から対象を特定するために使う。
                 const int bottomLayerIndex = FindLayerIndexAt(
                     targetPosition, rope.bottomDepth, 0.20f, rope.bottomLayerId);
+                // touchesBottomGround は touchesBottomGroundのフラグ。条件分岐の切り替えに使う。
                 const bool touchesBottomGround = depthInput > 0.0f && bottomLayerIndex >= 0 &&
                     targetFeetWorldY <= GetGroundWorldY(
                         targetPosition, rope.bottomDepth, rope.bottomLayerId) + kSlopeHeightTolerance;
 
+                // 条件 (touchesBottomGround && CanStandAt( targetPosition, rope.bottomDepth, rope.bottomL など を確認する。
                 if (touchesBottomGround && CanStandAt(
                     targetPosition, rope.bottomDepth, rope.bottomLayerId))
                 {
@@ -439,9 +480,11 @@ bool SceneNaraku::UpdateRopeMovement(
         }
     }
 
+    // falseを返す。
     return false;
 }
 
+// Blocked 地形 Fallの状態を進める。
 void SceneNaraku::UpdateBlockedTerrainFall(
     float dt,
     const Vec2& groundedMoveStartPos,
@@ -456,17 +499,23 @@ void SceneNaraku::UpdateBlockedTerrainFall(
         m_player.blockedCellVelocity = Mul(airborneMoveDelta, 1.0f / dt);
     }
 
+    // airborne セル フラグを用意する。
+    // airborneCellFlags は GetCellAttributeFlagsAt から取得した airborne セル フラグ。処理に合わせて更新する。
     std::uint32_t airborneCellFlags = GetCellAttributeFlagsAt(
         m_player.pos, m_player.depth, m_player.floorLayerId);
+    // overStageHole は over ステージ Holeのフラグ。条件分岐の切り替えに使う。
     const bool overStageHole = (airborneCellFlags & NarakuMap::CellAttributeHole) != 0u;
     if (!m_player.grounded && !m_player.onRope &&
         ((airborneCellFlags & NarakuMap::CellAttributeBlocked) != 0u || overStageHole))
     {
         m_player.blockedCellAirTime += dt;
 
+        // overLakeを用意する。
+        // overLake は overLakeのフラグ。条件分岐の切り替えに使う。
         const bool overLake = (airborneCellFlags & NarakuMap::CellAttributeWaterLake) != 0u;
         if (!overLake && !overStageHole)
         {
+            // downhill は GetTerrainDownhillDirection から取得した downhill。後続処理を続けられるか判定するために使う。
             const Vec2 downhill = GetTerrainDownhillDirection(
                 m_player.pos, m_player.depth, m_player.floorLayerId);
             if (Distance({}, downhill) > 0.001f)
@@ -478,7 +527,10 @@ void SceneNaraku::UpdateBlockedTerrainFall(
                 m_player.blockedCellVelocity = Mul(m_player.facing, GetMoveSpeed());
             }
 
+            // slide 開始を用意する。
+            // slideStart は slide 開始を保持し、条件を満たすか判定するために使う。
             const Vec2 slideStart = m_player.pos;
+            // slideTarget は Add から取得した slide 対象。ResolveAirMove に渡すときに使う。
             const Vec2 slideTarget = Add(slideStart, Mul(m_player.blockedCellVelocity, dt));
             m_player.pos = ResolveAirMove(
                 slideStart, slideTarget, m_player.depth, m_player.floorLayerId);
@@ -493,17 +545,26 @@ void SceneNaraku::UpdateBlockedTerrainFall(
             }
         }
 
+        // airborne セル フラグを更新する。
         airborneCellFlags = GetCellAttributeFlagsAt(
             m_player.pos, m_player.depth, m_player.floorLayerId);
+        // stillBlocked は stillBlockedのフラグ。対象の状態を表すために使う。
         const bool stillBlocked = (airborneCellFlags & NarakuMap::CellAttributeBlocked) != 0u;
+        // stillOverLake は stillOverLakeのフラグ。対象の状態を表すために使う。
         const bool stillOverLake = (airborneCellFlags & NarakuMap::CellAttributeWaterLake) != 0u;
+        // stillOverHole は stillOverHoleのフラグ。対象の状態を表すために使う。
         const bool stillOverHole = (airborneCellFlags & NarakuMap::CellAttributeHole) != 0u;
+        // groundWorldY は GetGroundWorldY から取得した ground World Y座標。後続の計算や参照に使う。
         float groundWorldY = GetGroundWorldY(
             m_player.pos, m_player.depth, m_player.floorLayerId);
+        // submergedInLake は submergedInLakeのフラグ。条件分岐の切り替えに使う。
         const bool submergedInLake = stillOverLake && m_player.feetWorldY <= groundWorldY - kLakeFallDepth;
+        // timedOut は timedOutのフラグ。条件分岐の切り替えに使う。
         const bool timedOut = stillBlocked && m_player.blockedCellAirTime >= kBlockedCellReturnTime;
+        // completedHoleFall は completedHoleFallのフラグ。条件分岐の切り替えに使う。
         const bool completedHoleFall = stillOverHole && m_player.blockedCellAirTime >= 0.85f;
 
+        // 条件 (submergedInLake || timedOut || completedHoleFall) を確認する。
         if (submergedInLake || timedOut || completedHoleFall)
         {
             if (RestorePlayerToSafeGround())
@@ -511,7 +572,9 @@ void SceneNaraku::UpdateBlockedTerrainFall(
                 suppressMovementDistance = true;
                 if (completedHoleFall)
                 {
+                    // damage は ダメージを保持し、関連する処理で状態や値を参照するために使う。
                     const float damage = std::max(1.0f, m_player.hp * 0.30f);
+                    // hpBeforeDamage は HP 変更前 ダメージを保持し、AddDamageNumber に渡すときに使う。
                     const float hpBeforeDamage = m_player.hp;
                     m_player.hp = std::max(1.0f, m_player.hp - damage);
                     AddDamageNumber(
@@ -524,11 +587,14 @@ void SceneNaraku::UpdateBlockedTerrainFall(
                 }
                 else if (submergedInLake)
                 {
+                    // damage は ダメージを保持し、関連する処理で状態や値を参照するために使う。
                     const float damage = GetMaxHp() * kLakeFallDamageRatio;
+                    // preventedByRelic は preventedByRelicのフラグ。条件分岐の切り替えに使う。
                     const bool preventedByRelic =
                         m_player.hp - damage <= 0.0f && TryConsumeSurvivalRelic(true, false);
                     if (!preventedByRelic)
                     {
+                        // hpBeforeDamage は HP 変更前 ダメージを保持し、AddDamageNumber に渡すときに使う。
                         const float hpBeforeDamage = m_player.hp;
                         m_player.hp = std::max(0.0f, m_player.hp - damage);
                         AddDamageNumber(
@@ -560,6 +626,7 @@ void SceneNaraku::UpdateBlockedTerrainFall(
 
 }
 
+// Airborne_Motionの状態を進める。
 void SceneNaraku::UpdateAirborneMotion(
     float dt,
     const Vec2& groundedMoveStartPos,
@@ -569,11 +636,15 @@ void SceneNaraku::UpdateAirborneMotion(
     // 地面を歩いてより低い地形へ出た時は、一定以上の落差で落下状態へ移ります。
     if (m_player.grounded && !m_player.onRope && !suppressMovementDistance)
     {
+        // currentGroundWorldY は GetGroundWorldY から取得した 現在 Ground World Y座標。後続の計算や参照に使う。
         const float currentGroundWorldY = GetGroundWorldY(
             m_player.pos, m_player.depth, m_player.floorLayerId);
+        // walkedDropHeight は walked Drop 高さを保持し、条件を満たすか判定するために使う。
         const float walkedDropHeight = groundedMoveStartGroundY - currentGroundWorldY;
+        // movedHorizontally は movedHorizontallyのフラグ。条件分岐の切り替えに使う。
         const bool movedHorizontally = Distance(groundedMoveStartPos, m_player.pos) > 0.01f;
 
+        // 条件 (movedHorizontally && walkedDropHeight >= m_autoFallStartHeight) を確認する。
         if (movedHorizontally && walkedDropHeight >= m_autoFallStartHeight)
         {
             m_player.grounded = false;
@@ -591,10 +662,13 @@ void SceneNaraku::UpdateAirborneMotion(
         // 空中にいる時間を加算します。
         m_player.airTime += dt;
 
+        // previous Feet ワールド Yを用意する。
+        // previousFeetWorldY は 直前 Feet World Y座標を保持し、条件を満たすか判定するために使う。
         const float previousFeetWorldY = m_player.feetWorldY;
         // 足元の絶対ワールド高さを縦速度ぶん進めます。
         m_player.feetWorldY += m_player.verticalSpeed * dt;
 
+        // Environment Vertical 衝突判定を解決する。
         ResolveEnvironmentVerticalCollision(
             m_player.pos,
             previousFeetWorldY,
@@ -604,19 +678,29 @@ void SceneNaraku::UpdateAirborneMotion(
             1.40f);
         if (m_player.verticalSpeed > 0.0f)
         {
+            // playerHeight は プレイヤー 高さを保持し、関連する処理で状態や値を参照するために使う。
             constexpr float playerHeight = 1.40f;
+            // previousHeadY は 直前 Head Y座標を保持し、条件を満たすか判定するために使う。
             const float previousHeadY = previousFeetWorldY + playerHeight;
+            // nextHeadY は 次 Head Y座標を保持し、条件を満たすか判定するために使う。
             const float nextHeadY = m_player.feetWorldY + playerHeight;
+            // lowestCeiling は lowestCeilingを保持し、条件を満たすか判定するために使う。
             float lowestCeiling = std::numeric_limits<float>::max();
+            // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で lowestCeilingを更新する。
             for (const NarakuMap::TerrainLayer& ceilingLayer : m_runtimeMap.terrainLayers)
             {
                 if (ceilingLayer.previewOnly || ceilingLayer.id == m_player.floorLayerId) continue;
+                // ceilingCellX は ceiling セル X座標を保持し、条件を満たすか判定するために使う。
                 int ceilingCellX = -1;
+                // ceilingCellZ は ceiling セル Z座標を保持し、条件を満たすか判定するために使う。
                 int ceilingCellZ = -1;
+                // ceilingFracX は ceiling Frac X座標を保持し、条件を満たすか判定するために使う。
                 float ceilingFracX = 0.0f;
+                // ceilingFracZ は ceiling Frac Z座標を保持し、条件を満たすか判定するために使う。
                 float ceilingFracZ = 0.0f;
                 if (!TryGetLayerCellAt(ceilingLayer, m_player.pos,
                     ceilingCellX, ceilingCellZ, ceilingFracX, ceilingFracZ)) continue;
+                // ceilingFlags は GetCellAttributeFlags から取得した ceiling フラグ。後続処理を続けられるか判定するために使う。
                 const std::uint32_t ceilingFlags = NarakuMap::GetCellAttributeFlags(
                     ceilingLayer, ceilingCellX, ceilingCellZ);
                 if ((ceilingFlags & (NarakuMap::CellAttributeRemoved | NarakuMap::CellAttributeHole)) != 0u) continue;
@@ -624,6 +708,7 @@ void SceneNaraku::UpdateAirborneMotion(
                     !NarakuMap::IsVertexEnabled(ceilingLayer, ceilingCellX + 1, ceilingCellZ) ||
                     !NarakuMap::IsVertexEnabled(ceilingLayer, ceilingCellX, ceilingCellZ + 1) ||
                     !NarakuMap::IsVertexEnabled(ceilingLayer, ceilingCellX + 1, ceilingCellZ + 1)) continue;
+                // ceilingY は GetGroundWorldY から取得した ceiling Y座標。後続処理を続けられるか判定するために使う。
                 const float ceilingY = GetGroundWorldY(
                     m_player.pos, ceilingLayer.layerDepth, ceilingLayer.id);
                 if (previousHeadY <= ceilingY && nextHeadY >= ceilingY)
@@ -643,30 +728,44 @@ void SceneNaraku::UpdateAirborneMotion(
         // 最高到達点を更新して、着地時の落下距離計算に使います。
         m_player.peakFeetWorldY = std::max(m_player.peakFeetWorldY, m_player.feetWorldY);
 
+        // canLandを用意する。
+        // canLand は canLandのフラグ。条件分岐の切り替えに使う。
         bool canLand = false;
+        // landingGroundWorldY は landing Ground World Y座標を保持し、条件を満たすか判定するために使う。
         float landingGroundWorldY = 0.0f;
+        // landingDepth は landing 深度を保持し、AddDamageNumber に渡すときに使う。
         float landingDepth = m_player.depth;
+        // landingLayerId は landing レイヤー IDを作業値として保持し、処理中に更新する。
         int landingLayerId = m_player.floorLayerId;
         if (m_player.verticalSpeed <= 0.0f)
         {
+            // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で canLandを更新する。landing Ground ワールド Yを更新する。
             for (const NarakuMap::TerrainLayer& landingLayer : m_runtimeMap.terrainLayers)
             {
                 if (landingLayer.previewOnly) continue;
 
+                // landing セル Xを用意する。
+                // landingCellX は landing セル X座標を保持し、条件を満たすか判定するために使う。
                 int landingCellX = -1;
+                // landingCellZ は landing セル Z座標を保持し、条件を満たすか判定するために使う。
                 int landingCellZ = -1;
+                // landingFracX は landing Frac X座標を保持し、条件を満たすか判定するために使う。
                 float landingFracX = 0.0f;
+                // landingFracZ は landing Frac Z座標を保持し、条件を満たすか判定するために使う。
                 float landingFracZ = 0.0f;
                 if (!TryGetLayerCellAt(landingLayer, m_player.pos,
                     landingCellX, landingCellZ, landingFracX, landingFracZ)) continue;
                 if (!NarakuMap::IsCellWalkable(landingLayer, landingCellX, landingCellZ)) continue;
 
+                // candidate Ground ワールド Yを用意する。
+                // candidateGroundWorldY は GetGroundWorldY から取得した candidate Ground World Y座標。後続処理を続けられるか判定するために使う。
                 const float candidateGroundWorldY = GetGroundWorldY(
                     m_player.pos, landingLayer.layerDepth, landingLayer.id);
                 if (previousFeetWorldY + 0.001f < candidateGroundWorldY ||
                     m_player.feetWorldY > candidateGroundWorldY + 0.001f) continue;
                 if (canLand && candidateGroundWorldY <= landingGroundWorldY) continue;
 
+                // canLandを更新する。
                 canLand = true;
                 landingGroundWorldY = candidateGroundWorldY;
                 landingDepth = landingLayer.layerDepth;
@@ -677,13 +776,18 @@ void SceneNaraku::UpdateAirborneMotion(
         // 降下中に最初に横切った歩行可能な床へ着地します。
         if (canLand)
         {
+            // fallDistance は fall 距離を保持し、条件を満たすか判定するために使う。
             const float fallDistance = std::max(0.0f, m_player.peakFeetWorldY - landingGroundWorldY);
+            // landingRecovery は landingRecoveryを作業値として保持し、処理中に更新する。
             float landingRecovery = 0.0f;
             if (fallDistance >= 6.0f) landingRecovery = kLandingRecoveryHeavy;
             else if (fallDistance >= 4.0f) landingRecovery = kLandingRecoveryMedium;
             else if (fallDistance >= 2.0f) landingRecovery = kLandingRecoveryLight;
 
+            // safe Fall 距離を用意する。
+            // safeFallDistance は safe Fall 距離を保持し、条件を満たすか判定するために使う。
             constexpr float safeFallDistance = 2.0f;
+            // lethalFallDistance は lethal Fall 距離を保持し、条件を満たすか判定するために使う。
             constexpr float lethalFallDistance = 20.0f;
             if (fallDistance >= lethalFallDistance)
             {
@@ -691,9 +795,12 @@ void SceneNaraku::UpdateAirborneMotion(
             }
             else if (fallDistance > safeFallDistance)
             {
+                // damageRatio は ダメージ 比率を保持し、関連する処理で状態や値を参照するために使う。
                 const float damageRatio = (fallDistance - safeFallDistance) /
                     (lethalFallDistance - safeFallDistance);
+                // fallDamage は fall ダメージを保持し、関連する処理で状態や値を参照するために使う。
                 const float fallDamage = GetMaxHp() * damageRatio;
+                // hpBeforeDamage は HP 変更前 ダメージを保持し、AddDamageNumber に渡すときに使う。
                 const float hpBeforeDamage = m_player.hp;
                 m_player.hp = std::max(0.0f, m_player.hp - fallDamage);
                 AddDamageNumber(
@@ -708,6 +815,7 @@ void SceneNaraku::UpdateAirborneMotion(
                 }
             }
 
+            // m_player.groundedを更新する。
             m_player.grounded = true;
             m_player.depth = landingDepth;
             m_player.floorLayerId = landingLayerId;
@@ -720,6 +828,7 @@ void SceneNaraku::UpdateAirborneMotion(
     }
     else if (!m_player.onRope)
     {
+        // groundWorldY は GetGroundWorldY から取得した ground World Y座標。後続の計算や参照に使う。
         const float groundWorldY = GetGroundWorldY(
             m_player.pos, m_player.depth, m_player.floorLayerId);
         m_player.feetWorldY = groundWorldY;
@@ -728,41 +837,49 @@ void SceneNaraku::UpdateAirborneMotion(
 
 }
 
+// 移動 境界 And Hazardの状態を進める。
 void SceneNaraku::UpdateMovementBoundsAndHazard(float dt, const Vec2& movementStartPosition)
 {
     if (m_currentAreaIndex >= 0 && m_currentAreaIndex < static_cast<int>(m_areas.size()))
     {
-        constexpr float transitionInset = 1.25f;
+        // transitionRearmInset は transitionRearmInsetを保持し、条件を満たすか判定するために使う。
         constexpr float transitionRearmInset = 4.0f;
-        const float southBoundary = -m_worldHalfSize + transitionInset;
-        const float northBoundary = m_worldHalfSize - transitionInset;
-        const float westBoundary = -m_worldHalfSize + transitionInset;
-        const float eastBoundary = m_worldHalfSize - transitionInset;
+        // minZ は GetHorizontalBoundary から取得した 最小 Z座標。後続処理を続けられるか判定するために使う。
+        const float minZ = GetHorizontalBoundary(0);
+        // maxX は GetHorizontalBoundary から取得した 最大 X座標。後続処理を続けられるか判定するために使う。
+        const float maxX = GetHorizontalBoundary(1);
+        // maxZ は GetHorizontalBoundary から取得した 最大 Z座標。後続処理を続けられるか判定するために使う。
+        const float maxZ = GetHorizontalBoundary(2);
+        // minX は GetHorizontalBoundary から取得した 最小 X座標。後続処理を続けられるか判定するために使う。
+        const float minX = GetHorizontalBoundary(3);
 
+        // 条件 (m_horizontalTransitionLocked && m_player.pos.x > minX + transitionRearmInset && m など を確認する。
         if (m_horizontalTransitionLocked &&
-            m_player.pos.x > -m_worldHalfSize + transitionRearmInset &&
-            m_player.pos.x < m_worldHalfSize - transitionRearmInset &&
-            m_player.pos.y > -m_worldHalfSize + transitionRearmInset &&
-            m_player.pos.y < m_worldHalfSize - transitionRearmInset)
+            m_player.pos.x > minX + transitionRearmInset &&
+            m_player.pos.x < maxX - transitionRearmInset &&
+            m_player.pos.y > minZ + transitionRearmInset &&
+            m_player.pos.y < maxZ - transitionRearmInset)
         {
             m_horizontalTransitionLocked = false;
         }
 
+        // & areaを用意する。
         const AreaState& area = m_areas[static_cast<size_t>(m_currentAreaIndex)];
+        // direction は 方向を保持し、配列や一覧の参照位置を指定する。
         int direction = -1;
         if (!m_horizontalTransitionLocked)
         {
             if (area.horizontalNeighbors[0] >= 0 &&
-                m_player.pos.y < movementStartPosition.y && m_player.pos.y <= southBoundary)
+                m_player.pos.y < movementStartPosition.y && m_player.pos.y <= minZ + kHorizontalTransitionInset)
                 direction = 0;
             else if (area.horizontalNeighbors[1] >= 0 &&
-                m_player.pos.x > movementStartPosition.x && m_player.pos.x >= eastBoundary)
+                m_player.pos.x > movementStartPosition.x && m_player.pos.x >= maxX - kHorizontalTransitionInset)
                 direction = 1;
             else if (area.horizontalNeighbors[2] >= 0 &&
-                m_player.pos.y > movementStartPosition.y && m_player.pos.y >= northBoundary)
+                m_player.pos.y > movementStartPosition.y && m_player.pos.y >= maxZ - kHorizontalTransitionInset)
                 direction = 2;
             else if (area.horizontalNeighbors[3] >= 0 &&
-                m_player.pos.x < movementStartPosition.x && m_player.pos.x <= westBoundary)
+                m_player.pos.x < movementStartPosition.x && m_player.pos.x <= minX + kHorizontalTransitionInset)
                 direction = 3;
         }
         if (direction >= 0)
@@ -806,9 +923,12 @@ void SceneNaraku::UpdateMovementBoundsAndHazard(float dt, const Vec2& movementSt
 
 }
 
+// 移動の状態を進める。
 void SceneNaraku::UpdateMovement(float dt)
 {
+    // frameStartPos は フレーム 開始 位置を保持し、条件を満たすか判定するために使う。
     const Vec2 frameStartPos = m_player.pos;
+    // suppressMovementDistance は suppress Movement 距離のフラグ。UpdateBlockedTerrainFall に渡す判定値として使う。
     bool suppressMovementDistance = false;
     m_lastFrameRunning = false;
     m_lastFrameRopeMoving = false;
@@ -825,6 +945,7 @@ void SceneNaraku::UpdateMovement(float dt)
         m_player.blockedCellAirTime = 0.0f;
     }
 
+    // 条件 (m_player.grounded && !m_player.onRope && HasFloorAt(m_player.pos, m_player.depth, など を確認する。
     if (m_player.grounded && !m_player.onRope &&
         HasFloorAt(m_player.pos, m_player.depth, m_player.floorLayerId) &&
         (startingCellFlags & NarakuMap::CellAttributeHole) == 0u)
@@ -837,6 +958,8 @@ void SceneNaraku::UpdateMovement(float dt)
         m_player.blockedCellVelocity = {};
     }
 
+    // started Over Blocked セルを用意する。
+    // startedOverBlockedCell は started Over Blocked セルのフラグ。条件分岐の切り替えに使う。
     const bool startedOverBlockedCell =
         (GetCellAttributeFlagsAt(m_player.pos, m_player.depth, m_player.floorLayerId) &
             NarakuMap::CellAttributeBlocked) != 0u;
@@ -848,6 +971,7 @@ void SceneNaraku::UpdateMovement(float dt)
 
     // 着地直後の硬直を更新します。
     m_player.landingRecoveryTimer = std::max(0.0f, m_player.landingRecoveryTimer - dt);
+    // inLandingRecovery は inLandingRecoveryのフラグ。条件分岐の切り替えに使う。
     const bool inLandingRecovery = m_player.landingRecoveryTimer > 0.0f;
 
     // Wキーでカメラから見た前方向へ進みます。
@@ -874,10 +998,14 @@ void SceneNaraku::UpdateMovement(float dt)
     // 斜め移動が速くならないように正規化します。
     move = Normalize(move);
 
+    // 攻撃 移動 Allowedを用意する。
+    // attackMovementAllowed は 攻撃 Movement Allowedのフラグ。条件分岐の切り替えに使う。
     bool attackMovementAllowed = true;
+    // attackTurnAllowed は 攻撃 Turn Allowedのフラグ。条件分岐の切り替えに使う。
     bool attackTurnAllowed = true;
     if (m_player.attackTimer > 0.0f)
     {
+        // attack は FindAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
         const NarakuCombat::AttackDefinition* attack =
             NarakuCombat::FindAttack(m_combatCatalog, m_player.activeAttackId);
         if (attack != nullptr)
@@ -898,12 +1026,17 @@ void SceneNaraku::UpdateMovement(float dt)
     // Spaceが押された瞬間にジャンプ開始を試します。
     if (!isMining && !inLandingRecovery && IsActionJumpTrigger()) TryStartJump();
 
+    // run 入力を用意する。
+    // runInput は UpdateRunInput から取得した run 入力。後続の計算や参照に使う。
     const RunInputState runInput = UpdateRunInput(dt, isMining, inLandingRecovery);
+    // shiftPressed は shiftPressedのフラグ。対象の状態を表すために使う。
     const bool shiftPressed = runInput.shiftPressed;
+    // wantsRun は wantsRunのフラグ。条件分岐の切り替えに使う。
     const bool wantsRun = runInput.wantsRun;
 
     // 地面歩行開始時点の位置と高さを覚えて、段差踏み外し時の落下開始判定に使います。
     const Vec2 groundedMoveStartPos = m_player.pos;
+    // groundedMoveStartGroundY は GetGroundWorldY から取得した grounded 移動 開始 Ground Y座標。UpdateAirborneMotion に渡すときに使う。
     const float groundedMoveStartGroundY = GetGroundWorldY(
         m_player.pos, m_player.depth, m_player.floorLayerId);
 
@@ -966,11 +1099,15 @@ void SceneNaraku::UpdateMovement(float dt)
 
         // 100%以上の重量では走れないため、ここで走行可否を判定します。
         const bool tooHeavyToRun = GetCurrentWeight() >= GetMaxWeight();
+        // currentCellFlags は GetCellAttributeFlagsAt から取得した 現在 セル フラグ。後続の計算や参照に使う。
         const std::uint32_t currentCellFlags = GetCellAttributeFlagsAt(
             m_player.pos, m_player.depth, m_player.floorLayerId);
+        // inPond は inPondのフラグ。条件分岐の切り替えに使う。
         const bool inPond = (currentCellFlags & NarakuMap::CellAttributeWaterPond) != 0u;
+        // canRun は canRunのフラグ。条件分岐の切り替えに使う。
         bool canRun = !tooHeavyToRun && !inPond && m_player.stamina > 0.0f;
 
+        // 条件 (wantsRun && tooHeavyToRun && (move.x != 0.0f || move.y != 0.0f)) を確認する。
         if (wantsRun && tooHeavyToRun && (move.x != 0.0f || move.y != 0.0f))
         {
             if (!m_heavyRunNotificationShown)
@@ -1002,6 +1139,7 @@ void SceneNaraku::UpdateMovement(float dt)
         // 決まった速度で平面座標を進めます。
         if (m_player.grounded || !startedOverBlockedCell)
         {
+            // moveTarget は Add から取得した 移動 対象。ResolveFloorMove に渡すときに使う。
             const Vec2 moveTarget = Add(m_player.pos, Mul(move, speed * dt));
             m_player.pos = m_player.grounded
                 ? ResolveFloorMove(
@@ -1018,21 +1156,25 @@ void SceneNaraku::UpdateMovement(float dt)
         }
     }
 
+    // 条件 (UpdateRopeMovement(dt, input.y, isMining, cameraRight, frameStartPos)) を確認する。
     if (UpdateRopeMovement(dt, input.y, isMining, cameraRight, frameStartPos))
     {
         return;
     }
 
+    // Blocked 地形 Fallの状態を進める。
     UpdateBlockedTerrainFall(dt, groundedMoveStartPos, startedOverBlockedCell, suppressMovementDistance);
     UpdateAirborneMotion(dt, groundedMoveStartPos, groundedMoveStartGroundY, suppressMovementDistance);
     UpdateMovementBoundsAndHazard(dt, groundedMoveStartPos);
 
+    // last フレーム 移動 距離を更新する。
     m_lastFrameMovementDistance = suppressMovementDistance ? 0.0f : Distance(frameStartPos, m_player.pos);
 
     // 次フレームで押下/離上を判定できるよう、現在のShift状態を保存します。
     m_shiftWasPressed = shiftPressed;
 }
 
+// Food_Useの状態を進める。
 void SceneNaraku::UpdateFoodUse(float dt)
 {
     if (m_foodUseTimer <= 0.0f)
@@ -1040,6 +1182,7 @@ void SceneNaraku::UpdateFoodUse(float dt)
         return;
     }
 
+    // food Use タイマーを更新する。
     m_foodUseTimer = std::max(0.0f, m_foodUseTimer - dt);
     if (m_foodUseTimer > 0.0f ||
         !((m_usingHeatedFood && m_heatedFoodCount > 0) || (!m_usingHeatedFood && m_foodCount > 0)))
@@ -1047,6 +1190,7 @@ void SceneNaraku::UpdateFoodUse(float dt)
         return;
     }
 
+    // 条件 (m_usingHeatedFood && m_heatedFoodCount > 0) を確認する。
     if (m_usingHeatedFood && m_heatedFoodCount > 0)
     {
         --m_heatedFoodCount;
@@ -1067,14 +1211,17 @@ void SceneNaraku::UpdateFoodUse(float dt)
     m_usingHeatedFood = false;
 }
 
+// 攻撃 Effectsの状態を進める。
 void SceneNaraku::UpdateAttackEffects(float dt)
 {
     m_cameraShakeTimer = std::max(0.0f, m_cameraShakeTimer - dt);
     m_enemyHpBarTimers.resize(m_enemies.size(), 0.0f);
+    // 敵 HP Bar Timersの要素数分を順に処理する。各回で タイマーを更新する。
     for (float& timer : m_enemyHpBarTimers)
     {
         timer = std::max(0.0f, timer - dt);
     }
+    // 攻撃 命中 Effectsの要素数分を順に処理する。各回で effect.remainingTimeを更新する。
     for (AttackHitEffect& effect : m_attackHitEffects)
     {
         effect.remainingTime -= dt;
@@ -1086,6 +1233,7 @@ void SceneNaraku::UpdateAttackEffects(float dt)
             [](const AttackHitEffect& effect) { return effect.remainingTime <= 0.0f; }),
         m_attackHitEffects.end());
 
+    // m_damageNumbersの要素数分を順に処理する。各回で number.remainingTimeを更新する。
     for (DamageNumber& number : m_damageNumbers)
     {
         number.remainingTime -= dt;
@@ -1099,6 +1247,7 @@ void SceneNaraku::UpdateAttackEffects(float dt)
 
 }
 
+// Damage_Numberを加える。
 void SceneNaraku::AddDamageNumber(
     const Vec2& pos,
     float depth,
@@ -1108,9 +1257,12 @@ void SceneNaraku::AddDamageNumber(
 {
     if (damage <= 0.0f) return;
     static constexpr float horizontalOffsets[] = { 0.0f, -18.0f, 18.0f, -34.0f, 34.0f };
+    // offsetIndex は オフセット インデックスを保持し、配列や一覧の参照位置を指定する。
     const std::size_t offsetIndex = m_damageNumberSequence % std::size(horizontalOffsets);
     ++m_damageNumberSequence;
 
+    // numberを用意する。
+    // number は numberを作業値として保持し、処理中に更新する。
     DamageNumber number;
     number.pos = pos;
     number.depth = depth;
@@ -1122,61 +1274,83 @@ void SceneNaraku::AddDamageNumber(
     m_damageNumbers.push_back(number);
 }
 
+// 敵 Damageを反映する。
 void SceneNaraku::ApplyEnemyDamage(EnemyState& enemy, float damage)
 {
+    // applied は appliedを保持し、条件を満たすか判定するために使う。
     const float applied = std::max(0.0f, damage);
     if (!enemy.alive || applied <= 0.0f) return;
 
+    // enemy.hpを更新する。
     enemy.hp = std::max(0.0f, enemy.hp - applied);
+    // enemyIndex は 敵 インデックスを保持し、配列や一覧の参照位置を指定する。
     const std::ptrdiff_t enemyIndex = &enemy - m_enemies.data();
     if (enemyIndex >= 0 && enemyIndex < static_cast<std::ptrdiff_t>(m_enemies.size()))
     {
         m_enemyHpBarTimers.resize(m_enemies.size(), 0.0f);
         m_enemyHpBarTimers[static_cast<std::size_t>(enemyIndex)] = kEnemyHpBarDuration;
     }
+    // height は 高さを保持し、AddDamageNumber に渡すときに使う。
     const float height = enemy.type == EnemyType::Territory ? 1.65f : 1.45f;
     AddDamageNumber(enemy.pos, enemy.depth, height, applied, false);
 }
 
+// 攻撃 Startup For ステップを取得する。
 float SceneNaraku::GetAttackStartupForStep(int attackStep) const
 {
+    // ids は idsを保持し、FindAttack に渡すときに使う。
     static const char* ids[] = {"player.pickaxe.1", "player.pickaxe.2", "player.pickaxe.3"};
+    // step は ステップを保持し、配列や一覧の参照位置を指定する。
     const int step = std::max(0, std::min(2, attackStep));
+    // attack は FindAttack から取得した 攻撃。処理結果として呼び出し元に返す。
     const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, ids[step]);
+    // frames は framesを保持し、処理結果として呼び出し元へ返す。
     int frames = 0;
     if (attack) for (const auto& phase : attack->phases)
         if (phase.type == NarakuCombat::PhaseType::Startup) frames += phase.frames;
     return attack == nullptr ? 0.0f : static_cast<float>(frames) / attack->framesPerSecond;
 }
 
+// 攻撃 有効 For ステップを取得する。
 float SceneNaraku::GetAttackActiveForStep(int attackStep) const
 {
+    // ids は idsを保持し、FindAttack に渡すときに使う。
     static const char* ids[] = {"player.pickaxe.1", "player.pickaxe.2", "player.pickaxe.3"};
+    // step は ステップを保持し、配列や一覧の参照位置を指定する。
     const int step = std::max(0, std::min(2, attackStep));
+    // attack は FindAttack から取得した 攻撃。処理結果として呼び出し元に返す。
     const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, ids[step]);
+    // frames は framesを保持し、処理結果として呼び出し元へ返す。
     int frames = 0;
     if (attack) for (const auto& phase : attack->phases)
         if (phase.type == NarakuCombat::PhaseType::Attack) frames += phase.frames;
     return attack == nullptr ? 0.0f : static_cast<float>(frames) / attack->framesPerSecond;
 }
 
+// 攻撃 Recovery For ステップを取得する。
 float SceneNaraku::GetAttackRecoveryForStep(int attackStep) const
 {
+    // ids は idsを保持し、FindAttack に渡すときに使う。
     static const char* ids[] = {"player.pickaxe.1", "player.pickaxe.2", "player.pickaxe.3"};
+    // step は ステップを保持し、配列や一覧の参照位置を指定する。
     const int step = std::max(0, std::min(2, attackStep));
+    // attack は FindAttack から取得した 攻撃。処理結果として呼び出し元に返す。
     const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, ids[step]);
+    // frames は framesを保持し、処理結果として呼び出し元へ返す。
     int frames = 0;
     if (attack) for (const auto& phase : attack->phases)
         if (phase.type == NarakuCombat::PhaseType::Recovery || phase.type == NarakuCombat::PhaseType::Gap) frames += phase.frames;
     return attack == nullptr ? 0.0f : static_cast<float>(frames) / attack->framesPerSecond;
 }
 
+// 攻撃 Total For ステップを取得する。
 float SceneNaraku::GetAttackTotalForStep(int attackStep) const
 {
     return GetAttackStartupForStep(attackStep) + GetAttackActiveForStep(attackStep) +
         GetAttackRecoveryForStep(attackStep);
 }
 
+// 攻撃 Comboを初期状態に戻す。
 void SceneNaraku::ResetAttackCombo()
 {
     m_player.attackTimer = 0.0f;
@@ -1188,12 +1362,14 @@ void SceneNaraku::ResetAttackCombo()
     m_player.attackFrame = 0.0f;
     m_player.attackConnected = false;
     m_player.visualAttackId.clear();
+    // facing は Normalize から取得した facing。後続処理を続けられるか判定するために使う。
     Vec2 facing = Normalize(m_player.facing);
     if (Dot(facing, facing) <= 0.0001f) facing = { 0.0f, 1.0f };
     m_player.attackFacing = facing;
     m_player.bufferedAttackFacing = facing;
 }
 
+// Melee 攻撃の状態を進める。
 void SceneNaraku::UpdateMeleeAttack(float dt)
 {
     if (m_player.attackTimer <= 0.0f)
@@ -1210,32 +1386,48 @@ void SceneNaraku::UpdateMeleeAttack(float dt)
         return;
     }
 
+    // * attackを用意する。
+    // attack は FindAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
     const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, m_player.activeAttackId);
     if (attack == nullptr || attack->framesPerSecond <= 0 || attack->totalFrames <= 0)
     {
         ResetAttackCombo();
         return;
     }
+    // previous は 直前を保持し、関連する処理で状態や値を参照するために使う。
     const float previous = m_player.attackTimer;
     m_player.attackTimer = std::max(0.0f, m_player.attackTimer - dt);
+    // attackTotal は 攻撃 Totalを保持し、関連する処理で状態や値を参照するために使う。
     const float attackTotal = static_cast<float>(NarakuCombat::PhaseFrames(*attack)) / attack->framesPerSecond;
+    // previousFrame は 直前 フレームを保持し、関連する処理で状態や値を参照するために使う。
     const float previousFrame = (attackTotal - previous) * attack->framesPerSecond;
     m_player.attackFrame = (attackTotal - m_player.attackTimer) * attack->framesPerSecond;
+    // currentState は EvaluateFrame から取得した 現在 State。後続の計算や参照に使う。
     const auto currentState = NarakuCombat::EvaluateFrame(*attack, m_player.attackFrame);
     m_player.retainedHurtbox = currentState.hurtbox; m_player.hasRetainedHurtbox = true;
+    // lastFrame は 末尾 フレームを保持し、関連する処理で状態や値を参照するために使う。
     const int lastFrame = std::min(NarakuCombat::PhaseFrames(*attack) - 1, static_cast<int>(m_player.attackFrame));
-    for (int frame = static_cast<int>(previousFrame); frame <= lastFrame; ++frame)
+    // frameがlastFrame以下の範囲を順に処理する。各回で enemy.hitByPlayerAttackを更新する。m_player.attackConnectedを更新する。
+    for (/* frame は フレームを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int frame = static_cast<int>(previousFrame); frame <= lastFrame; ++frame)
     {
+        // state は EvaluateFrame から取得した state。後続処理を続けられるか判定するために使う。
         const auto state = NarakuCombat::EvaluateFrame(*attack, static_cast<float>(frame));
         if (!state.hasAttackBox) continue;
+        // attackFacing は Normalize から取得した 攻撃 Facing。Normalize に渡すときに使う。
         const Vec2 attackFacing = Normalize(m_player.attackFacing);
+        // relicCenter は Add から取得した relic 中心。後続処理を続けられるか判定するために使う。
         Vec2 relicCenter = Add(m_player.pos, Mul(attackFacing, m_debugPlayerParams.attackRange));
+        // relicDepth は relic 深度を保持し、fabs に渡すときに使う。
         float relicDepth = m_player.depth;
+        // foundPrimaryHit は found Primary 命中のフラグ。条件分岐の切り替えに使う。
         bool foundPrimaryHit = false;
+        // hitbox は hitboxを保持し、条件を満たすか判定するために使う。
         const NarakuCombat::HitboxKey hitbox = state.attackBox;
+        // 敵一覧の要素数分を順に処理する。各回で enemy.hitByPlayerAttackを更新する。m_player.attackConnectedを更新する。
         for (EnemyState& enemy : m_enemies)
         {
             if (!enemy.alive || (enemy.hitByPlayerAttack && attack->singleHitPerTarget)) continue;
+            // target は EnemyCombatState から取得した 対象。後続処理を続けられるか判定するために使う。
             const auto target = EnemyCombatState(enemy);
             if (!target.invincible && NarakuCombat::BoxesOverlap(hitbox,
                 {m_player.pos.x, m_player.feetWorldY, m_player.pos.y}, std::atan2(attackFacing.x, attackFacing.y),
@@ -1254,9 +1446,11 @@ void SceneNaraku::UpdateMeleeAttack(float dt)
             }
         }
 
+        // 条件 (m_attackRelicTriggered) を確認する。
         if (m_attackRelicTriggered)
         {
             m_attackHitEffects.push_back({ relicCenter, relicDepth, kAttackHitEffectDuration });
+            // 敵一覧の要素数分を順に処理する。各回で enemy.hitByRelicAttackを更新する。敵 Damageを反映する。
             for (EnemyState& enemy : m_enemies)
             {
                 if (!enemy.alive || enemy.hitByRelicAttack || std::fabs(enemy.depth - relicDepth) > 0.35f ||
@@ -1266,12 +1460,14 @@ void SceneNaraku::UpdateMeleeAttack(float dt)
             }
         }
 
+        // 敵一覧の要素数分を順に処理する。各回で enemy.aliveを更新する。enemy.respawnTimerを更新する。
         for (EnemyState& enemy : m_enemies)
         {
             if (!enemy.alive || enemy.hp > 0.0f) continue;
             enemy.alive = false;
             const DepthRules& rules = GetRulesForDepth(GetCurrentDepth());
             enemy.respawnTimer = kEnemyRespawnTime * rules.enemyRespawn;
+            // dropがrules.enemyDropRolls未満の範囲を順に処理する。各回で push_backを処理する。
             for (int drop = 0; drop < rules.enemyDropRolls; ++drop)
                 m_groundFoods.push_back({ enemy.pos, enemy.depth, true });
             AwardEnemyDefeat(enemy);
@@ -1279,10 +1475,12 @@ void SceneNaraku::UpdateMeleeAttack(float dt)
         }
     }
 
+    // 条件 (m_player.attackTimer <= 0.0f) を確認する。
     if (m_player.attackTimer <= 0.0f)
     {
         if (m_player.attackInputBuffered && m_player.attackConnected)
         {
+            // bufferedFacing は bufferedFacingを保持し、条件を満たすか判定するために使う。
             const Vec2 bufferedFacing = m_player.bufferedAttackFacing;
             m_player.attackInputBuffered = false;
             if (!StartAttackStep(bufferedFacing))
@@ -1299,6 +1497,7 @@ void SceneNaraku::UpdateMeleeAttack(float dt)
     }
 }
 
+// Stamina_Recoveryの状態を進める。
 void SceneNaraku::UpdateStaminaRecovery(float dt)
 {
     if (m_player.stamina >= GetMaxStamina() || m_player.attackTimer > 0.0f || m_miningIndex >= 0)
@@ -1306,7 +1505,10 @@ void SceneNaraku::UpdateStaminaRecovery(float dt)
         return;
     }
 
+    // ロープ Climbingを用意する。
+    // ropeClimbing は ロープ Climbingのフラグ。対象の状態を表すために使う。
     const bool ropeClimbing = m_player.onRope && m_lastFrameRopeMoving;
+    // spending は spendingのフラグ。条件分岐の切り替えに使う。
     const bool spending = IsShiftPress() || ropeClimbing;
     if (!spending)
     {
@@ -1316,18 +1518,21 @@ void SceneNaraku::UpdateStaminaRecovery(float dt)
     }
 }
 
+// 操作の状態を進める。
 void SceneNaraku::UpdateAction(float dt)
 {
     m_rationFullnessWardTimer = std::max(0.0f, m_rationFullnessWardTimer - dt);
     m_rationHydrationPenaltyTimer = std::max(0.0f, m_rationHydrationPenaltyTimer - dt);
     m_unknownWeaponCooldownTimer = std::max(0.0f, m_unknownWeaponCooldownTimer - dt);
 
+    // 条件 (const auto* visualAttack = NarakuCombat::FindAttack(m_combatCatalog, m_player.vis など を確認する。
     if (const auto* visualAttack = NarakuCombat::FindAttack(m_combatCatalog, m_player.visualAttackId))
         m_player.visualAttackFrame += dt * visualAttack->framesPerSecond;
     UpdateFoodUse(dt);
     UpdateAttackEffects(dt);
     UpdateMeleeAttack(dt);
 
+    // 条件 (m_equippedWeapon == WeaponTier::Unknown) を確認する。
     if (m_equippedWeapon == WeaponTier::Unknown)
     {
         UpdateUnknownWeaponAttack(dt);
@@ -1347,9 +1552,11 @@ void SceneNaraku::UpdateAction(float dt)
         }
     }
 
+    // Stamina_Recoveryの状態を進める。
     UpdateStaminaRecovery(dt);
 }
 
+// 採掘の状態を進める。
 void SceneNaraku::UpdateMining(float dt)
 {
     // 採掘中でなければ何もしません。
@@ -1395,6 +1602,7 @@ void SceneNaraku::UpdateMining(float dt)
 
     // リザルト用の採掘数を増やします。
     ++m_result.minedCount;
+    // depth は 深度を保持し、配列や一覧の参照位置を指定する。
     const int depth = GetCurrentDepth();
     ++m_result.minedByDepth[static_cast<std::size_t>(depth - 1)];
     AwardExp(static_cast<int>(std::round(20.0f * GetDepthExpMultiplier(depth))));
@@ -1429,23 +1637,32 @@ void SceneNaraku::UpdateMining(float dt)
     AddMessage(u8"旧器を発見しました。");
 }
 
+// 敵一覧の状態を進める。
 void SceneNaraku::UpdateEnemies(float dt)
 {
+    // activity は GetCurrentActivity から取得した activity。後続処理を続けられるか判定するために使う。
     const int activity = GetCurrentActivity();
+    // 敵一覧の要素数分を順に処理する。各回で enemy.landingRecoveryTimerを更新する。enemy.movingを更新する。
     for (EnemyState& enemy : m_enemies)
     {
         if (!enemy.alive) continue;
         enemy.landingRecoveryTimer = std::max(0.0f, enemy.landingRecoveryTimer - dt);
+        // moveStartPos は 移動 開始 位置を保持し、Distance に渡すときに使う。
         const Vec2 moveStartPos = enemy.pos;
         enemy.moving = false;
+        // moveStartGroundY は GetGroundWorldY から取得した 移動 開始 Ground Y座標。後続の計算や参照に使う。
         const float moveStartGroundY = GetGroundWorldY(enemy.pos, enemy.depth);
         if (!enemy.grounded)
         {
+            // groundWorldY は GetGroundWorldY から取得した ground World Y座標。後続処理を続けられるか判定するために使う。
             float groundWorldY = GetGroundWorldY(enemy.pos, enemy.depth);
             enemy.airTime += dt;
+            // previousFeetWorldY は 直前 Feet World Y座標を保持し、ResolveEnvironmentVerticalCollision に渡すときに使う。
             const float previousFeetWorldY = enemy.feetWorldY;
             enemy.feetWorldY += enemy.verticalSpeed * dt;
+            // enemyRadius は 敵 半径を保持し、ResolveEnvironmentVerticalCollision に渡すときに使う。
             const float enemyRadius = enemy.type == EnemyType::Charger ? 0.40f : 0.50f;
+            // enemyHeight は 敵 高さを保持し、ResolveEnvironmentVerticalCollision に渡すときに使う。
             const float enemyHeight = enemy.type == EnemyType::Charger ? 1.20f : 1.40f;
             ResolveEnvironmentVerticalCollision(
                 enemy.pos,
@@ -1458,14 +1675,18 @@ void SceneNaraku::UpdateEnemies(float dt)
             enemy.verticalSpeed -= 9.8f * dt;
             enemy.peakFeetWorldY = std::max(enemy.peakFeetWorldY, enemy.feetWorldY);
 
+            // 条件 (enemy.verticalSpeed <= 0.0f && enemy.feetWorldY <= groundWorldY) を確認する。
             if (enemy.verticalSpeed <= 0.0f && enemy.feetWorldY <= groundWorldY)
             {
+                // fallDistance は fall 距離を保持し、条件を満たすか判定するために使う。
                 const float fallDistance = std::max(0.0f, enemy.peakFeetWorldY - groundWorldY);
+                // landingRecovery は landingRecoveryを作業値として保持し、処理中に更新する。
                 float landingRecovery = 0.0f;
                 if (fallDistance >= 6.0f) landingRecovery = kLandingRecoveryHeavy;
                 else if (fallDistance >= 4.0f) landingRecovery = kLandingRecoveryMedium;
                 else if (fallDistance >= 2.0f) landingRecovery = kLandingRecoveryLight;
 
+                // enemy.groundedを更新する。
                 enemy.grounded = true;
                 enemy.airTime = 0.0f;
                 enemy.verticalSpeed = 0.0f;
@@ -1484,6 +1705,7 @@ void SceneNaraku::UpdateEnemies(float dt)
         }
         if (!enemy.visualAttackId.empty())
         {
+            // visualAttack は FindAttack から取得した visual 攻撃。後続処理を続けられるか判定するために使う。
             const auto* visualAttack = NarakuCombat::FindAttack(m_combatCatalog, enemy.visualAttackId);
             if (visualAttack) enemy.visualAttackFrame += dt * visualAttack->framesPerSecond;
         }
@@ -1493,21 +1715,32 @@ void SceneNaraku::UpdateEnemies(float dt)
             enemy.feetWorldY = GetGroundWorldY(enemy.pos, enemy.depth);
             continue;
         }
+        // sameDepthAsPlayer は same 深度 As プレイヤーのフラグ。対象の状態を表すために使う。
         const bool sameDepthAsPlayer = std::fabs(enemy.depth - m_player.depth) <= 0.35f;
+        // toPlayer は Sub から取得した to プレイヤー。Normalize に渡すときに使う。
         Vec2 toPlayer = Sub(m_player.pos, enemy.pos);
+        // dist は Distance から取得した dist。後続処理を続けられるか判定するために使う。
         float dist = Distance(enemy.pos, m_player.pos);
 
+        // 探索 Scaleを用意する。
+        // searchScale は search 倍率を作業値として保持し、処理中に更新する。
         float searchScale = 1.0f;
         if (activity >= 100) searchScale = enemy.type == EnemyType::Charger ? 1.50f : 1.25f;
         else if (activity >= 40) searchScale = enemy.type == EnemyType::Charger ? 1.25f : 1.10f;
+        // territoryHostile は territoryHostileのフラグ。対象の状態を表すために使う。
         const bool territoryHostile = enemy.type == EnemyType::Territory &&
             Distance(m_player.pos, enemy.territoryCenter) <= enemy.territoryRadius;
+        // chargerHostile は chargerHostileのフラグ。対象の状態を表すために使う。
         const bool chargerHostile = enemy.type == EnemyType::Charger && dist <= enemy.searchRange * searchScale;
+        // hostile は hostileのフラグ。条件分岐の切り替えに使う。
         const bool hostile = sameDepthAsPlayer && (territoryHostile || chargerHostile);
 
+        // 条件 (hostile && dist > 0.1f) を確認する。
         if (hostile && dist > 0.1f)
         {
+            // moveDirection は Normalize から取得した 移動 方向。後続処理を続けられるか判定するために使う。
             const Vec2 moveDirection = Normalize(toPlayer);
+            // moveTarget は Add から取得した 移動 対象。ResolveFloorMove に渡すときに使う。
             const Vec2 moveTarget = Add(enemy.pos, Mul(moveDirection, enemy.moveSpeed * dt));
             enemy.pos = ResolveFloorMove(
                 enemy.pos,
@@ -1519,6 +1752,7 @@ void SceneNaraku::UpdateEnemies(float dt)
         }
         else if (enemy.type == EnemyType::Territory)
         {
+            // target は 対象を保持し、条件を満たすか判定するために使う。
             Vec2 target = enemy.patrolPoints[enemy.patrolIndex];
             if (Distance(enemy.pos, enemy.territoryCenter) > enemy.territoryRadius) target = enemy.territoryCenter;
             if (Distance(enemy.pos, target) <= 0.3f)
@@ -1526,6 +1760,7 @@ void SceneNaraku::UpdateEnemies(float dt)
                 enemy.patrolIndex = (enemy.patrolIndex + 1) % 3;
                 target = enemy.patrolPoints[enemy.patrolIndex];
             }
+            // moveDirection は Normalize から取得した 移動 方向。後続処理を続けられるか判定するために使う。
             const Vec2 moveDirection = Normalize(Sub(target, enemy.pos));
             enemy.pos = ResolveFloorMove(
                 enemy.pos,
@@ -1539,6 +1774,7 @@ void SceneNaraku::UpdateEnemies(float dt)
             }
         }
 
+        // enemy.attackCooldownを更新する。
         enemy.attackCooldown -= dt;
         if (hostile && enemy.attackCooldown <= 0.0f && dist <= 3.0f &&
             NarakuCombat::FindAttack(m_combatCatalog,
@@ -1551,8 +1787,11 @@ void SceneNaraku::UpdateEnemies(float dt)
             if (const auto* attack = NarakuCombat::FindAttack(m_combatCatalog, enemy.activeAttackId)) GetCombatVisual(*attack);
             UpdateEnemyAttack(enemy, 0);
         }
+        // currentGroundWorldY は GetGroundWorldY から取得した 現在 Ground World Y座標。後続の計算や参照に使う。
         const float currentGroundWorldY = GetGroundWorldY(enemy.pos, enemy.depth);
+        // walkedDropHeight は walked Drop 高さを保持し、条件を満たすか判定するために使う。
         const float walkedDropHeight = moveStartGroundY - currentGroundWorldY;
+        // movedHorizontally は movedHorizontallyのフラグ。条件分岐の切り替えに使う。
         const bool movedHorizontally = Distance(moveStartPos, enemy.pos) > 0.01f;
         enemy.moving = movedHorizontally;
         if (movedHorizontally && walkedDropHeight >= m_autoFallStartHeight)
@@ -1574,17 +1813,22 @@ void SceneNaraku::UpdateEnemies(float dt)
     }
 }
 
+// Upper_Loadの状態を進める。
 void SceneNaraku::UpdateUpperLoad(float dt)
 {
+    // currentWorldY は 現在 World Y座標を保持し、関連する処理で状態や値を参照するために使う。
     const float currentWorldY = m_player.onRope && m_activeRope >= 0
         ? GetRopeWorldY(m_activeRope, m_ropeProgress)
         : m_player.feetWorldY;
+    // ascent は ascentを保持し、条件を満たすか判定するために使う。
     const float ascent = currentWorldY - m_player.previousWorldY;
 
+    // m_upperLoadRecoveringを更新する。
     m_upperLoadRecovering = ascent <= 0.0f;
     if (ascent > 0.0f)
     {
         m_upperLoadAscentRemainder += ascent;
+        // 条件 (m_upperLoadAscentRemainder >= 1.0f) を満たす間繰り返す。各回で m_upperLoadAscentRemainderを更新する。m_player.upperLoadを更新する。
         while (m_upperLoadAscentRemainder >= 1.0f)
         {
             m_upperLoadAscentRemainder -= 1.0f;
@@ -1603,6 +1847,7 @@ void SceneNaraku::UpdateUpperLoad(float dt)
     }
 }
 
+// Catch ロープ While Fallingの条件を満たす場合に処理する。
 bool SceneNaraku::TryCatchRopeWhileFalling()
 {
     if (m_player.grounded || m_player.onRope || m_player.verticalSpeed >= 0.0f)
@@ -1610,13 +1855,17 @@ bool SceneNaraku::TryCatchRopeWhileFalling()
         return false;
     }
 
+    // ロープ 進行状況を用意する。
+    // ropeProgress は ロープ 進捗を保持し、FindFallingRopeIndex に渡すときに使う。
     float ropeProgress = 0.0f;
+    // ropeIndex は ロープ インデックスを保持し、配列や一覧の参照位置を指定する。
     const int ropeIndex = FindFallingRopeIndex(kFallingRopeGrabRadius, ropeProgress);
     if (ropeIndex < 0)
     {
         return false;
     }
 
+    // & ropeを用意する。
     const RopePoint& rope = m_ropePoints[ropeIndex];
     m_activeRope = ropeIndex;
     m_ropeProgress = ropeProgress;
@@ -1636,11 +1885,14 @@ bool SceneNaraku::TryCatchRopeWhileFalling()
     return true;
 }
 
+// Enter_Nearby_Baseの条件を満たす場合に処理する。
 bool SceneNaraku::TryEnterNearbyBase()
 {
 #if !defined(NARAKU_EDITOR_BUILD)
+    // m_runtimeMap.basesの要素数分を順に処理する。各回で モードを更新する。
     for (const NarakuMap::BasePoint& base : m_runtimeMap.bases)
     {
+        // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, base.layerId);
         if (layerIndex < 0 ||
             std::fabs(m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)].layerDepth - m_player.depth) > 0.35f ||
@@ -1655,11 +1907,14 @@ bool SceneNaraku::TryEnterNearbyBase()
     return false;
 }
 
+// Use Nearby レイヤー 出入口の条件を満たす場合に処理する。
 bool SceneNaraku::TryUseNearbyLayerGate()
 {
+    // gateIndexがstatic_cast<int>(m_layerGates.size())未満の範囲を順に処理する。各回で Use レイヤー 出入口の条件を満たす場合に処理する。
     for (int gateIndex = 0; gateIndex < static_cast<int>(m_layerGates.size()); ++gateIndex)
     {
         const LayerGateState& gate = m_layerGates[gateIndex];
+        // interactPoint は interact 地点を保持し、条件を満たすか判定するために使う。
         const Vec2 interactPoint = gate.isEntry ? gate.ropePos : gate.loadPos;
         if (IsNear(m_player.pos, interactPoint, kInteractRange) &&
             std::fabs(m_player.depth - gate.depth) <= 0.35f)
@@ -1671,8 +1926,10 @@ bool SceneNaraku::TryUseNearbyLayerGate()
     return false;
 }
 
+// Open 帰還 Confirmationの条件を満たす場合に処理する。
 bool SceneNaraku::TryOpenReturnConfirmation()
 {
+    // canReturnHere は canReturnHereのフラグ。条件分岐の切り替えに使う。
     const bool canReturnHere = m_currentAreaIndex >= 0 && m_currentAreaIndex < static_cast<int>(m_areas.size()) &&
         m_areas[m_currentAreaIndex].canReturn;
     if (!canReturnHere || !IsNear(m_player.pos, m_returnPoint, kReturnRange) ||
@@ -1681,24 +1938,32 @@ bool SceneNaraku::TryOpenReturnConfirmation()
         return false;
     }
 
+    // モードを更新する。
     m_mode = Mode::ReturnConfirm;
     return true;
 }
 
+// Toggle Nearby ロープの条件を満たす場合に処理する。
 bool SceneNaraku::TryToggleNearbyRope()
 {
+    // ropeIndex は ロープ インデックスを保持し、配列や一覧の参照位置を指定する。
     const int ropeIndex = FindNearestRopeIndex(kInteractRange);
     if (ropeIndex < 0)
     {
         return false;
     }
 
+    // & ropeを用意する。
     const RopePoint& rope = m_ropePoints[ropeIndex];
     if (m_player.onRope)
     {
+        // useBottom は useBottomのフラグ。対象の状態を表すために使う。
         const bool useBottom = m_ropeProgress >= 0.5f;
+        // endpointDepth は endpoint 深度を保持し、条件を満たすか判定するために使う。
         const float endpointDepth = useBottom ? rope.bottomDepth : rope.topDepth;
+        // endpointPosition は endpoint 位置を保持し、条件を満たすか判定するために使う。
         const Vec2 endpointPosition = useBottom ? rope.bottomPos : rope.topPos;
+        // endpointLayerId は endpoint レイヤー IDを保持し、条件を満たすか判定するために使う。
         const int endpointLayerId = useBottom ? rope.bottomLayerId : rope.topLayerId;
         if (CanStandAt(endpointPosition, endpointDepth, endpointLayerId))
         {
@@ -1724,7 +1989,10 @@ bool SceneNaraku::TryToggleNearbyRope()
         return true;
     }
 
+    // top 距離を用意する。
+    // topDistance は top 距離を保持し、関連する処理で状態や値を参照するために使う。
     const float topDistance = Distance(m_player.pos, rope.topPos) + std::fabs(m_player.depth - rope.topDepth);
+    // bottomDistance は bottom 距離を保持し、関連する処理で状態や値を参照するために使う。
     const float bottomDistance = Distance(m_player.pos, rope.bottomPos) + std::fabs(m_player.depth - rope.bottomDepth);
     m_ropeProgress = bottomDistance < topDistance ? GetBottomRopeGrabProgress(ropeIndex) : 0.0f;
     m_player.onRope = true;
@@ -1742,6 +2010,7 @@ bool SceneNaraku::TryToggleNearbyRope()
     return true;
 }
 
+// Interactの条件を満たす場合に処理する。
 void SceneNaraku::TryInteract()
 {
     // 着地直後の硬直中はインタラクトを受け付けません。
@@ -1756,6 +2025,7 @@ void SceneNaraku::TryInteract()
         return;
     }
 
+    // 条件 (TryCatchRopeWhileFalling()) を確認する。
     if (TryCatchRopeWhileFalling()) return;
     if (TryEnterNearbyBase()) return;
     if (TryUseNearbyLayerGate()) return;
@@ -1768,7 +2038,8 @@ void SceneNaraku::TryInteract()
 #endif
     if (TryInteractWithQuestTarget()) return;
 
-    for (int index = 0; index < static_cast<int>(m_fishingPoints.size()); ++index)
+    // indexがstatic_cast<int>(m_fishingPoints.size())未満の範囲を順に処理する。各回で fishing 地点 インデックスを更新する。モードを更新する。
+    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int index = 0; index < static_cast<int>(m_fishingPoints.size()); ++index)
     {
         FishingPoint& point = m_fishingPoints[static_cast<size_t>(index)];
         if (IsNear(m_player.pos, point.pos, kInteractRange) && std::fabs(m_player.depth - point.depth) <= 0.35f)
@@ -1825,6 +2096,8 @@ void SceneNaraku::TryInteract()
         }
     }
 
+    // 水場 フラグを用意する。
+    // waterFlags は GetNearbyWaterFlags から取得した water フラグ。後続処理を続けられるか判定するために使う。
     const std::uint32_t waterFlags = GetNearbyWaterFlags();
     if (waterFlags != NarakuMap::CellAttributeNone)
     {
@@ -1879,10 +2152,12 @@ void SceneNaraku::TryInteract()
     }
 }
 
+// 開始 ステップの条件を満たす場合に処理する。
 void SceneNaraku::TryStartStep()
 {
     if (m_player.attackTimer > 0.0f)
     {
+        // attack は FindAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
         const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, m_player.activeAttackId);
         if (attack == nullptr || attack->dodgeCancelStartFrame < 0 ||
             m_player.attackFrame < attack->dodgeCancelStartFrame || m_player.attackFrame > attack->dodgeCancelEndFrame)
@@ -1914,6 +2189,7 @@ void SceneNaraku::TryStartStep()
     m_player.stepTimer = kStepInvincibleTime + kStepRecoveryTime;
 }
 
+// 開始 Jumpの条件を満たす場合に処理する。
 void SceneNaraku::TryStartJump()
 {
     // 着地直後の硬直中はジャンプさせません。
@@ -1949,12 +2225,14 @@ void SceneNaraku::TryStartJump()
         m_player.pos, m_player.depth, m_player.floorLayerId);
     m_player.peakFeetWorldY = m_player.feetWorldY;
 
+    // push_backを処理する。
     m_jumpEffects.push_back({ m_player.pos, m_player.depth, kJumpEffectDuration });
 
     // 空中時間を0から測ります。
     m_player.airTime = 0.0f;
 }
 
+// 開始 攻撃の条件を満たす場合に処理する。
 void SceneNaraku::TryStartAttack()
 {
     // 着地直後の硬直中は攻撃させません。
@@ -1963,12 +2241,15 @@ void SceneNaraku::TryStartAttack()
     // 採掘中は攻撃させません。
     if (m_miningIndex >= 0) return;
 
+    // 攻撃 Facingを用意する。
+    // attackFacing は Normalize から取得した 攻撃 Facing。後続処理を続けられるか判定するために使う。
     Vec2 attackFacing = Normalize(m_player.facing);
     if (Dot(attackFacing, attackFacing) <= 0.0001f) attackFacing = { 0.0f, 1.0f };
 
     // 攻撃中の入力は一回だけ保存し、現在段の終了直後に次段として開始します。
     if (m_player.attackTimer > 0.0f)
     {
+        // attack は FindAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
         const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, m_player.activeAttackId);
         if (attack != nullptr && m_player.attackConnected &&
             m_player.attackFrame >= attack->comboInputStartFrame &&
@@ -1980,6 +2261,7 @@ void SceneNaraku::TryStartAttack()
         return;
     }
 
+    // 条件 (m_player.attackComboWindowTimer <= 0.0f) を確認する。
     if (m_player.attackComboWindowTimer <= 0.0f)
     {
         m_player.nextAttackStep = 0;
@@ -1987,19 +2269,25 @@ void SceneNaraku::TryStartAttack()
     StartAttackStep(attackFacing);
 }
 
+// 攻撃 ステップを開始する。
 bool SceneNaraku::StartAttackStep(const Vec2& requestedFacing)
 {
     if (m_player.landingRecoveryTimer > 0.0f || m_player.knockbackTimer > 0.0f || m_player.attackTimer > 0.0f || m_miningIndex >= 0)
         return false;
 
+    // * ids[]を用意する。
+    // ids は idsを保持し、FindAttack に渡すときに使う。
     static const char* ids[] = {"player.pickaxe.1", "player.pickaxe.2", "player.pickaxe.3"};
+    // requestedStep は requested ステップを保持し、配列や一覧の参照位置を指定する。
     const int requestedStep = std::max(0, std::min(2, m_player.nextAttackStep));
+    // attack は FindAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
     const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, ids[requestedStep]);
     if (attack == nullptr || attack->framesPerSecond <= 0 || attack->totalFrames <= 0)
     {
         AddMessage(std::string(u8"攻撃データが無効なため攻撃できません: ") + ids[requestedStep]);
         return false;
     }
+    // staminaCost は スタミナ Costを保持し、条件を満たすか判定するために使う。
     const float staminaCost = attack->staminaCost > 0.0f ? attack->staminaCost : m_debugPlayerParams.attackCost;
     if (!CanSpendStamina(staminaCost))
     {
@@ -2014,10 +2302,14 @@ bool SceneNaraku::StartAttackStep(const Vec2& requestedFacing)
     m_hydration = std::max(0.0f, m_hydration -
         0.75f * GetDepthLevelFullnessConsumptionMultiplier() * kSurvivalConsumptionScale);
 
+    // 攻撃 Relic Triggeredを更新する。
     m_attackRelicTriggered = false;
+    // relicIndex は relic インデックスを保持し、配列や一覧の参照位置を指定する。
     int relicIndex = -1;
+    // fewestUses は fewestUsesを保持し、条件を満たすか判定するために使う。
     int fewestUses = std::numeric_limits<int>::max();
-    for (int i = 0; i < static_cast<int>(m_inventory.size()); ++i)
+    // iがstatic_cast<int>(m_inventory.size())未満の範囲を順に処理する。各回で relic インデックスを更新する。fewestUsesを更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < static_cast<int>(m_inventory.size()); ++i)
     {
         const RelicItem& item = m_inventory[i];
         if (item.type != RelicType::Offensive || item.broken || item.remainingUses <= 0) continue;
@@ -2027,6 +2319,7 @@ bool SceneNaraku::StartAttackStep(const Vec2& requestedFacing)
             fewestUses = item.remainingUses;
         }
     }
+    // relicStaminaCost は relic スタミナ Costを保持し、条件を満たすか判定するために使う。
     const float relicStaminaCost = GetMaxStamina() * 0.10f;
     if (relicIndex >= 0 && CanSpendStamina(relicStaminaCost, false))
     {
@@ -2042,6 +2335,8 @@ bool SceneNaraku::StartAttackStep(const Vec2& requestedFacing)
         m_attackRelicTriggered = true;
     }
 
+    // 攻撃 Facingを用意する。
+    // attackFacing は Normalize から取得した 攻撃 Facing。後続処理を続けられるか判定するために使う。
     Vec2 attackFacing = Normalize(requestedFacing);
     if (Dot(attackFacing, attackFacing) <= 0.0001f) attackFacing = { 0.0f, 1.0f };
     m_player.attackFacing = attackFacing;
@@ -2058,6 +2353,7 @@ bool SceneNaraku::StartAttackStep(const Vec2& requestedFacing)
     m_player.retainedHurtbox = NarakuCombat::EvaluateFrame(*attack, 0).hurtbox; m_player.hasRetainedHurtbox = true;
     GetCombatVisual(*attack);
 
+    // 敵一覧の要素数分を順に処理する。各回で enemy.hitByPlayerAttackを更新する。enemy.hitByRelicAttackを更新する。
     for (EnemyState& enemy : m_enemies)
     {
         enemy.hitByPlayerAttack = false;
@@ -2066,6 +2362,7 @@ bool SceneNaraku::StartAttackStep(const Vec2& requestedFacing)
     return true;
 }
 
+// Unknown Weapon 攻撃の状態を進める。
 void SceneNaraku::UpdateUnknownWeaponAttack(float dt)
 {
     if (!IsActionAttackPress())
@@ -2090,8 +2387,10 @@ void SceneNaraku::UpdateUnknownWeaponAttack(float dt)
     FireUnknownWeapon();
 }
 
+// Messageを加える。SpendStaminaを処理する。
 void SceneNaraku::FireUnknownWeapon()
 {
+    // staminaCost は スタミナ Costを保持し、条件を満たすか判定するために使う。
     const float staminaCost = m_debugPlayerParams.attackCost * 2.0f;
     if (!CanSpendStamina(staminaCost))
     {
@@ -2108,12 +2407,18 @@ void SceneNaraku::FireUnknownWeapon()
     m_attackRelicTriggered = false;
     m_unknownWeaponCooldownTimer = kUnknownWeaponCooldownDuration;
 
+    // defeatedを用意する。
+    // defeated は defeatedを保持し、AddMessage に渡すときに使う。
     int defeated = 0;
+    // 敵一覧の要素数分を順に処理する。各回で 敵 Damageを反映する。enemy.aliveを更新する。
     for (EnemyState& enemy : m_enemies)
     {
         if (!enemy.alive || std::fabs(enemy.depth - m_player.depth) > 0.35f) continue;
+        // relative は Sub から取得した relative。Dot に渡すときに使う。
         const Vec2 relative = Sub(enemy.pos, m_player.pos);
+        // forward は Dot から取得した forward。後続処理を続けられるか判定するために使う。
         const float forward = Dot(relative, m_player.facing);
+        // side は fabs から取得した side。後続処理を続けられるか判定するために使う。
         const float side = std::fabs(relative.x * m_player.facing.y - relative.y * m_player.facing.x);
         if (forward <= 0.0f || side > kUnknownWeaponHalfWidth) continue;
         ApplyEnemyDamage(enemy, enemy.hp);
@@ -2121,6 +2426,7 @@ void SceneNaraku::FireUnknownWeapon()
         const DepthRules& rules = GetRulesForDepth(GetCurrentDepth());
         enemy.respawnTimer = kEnemyRespawnTime * rules.enemyRespawn;
         m_attackHitEffects.push_back({ enemy.pos, enemy.depth, kAttackHitEffectDuration });
+        // dropがrules.enemyDropRolls未満の範囲を順に処理する。各回で push_backを処理する。
         for (int drop = 0; drop < rules.enemyDropRolls; ++drop)
             m_groundFoods.push_back({ enemy.pos, enemy.depth, true });
         AwardEnemyDefeat(enemy);
@@ -2131,9 +2437,12 @@ void SceneNaraku::FireUnknownWeapon()
         : u8"未知の武器を発射しました。");
 }
 
+// applyMentalAndVisionを処理する。m_player.hpを更新する。
 void SceneNaraku::TriggerUpperLoad()
 {
+    // depth は GetCurrentDepth から取得した 深度。後続処理を続けられるか判定するために使う。
     const int depth = GetCurrentDepth();
+    // applyMentalAndVision は apply 精神力 And Visionを保持し、関連する処理で状態や値を参照するために使う。
     const auto applyMentalAndVision = [this](float mentalLoss, float visionOcclusion)
     {
         if (mentalLoss > 0.0f)
@@ -2144,18 +2453,22 @@ void SceneNaraku::TriggerUpperLoad()
         m_upperLoadVisionOcclusion = std::min(1.0f,
             m_upperLoadVisionOcclusion + visionOcclusion / kUpperLoadLimit);
 
+        // 条件 (mentalLoss <= 0.0f) を確認する。
         if (mentalLoss <= 0.0f)
         {
             AddMessage(u8"上昇負荷が発症しましたが、影響を受けませんでした。");
             return;
         }
 
+        // messageを用意する。
+        // message は messageを保持し、AddMessage に渡すときに使う。
         std::ostringstream message;
         message << u8"上昇負荷が発症しました。精神力-"
             << std::fixed << std::setprecision(2) << mentalLoss / kUpperLoadLimit << u8"。";
         AddMessage(message.str());
     };
 
+    // 発症した深度で効果を切り替える。第一層から第三層は精神力と視界、第四層は割合ダメージ、第五層は盲目と移動時の負荷を扱う。
     switch (depth)
     {
     case 1:
@@ -2175,12 +2488,15 @@ void SceneNaraku::TriggerUpperLoad()
         break;
     case 4:
     {
+        // damageRatio は GetLevelInterpolatedValue から取得した ダメージ 比率。後続の計算や参照に使う。
         const float damageRatio = GetLevelInterpolatedValue(kUpperLoadFourthDamageRatios, m_level);
+        // damage は ダメージを保持し、条件を満たすか判定するために使う。
         const float damage = GetMaxHp() * damageRatio / kUpperLoadLimit;
         if (m_player.hp - damage <= 0.0f && TryConsumeSurvivalRelic(true, false))
         {
             return;
         }
+        // hpBeforeDamage は HP 変更前 ダメージを保持し、AddDamageNumber に渡すときに使う。
         const float hpBeforeDamage = m_player.hp;
         m_player.hp = std::max(0.0f, m_player.hp - damage);
         AddDamageNumber(
@@ -2199,6 +2515,7 @@ void SceneNaraku::TriggerUpperLoad()
     }
     case 5:
     {
+        // wasActive は was 有効のフラグ。条件分岐の切り替えに使う。
         const bool wasActive = m_upperLoadFifthTimer > 0.0f;
         m_upperLoadFifthTimer += GetLevelInterpolatedValue(kUpperLoadFifthDurations, m_level) / kUpperLoadLimit;
         m_upperLoadFifthDamageRatio = GetLevelInterpolatedValue(kUpperLoadFifthDamageRatios, m_level);
@@ -2211,6 +2528,7 @@ void SceneNaraku::TriggerUpperLoad()
     }
 }
 
+// Upper_Load_Effectsの状態を進める。
 void SceneNaraku::UpdateUpperLoadEffects(float dt)
 {
     if (m_upperLoadVisionTimer > 0.0f)
@@ -2220,17 +2538,23 @@ void SceneNaraku::UpdateUpperLoadEffects(float dt)
         if (m_upperLoadVisionTimer <= 0.0f) m_upperLoadVisionOcclusion = 0.0f;
     }
 
+    // 条件 (m_upperLoadFifthTimer <= 0.0f) を確認する。
     if (m_upperLoadFifthTimer <= 0.0f) return;
 
+    // m_upperLoadFifthDamageCooldownを更新する。
     m_upperLoadFifthDamageCooldown = std::max(0.0f, m_upperLoadFifthDamageCooldown - dt);
+    // moveX は 移動 X座標を保持し、GetActionMoveVector に渡すときに使う。 moveY は 移動 Y座標を保持し、GetActionMoveVector に渡すときに使う。
     float moveX = 0.0f, moveY = 0.0f;
     GetActionMoveVector(moveX, moveY);
+    // movementInput は movement 入力のフラグ。条件分岐の切り替えに使う。
     const bool movementInput = moveX != 0.0f || moveY != 0.0f;
     if (movementInput && m_upperLoadFifthDamageCooldown <= 0.0f)
     {
+        // damage は ダメージを保持し、条件を満たすか判定するために使う。
         const float damage = GetMaxHp() * m_upperLoadFifthDamageRatio * (m_player.upperLoad / kUpperLoadLimit);
         if (!(m_player.hp - damage <= 0.0f && TryConsumeSurvivalRelic(true, false)))
         {
+            // hpBeforeDamage は HP 変更前 ダメージを保持し、AddDamageNumber に渡すときに使う。
             const float hpBeforeDamage = m_player.hp;
             m_player.hp = std::max(0.0f, m_player.hp - damage);
             AddDamageNumber(
@@ -2248,6 +2572,7 @@ void SceneNaraku::UpdateUpperLoadEffects(float dt)
         m_upperLoadFifthDamageCooldown = kUpperLoadFifthDamageInterval;
     }
 
+    // 条件 (m_upperLoadRecovering) を確認する。
     if (m_upperLoadRecovering)
         m_upperLoadFifthTimer = std::max(0.0f, m_upperLoadFifthTimer - dt);
     if (m_upperLoadFifthTimer <= 0.0f)
@@ -2257,9 +2582,12 @@ void SceneNaraku::UpdateUpperLoadEffects(float dt)
     }
 }
 
+// Hungerの状態を進める。
 void SceneNaraku::UpdateHunger(float dt)
 {
+    // depth は GetCurrentDepth から取得した 深度。GetRulesForDepth に渡すときに使う。
     const int depth = GetCurrentDepth();
+    // perMinute は perMinuteを作業値として保持し、処理中に更新する。
     float perMinute = 0.5f;
     if (m_miningIndex >= 0 || m_player.stepTimer > 0.0f) perMinute = 0.0f;
     else if (m_lastFrameRopeMoving) perMinute = 2.0f;
@@ -2273,24 +2601,31 @@ void SceneNaraku::UpdateHunger(float dt)
     }
     m_player.stamina = std::min(m_player.stamina, GetMaxStamina());
 
+    // 条件 (m_player.knockbackTimer <= 0.0f && m_lastFrameMovementDistance > 0.0f) を確認する。
     if (m_player.knockbackTimer <= 0.0f && m_lastFrameMovementDistance > 0.0f)
     {
+        // index は インデックスを保持し、配列や一覧の参照位置を指定する。
         const std::size_t index = static_cast<std::size_t>(depth - 1);
+        // before は 変更前を保持し、floor に渡すときに使う。
         const float before = m_movementExpByDepth[index];
         const float cap = static_cast<float>(GetRulesForDepth(depth).movementExpCap);
         m_movementExpByDepth[index] = std::min(cap, before + m_lastFrameMovementDistance * GetDepthMovementExpMultiplier(depth));
+        // gained は gainedを保持し、条件を満たすか判定するために使う。
         const int gained = static_cast<int>(std::floor(m_movementExpByDepth[index])) - static_cast<int>(std::floor(before));
         if (gained > 0) AwardExp(gained);
     }
 
+    // 条件 (m_fullness <= 0.0f && m_mode == Mode::Explore) を確認する。
     if (m_fullness <= 0.0f && m_mode == Mode::Explore)
     {
         StartDeath(u8"餓死しました。", DeathCause::Starvation);
     }
 }
 
+// Hydrationの状態を進める。
 void SceneNaraku::UpdateHydration(float dt)
 {
+    // perMinute は perMinuteを作業値として保持し、処理中に更新する。
     float perMinute = 0.5f;
     if (m_miningIndex >= 0 || m_player.stepTimer > 0.0f) perMinute = 0.0f;
     else if (m_lastFrameRopeMoving) perMinute = 2.0f;
@@ -2302,6 +2637,7 @@ void SceneNaraku::UpdateHydration(float dt)
         perMinute / 60.0f * GetDepthLevelFullnessConsumptionMultiplier() *
         kSurvivalConsumptionScale * rationPenalty * dt);
 
+    // 条件 (m_hydration <= 0.0f) を確認する。
     if (m_hydration <= 0.0f)
     {
         if (!m_hydrationWasZero)
@@ -2312,6 +2648,7 @@ void SceneNaraku::UpdateHydration(float dt)
                 : 0.0f;
         }
         m_dehydrationZeroTimer += dt;
+        // progress は 進捗を保持し、関連する処理で状態や値を参照するために使う。
         const float progress = std::max(0.0f, std::min(1.0f,
             (m_dehydrationZeroTimer - kDehydrationDelay) / kDehydrationTransitionDuration));
         m_dehydrationVisionStrength = std::max(m_dehydrationVisionStrength, progress);
@@ -2325,10 +2662,13 @@ void SceneNaraku::UpdateHydration(float dt)
     }
 }
 
+// Cookingの状態を進める。
 void SceneNaraku::UpdateCooking(float dt)
 {
     if (m_cookingTarget == CookingTarget::None) return;
 
+    // interruptedを用意する。
+    // interrupted は interruptedのフラグ。条件分岐の切り替えに使う。
     const bool interrupted = m_lastFrameMovementDistance > 0.001f ||
         m_player.attackTimer > 0.0f || m_player.stepTimer > 0.0f ||
         m_player.knockbackTimer > 0.0f || m_player.onRope || !m_player.grounded ||
@@ -2339,10 +2679,12 @@ void SceneNaraku::UpdateCooking(float dt)
         return;
     }
 
+    // cooking Previous HPを更新する。
     m_cookingPreviousHp = m_player.hp;
     m_cookingTimer = std::max(0.0f, m_cookingTimer - dt);
     if (m_cookingTimer > 0.0f) return;
 
+    // 条件 (m_cookingTarget == CookingTarget::BoilBottle && m_cookingBottleIndex >= 0 && m_co など を確認する。
     if (m_cookingTarget == CookingTarget::BoilBottle &&
         m_cookingBottleIndex >= 0 && m_cookingBottleIndex < static_cast<int>(m_waterBottles.size()))
     {
@@ -2378,17 +2720,23 @@ void SceneNaraku::UpdateCooking(float dt)
     m_cookingBottleIndex = -1;
 }
 
+// Mental_Abilitiesの状態を進める。
 void SceneNaraku::UpdateMentalAbilities(float dt)
 {
     m_upperLoadWardTimer = std::max(0.0f, m_upperLoadWardTimer - dt);
     m_miningSenseTimer = std::max(0.0f, m_miningSenseTimer - dt);
     if (m_miningSenseTimer <= 0.0f)
     {
+        // 採掘 Pointsの要素数分を順に処理する。各回で point.sensedを更新する。
         for (MiningPoint& point : m_miningPoints) point.sensed = false;
+        // m_areasの要素数分を順に処理する。各回で point.sensedを更新する。
         for (AreaState& area : m_areas)
+            // area.miningPointsの要素数分を順に処理する。各回で point.sensedを更新する。
             for (MiningPoint& point : area.miningPoints) point.sensed = false;
     }
 
+    // pressedを用意する。
+    // pressed は pressedのフラグ。条件分岐の切り替えに使う。
     const bool pressed = IsActionSkillPress();
     if (pressed)
     {
@@ -2408,23 +2756,31 @@ void SceneNaraku::UpdateMentalAbilities(float dt)
     m_qWasPressed = pressed;
 }
 
+// Show 中心 Notificationを処理する。m_player.mentalを更新する。
 void SceneNaraku::ActivateMiningSense()
 {
     if (m_level < 30) { ShowCenterNotification(u8"Lv30で解放されます。"); return; }
+    // cost は costを保持し、条件を満たすか判定するために使う。
     const float cost = 15.0f * GetMentalAbilityDepthMultiplier(GetCurrentDepth()) *
         GetDepthLevelMentalConsumptionMultiplier();
     if (m_player.mental < cost) { ShowCenterNotification(u8"精神力が足りない！"); return; }
     m_player.mental -= cost;
     m_miningSenseTimer = kMentalSenseDuration;
 
+    // queueを用意する。
+    // queue は queueを保持し、配列や一覧の参照位置を指定する。
     std::vector<int> queue;
+    // visited は visitedを保持し、条件を満たすか判定するために使う。
     std::vector<int> visited;
     if (m_currentAreaIndex >= 0) { queue.push_back(m_currentAreaIndex); visited.push_back(m_currentAreaIndex); }
+    // 継続条件 cursor < queue.size() && visited.size() < 4 を満たす間繰り返す。各回で push_backを処理する。
     for (std::size_t cursor = 0; cursor < queue.size() && visited.size() < 4; ++cursor)
     {
         const AreaState& area = m_areas[queue[cursor]];
+        // area.layerGatesの要素数分を順に処理する。各回で push_backを処理する。
         for (const LayerGateState& gate : area.layerGates)
         {
+            // next は 次を保持し、配列や一覧の参照位置を指定する。
             const int next = gate.destinationAreaIndex;
             if (next < 0 || next >= static_cast<int>(m_areas.size()) || m_areas[next].depth != GetCurrentDepth() ||
                 std::find(visited.begin(), visited.end(), next) != visited.end()) continue;
@@ -2433,6 +2789,7 @@ void SceneNaraku::ActivateMiningSense()
             if (visited.size() >= 4) break;
         }
     }
+    // visitedの要素数分を順に処理する。各回で point.sensedを更新する。
     for (int areaIndex : visited)
     {
         if (areaIndex == m_currentAreaIndex) for (MiningPoint& point : m_miningPoints) point.sensed = true;
@@ -2441,10 +2798,13 @@ void SceneNaraku::ActivateMiningSense()
     ShowCenterNotification(u8"採掘地点を15秒間感知します。");
 }
 
+// Show 中心 Notificationを処理する。m_player.mentalを更新する。
 void SceneNaraku::ActivateUpperLoadWard()
 {
     if (m_level < 30) { ShowCenterNotification(u8"Lv30で解放されます。"); return; }
+    // depth は GetCurrentDepth から取得した 深度。GetMentalAbilityDepthMultiplier に渡すときに使う。
     const int depth = GetCurrentDepth();
+    // cost は costを保持し、条件を満たすか判定するために使う。
     const float cost = 30.0f * GetMentalAbilityDepthMultiplier(depth) *
         GetDepthLevelMentalConsumptionMultiplier();
     if (m_player.mental < cost) { ShowCenterNotification(u8"精神力が足りない！"); return; }
@@ -2453,6 +2813,7 @@ void SceneNaraku::ActivateUpperLoadWard()
     ShowCenterNotification(u8"遺物を鎮め、一定時間の上昇負荷を防ぎます。");
 }
 
+// Prevent_Upper_Loadの条件を満たす場合に処理する。
 bool SceneNaraku::TryPreventUpperLoad()
 {
     if (GetCurrentDepth() >= 6 && TryConsumeFatalUpperLoadCartridge()) return true;
@@ -2461,6 +2822,7 @@ bool SceneNaraku::TryPreventUpperLoad()
     return true;
 }
 
+// Consume_Fatal_Upper_Load_Cartridgeの条件を満たす場合に処理する。
 bool SceneNaraku::TryConsumeFatalUpperLoadCartridge()
 {
     if (!HasUnknownArmorSetEffect() || m_cartridgeCount <= 0) return false;
@@ -2469,11 +2831,14 @@ bool SceneNaraku::TryConsumeFatalUpperLoadCartridge()
     return true;
 }
 
+// Exploration_Discoveryの状態を進める。
 void SceneNaraku::UpdateExplorationDiscovery()
 {
     if (m_currentAreaIndex < 0 || m_currentAreaIndex >= static_cast<int>(m_areas.size())) return;
     AreaState& area = m_areas[m_currentAreaIndex];
+    // enemySeen は 敵 Seenを作業値として保持し、処理中に更新する。
     int enemySeen = 0;
+    // 敵一覧の要素数分を順に処理する。各回で enemy.discoveredを更新する。依頼 Discovery 進行状況の状態を進める。
     for (EnemyState& enemy : m_enemies)
     {
         if (!enemy.discovered && Distance(enemy.pos, m_player.pos) <= kDiscoveryRange)
@@ -2483,7 +2848,9 @@ void SceneNaraku::UpdateExplorationDiscovery()
         }
         if (enemy.discovered) ++enemySeen;
     }
+    // miningSeen は miningSeenを作業値として保持し、処理中に更新する。
     int miningSeen = 0;
+    // 採掘 Pointsの要素数分を順に処理する。各回で point.discoveredを更新する。依頼 Discovery 進行状況の状態を進める。
     for (MiningPoint& point : m_miningPoints)
     {
         if (!point.discovered && Distance(point.pos, m_player.pos) <= kDiscoveryRange)
@@ -2497,29 +2864,47 @@ void SceneNaraku::UpdateExplorationDiscovery()
     area.discoveredMiningCount = miningSeen;
     UpdateImportantQuestExploration();
 
+    // totalCellsを用意する。
+    // totalCells は totalCellsを保持し、条件を満たすか判定するために使う。
     std::size_t totalCells = 0;
+    // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で totalCellsを更新する。
     for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
         totalCells += static_cast<std::size_t>(std::max(0, layer.gridWidth - 1) * std::max(0, layer.gridHeight - 1));
     if (area.discoveredCells.size() != totalCells) area.discoveredCells.assign(totalCells, 0);
     if (area.discoveredCliffs.size() != totalCells) area.discoveredCliffs.assign(totalCells, 0);
+    // offset は オフセットを作業値として保持し、処理中に更新する。
     std::size_t offset = 0;
+    // validCells は 有効 Cellsを保持し、条件を満たすか判定するために使う。
     int validCells = 0;
+    // discoveredValid は discovered 有効を作業値として保持し、処理中に更新する。
     int discoveredValid = 0;
+    // totalCliffs は totalCliffsを作業値として保持し、処理中に更新する。
     int totalCliffs = 0;
+    // discoveredCliffs は discoveredCliffsを保持し、条件を満たすか判定するために使う。
     int discoveredCliffs = 0;
+    // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で area.discoveredCells[index]を更新する。area.discoveredCliffs[index]を更新する。
     for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
     {
+        // cellWidth は セル 幅を保持し、関連する処理で状態や値を参照するために使う。
         const int cellWidth = std::max(0, layer.gridWidth - 1);
+        // cellHeight は セル 高さを保持し、関連する処理で状態や値を参照するために使う。
         const int cellHeight = std::max(0, layer.gridHeight - 1);
+        // playerCellX は プレイヤー セル X座標を保持し、条件を満たすか判定するために使う。 playerCellZ は プレイヤー セル Z座標を保持し、条件を満たすか判定するために使う。
         int playerCellX = -1, playerCellZ = -1;
+        // fracX は frac X座標を保持し、TryGetLayerCellAt に渡すときに使う。 fracZ は frac Z座標を保持し、TryGetLayerCellAt に渡すときに使う。
         float fracX = 0.0f, fracZ = 0.0f;
+        // onLayer は on レイヤーのフラグ。条件分岐の切り替えに使う。
         const bool onLayer = std::fabs(layer.layerDepth - m_player.depth) <= 0.35f &&
             TryGetLayerCellAt(layer, m_player.pos, playerCellX, playerCellZ, fracX, fracZ);
-        for (int z = 0; z < cellHeight; ++z)
+        // zがcellHeight未満の範囲を順に処理する。各回で area.discoveredCells[index]を更新する。area.discoveredCliffs[index]を更新する。
+        for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = 0; z < cellHeight; ++z)
         {
-            for (int x = 0; x < cellWidth; ++x)
+            // xがcellWidth未満の範囲を順に処理する。各回で area.discoveredCells[index]を更新する。area.discoveredCliffs[index]を更新する。
+            for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = 0; x < cellWidth; ++x)
             {
+                // index は インデックスを保持し、配列や一覧の参照位置を指定する。
                 const std::size_t index = offset + static_cast<std::size_t>(z * cellWidth + x);
+                // flags は GetCellAttributeFlags から取得した フラグ。後続処理を続けられるか判定するために使う。
                 const std::uint32_t flags = NarakuMap::GetCellAttributeFlags(layer, x, z);
                 if ((flags & NarakuMap::CellAttributeRemoved) != 0u) continue;
                 ++validCells;
@@ -2528,8 +2913,11 @@ void SceneNaraku::UpdateExplorationDiscovery()
                 if ((flags & NarakuMap::CellAttributeCliffEdge) != 0u)
                 {
                     ++totalCliffs;
+                    // width は 幅を保持し、関連する処理で状態や値を参照するために使う。
                     const float width = static_cast<float>(cellWidth) * layer.cellSize;
+                    // height は 高さを保持し、関連する処理で状態や値を参照するために使う。
                     const float height = static_cast<float>(cellHeight) * layer.cellSize;
+                    // center は 中心を保持し、条件を満たすか判定するために使う。
                     const Vec2 center = {
                         layer.center.x - width * 0.5f + (static_cast<float>(x) + 0.5f) * layer.cellSize,
                         layer.center.z - height * 0.5f + (static_cast<float>(z) + 0.5f) * layer.cellSize };
@@ -2545,7 +2933,9 @@ void SceneNaraku::UpdateExplorationDiscovery()
     area.discoveredCliffCount = discoveredCliffs;
     if (validCells > 0)
     {
+        // ratio は 比率を保持し、条件を満たすか判定するために使う。
         const float ratio = static_cast<float>(discoveredValid) / static_cast<float>(validCells);
+        // thresholdが4未満の範囲を順に処理する。各回で area.cellExpThresholds[threshold]を更新する。AwardExpを処理する。
         for (int threshold = 0; threshold < 4; ++threshold)
         {
             if (!area.cellExpThresholds[threshold] && ratio >= 0.25f * static_cast<float>(threshold + 1))
@@ -2557,15 +2947,18 @@ void SceneNaraku::UpdateExplorationDiscovery()
     }
 }
 
+// 敵を作成する。
 SceneNaraku::EnemyState SceneNaraku::CreateEnemy(EnemyType type, int depth, const Vec2& position) const
 {
     const DepthRules& rules = GetRulesForDepth(depth);
+    // enemy は 敵を保持し、処理結果として呼び出し元へ返す。
     EnemyState enemy;
     enemy.type = type;
     enemy.pos = position;
     enemy.spawnPos = position;
     enemy.territoryCenter = position;
     enemy.depth = m_startDepth;
+    // 床 Regionsの要素数分を順に処理する。各回で enemy.depthを更新する。
     for (const FloorRegion& floor : m_floorRegions)
     {
         if (IsInsideFloor(floor, position)) { enemy.depth = floor.depth; break; }
@@ -2583,12 +2976,17 @@ SceneNaraku::EnemyState SceneNaraku::CreateEnemy(EnemyType type, int depth, cons
     else
     {
         enemy.territoryRank = static_cast<TerritoryRank>(RandomInt(0, 2));
+        // rank は rankを保持し、配列や一覧の参照位置を指定する。
         const int rank = static_cast<int>(enemy.territoryRank);
+        // minimumAttack は 最小 攻撃を保持し、RandomFloat に渡すときに使う。
         const float minimumAttack[] = { 15.0f, 20.0f, 25.0f };
+        // maximumAttack は 最大 攻撃を保持し、RandomFloat に渡すときに使う。
         const float maximumAttack[] = { 20.0f, 25.0f, 30.0f };
         const float search[] = { 3.0f, 4.0f, 5.0f };
         const float divisor[] = { 6.0f, 5.0f, 4.0f };
+        // stageSide は ステージ Sideを作業値として保持し、処理中に更新する。
         float stageSide = 24.0f;
+        // 床 Regionsの要素数分を順に処理する。各回で ステージ Sideを更新する。
         for (const FloorRegion& floor : m_floorRegions)
         {
             if (!IsInsideFloor(floor, position)) continue;
@@ -2602,13 +3000,18 @@ SceneNaraku::EnemyState SceneNaraku::CreateEnemy(EnemyType type, int depth, cons
         const float level40Growth = (1.0f - std::exp(-0.5f * (39.0f / 99.0f))) / (1.0f - std::exp(-0.5f));
         enemy.moveSpeed = (1.5f * (1.0f + 1.5f * level40Growth) * 0.75f) * rules.enemyMove;
         enemy.attackInterval = 1.0f * rules.enemyInterval;
-        for (int i = 0; i < 3; ++i)
+        // iが3未満の範囲を順に処理する。各回で enemy.patrolPoints[i]を更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 3; ++i)
         {
             enemy.patrolPoints[i] = position;
-            for (int attempt = 0; attempt < 16; ++attempt)
+            // attemptが16未満の範囲を順に処理する。各回で enemy.patrolPoints[i]を更新する。
+            for (/* attempt は attemptを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int attempt = 0; attempt < 16; ++attempt)
             {
+                // angle は 角度を保持し、cos に渡すときに使う。
                 const float angle = DirectX::XM_2PI * static_cast<float>(i) / 3.0f + RandomFloat(-0.35f, 0.35f);
+                // radius は 半径を保持し、関連する処理で状態や値を参照するために使う。
                 const float radius = enemy.territoryRadius * RandomFloat(0.35f, 0.75f);
+                // candidate は candidateを保持し、条件を満たすか判定するために使う。
                 const Vec2 candidate = {
                     position.x + std::cos(angle) * radius,
                     position.y + std::sin(angle) * radius
@@ -2620,12 +3023,16 @@ SceneNaraku::EnemyState SceneNaraku::CreateEnemy(EnemyType type, int depth, cons
         }
     }
     enemy.hp = enemy.maxHp;
+    // enemyAttackId は 敵 攻撃 IDを保持し、FindAttack に渡すときに使う。
     const char* enemyAttackId = type == EnemyType::Territory
         ? "enemy.territory.charge" : "enemy.charger.charge";
+    // attack は FindAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
     const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, enemyAttackId);
     if (attack != nullptr && attack->framesPerSecond > 0)
     {
+        // startupFrames は startupFramesを作業値として保持し、処理中に更新する。
         int startupFrames = 0;
+        // attack->phasesの要素数分を順に処理する。各回で startupFramesを更新する。
         for (const auto& phase : attack->phases)
             if (phase.type == NarakuCombat::PhaseType::Startup) startupFrames += phase.frames;
         enemy.telegraphDuration = static_cast<float>(startupFrames) / attack->framesPerSecond;
@@ -2639,11 +3046,15 @@ SceneNaraku::EnemyState SceneNaraku::CreateEnemy(EnemyType type, int depth, cons
     return enemy;
 }
 
+// Territory_Tree_Densityが存在するか判定する。
 bool SceneNaraku::HasTerritoryTreeDensity(const Vec2& position) const
 {
+    // treeCount は tree 件数を保持し、条件を満たすか判定するために使う。
     int treeCount = 0;
+    // m_runtimeMap.environmentObjectsの要素数分を順に処理する。
     for (const NarakuMap::EnvironmentObject& object : m_runtimeMap.environmentObjects)
     {
+        // resource は find_if から取得した resource。後続処理を続けられるか判定するために使う。
         const auto resource = std::find_if(m_environmentModels.begin(), m_environmentModels.end(),
             [&object](const EnvironmentModelResource& value) { return value.id == object.modelId; });
         if (resource == m_environmentModels.end() || !resource->isTree) continue;
@@ -2652,24 +3063,30 @@ bool SceneNaraku::HasTerritoryTreeDensity(const Vec2& position) const
     return false;
 }
 
+// 敵 出現 地点を検索する。
 SceneNaraku::Vec2 SceneNaraku::FindEnemySpawnPoint(
     float minimumPlayerDistance, bool requireTerritory, bool allowSpawnBlocked, bool* found) const
 {
     if (found) *found = false;
     if (m_floorRegions.empty()) return m_startPoint;
-    for (int attempt = 0; attempt < 96; ++attempt)
+    // attemptが96未満の範囲を順に処理する。各回で tooCloseを更新する。*foundを更新する。
+    for (/* attempt は attemptを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int attempt = 0; attempt < 96; ++attempt)
     {
         const FloorRegion& floor = m_floorRegions[static_cast<std::size_t>(RandomInt(0, static_cast<int>(m_floorRegions.size()) - 1))];
+        // point は 地点を保持し、処理結果として呼び出し元へ返す。
         const Vec2 point = {
             RandomFloat(floor.center.x - floor.halfSize.x * 0.85f, floor.center.x + floor.halfSize.x * 0.85f),
             RandomFloat(floor.center.y - floor.halfSize.y * 0.85f, floor.center.y + floor.halfSize.y * 0.85f) };
         if (!HasFloorAt(point, floor.depth) || Distance(point, m_player.pos) < minimumPlayerDistance) continue;
+        // flags は GetCellAttributeFlagsAt から取得した フラグ。後続処理を続けられるか判定するために使う。
         const std::uint32_t flags = GetCellAttributeFlagsAt(point, floor.depth);
         if ((flags & (NarakuMap::CellAttributeBlocked | NarakuMap::CellAttributeRemoved |
             NarakuMap::CellAttributeWaterLake)) != 0u) continue;
         if (!allowSpawnBlocked && (flags & NarakuMap::CellAttributeEnemySpawnBlocked) != 0u) continue;
         if (IntersectsEnvironmentCollider(point, GetGroundWorldY(point, floor.depth), 0.3f, 1.0f)) continue;
+        // tooClose は tooCloseのフラグ。条件分岐の切り替えに使う。
         bool tooClose = false;
+        // 敵一覧の要素数分を順に処理する。各回で tooCloseを更新する。
         for (const EnemyState& enemy : m_enemies)
         {
             if (Distance(point, enemy.pos) < 2.0f) { tooClose = true; break; }
@@ -2682,17 +3099,25 @@ SceneNaraku::Vec2 SceneNaraku::FindEnemySpawnPoint(
     return m_startPoint;
 }
 
+// clearを処理する。push_backを処理する。
 void SceneNaraku::SpawnEnemiesForCurrentArea()
 {
     m_enemies.clear();
+    // depth は GetCurrentDepth から取得した 深度。GetRulesForDepth に渡すときに使う。
     const int depth = GetCurrentDepth();
     const DepthRules& rules = GetRulesForDepth(depth);
+    // chargerCount は RandomInt から取得した charger 件数。後続処理を続けられるか判定するために使う。
     int chargerCount = RandomInt(rules.chargerMin, rules.chargerMax);
+    // territoryCount は RandomInt から取得した territory 件数。後続の計算や参照に使う。
     const int territoryCount = RandomInt(rules.territoryMin, rules.territoryMax);
+    // placedTerritory は placedTerritoryを保持し、条件を満たすか判定するために使う。
     int placedTerritory = 0;
+    // iがterritoryCount未満の範囲を順に処理する。各回で push_backを処理する。
     for (int i = 0; i < territoryCount; ++i)
     {
+        // found は foundのフラグ。条件分岐の切り替えに使う。
         bool found = false;
+        // point は FindEnemySpawnPoint から取得した 地点。CreateEnemy に渡すときに使う。
         const Vec2 point = FindEnemySpawnPoint(3.0f, true, false, &found);
         if (found)
         {
@@ -2701,26 +3126,35 @@ void SceneNaraku::SpawnEnemiesForCurrentArea()
         }
         else ++chargerCount;
     }
+    // 条件 (placedTerritory < rules.territoryMin) を満たす間繰り返す。各回で push_backを処理する。
     while (placedTerritory < rules.territoryMin)
     {
+        // found は foundのフラグ。条件分岐の切り替えに使う。
         bool found = false;
+        // point は FindEnemySpawnPoint から取得した 地点。CreateEnemy に渡すときに使う。
         const Vec2 point = FindEnemySpawnPoint(0.0f, false, true, &found);
         if (!found) break;
         m_enemies.push_back(CreateEnemy(EnemyType::Territory, depth, point));
         ++placedTerritory;
         if (chargerCount > rules.chargerMin) --chargerCount;
     }
+    // iがchargerCount未満の範囲を順に処理する。各回で push_backを処理する。
     for (int i = 0; i < chargerCount; ++i)
     {
+        // found は foundのフラグ。条件分岐の切り替えに使う。
         bool found = false;
+        // point は FindEnemySpawnPoint から取得した 地点。CreateEnemy に渡すときに使う。
         const Vec2 point = FindEnemySpawnPoint(3.0f, false, false, &found);
         if (found) m_enemies.push_back(CreateEnemy(EnemyType::Charger, depth, point));
     }
 }
 
+// RespawnEnemy の条件を判定して結果を返す。
 bool SceneNaraku::RespawnEnemy(EnemyState& enemy)
 {
+    // found は foundのフラグ。条件分岐の切り替えに使う。
     bool found = false;
+    // point は FindEnemySpawnPoint から取得した 地点。CreateEnemy に渡すときに使う。
     Vec2 point = FindEnemySpawnPoint(
         kEnemyRespawnMinPlayerDistance, enemy.type == EnemyType::Territory, false, &found);
     if (!found && enemy.type == EnemyType::Territory)
@@ -2734,26 +3168,33 @@ bool SceneNaraku::RespawnEnemy(EnemyState& enemy)
     return true;
 }
 
+// Respawnsの状態を進める。
 void SceneNaraku::UpdateRespawns(float dt)
 {
+    // 敵一覧の要素数分を順に処理する。各回で enemy.respawnTimerを更新する。Respawn 敵を処理する。
     for (EnemyState& enemy : m_enemies)
     {
         if (enemy.alive) continue;
         enemy.respawnTimer = std::max(0.0f, enemy.respawnTimer - dt);
         if (enemy.respawnTimer <= 0.0f) RespawnEnemy(enemy);
     }
-    for (int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
+    // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で enemy.respawnTimerを更新する。
+    for (/* areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
     {
         if (areaIndex == m_currentAreaIndex) continue;
+        // m_areas[areaIndex].enemiesの要素数分を順に処理する。各回で enemy.respawnTimerを更新する。
         for (EnemyState& enemy : m_areas[areaIndex].enemies)
             if (!enemy.alive) enemy.respawnTimer = std::max(0.0f, enemy.respawnTimer - dt);
     }
 }
 
+// 採掘 Respawnsの状態を進める。
 void SceneNaraku::UpdateMiningRespawns(float dt)
 {
+    // updatePoints は update 地点一覧を保持し、関連する処理で状態や値を参照するために使う。
     auto updatePoints = [dt](std::vector<MiningPoint>& points)
     {
+        // pointsの要素数分を順に処理する。各回で point.respawnTimerを更新する。point.minedを更新する。
         for (MiningPoint& point : points)
         {
             if (!point.mined) continue;
@@ -2766,21 +3207,27 @@ void SceneNaraku::UpdateMiningRespawns(float dt)
         }
     };
     updatePoints(m_miningPoints);
+    // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で updatePointsを処理する。
     for (int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
     {
         if (areaIndex != m_currentAreaIndex) updatePoints(m_areas[static_cast<std::size_t>(areaIndex)].miningPoints);
     }
 }
 
+// AwardExpを処理する。Important 依頼 Defeatの状態を進める。
 void SceneNaraku::AwardEnemyDefeat(const EnemyState& enemy)
 {
+    // depth は GetCurrentDepth から取得した 深度。後続処理を続けられるか判定するために使う。
     const int depth = GetCurrentDepth();
+    // baseExp は baseExpを保持し、round に渡すときに使う。
     const int baseExp = enemy.type == EnemyType::Territory ? 250 : 100;
     AwardExp(static_cast<int>(std::round(baseExp * GetDepthExpMultiplier(depth))));
+    // index は インデックスを保持し、配列や一覧の参照位置を指定する。
     const std::size_t index = static_cast<std::size_t>(depth - 1);
     if (enemy.type == EnemyType::Territory) ++m_result.territoryKillsByDepth[index];
     else ++m_result.chargerKillsByDepth[index];
     UpdateImportantQuestDefeat(enemy);
+    // m_questsの要素数分を順に処理する。各回で quest.progressを更新する。quest.statusを更新する。
     for (QuestRecord& quest : m_quests)
     {
         if (quest.status != QuestStatus::Active || quest.type != QuestType::Hunt || quest.targetDepth != depth) continue;
@@ -2790,11 +3237,15 @@ void SceneNaraku::AwardEnemyDefeat(const EnemyState& enemy)
     }
 }
 
+// 帰還 報酬を算出する。
 int SceneNaraku::CalculateReturnReward() const
 {
+    // reward は 報酬を保持し、処理結果として呼び出し元へ返す。
     double reward = static_cast<double>(m_result.firstAreaCount * 150 + m_result.newRelicTypeCount * 150 + m_result.uniqueReward);
-    for (int i = 0; i < 5; ++i)
+    // iが5未満の範囲を順に処理する。各回で 報酬を更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 5; ++i)
     {
+        // depth は 深度を保持し、GetDepthRewardMultiplier に渡すときに使う。
         const int depth = i + 1;
         reward += static_cast<double>(m_result.minedByDepth[i] * 5) * GetDepthRewardMultiplier(depth);
         reward += static_cast<double>(m_result.chargerKillsByDepth[i] * 10) * GetDepthRewardMultiplier(depth);
@@ -2804,6 +3255,7 @@ int SceneNaraku::CalculateReturnReward() const
     return static_cast<int>(std::llround(reward));
 }
 
+// Shift_Pressに該当するか判定する。
 bool SceneNaraku::IsShiftPress() const
 {
     // 左Shiftまたは右Shiftが押されているかを直接確認します。
@@ -2811,6 +3263,7 @@ bool SceneNaraku::IsShiftPress() const
     return false;
 }
 
+// Deathを開始する。
 void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
 {
     CancelFishing(nullptr);
@@ -2822,10 +3275,15 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
     // すでに死亡リザルト中なら二重処理を防ぎます。
     if (m_mode == Mode::DeathResult)
     {
+        // extraLoss は extraLossを保持し、条件を満たすか判定するために使う。
         const int extraLoss = std::max(0, GetDeathLevelLoss(cause) - GetDeathLevelLoss(m_pendingDeathCause));
+        // oldHp は GetMaxHp から取得した old HP。PreserveResourceRatios に渡すときに使う。
         const float oldHp = GetMaxHp();
+        // oldStamina は GetMaxStamina から取得した old スタミナ。PreserveResourceRatios に渡すときに使う。
         const float oldStamina = GetMaxStamina();
+        // oldMental は GetMaxMental から取得した old 精神力。PreserveResourceRatios に渡すときに使う。
         const float oldMental = GetMaxMental();
+        // applicable は applicableを作業値として保持し、処理中に更新する。
         int applicable = std::min(extraLoss, std::max(0, m_level - 1));
         const int protectedLevels = std::min(applicable, m_levelProtection);
         m_levelProtection -= protectedLevels;
@@ -2838,6 +3296,8 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
         return;
     }
 
+    // death 深度を用意する。
+    // deathDepth は GetCurrentDepth から取得した death 深度。後続処理を続けられるか判定するために使う。
     const int deathDepth = GetCurrentDepth();
     FailActivePromotionQuest();
     ReturnCarriedLightsToStorage();
@@ -2851,8 +3311,10 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
     // 死亡時に持っていた旧器数を記録します。保険対象なら選択確定まで別領域へ退避します。
     m_result.lostRelics = static_cast<int>(m_inventory.size());
 
+    // Restore Lost Property 依頼 Targets After Deathを処理する。
     RestoreLostPropertyQuestTargetsAfterDeath();
 
+    // clearを処理する。
     m_pendingDeathRecoveryRelics.clear();
     m_pendingDeathRecoveryBottles.clear();
     m_pendingDeathRecoveryCookingKits.clear();
@@ -2873,6 +3335,7 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
     m_pendingDeathLevelAfter = m_result.levelAfterDeath;
     m_pendingDeathProtectionConsumed = m_result.protectionConsumed;
 
+    // 条件 (CanRecoverDeathInventory(deathDepth) && (!m_inventory.empty() || m_foodCount > 0  など を確認する。
     if (CanRecoverDeathInventory(deathDepth) &&
         (!m_inventory.empty() || m_foodCount > 0 || m_heatedFoodCount > 0 || m_rationOneCount > 0 ||
             m_rawFishCount > 0 || m_cookedFishCount > 0 || m_cartridgeCount > 0 ||
@@ -2881,6 +3344,7 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
             !m_waterBottles.empty() || !m_cookingKits.empty()))
     {
         m_pendingDeathRecoveryRelics = m_inventory;
+        // m_pendingDeathRecoveryRelicsの要素数分を順に処理する。各回で item.stabilizedを更新する。
         for (RelicItem& item : m_pendingDeathRecoveryRelics)
         {
             item.stabilized = true;
@@ -2894,16 +3358,20 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
         m_pendingDeathRecoveryCookedSizedFish = m_cookedSizedFish;
         m_pendingDeathRecoveryCartridges = m_cartridgeCount;
         m_pendingDeathRecoveryBottles = m_waterBottles;
+        // m_pendingDeathRecoveryBottlesの要素数分を順に処理する。各回で bottle.selectedForLoadoutを更新する。
         for (WaterBottle& bottle : m_pendingDeathRecoveryBottles)
         {
             bottle.selectedForLoadout = false;
         }
         m_pendingDeathRecoveryCookingKits = m_cookingKits;
+        // m_pendingDeathRecoveryCookingKitsの要素数分を順に処理する。各回で kit.selectedForLoadoutを更新する。
         for (CookingKit& kit : m_pendingDeathRecoveryCookingKits)
         {
             kit.selectedForLoadout = false;
         }
 
+        // feeRatioを用意する。
+        // feeRatio は fee 比率を保持し、lround に渡すときに使う。
         const float feeRatio = deathDepth <= 3 ? 0.30f : (deathDepth == 4 ? 0.40f : 0.50f);
         m_deathRecoveryFee = std::max(1, static_cast<int>(std::lround(static_cast<double>(m_money) * feeRatio)));
         m_deathRecoveryPending = true;
@@ -2932,11 +3400,13 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
     CommitModeAfterSave(Mode::DeathResult, PresentationScene::Dive);
 }
 
+// Recover Death 所持品が可能か判定する。
 bool SceneNaraku::CanRecoverDeathInventory(int deathDepth) const
 {
     return deathDepth >= 1 && deathDepth <= GetRankMaximumDepth(m_adventurerRank);
 }
 
+// Pending_Death_Recovery_Itemsが存在するか判定する。
 bool SceneNaraku::HasPendingDeathRecoveryItems() const
 {
     return !m_pendingDeathRecoveryRelics.empty() || m_pendingDeathRecoveryFood > 0 ||
@@ -2948,8 +3418,10 @@ bool SceneNaraku::HasPendingDeathRecoveryItems() const
         !m_pendingDeathRecoveryCookingKits.empty();
 }
 
+// quest.statusを更新する。quest.progressを更新する。
 void SceneNaraku::RestoreLostPropertyQuestTargetsAfterDeath()
 {
+    // m_questsの要素数分を順に処理する。各回で quest.statusを更新する。quest.progressを更新する。
     for (QuestRecord& quest : m_quests)
     {
         if (quest.type != QuestType::LostProperty || quest.status != QuestStatus::Complete ||
@@ -2958,12 +3430,14 @@ void SceneNaraku::RestoreLostPropertyQuestTargetsAfterDeath()
             continue;
         }
 
+        // quest.statusを更新する。
         quest.status = QuestStatus::Active;
         quest.progress = 0;
         quest.targetInteracted = false;
     }
 }
 
+// Death_Recoveryを解決する。
 void SceneNaraku::ResolveDeathRecovery(bool recover)
 {
     if (!m_deathRecoveryPending)
@@ -2971,12 +3445,15 @@ void SceneNaraku::ResolveDeathRecovery(bool recover)
         return;
     }
 
+    // 条件 (recover) を確認する。
     if (recover)
     {
+        // paid は paidを保持し、ShowCenterNotification に渡すときに使う。
         const int paid = std::min(m_money, m_deathRecoveryFee);
         m_money -= paid;
         m_questDebt += m_deathRecoveryFee - paid;
 
+        // insertを処理する。
         m_storedInventory.insert(m_storedInventory.end(),
             m_pendingDeathRecoveryRelics.begin(), m_pendingDeathRecoveryRelics.end());
         m_storedFoodCount += m_pendingDeathRecoveryFood;
@@ -2984,7 +3461,8 @@ void SceneNaraku::ResolveDeathRecovery(bool recover)
         m_storedRationOneCount += m_pendingDeathRecoveryRationOne;
         m_storedRawFishCount += m_pendingDeathRecoveryRawFish;
         m_storedCookedFishCount += m_pendingDeathRecoveryCookedFish;
-        for (size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
+        // m_storedRawSizedFishの要素数分を順に処理する。各回で m_storedRawSizedFish[i]を更新する。m_storedCookedSizedFish[i]を更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
         {
             m_storedRawSizedFish[i] += m_pendingDeathRecoveryRawSizedFish[i];
             m_storedCookedSizedFish[i] += m_pendingDeathRecoveryCookedSizedFish[i];
@@ -3004,6 +3482,7 @@ void SceneNaraku::ResolveDeathRecovery(bool recover)
         ShowCenterNotification(u8"回収を断り、荷物を破棄しました。");
     }
 
+    // clearを処理する。
     m_pendingDeathRecoveryRelics.clear();
     m_pendingDeathRecoveryBottles.clear();
     m_pendingDeathRecoveryCookingKits.clear();
@@ -3023,6 +3502,7 @@ void SceneNaraku::ResolveDeathRecovery(bool recover)
     CommitModeAfterSave(Mode::DeathResult, PresentationScene::Result);
 }
 
+// 帰還を完了する。
 void SceneNaraku::FinishReturn()
 {
     // 帰還理由をリザルトに記録します。
@@ -3040,12 +3520,14 @@ void SceneNaraku::FinishReturn()
     // 採掘時に決まっていた種類を公開し、遺物を自宅保管へ移します。
     for (const RelicItem& item : m_inventory)
     {
+        // index は インデックスを保持し、配列や一覧の参照位置を指定する。
         const std::size_t index = static_cast<std::size_t>(item.type);
         if (!m_identifiedRelics[index])
         {
             m_identifiedRelics[index] = true;
             ++m_result.identifiedRelics;
         }
+        // stored は storedを保持し、条件を満たすか判定するために使う。
         RelicItem stored = item;
         stored.stabilized = true;
         m_storedInventory.push_back(stored);
@@ -3066,6 +3548,7 @@ void SceneNaraku::FinishReturn()
     m_questDebt -= debtPayment;
     m_money += m_result.explorationReward - debtPayment;
 
+    // clearを処理する。
     m_inventory.clear();
 
     // 使わずに持ち帰った食料も自宅へ戻します。
@@ -3083,7 +3566,8 @@ void SceneNaraku::FinishReturn()
     m_rawFishCount = 0;
     m_storedCookedFishCount += m_cookedFishCount;
     m_cookedFishCount = 0;
-    for (size_t i = 0; i < m_rawSizedFish.size(); ++i)
+    // m_rawSizedFishの要素数分を順に処理する。各回で m_storedRawSizedFish[i]を更新する。m_storedCookedSizedFish[i]を更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t i = 0; i < m_rawSizedFish.size(); ++i)
     {
         m_storedRawSizedFish[i] += m_rawSizedFish[i];
         m_storedCookedSizedFish[i] += m_cookedSizedFish[i];
@@ -3098,9 +3582,11 @@ void SceneNaraku::FinishReturn()
     m_player.mental = GetMaxMental();
 
     // 帰還リザルトモードへ移行します。
+    m_firstReturnComplete = true;
     CommitModeAfterSave(Mode::ReturnResult, PresentationScene::Dive);
 }
 
+// Diveを開始する。
 void SceneNaraku::StartDive(int targetDepth)
 {
     if (m_screenFadePhase != ScreenFadePhase::None) return;
@@ -3113,16 +3599,19 @@ void SceneNaraku::StartDive(int targetDepth)
         AddMessage(u8"持ち込み予定数が自宅在庫を超えています。");
         return;
     }
+    // m_loadoutRawSizedFishの要素数分を順に処理する。各回で Messageを加える。
     for (size_t i = 0; i < m_loadoutRawSizedFish.size(); ++i)
     {
         if (m_loadoutRawSizedFish[i] > m_storedRawSizedFish[i] ||
             m_loadoutCookedSizedFish[i] > m_storedCookedSizedFish[i])
         { AddMessage(u8"持ち込み予定数が自宅在庫を超えています。"); return; }
     }
+    // loadoutWeight は loadoutWeightを保持し、条件を満たすか判定するために使う。
     float loadoutWeight = 10.0f + static_cast<float>(m_loadoutFoodCount + m_loadoutHeatedFoodCount);
     loadoutWeight += static_cast<float>(m_loadoutRationOneCount) * kRationOneWeight;
     loadoutWeight += static_cast<float>(m_loadoutRawFishCount + m_loadoutCookedFishCount) * kUnknownFishWeight;
-    for (size_t i = 0; i < m_loadoutRawSizedFish.size(); ++i)
+    // m_loadoutRawSizedFishの要素数分を順に処理する。各回で loadoutWeightを更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t i = 0; i < m_loadoutRawSizedFish.size(); ++i)
         loadoutWeight += static_cast<float>(m_loadoutRawSizedFish[i] + m_loadoutCookedSizedFish[i]) * kSizedFishWeights[i];
     loadoutWeight += static_cast<float>(m_loadoutCartridgeCount) * kCartridgeWeight;
     loadoutWeight += static_cast<float>(std::count_if(m_storedWaterBottles.begin(), m_storedWaterBottles.end(),
@@ -3131,7 +3620,8 @@ void SceneNaraku::StartDive(int targetDepth)
         [](const CookingKit& kit) { return kit.selectedForLoadout; })) * kCookingKitWeight;
     loadoutWeight += static_cast<float>(std::count_if(m_storedPortableLights.begin(), m_storedPortableLights.end(),
         [](const PortableLight& light) { return light.selectedForLoadout; })) * kPortableLightWeight;
-    for (std::size_t i = 0; i < m_loadoutRelics.size(); ++i)
+    // m_loadoutRelicsの要素数分を順に処理する。各回で Messageを加える。loadoutWeightを更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_loadoutRelics.size(); ++i)
     {
         if (m_loadoutRelics[i] > CountStoredRelics(static_cast<RelicType>(i)))
         {
@@ -3146,10 +3636,14 @@ void SceneNaraku::StartDive(int targetDepth)
         return;
     }
 
+    // 条件 (targetDepth > 1) を確認する。
     if (targetDepth > 1)
     {
+        // directIndex は direct インデックスを保持し、配列や一覧の参照位置を指定する。
         const int directIndex = targetDepth - 2;
+        // requiredRank は requiredRankを保持し、条件を満たすか判定するために使う。
         const AdventurerRank requiredRank = targetDepth == 2 ? AdventurerRank::Purple : AdventurerRank::Black;
+        // fee は feeを保持し、条件を満たすか判定するために使う。
         const int fee = (targetDepth == 2 ? 500 : 2000) +
             250 * m_directGateWeeklyUses[static_cast<std::size_t>(directIndex)];
         if (static_cast<int>(m_adventurerRank) < static_cast<int>(requiredRank))
@@ -3164,15 +3658,21 @@ void SceneNaraku::StartDive(int targetDepth)
         }
     }
 
+    // pending Dive 深度を更新する。
     m_pendingDiveDepth = targetDepth;
     BeginScreenFade(ScreenFadeAction::StartDive);
 }
 
+// 地表 実行時を組み立てる。モードを更新する。
 void SceneNaraku::CompleteStartDive()
 {
+    // sourceScene は GetPresentationScene から取得した 元 シーン。後続処理を続けられるか判定するために使う。
     const PresentationScene sourceScene = GetPresentationScene();
+    // previousHp は 直前 HPを保持し、関連する処理で状態や値を参照するために使う。
     const float previousHp = m_player.hp;
+    // previousStamina は 直前 スタミナを保持し、関連する処理で状態や値を参照するために使う。
     const float previousStamina = m_player.stamina;
+    // previousMental は 直前 精神力を保持し、関連する処理で状態や値を参照するために使う。
     const float previousMental = m_player.mental;
 
     // フィールド側の一時状態を初期化してから、選択済みの持ち込み品を移します。
@@ -3184,12 +3684,15 @@ void SceneNaraku::CompleteStartDive()
     }
     if (m_pendingDiveDepth > 1)
     {
+        // directIndex は direct インデックスを保持し、配列や一覧の参照位置を指定する。
         const int directIndex = m_pendingDiveDepth - 2;
+        // destinationArea は 移動先 エリアを保持し、配列や一覧の参照位置を指定する。
         int destinationArea = m_directGateTargetAreas[static_cast<std::size_t>(directIndex)];
         if (destinationArea < 0 || destinationArea >= static_cast<int>(m_areas.size()) ||
             m_areas[static_cast<std::size_t>(destinationArea)].depth != m_pendingDiveDepth ||
             m_areas[static_cast<std::size_t>(destinationArea)].sublayer != 0)
         {
+            // destination は find_if から取得した 移動先。後続処理を続けられるか判定するために使う。
             const auto destination = std::find_if(m_areas.begin(), m_areas.end(),
                 [this](const AreaState& area) { return area.depth == m_pendingDiveDepth && area.sublayer == 0; });
             if (destination == m_areas.end())
@@ -3202,6 +3705,7 @@ void SceneNaraku::CompleteStartDive()
             destinationArea = static_cast<int>(std::distance(m_areas.begin(), destination));
             m_directGateTargetAreas[static_cast<std::size_t>(directIndex)] = destinationArea;
         }
+        // generationError は generation エラーを保持し、条件を満たすか判定するために使う。
         std::string generationError;
         if (!m_areas[static_cast<std::size_t>(destinationArea)].generated &&
             !GeneratePlannedArea(destinationArea, generationError))
@@ -3212,41 +3716,63 @@ void SceneNaraku::CompleteStartDive()
             return;
         }
         ActivateArea(destinationArea, false);
+        // foundSafeArrival は foundSafeArrivalのフラグ。条件分岐の切り替えに使う。
         bool foundSafeArrival = false;
+        // bestDistanceSquared は best 距離 Squaredを保持し、条件を満たすか判定するために使う。
         float bestDistanceSquared = std::numeric_limits<float>::max();
+        // safeArrival は safeArrivalを保持し、GetGroundWorldY に渡すときに使う。
         Vec2 safeArrival = m_startPoint;
+        // safeDepth は safe 深度を保持し、GetGroundWorldY に渡すときに使う。
         float safeDepth = m_startDepth;
+        // safeLayerId は safe レイヤー IDを保持し、GetGroundWorldY に渡すときに使う。
         int safeLayerId = m_startLayerId;
+        // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で validを更新する。minimum 高さを更新する。
         for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
         {
+            // minX は 最小 X座標を保持し、関連する処理で状態や値を参照するために使う。
             const float minX = layer.center.x - (layer.gridWidth - 1) * layer.cellSize * 0.5f;
+            // minZ は 最小 Z座標を保持し、関連する処理で状態や値を参照するために使う。
             const float minZ = layer.center.z - (layer.gridHeight - 1) * layer.cellSize * 0.5f;
-            for (int z = 0; z < layer.gridHeight - 2; ++z)
+            // zがlayer.gridHeight - 2未満の範囲を順に処理する。各回で validを更新する。minimum 高さを更新する。
+            for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = 0; z < layer.gridHeight - 2; ++z)
             {
-                for (int x = 0; x < layer.gridWidth - 2; ++x)
+                // xがlayer.gridWidth - 2未満の範囲を順に処理する。各回で validを更新する。minimum 高さを更新する。
+                for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = 0; x < layer.gridWidth - 2; ++x)
                 {
+                    // valid は 有効のフラグ。条件分岐の切り替えに使う。
                     bool valid = true;
+                    // minimumHeight は 最小 高さを保持し、条件を満たすか判定するために使う。
                     float minimumHeight = std::numeric_limits<float>::max();
+                    // maximumHeight は lowest から取得した 最大 高さ。後続処理を続けられるか判定するために使う。
                     float maximumHeight = std::numeric_limits<float>::lowest();
-                    for (int dz = 0; dz < 2 && valid; ++dz)
-                        for (int dx = 0; dx < 2; ++dx)
+                    // 継続条件 dz < 2 && valid を満たす間繰り返す。各回で validを更新する。minimum 高さを更新する。
+                    for (/* dz は dzを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int dz = 0; dz < 2 && valid; ++dz)
+                        // dxが2未満の範囲を順に処理する。各回で validを更新する。minimum 高さを更新する。
+                        for (/* dx は dxを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int dx = 0; dx < 2; ++dx)
                         {
+                            // flags は GetCellAttributeFlags から取得した フラグ。後続処理を続けられるか判定するために使う。
                             const std::uint32_t flags = NarakuMap::GetCellAttributeFlags(layer, x + dx, z + dz);
                             if ((flags & (NarakuMap::CellAttributeBlocked | NarakuMap::CellAttributeRemoved |
                                 NarakuMap::CellAttributeWaterLake)) != 0u) { valid = false; break; }
+                            // height は GetVertexHeight から取得した 高さ。後続の計算や参照に使う。
                             const float height = NarakuMap::GetVertexHeight(layer, x + dx, z + dz);
                             minimumHeight = std::min(minimumHeight, height);
                             maximumHeight = std::max(maximumHeight, height);
                         }
                     if (!valid || maximumHeight - minimumHeight > 0.20f) continue;
+                    // candidate は candidateを保持し、処理結果として呼び出し元へ返す。
                     const Vec2 candidate = { minX + (x + 1.0f) * layer.cellSize, minZ + (z + 1.0f) * layer.cellSize };
+                    // nearGate は nearGateのフラグ。条件分岐の切り替えに使う。
                     const bool nearGate = std::any_of(m_layerGates.begin(), m_layerGates.end(),
                         [&](const LayerGateState& gate) { return Distance(candidate, gate.ropePos) < 3.0f || Distance(candidate, gate.loadPos) < 3.0f; });
+                    // nearMining は nearMiningのフラグ。条件分岐の切り替えに使う。
                     const bool nearMining = std::any_of(m_miningPoints.begin(), m_miningPoints.end(),
                         [&](const MiningPoint& point) { return Distance(candidate, point.pos) < 2.5f; });
+                    // nearEnemy は near 敵のフラグ。条件分岐の切り替えに使う。
                     const bool nearEnemy = std::any_of(m_enemies.begin(), m_enemies.end(),
                         [&](const EnemyState& enemy) { return Distance(candidate, enemy.pos) < 4.0f; });
                     if (nearGate || nearMining || nearEnemy) continue;
+                    // distanceSquared は 距離 Squaredを保持し、条件を満たすか判定するために使う。
                     const float distanceSquared = candidate.x * candidate.x + candidate.y * candidate.y;
                     if (distanceSquared < bestDistanceSquared)
                     {
@@ -3261,17 +3787,25 @@ void SceneNaraku::CompleteStartDive()
         }
         if (!foundSafeArrival)
         {
+            // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で safeArrivalを更新する。safe 深度を更新する。
             for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
             {
+                // minX は 最小 X座標を保持し、関連する処理で状態や値を参照するために使う。
                 const float minX = layer.center.x - (layer.gridWidth - 1) * layer.cellSize * 0.5f;
+                // minZ は 最小 Z座標を保持し、関連する処理で状態や値を参照するために使う。
                 const float minZ = layer.center.z - (layer.gridHeight - 1) * layer.cellSize * 0.5f;
-                for (int z = 0; z < layer.gridHeight - 1 && !foundSafeArrival; ++z)
-                    for (int x = 0; x < layer.gridWidth - 1; ++x)
+                // 継続条件 z < layer.gridHeight - 1 && !foundSafeArrival を満たす間繰り返す。各回で safeArrivalを更新する。safe 深度を更新する。
+                for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = 0; z < layer.gridHeight - 1 && !foundSafeArrival; ++z)
+                    // xがlayer.gridWidth - 1未満の範囲を順に処理する。各回で safeArrivalを更新する。safe 深度を更新する。
+                    for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = 0; x < layer.gridWidth - 1; ++x)
                     {
+                        // flags は GetCellAttributeFlags から取得した フラグ。後続処理を続けられるか判定するために使う。
                         const std::uint32_t flags = NarakuMap::GetCellAttributeFlags(layer, x, z);
                         if ((flags & (NarakuMap::CellAttributeBlocked | NarakuMap::CellAttributeRemoved |
                             NarakuMap::CellAttributeWaterLake)) != 0u) continue;
+                        // candidate は candidateを保持し、処理結果として呼び出し元へ返す。
                         const Vec2 candidate = { minX + (x + 0.5f) * layer.cellSize, minZ + (z + 0.5f) * layer.cellSize };
+                        // occupied は occupiedのフラグ。条件分岐の切り替えに使う。
                         const bool occupied = std::any_of(m_layerGates.begin(), m_layerGates.end(),
                             [&](const LayerGateState& gate) { return Distance(candidate, gate.ropePos) < 2.0f || Distance(candidate, gate.loadPos) < 2.0f; }) ||
                             std::any_of(m_miningPoints.begin(), m_miningPoints.end(),
@@ -3343,7 +3877,8 @@ void SceneNaraku::CompleteStartDive()
     m_cookedFishCount = m_loadoutCookedFishCount;
     m_storedCookedFishCount -= m_loadoutCookedFishCount;
     m_loadoutCookedFishCount = 0;
-    for (size_t i = 0; i < m_rawSizedFish.size(); ++i)
+    // m_rawSizedFishの要素数分を順に処理する。各回で m_rawSizedFish[i]を更新する。m_storedRawSizedFish[i]を更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t i = 0; i < m_rawSizedFish.size(); ++i)
     {
         m_rawSizedFish[i] = m_loadoutRawSizedFish[i];
         m_storedRawSizedFish[i] -= m_loadoutRawSizedFish[i];
@@ -3356,7 +3891,8 @@ void SceneNaraku::CompleteStartDive()
     m_storedCartridgeCount -= m_loadoutCartridgeCount;
     m_loadoutCartridgeCount = 0;
 
-    for (auto it = m_storedWaterBottles.begin(); it != m_storedWaterBottles.end();)
+    // 継続条件 it != m_storedWaterBottles.end() を満たす間繰り返す。各回で push_backを処理する。itを更新する。
+    for (/* it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto it = m_storedWaterBottles.begin(); it != m_storedWaterBottles.end();)
     {
         if (it->selectedForLoadout)
         {
@@ -3365,7 +3901,8 @@ void SceneNaraku::CompleteStartDive()
         }
         else ++it;
     }
-    for (auto it = m_storedCookingKits.begin(); it != m_storedCookingKits.end();)
+    // 継続条件 it != m_storedCookingKits.end() を満たす間繰り返す。各回で push_backを処理する。itを更新する。
+    for (/* it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto it = m_storedCookingKits.begin(); it != m_storedCookingKits.end();)
     {
         if (it->selectedForLoadout)
         {
@@ -3374,7 +3911,8 @@ void SceneNaraku::CompleteStartDive()
         }
         else ++it;
     }
-    for (auto it = m_storedPortableLights.begin(); it != m_storedPortableLights.end();)
+    // 継続条件 it != m_storedPortableLights.end() を満たす間繰り返す。各回で push_backを処理する。itを更新する。
+    for (/* it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto it = m_storedPortableLights.begin(); it != m_storedPortableLights.end();)
     {
         if (it->selectedForLoadout)
         {
@@ -3384,15 +3922,21 @@ void SceneNaraku::CompleteStartDive()
         else ++it;
     }
 
+    // m_loadoutRelicsの要素数分を順に処理する。各回で item.stabilizedを更新する。push_backを処理する。
     for (std::size_t i = 0; i < m_loadoutRelics.size(); ++i)
     {
+        // type は typeを保持し、条件を満たすか判定するために使う。
         const RelicType type = static_cast<RelicType>(i);
+        // count は 件数を保持し、関連する処理で状態や値を参照するために使う。
         const int count = m_loadoutRelics[i];
+        // remaining は remainingを作業値として保持し、処理中に更新する。
         int remaining = count;
+        // 継続条件 it != m_storedInventory.end() && remaining > 0 を満たす間繰り返す。各回で item.stabilizedを更新する。push_backを処理する。
         for (auto it = m_storedInventory.begin(); it != m_storedInventory.end() && remaining > 0;)
         {
             if (it->type == type)
             {
+                // item は アイテムを作業値として保持し、処理中に更新する。
                 RelicItem item = *it;
                 item.stabilized = true;
                 m_inventory.push_back(item);
@@ -3411,6 +3955,7 @@ void SceneNaraku::CompleteStartDive()
     }
 }
 
+// loadout Food 件数を更新する。loadout Heated Food 件数を更新する。
 void SceneNaraku::RestartAfterDeath()
 {
     // 死亡後は持ち込みなしで再挑戦します。
@@ -3423,11 +3968,14 @@ void SceneNaraku::RestartAfterDeath()
     m_loadoutCookedSizedFish.fill(0);
     m_loadoutCartridgeCount = 0;
     m_loadoutRelics.fill(0);
+    // stored 水場 Bottlesの要素数分を順に処理する。各回で bottle.selectedForLoadoutを更新する。
     for (WaterBottle& bottle : m_storedWaterBottles) bottle.selectedForLoadout = false;
+    // m_storedCookingKitsの要素数分を順に処理する。各回で kit.selectedForLoadoutを更新する。
     for (CookingKit& kit : m_storedCookingKits) kit.selectedForLoadout = false;
     StartDive();
 }
 
+// Fail 有効 Promotion 依頼を処理する。Abandon_Penaltyを反映する。
 void SceneNaraku::AbandonDive()
 {
     if (m_mode == Mode::Home || m_mode == Mode::GeneralShop || m_mode == Mode::Armory || m_mode == Mode::Restaurant) return;
