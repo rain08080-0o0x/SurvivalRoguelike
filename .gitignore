@@ -32,6 +32,7 @@ bld/
 [Oo]ut/
 [Oo]utput/
 [Ii]ntermediate/
+/Temp/
 NarakuGame/Assets/
 NarakuEditor/Assets/
 [Ll]og/
