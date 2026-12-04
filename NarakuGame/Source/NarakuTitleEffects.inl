@@ -18,6 +18,8 @@
     struct Spring { /* a は aを保持し、配列や一覧の参照位置を指定する。 b は bを保持し、配列や一覧の参照位置を指定する。 */ int a,b; /* length は 長さを保持し、条件を満たすか判定するために使う。 */ float length,stiffness; };
     // cloth は clothを保持し、XMLoadFloat3 に渡すときに使う。 rope は ロープを保持し、StepPhysics に渡すときに使う。
     std::vector<MassPoint> cloth,rope;
+    std::vector<MassPoint> logoFlags[2];
+    uint32_t logoFlagWindStates[2] = {2, 3};
     // clothSprings は clothSpringsを保持し、StepPhysics に渡すときに使う。 ropeSprings は ロープ Springsを保持し、StepPhysics に渡すときに使う。
     std::vector<Spring> clothSprings,ropeSprings;
     // shadowShader は shadow シェーダーを保持し、CreateVertexShader に渡すときに使う。
@@ -234,6 +236,7 @@
                     connect(i + 1, i + FlagColumns);
                 }
             }
+        for (auto& flag : logoFlags) flag = cloth;
         // iが12未満の範囲を順に処理する。各回で push_backを処理する。
         for(int i=0;i<12;i++){XMFLOAT3 p={camp.x-5,camp.y+4-i*0.3f,camp.z+2};rope.push_back({p,p,{},i==0});if(i)ropeSprings.push_back({i-1,i,0.3f,170});}
     }
@@ -300,7 +303,67 @@
             const float phase = static_cast<float>(flagTime) * 3.0f;
             const float dt = static_cast<float>(FlagStep);
             StepFlag(cloth, flagWindState, phase, dt);
+            const float logoPhase = static_cast<float>(flagTime) * 3.5f;
+            StepFlag(logoFlags[0], logoFlagWindStates[0], logoPhase, dt);
+            StepFlag(logoFlags[1], logoFlagWindStates[1], logoPhase + XM_PIDIV2, dt);
             flagRemainder -= FlagStep;
+        }
+    }
+    static constexpr float TitleFrameColumns[] = {0.0f, 241.0f, 358.0f, 1824.0f, 1942.0f, 2172.0f};
+    static constexpr float TitleFrameHeight = 724.0f;
+    static constexpr float LogoFlagTop = 480.0f, LogoFlagBottom = 710.0f;
+
+    void DrawTitleFrame(ImDrawList* draw, ImVec2 topLeft, ImVec2 size, ImU32 color) const
+    {
+        const auto texture = reinterpret_cast<ImTextureID>(frame.GetResource());
+        if (!texture) return;
+
+        // title_frame.png の赤い垂れ布が飾り枠から離れる位置から下だけを変形する。
+        const auto& columns = TitleFrameColumns;
+        constexpr float top = LogoFlagTop, bottom = LogoFlagBottom, imageHeight = TitleFrameHeight;
+        const auto uv = [](float x, float y) { return ImVec2(x / TitleFrameColumns[5], y / TitleFrameHeight); };
+        const auto position = [&](ImVec2 texcoord) {
+            return ImVec2(topLeft.x + texcoord.x * size.x, topLeft.y + texcoord.y * size.y);
+        };
+        const auto drawRect = [&](float x0, float y0, float x1, float y1) {
+            const auto a = uv(x0, y0), b = uv(x1, y1);
+            draw->AddImage(texture, position(a), position(b), a, b, color);
+        };
+        if (logoFlags[0].empty())
+        {
+            drawRect(0, 0, columns[5], imageHeight);
+            return;
+        }
+        drawRect(0, 0, columns[5], top);
+        drawRect(0, bottom, columns[5], imageHeight);
+        for (int i = 0; i < 5; i += 2)
+            drawRect(columns[i], top, columns[i + 1], bottom);
+
+        for (int flag = 0; flag < 2; ++flag)
+        {
+            const float x0 = columns[1 + flag * 2], x1 = columns[2 + flag * 2];
+            ImVec2 texcoords[FlagColumns][FlagRows];
+            ImVec2 vertices[FlagColumns][FlagRows];
+            for (int row = 0; row < FlagColumns; ++row)
+                for (int col = 0; col < FlagRows; ++col)
+                {
+                    const float across = static_cast<float>(col) / (FlagRows - 1);
+                    const float down = static_cast<float>(row) / (FlagColumns - 1);
+                    const float x = x0 + (x1 - x0) * across;
+                    const float y = top + (bottom - top) * down;
+                    const auto& point = logoFlags[flag][col * FlagColumns + row];
+                    const float weight = (std::min)(1.0f, 5.0f * (std::min)(across, 1.0f - across)) *
+                        (std::min)(1.0f, 5.0f * (1.0f - down));
+                    texcoords[row][col] = uv(x, y);
+                    const float sway = 19.0f * std::tanh((point.position.z - point.rest.z) * 0.95f);
+                    const float lift = 8.0f * std::tanh((point.position.y - point.rest.y) * 0.67f);
+                    vertices[row][col] = position(uv(x + sway * weight, y + lift * weight));
+                }
+            for (int row = 0; row + 1 < FlagColumns; ++row)
+                for (int col = 0; col + 1 < FlagRows; ++col)
+                    draw->AddImageQuad(texture, vertices[row][col], vertices[row][col + 1],
+                        vertices[row + 1][col + 1], vertices[row + 1][col], texcoords[row][col],
+                        texcoords[row][col + 1], texcoords[row + 1][col + 1], texcoords[row + 1][col], color);
         }
     }
     /// @brief Effectsを初期化する。

@@ -340,8 +340,14 @@ ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, con
     const float scale = 1 + 0.06f * (1-p)*(1-p);
     // floatY は float Y座標を保持し、drawImage に渡すときに使う。
     const float floatY = height * 0.003f * std::sin(float(m_impl->time) * XM_2PI * 6 / 35);
-    drawImage(m_impl->frame, art.x+width*0.5f, art.y+height*0.31f+floatY,
-        width*0.72f*scale, width*0.24f*scale, p);
+    if (p > 0.0f)
+    {
+        const ImVec2 frameSize(width * 0.72f * scale, width * 0.24f * scale);
+        const ImVec2 frameOrigin(art.x + width * 0.5f - frameSize.x * 0.5f,
+            art.y + height * 0.31f + floatY - frameSize.y * 0.5f);
+        m_impl->DrawTitleFrame(draw, frameOrigin, frameSize,
+            IM_COL32(255, 255, 255, static_cast<int>(p * 255)));
+    }
     // iが3未満の範囲を順に処理する。各回で 描画 Imageを処理する。
     for (int i=0;i<3;++i)
     {
