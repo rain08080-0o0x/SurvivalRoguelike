@@ -30,10 +30,19 @@ if ($TerrainExport) {
     if ($LASTEXITCODE -ne 0) { throw 'Could not pack the test terrain export' }
 }
 $modelCatalog = Join-Path $scratch 'Assets/Naraku/environment_models.cfg'
+$fixtureDirectory = Join-Path $scratch 'Assets/Models/WebTerrainTest'
+New-Item -ItemType Directory -Path $fixtureDirectory -Force | Out-Null
+[IO.File]::WriteAllLines((Join-Path $fixtureDirectory 'shared.obj'), [string[]]@(
+    'v 0 0 0',
+    'v 1 0 0',
+    'v 0 1 0',
+    'vn 0 0 1',
+    'f 1//1 2//1 3//1'
+))
 [IO.File]::AppendAllLines($modelCatalog, [string[]]@(
     '',
-    '"__web_test_birch" "Test Birch" "Assets/Models/Ambient/BirchTree_1.obj" 1 1 1',
-    '"__web_test_birch_alias" "Test Birch Alias" "Assets/Models/Ambient/./BirchTree_1.obj" 2 2 2'
+    '"__web_test_birch" "Shared Test Model" "Assets/Models/WebTerrainTest/shared.obj" 1 1 1',
+    '"__web_test_birch_alias" "Shared Test Model Alias" "Assets/Models/WebTerrainTest/./shared.obj" 2 2 2'
 ))
 New-Item -ItemType Directory -Path (Join-Path $scratch 'Assets/Save') -Force | Out-Null
 $sentinel = Join-Path $scratch 'Assets/Save/naraku_save.dat'
