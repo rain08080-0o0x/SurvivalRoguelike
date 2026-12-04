@@ -1,17 +1,22 @@
 ﻿#include "ShaderList.h"
 
 
+// m_pVS は m_pVSを保持し、処理結果として呼び出し元へ返す。
 VertexShader* ShaderList::m_pVS[VS_KIND_MAX];
+// m_pPS は m_pPSを保持し、処理結果として呼び出し元へ返す。
 PixelShader* ShaderList::m_pPS[PS_KIND_MAX];
 
 
+// ShaderList のインスタンスを初期化する。
 ShaderList::ShaderList()
 {
 }
+// ShaderList が破棄されるときに保持している状態を終了する。
 ShaderList::~ShaderList()
 {
 }
 
+// ワールド VSを生成する。Anime_VSを生成する。
 void ShaderList::Init()
 {
 	MakeWorldVS();
@@ -21,7 +26,10 @@ void ShaderList::Init()
 	MakeToonPS();
 	MakeFogPS();
 
+	// matを用意する。
+	// mat は matを保持し、XMStoreFloat4x4 に渡すときに使う。
 	DirectX::XMFLOAT4X4 mat[250];
+	// iが250未満の範囲を順に処理する。各回で XMStoreFloat4x4を処理する。
 	for (int i = 0; i < 250; ++i)
 	{
 		DirectX::XMStoreFloat4x4(&mat[i], DirectX::XMMatrixIdentity());
@@ -29,6 +37,8 @@ void ShaderList::Init()
 	SetWVP(mat);
 	SetBones(mat);
 
+	// マテリアルを用意する。
+	// material は マテリアルを保持し、SetMaterial に渡すときに使う。
 	Model::Material material = {
 		DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f),
 		DirectX::XMFLOAT4(0.3f, 0.3f, 0.3f, 1.0f),
@@ -41,9 +51,11 @@ void ShaderList::Init()
 	SetFog(DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f), 50.0f, 50.0f);
 }
 
+// 不要になったオブジェクトを解放する。m_pVS[i]を更新する。
 void ShaderList::Uninit()
 {
-	for (int i = 0; i < VS_KIND_MAX; ++i)
+	// iがVS_KIND_MAX未満の範囲を順に処理する。各回で 不要になったオブジェクトを解放する。m_pVS[i]を更新する。
+	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < VS_KIND_MAX; ++i)
 	{
 		if (m_pVS[i])
 		{
@@ -51,7 +63,8 @@ void ShaderList::Uninit()
 			m_pVS[i] = nullptr;
 		}
 	}
-	for (int i = 0; i < PS_KIND_MAX; ++i)
+	// iがPS_KIND_MAX未満の範囲を順に処理する。各回で 不要になったオブジェクトを解放する。m_pPS[i]を更新する。
+	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < PS_KIND_MAX; ++i)
 	{
 		if (m_pPS[i])
 		{
@@ -61,67 +74,83 @@ void ShaderList::Uninit()
 	}
 }
 
+// VSを取得する。
 VertexShader* ShaderList::GetVS(VSKind vs)
 {
 	return m_pVS[vs];
 }
+// PSを取得する。
 PixelShader* ShaderList::GetPS(PSKind ps)
 {
 	return m_pPS[ps];
 }
 
+// WVPを設定する。
 void ShaderList::SetWVP(DirectX::XMFLOAT4X4* wvp)
 {
+	// iがVS_KIND_MAX未満の範囲を順に処理する。各回で バッファを書き出す。
 	for (int i = 0; i < VS_KIND_MAX; ++i)
 	{
 		m_pVS[i]->WriteBuffer(0, wvp);
 	}
 }
+// Bonesを設定する。
 void ShaderList::SetBones(DirectX::XMFLOAT4X4* bones200)
 {
 	m_pVS[VS_ANIME]->WriteBuffer(1, bones200);
 }
+// マテリアルを設定する。
 void ShaderList::SetMaterial(const Model::Material& material)
 {
+	// param は paramを保持し、WriteBuffer に渡すときに使う。
 	DirectX::XMFLOAT4 param[3] = {
 		material.diffuse,
 		material.ambient,
 		material.specular
 	};
 	param[1].w = material.pTexture ? 1.0f : 0.0f;
+	// iがPS_KIND_MAX未満の範囲を順に処理する。各回で テクスチャを設定する。バッファを書き出す。
 	for (int i = 0; i < PS_KIND_MAX; ++i)
 	{
 		m_pPS[i]->SetTexture(0, material.pTexture);
 		m_pPS[i]->WriteBuffer(0, param);
 	}
 }
+// 照明を設定する。
 void ShaderList::SetLight(DirectX::XMFLOAT4 color, DirectX::XMFLOAT3 dir)
 {
+	// param は paramを保持し、XMStoreFloat4 に渡すときに使う。
 	DirectX::XMFLOAT4 param[2] = {
 		color
 	};
 	DirectX::XMStoreFloat4(&param[1], DirectX::XMVector3Normalize(
 		DirectX::XMVectorSet(dir.x, dir.y, dir.z, 0.0f)
 	));
+	// extended は extendedを保持し、WriteBuffer に渡すときに使う。
 	ExtendedLight extended;
 	extended.directionalColor = param[0];
 	extended.directionalDirection = param[1];
 	m_pPS[PS_LAMBERT]->WriteBuffer(1, &extended);
+	// iがPS_KIND_MAX未満の範囲を順に処理する。各回で バッファを書き出す。
 	for (int i = PS_SPECULAR; i < PS_KIND_MAX; ++i)
 	{
 		m_pPS[i]->WriteBuffer(1, param);
 	}
 }
+// カメラ Posを設定する。
 void ShaderList::SetCameraPos(const DirectX::XMFLOAT3 pos)
 {
+	// param は paramを保持し、WriteBuffer に渡すときに使う。
 	DirectX::XMFLOAT4 param[] = {
 		{pos.x, pos.y, pos.z, 0.0f}
 	};
 	m_pPS[PS_SPECULAR]->WriteBuffer(2, param);
 	m_pPS[PS_TOON]->WriteBuffer(2, param);
 }
+// Fogを設定する。
 void ShaderList::SetFog(DirectX::XMFLOAT4 color, float start, float range)
 {
+	// param は paramを保持し、WriteBuffer に渡すときに使う。
 	DirectX::XMFLOAT4 param[] = {
 		color,
 		{start, range, 0.0f, 0.0f}
@@ -129,8 +158,10 @@ void ShaderList::SetFog(DirectX::XMFLOAT4 color, float start, float range)
 	m_pPS[PS_FOG]->WriteBuffer(3, param);
 }
 
+// ワールド VSを生成する。
 void ShaderList::MakeWorldVS()
 {
+	// code は codeを保持し、Compile に渡すときに使う。
 	const char* code = R"EOT(
 struct VS_IN {
 	float3 pos : POSITION;
@@ -165,8 +196,10 @@ VS_OUT main(VS_IN vin) {
 	m_pVS[VS_WORLD] = new VertexShader();
 	m_pVS[VS_WORLD]->Compile(code);
 }
+// Anime_VSを生成する。
 void ShaderList::MakeAnimeVS()
 {
+	// code は codeを保持し、Compile に渡すときに使う。
 	const char* code = R"EOT(
 struct VS_IN {
 	float3 pos : POSITION;
@@ -214,8 +247,10 @@ VS_OUT main(VS_IN vin) {
 	m_pVS[VS_ANIME] = new VertexShader();
 	m_pVS[VS_ANIME]->Compile(code);
 }
+// Lambert_PSを生成する。
 void ShaderList::MakeLambertPS()
 {
+	// code は codeを保持し、Compile に渡すときに使う。
 	const char* code = R"EOT(
 struct PS_IN {
 	float4 pos : SV_POSITION;
@@ -246,12 +281,12 @@ cbuffer Light : register(b1)
 };
 Texture2D tex : register(t0);
 SamplerState samp : register(s0);
-float4 main(PS_IN pin) : SV_TARGET
+float4 main(PS_IN pin, bool frontFace : SV_IsFrontFace) : SV_TARGET
 {
 	float4 color = float4(1.0f, 1.0f, 1.0f, 1.0f);
 	if(objAmbient.a >= 1.0f)
 		color = tex.Sample(samp, pin.uv);
-	float3 N = normalize(pin.normal);
+	float3 N = normalize(pin.normal) * (frontFace ? 1.0f : -1.0f);
 	float3 L = normalize(-lightDir);
 	float dotNL = saturate((dot(N, L) + 0.5f) / 1.5f);
 	float3 illumination = lightDiffuse.rgb * dotNL;
@@ -288,8 +323,10 @@ float4 main(PS_IN pin) : SV_TARGET
 	m_pPS[PS_LAMBERT] = new PixelShader();
 	m_pPS[PS_LAMBERT]->Compile(code);
 }
+// Specular_PSを生成する。
 void ShaderList::MakeSpecularPS()
 {
+	// code は codeを保持し、Compile に渡すときに使う。
 	const char* code = R"EOT(
 struct PS_IN {
 	float4 pos : SV_POSITION;
@@ -339,8 +376,10 @@ float4 main(PS_IN pin) : SV_TARGET
 	m_pPS[PS_SPECULAR] = new PixelShader();
 	m_pPS[PS_SPECULAR]->Compile(code);
 }
+// Toon_PSを生成する。
 void ShaderList::MakeToonPS()
 {
+	// code は codeを保持し、Compile に渡すときに使う。
 	const char* code = R"EOT(
 struct PS_IN {
 	float4 pos : SV_POSITION;
@@ -384,8 +423,10 @@ float4 main(PS_IN pin) : SV_TARGET
 	m_pPS[PS_TOON] = new PixelShader();
 	m_pPS[PS_TOON]->Compile(code);
 }
+// Fog_PSを生成する。
 void ShaderList::MakeFogPS()
 {
+	// code は codeを保持し、Compile に渡すときに使う。
 	const char* code = R"EOT(
 struct PS_IN {
 	float4 pos : SV_POSITION;
@@ -436,8 +477,10 @@ float4 main(PS_IN pin) : SV_TARGET
 	m_pPS[PS_FOG] = new PixelShader();
 	m_pPS[PS_FOG]->Compile(code);
 }
+// Extended 照明を設定する。
 void ShaderList::SetExtendedLight(const ExtendedLight& light)
 {
+	// writable は writableを保持し、WriteBuffer に渡すときに使う。
 	ExtendedLight writable = light;
 	m_pPS[PS_LAMBERT]->WriteBuffer(1, &writable);
 }

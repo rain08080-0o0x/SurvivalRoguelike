@@ -4,20 +4,27 @@
 #include <assimp/postprocess.h>
 
 
+// Assimpの頂点と面を座標系に合わせて変換しDirectXの描画バッファを作る。
 void Model::MakeMesh(const void* ptr, float scale, Flip flip)
 {
 	// 事前準備
 	aiVector3D zero3(0.0f, 0.0f, 0.0f);
 	aiColor4D one4(1.0f, 1.0f, 1.0f, 1.0f);
+	// pScene は p シーンを保持し、resize に渡すときに使う。
 	const aiScene* pScene = reinterpret_cast<const aiScene*>(ptr);
+	// xFlip は X座標 Flipを保持し、XMFLOAT3 に渡すときに使う。
 	float xFlip = flip == Flip::XFlip ? -1.0f : 1.0f;
+	// zFlip は Z座標 Flipを保持し、XMFLOAT3 に渡すときに使う。
 	float zFlip = (flip == Flip::ZFlip || flip == Flip::ZFlipUseAnime) ? -1.0f : 1.0f;
+	// idx1 は idx1を保持し、配列や一覧の参照位置を指定する。
 	int idx1 = (flip == Flip::XFlip || flip == Flip::ZFlip) ? 2 : 1;
+	// idx2 は idx2を保持し、配列や一覧の参照位置を指定する。
 	int idx2 = (flip == Flip::XFlip || flip == Flip::ZFlip) ? 1 : 2;
 
 	// メッシュの作成
 	m_meshes.resize(pScene->mNumMeshes);
-	for (unsigned int i = 0; i < m_meshes.size(); ++i)
+	// m_meshesの要素数分を順に処理する。各回で resizeを処理する。m_meshes[i].vertices[j]を更新する。
+	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int i = 0; i < m_meshes.size(); ++i)
 	{
 		// 頂点書き込み先の領域を用意
 		m_meshes[i].vertices.resize(pScene->mMeshes[i]->mNumVertices);
@@ -26,17 +33,20 @@ void Model::MakeMesh(const void* ptr, float scale, Flip flip)
 		for (unsigned int j = 0; j < m_meshes[i].vertices.size(); ++j) {
 			// ☆モデルデータから値の取得
 			aiVector3D pos = pScene->mMeshes[i]->mVertices[j];
+			// normal は 法線を保持し、XMFLOAT3 に渡すときに使う。
 			aiVector3D normal = pScene->mMeshes[i]->HasNormals() ?
 				pScene->mMeshes[i]->mNormals[j] : zero3;
+			// uv は uvを保持し、XMFLOAT2 に渡すときに使う。
 			aiVector3D uv = pScene->mMeshes[i]->HasTextureCoords(0) ?
 				pScene->mMeshes[i]->mTextureCoords[0][j] : zero3;
+			// color は 色を保持し、XMFLOAT4 に渡すときに使う。
 			aiColor4D color = pScene->mMeshes[i]->HasVertexColors(0) ?
 				pScene->mMeshes[i]->mColors[0][j] : one4;
 
 			// ☆値を設定
 			m_meshes[i].vertices[j] = {
 				DirectX::XMFLOAT3(pos.x * scale * xFlip, pos.y * scale, pos.z * scale * zFlip),
-				DirectX::XMFLOAT3(normal.x, normal.y, normal.z),
+                DirectX::XMFLOAT3(normal.x * xFlip, normal.y, normal.z * zFlip),
 				DirectX::XMFLOAT2(uv.x, uv.y),
 				DirectX::XMFLOAT4(color.r, color.g, color.b, color.a)
 			};
@@ -78,16 +88,20 @@ void Model::MakeMesh(const void* ptr, float scale, Flip flip)
 		m_meshes[i].pMesh->Create(desc);
 	}
 }
+// Assimpから色とテクスチャを読み取り描画用マテリアルを作る。
 void Model::MakeMaterial(const void* ptr, std::string directory)
 {
 	// 事前準備
 	aiColor3D color(0.0f, 0.0f, 0.0f);
+	// shininess は shininessを保持し、条件を満たすか判定するために使う。
 	float shininess = 0.0f;
+	// pScene は p シーンを保持し、条件を満たすか判定するために使う。
 	const aiScene* pScene = reinterpret_cast<const aiScene*>(ptr);
 
 	// マテリアルの作成
 	m_materials.resize(pScene->mNumMaterials);
-	for (unsigned int i = 0; i < m_materials.size(); ++i)
+	// m_materialsの要素数分を順に処理する。各回で m_materials[i].diffuseを更新する。m_materials[i].ambientを更新する。
+	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int i = 0; i < m_materials.size(); ++i)
 	{
 		//--- 各種マテリアルパラメーターの読み取り
 		// ☆拡散光の読み取り
@@ -111,6 +125,7 @@ void Model::MakeMaterial(const void* ptr, std::string directory)
 
 		// テクスチャ読み込み処理
 		HRESULT hr;
+		// path は パスを保持し、条件を満たすか判定するために使う。
 		aiString path;
 
 		// テクスチャのパス情報を読み込み
@@ -133,13 +148,17 @@ void Model::MakeMaterial(const void* ptr, std::string directory)
 		// モデルと同じ階層を探索
 		// パスからファイル名のみ取得
 		std::string fullPath = path.C_Str();
+		// strIt は begin から取得した strIt。後続処理を続けられるか判定するために使う。
 		std::string::iterator strIt = fullPath.begin();
+		// 条件 (strIt != fullPath.end()) を満たす間繰り返す。各回で *strItを更新する。
 		while (strIt != fullPath.end()) {
 			if (*strIt == '/')
 				*strIt = '\\';
 			++strIt;
 		}
+		// find は find_last_of から取得した find。後続処理を続けられるか判定するために使う。
 		size_t find = fullPath.find_last_of("\\");
+		// fileName は ファイル 名前を保持し、Create に渡すときに使う。
 		std::string fileName = fullPath;
 		if (find != std::string::npos)
 			fileName = fileName.substr(find + 1);
