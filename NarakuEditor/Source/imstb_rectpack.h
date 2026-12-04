@@ -1,4 +1,5 @@
-﻿// [DEAR IMGUI]
+﻿// Dear ImGui が内部で使用する stb の実装と宣言。
+// [DEAR IMGUI]
 // This is a slightly modified version of stb_rect_pack.h 1.01.
 // Grep for [DEAR IMGUI] to find the changes.
 // 
@@ -178,19 +179,29 @@ enum
 
 struct stbrp_node
 {
+   /// x は X座標を保持し、条件を満たすか判定するために使う。 y は Y座標を保持し、条件を満たすか判定するために使う。
    stbrp_coord  x,y;
+   /// next は 次を保持し、条件を満たすか判定するために使う。
    stbrp_node  *next;
 };
 
 struct stbrp_context
 {
+   /// width は 幅を保持し、条件を満たすか判定するために使う。
    int width;
+   /// height は 高さを保持し、条件を満たすか判定するために使う。
    int height;
+   /// align は alignを保持し、STBRP_ASSERT に渡すときに使う。
    int align;
+   /// init_mode は init モードを保持し、条件を満たすか判定するために使う。
    int init_mode;
+   /// heuristic は heuristicを保持し、条件を満たすか判定するために使う。
    int heuristic;
+   /// num_nodes は 数 nodesを保持し、STBRP_ASSERT に渡すときに使う。
    int num_nodes;
+   /// active_head は 有効 headを作業値として保持し、処理中に更新する。
    stbrp_node *active_head;
+   /// free_head は free_headを保持し、条件を満たすか判定するために使う。
    stbrp_node *free_head;
    stbrp_node extra[2]; // we allocate two extra nodes so optimal user-node-count is 'width' not 'width+2'
 };
@@ -230,8 +241,10 @@ enum
    STBRP__INIT_skyline = 1
 };
 
+/// @brief STBRP_ASSERTを処理する。context->heuristicを更新する。
 STBRP_DEF void stbrp_setup_heuristic(stbrp_context *context, int heuristic)
 {
+   // (context->init_mode) に応じて STBRP__INIT_skyline と 既定値 などの処理を振り分ける。
    switch (context->init_mode) {
       case STBRP__INIT_skyline:
          STBRP_ASSERT(heuristic == STBRP_HEURISTIC_Skyline_BL_sortHeight || heuristic == STBRP_HEURISTIC_Skyline_BF_sortHeight);
@@ -242,6 +255,7 @@ STBRP_DEF void stbrp_setup_heuristic(stbrp_context *context, int heuristic)
    }
 }
 
+/// @brief context->alignを更新する。
 STBRP_DEF void stbrp_setup_allow_out_of_mem(stbrp_context *context, int allow_out_of_mem)
 {
    if (allow_out_of_mem)
@@ -262,10 +276,13 @@ STBRP_DEF void stbrp_setup_allow_out_of_mem(stbrp_context *context, int allow_ou
    }
 }
 
+/// @brief nodes[i].nextを更新する。context->init_modeを更新する。
 STBRP_DEF void stbrp_init_target(stbrp_context *context, int width, int height, stbrp_node *nodes, int num_nodes)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。
    int i;
 
+   // iがnum_nodes-1未満の範囲を順に処理する。各回で nodes[i].nextを更新する。
    for (i=0; i < num_nodes-1; ++i)
       nodes[i].next = &nodes[i+1];
    nodes[i].next = NULL;
@@ -288,29 +305,39 @@ STBRP_DEF void stbrp_init_target(stbrp_context *context, int width, int height, 
 }
 
 // find minimum y position if it starts at x1
+/// @brief STBRP__NOTUSEDを処理する。STBRP_ASSERTを処理する。
 static int stbrp__skyline_find_min_y(stbrp_context *c, stbrp_node *first, int x0, int width, int *pwaste)
 {
+   // node は nodeを保持し、条件を満たすか判定するために使う。
    stbrp_node *node = first;
+   // x1 は x1を保持し、条件を満たすか判定するために使う。
    int x1 = x0 + width;
+   // min_y は 最小 Y座標を保持し、処理結果として呼び出し元へ返す。 visited_width は visited 幅を保持し、条件を満たすか判定するために使う。 waste_area は waste エリアを作業値として保持し、処理中に更新する。
    int min_y, visited_width, waste_area;
 
+   // STBRP__NOTUSEDを処理する。
    STBRP__NOTUSED(c);
 
+   // STBRP_ASSERTを処理する。
    STBRP_ASSERT(first->x <= x0);
 
    #if 0
    // skip in case we're past the node
+   // 条件 (node->next->x <= x0) を満たす間繰り返す。
    while (node->next->x <= x0)
       ++node;
    #else
    STBRP_ASSERT(node->next->x > x0); // we ended up handling this in the caller for efficiency
    #endif
 
+   // STBRP_ASSERTを処理する。
    STBRP_ASSERT(node->x <= x0);
 
+   // 最小 yを更新する。
    min_y = 0;
    waste_area = 0;
    visited_width = 0;
+   // 条件 (node->x < x1) を満たす間繰り返す。各回で waste エリアを更新する。最小 yを更新する。
    while (node->x < x1) {
       if (node->y > min_y) {
          // raise min_y higher.
@@ -334,20 +361,27 @@ static int stbrp__skyline_find_min_y(stbrp_context *c, stbrp_node *first, int x0
       node = node->next;
    }
 
+   // *pwasteを更新する。
    *pwaste = waste_area;
    return min_y;
 }
 
 typedef struct
 {
+   /// x は X座標を保持し、条件を満たすか判定するために使う。 y は Y座標を保持し、条件を満たすか判定するために使う。
    int x,y;
+   /// prev_link は prev_linkを保持し、条件を満たすか判定するために使う。
    stbrp_node **prev_link;
 } stbrp__findresult;
 
+/// @brief 幅を更新する。STBRP_ASSERTを処理する。
 static stbrp__findresult stbrp__skyline_find_best_pos(stbrp_context *c, int width, int height)
 {
+   // best_waste は best_wasteを保持し、条件を満たすか判定するために使う。 best_x は best X座標を保持し、条件を満たすか判定するために使う。 best_y は best Y座標を保持し、条件を満たすか判定するために使う。
    int best_waste = (1<<30), best_x, best_y = (1 << 30);
+   // fr は frを保持し、処理結果として呼び出し元へ返す。
    stbrp__findresult fr;
+   // prev は prevを作業値として保持し、処理中に更新する。 node は nodeを保持し、条件を満たすか判定するために使う。 tail は tailを保持し、条件を満たすか判定するために使う。 best は bestを作業値として保持し、処理中に更新する。
    stbrp_node **prev, *node, *tail, **best = NULL;
 
    // align to multiple of c->align
@@ -362,9 +396,12 @@ static stbrp__findresult stbrp__skyline_find_best_pos(stbrp_context *c, int widt
       return fr;
    }
 
+   // nodeを更新する。
    node = c->active_head;
    prev = &c->active_head;
+   // 条件 (node->x + width <= c->width) を満たす間繰り返す。各回で yを更新する。best_yを更新する。
    while (node->x + width <= c->width) {
+      // y は Y座標を保持し、条件を満たすか判定するために使う。 waste は wasteを保持し、条件を満たすか判定するために使う。
       int y,waste;
       y = stbrp__skyline_find_min_y(c, node, node->x, width, &waste);
       if (c->heuristic == STBRP_HEURISTIC_Skyline_BL_sortHeight) { // actually just want to test BL
@@ -388,6 +425,7 @@ static stbrp__findresult stbrp__skyline_find_best_pos(stbrp_context *c, int widt
       node = node->next;
    }
 
+   // best_xを更新する。
    best_x = (best == NULL) ? 0 : (*best)->x;
 
    // if doing best-fit (BF), we also have to try aligning right edge to each node position
@@ -412,13 +450,18 @@ static stbrp__findresult stbrp__skyline_find_best_pos(stbrp_context *c, int widt
       node = c->active_head;
       prev = &c->active_head;
       // find first node that's admissible
+      // 条件 (tail->x < width) を満たす間繰り返す。各回で tailを更新する。
       while (tail->x < width)
          tail = tail->next;
+      // 条件 (tail) を満たす間繰り返す。各回で STBRP_ASSERTを処理する。prevを更新する。
       while (tail) {
+         // xpos は xposを保持し、条件を満たすか判定するために使う。
          int xpos = tail->x - width;
+         // y は Y座標を保持し、条件を満たすか判定するために使う。 waste は wasteを保持し、条件を満たすか判定するために使う。
          int y,waste;
          STBRP_ASSERT(xpos >= 0);
          // find the left position that matches this
+         // 条件 (node->next->x <= xpos) を満たす間繰り返す。各回で prevを更新する。nodeを更新する。
          while (node->next->x <= xpos) {
             prev = &node->next;
             node = node->next;
@@ -440,16 +483,19 @@ static stbrp__findresult stbrp__skyline_find_best_pos(stbrp_context *c, int widt
       }
    }
 
+   // fr.prev_linkを更新する。
    fr.prev_link = best;
    fr.x = best_x;
    fr.y = best_y;
    return fr;
 }
 
+/// @brief res.prev_linkを更新する。nodeを更新する。
 static stbrp__findresult stbrp__skyline_pack_rectangle(stbrp_context *context, int width, int height)
 {
    // find best position according to heuristic
    stbrp__findresult res = stbrp__skyline_find_best_pos(context, width, height);
+   // node は nodeを作業値として保持し、処理中に更新する。 cur は curを保持し、条件を満たすか判定するために使う。
    stbrp_node *node, *cur;
 
    // bail if:
@@ -466,6 +512,7 @@ static stbrp__findresult stbrp__skyline_pack_rectangle(stbrp_context *context, i
    node->x = (stbrp_coord) res.x;
    node->y = (stbrp_coord) (res.y + height);
 
+   // context->free_headを更新する。
    context->free_head = node->next;
 
    // insert the new node into the right starting point, and
@@ -484,7 +531,9 @@ static stbrp__findresult stbrp__skyline_pack_rectangle(stbrp_context *context, i
 
    // from here, traverse cur and free the nodes, until we get to one
    // that shouldn't be freed
+   // 条件 (cur->next && cur->next->x <= res.x + width) を満たす間繰り返す。各回で cur->nextを更新する。context->free_headを更新する。
    while (cur->next && cur->next->x <= res.x + width) {
+      // next は 次を保持し、条件を満たすか判定するために使う。
       stbrp_node *next = cur->next;
       // move the current node to the free list
       cur->next = context->free_head;
@@ -495,11 +544,13 @@ static stbrp__findresult stbrp__skyline_pack_rectangle(stbrp_context *context, i
    // stitch the list back in
    node->next = cur;
 
+   // 条件 (cur->x < res.x + width) を確認する。
    if (cur->x < res.x + width)
       cur->x = (stbrp_coord) (res.x + width);
 
 #ifdef _DEBUG
    cur = context->active_head;
+   // 条件 (cur->x < context->width) を満たす間繰り返す。各回で STBRP_ASSERTを処理する。curを更新する。
    while (cur->x < context->width) {
       STBRP_ASSERT(cur->x < cur->next->x);
       cur = cur->next;
@@ -507,13 +558,16 @@ static stbrp__findresult stbrp__skyline_pack_rectangle(stbrp_context *context, i
    STBRP_ASSERT(cur->next == NULL);
 
    {
+      // count は 件数を保持し、STBRP_ASSERT に渡すときに使う。
       int count=0;
       cur = context->active_head;
+      // 条件 (cur) を満たす間繰り返す。各回で curを更新する。
       while (cur) {
          cur = cur->next;
          ++count;
       }
       cur = context->free_head;
+      // 条件 (cur) を満たす間繰り返す。各回で curを更新する。
       while (cur) {
          cur = cur->next;
          ++count;
@@ -522,12 +576,16 @@ static stbrp__findresult stbrp__skyline_pack_rectangle(stbrp_context *context, i
    }
 #endif
 
+   // resを返す。
    return res;
 }
 
+/// @brief STBRP CDECL rect 高さ compareを処理する。
 static int STBRP__CDECL rect_height_compare(const void *a, const void *b)
 {
+   // p は pを保持し、処理結果として呼び出し元へ返す。
    const stbrp_rect *p = (const stbrp_rect *) a;
+   // q は qを保持し、処理結果として呼び出し元へ返す。
    const stbrp_rect *q = (const stbrp_rect *) b;
    if (p->h > q->h)
       return -1;
@@ -536,18 +594,24 @@ static int STBRP__CDECL rect_height_compare(const void *a, const void *b)
    return (p->w > q->w) ? -1 : (p->w < q->w);
 }
 
+/// @brief STBRP__CDECL rect_original_orderを処理する。
 static int STBRP__CDECL rect_original_order(const void *a, const void *b)
 {
+   // p は pを保持し、処理結果として呼び出し元へ返す。
    const stbrp_rect *p = (const stbrp_rect *) a;
+   // q は qを保持し、処理結果として呼び出し元へ返す。
    const stbrp_rect *q = (const stbrp_rect *) b;
    return (p->was_packed < q->was_packed) ? -1 : (p->was_packed > q->was_packed);
 }
 
+/// @brief rects[i].was_packedを更新する。STBRP_SORTを処理する。
 STBRP_DEF int stbrp_pack_rects(stbrp_context *context, stbrp_rect *rects, int num_rects)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。 all_rects_packed は all_rects_packedを保持し、処理結果として呼び出し元へ返す。
    int i, all_rects_packed = 1;
 
    // we use the 'was_packed' field internally to allow sorting/unsorting
+   // iがnum_rects未満の範囲を順に処理する。各回で rects[i].was_packedを更新する。
    for (i=0; i < num_rects; ++i) {
       rects[i].was_packed = i;
    }
@@ -555,10 +619,12 @@ STBRP_DEF int stbrp_pack_rects(stbrp_context *context, stbrp_rect *rects, int nu
    // sort according to heuristic
    STBRP_SORT(rects, num_rects, sizeof(rects[0]), rect_height_compare);
 
+   // iがnum_rects未満の範囲を順に処理する。各回で rects[i].xを更新する。rects[i].yを更新する。
    for (i=0; i < num_rects; ++i) {
       if (rects[i].w == 0 || rects[i].h == 0) {
          rects[i].x = rects[i].y = 0;  // empty rect needs no space
       } else {
+         // fr は stbrp__skyline_pack_rectangle から取得した fr。後続処理を続けられるか判定するために使う。
          stbrp__findresult fr = stbrp__skyline_pack_rectangle(context, rects[i].w, rects[i].h);
          if (fr.prev_link) {
             rects[i].x = (stbrp_coord) fr.x;
@@ -573,6 +639,7 @@ STBRP_DEF int stbrp_pack_rects(stbrp_context *context, stbrp_rect *rects, int nu
    STBRP_SORT(rects, num_rects, sizeof(rects[0]), rect_original_order);
 
    // set was_packed flags and all_rects_packed status
+   // iがnum_rects未満の範囲を順に処理する。各回で rects[i].was_packedを更新する。all_rects_packedを更新する。
    for (i=0; i < num_rects; ++i) {
       rects[i].was_packed = !(rects[i].x == STBRP__MAXVAL && rects[i].y == STBRP__MAXVAL);
       if (!rects[i].was_packed)

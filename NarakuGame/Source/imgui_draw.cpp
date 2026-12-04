@@ -1,3 +1,4 @@
+// Dear ImGui のUI状態と描画や入力を扱う共通コード。
 // dear imgui, v1.92.5 WIP
 // (drawing and font code)
 
@@ -181,11 +182,14 @@ using namespace IMGUI_STB_NAMESPACE;
 // [SECTION] Style functions
 //-----------------------------------------------------------------------------
 
+// colors[ImGuiCol_Text]を更新する。colors[ImGuiCol_TextDisabled]を更新する。
 void ImGui::StyleColorsDark(ImGuiStyle* dst)
 {
     ImGuiStyle* style = dst ? dst : &ImGui::GetStyle();
+    // colors は colorsを保持し、ImLerp に渡すときに使う。
     ImVec4* colors = style->Colors;
 
+    // colors[ImGuiCol_Text]を更新する。
     colors[ImGuiCol_Text]                   = ImVec4(1.00f, 1.00f, 1.00f, 1.00f);
     colors[ImGuiCol_TextDisabled]           = ImVec4(0.50f, 0.50f, 0.50f, 1.00f);
     colors[ImGuiCol_WindowBg]               = ImVec4(0.06f, 0.06f, 0.06f, 0.94f);
@@ -250,11 +254,14 @@ void ImGui::StyleColorsDark(ImGuiStyle* dst)
     colors[ImGuiCol_ModalWindowDimBg]       = ImVec4(0.80f, 0.80f, 0.80f, 0.35f);
 }
 
+// colors[ImGuiCol_Text]を更新する。colors[ImGuiCol_TextDisabled]を更新する。
 void ImGui::StyleColorsClassic(ImGuiStyle* dst)
 {
     ImGuiStyle* style = dst ? dst : &ImGui::GetStyle();
+    // colors は colorsを保持し、ImLerp に渡すときに使う。
     ImVec4* colors = style->Colors;
 
+    // colors[ImGuiCol_Text]を更新する。
     colors[ImGuiCol_Text]                   = ImVec4(0.90f, 0.90f, 0.90f, 1.00f);
     colors[ImGuiCol_TextDisabled]           = ImVec4(0.60f, 0.60f, 0.60f, 1.00f);
     colors[ImGuiCol_WindowBg]               = ImVec4(0.00f, 0.00f, 0.00f, 0.85f);
@@ -320,11 +327,14 @@ void ImGui::StyleColorsClassic(ImGuiStyle* dst)
 }
 
 // Those light colors are better suited with a thicker font than the default one + FrameBorder
+// colors[ImGuiCol_Text]を更新する。colors[ImGuiCol_TextDisabled]を更新する。
 void ImGui::StyleColorsLight(ImGuiStyle* dst)
 {
     ImGuiStyle* style = dst ? dst : &ImGui::GetStyle();
+    // colors は colorsを保持し、ImLerp に渡すときに使う。
     ImVec4* colors = style->Colors;
 
+    // colors[ImGuiCol_Text]を更新する。
     colors[ImGuiCol_Text]                   = ImVec4(0.00f, 0.00f, 0.00f, 1.00f);
     colors[ImGuiCol_TextDisabled]           = ImVec4(0.60f, 0.60f, 0.60f, 1.00f);
     colors[ImGuiCol_WindowBg]               = ImVec4(0.94f, 0.94f, 0.94f, 1.00f);
@@ -393,50 +403,61 @@ void ImGui::StyleColorsLight(ImGuiStyle* dst)
 // [SECTION] ImDrawList
 //-----------------------------------------------------------------------------
 
+// ImDrawListSharedData のインスタンスを初期化する。
 ImDrawListSharedData::ImDrawListSharedData()
 {
     memset(this, 0, sizeof(*this));
     InitialFringeScale = 1.0f;
+    // iがIM_ARRAYSIZE(ArcFastVtx)未満の範囲を順に処理する。各回で ArcFastVtx[i]を更新する。
     for (int i = 0; i < IM_ARRAYSIZE(ArcFastVtx); i++)
     {
+        // a は aを保持し、ImCos に渡すときに使う。
         const float a = ((float)i * 2 * IM_PI) / (float)IM_ARRAYSIZE(ArcFastVtx);
         ArcFastVtx[i] = ImVec2(ImCos(a), ImSin(a));
     }
     ArcFastRadiusCutoff = IM_DRAWLIST_CIRCLE_AUTO_SEGMENT_CALC_R(IM_DRAWLIST_ARCFAST_SAMPLE_MAX, CircleSegmentMaxError);
 }
 
+// ImDrawListSharedData が破棄されるときに保持している状態を終了する。
 ImDrawListSharedData::~ImDrawListSharedData()
 {
     IM_ASSERT(DrawLists.Size == 0);
 }
 
+// Circle Tessellation 最大 Errorを設定する。
 void ImDrawListSharedData::SetCircleTessellationMaxError(float max_error)
 {
     if (CircleSegmentMaxError == max_error)
         return;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(max_error > 0.0f);
     CircleSegmentMaxError = max_error;
+    // iがIM_ARRAYSIZE(CircleSegmentCounts)未満の範囲を順に処理する。各回で CircleSegmentCounts[i]を更新する。
     for (int i = 0; i < IM_ARRAYSIZE(CircleSegmentCounts); i++)
     {
+        // radius は 半径を保持し、IM_DRAWLIST_CIRCLE_AUTO_SEGMENT_CALC に渡すときに使う。
         const float radius = (float)i;
         CircleSegmentCounts[i] = (ImU8)((i > 0) ? IM_DRAWLIST_CIRCLE_AUTO_SEGMENT_CALC(radius, CircleSegmentMaxError) : IM_DRAWLIST_ARCFAST_SAMPLE_MAX);
     }
     ArcFastRadiusCutoff = IM_DRAWLIST_CIRCLE_AUTO_SEGMENT_CALC_R(IM_DRAWLIST_ARCFAST_SAMPLE_MAX, CircleSegmentMaxError);
 }
 
+// ImDrawList のインスタンスを初期化する。
 ImDrawList::ImDrawList(ImDrawListSharedData* shared_data)
 {
     memset(this, 0, sizeof(*this));
     _SetDrawListSharedData(shared_data);
 }
 
+// ImDrawList が破棄されるときに保持している状態を終了する。
 ImDrawList::~ImDrawList()
 {
     _ClearFreeMemory();
     _SetDrawListSharedData(NULL);
 }
 
+// 描画 一覧 Shared データを設定する。
 void ImDrawList::_SetDrawListSharedData(ImDrawListSharedData* data)
 {
     if (_Data != NULL)
@@ -448,6 +469,7 @@ void ImDrawList::_SetDrawListSharedData(ImDrawListSharedData* data)
 
 // Initialize before use in a new frame. We always have a command ready in the buffer.
 // In the majority of cases, you would want to call PushClipRect() and PushTexture() after this.
+// For New フレームを初期状態に戻す。
 void ImDrawList::_ResetForNewFrame()
 {
     // Verify that the ImDrawCmd fields we want to memcmp() are contiguous in memory.
@@ -457,6 +479,7 @@ void ImDrawList::_ResetForNewFrame()
     if (_Splitter._Count > 1)
         _Splitter.Merge(this);
 
+    // resizeを処理する。
     CmdBuffer.resize(0);
     IdxBuffer.resize(0);
     VtxBuffer.resize(0);
@@ -474,6 +497,7 @@ void ImDrawList::_ResetForNewFrame()
     _FringeScale = _Data->InitialFringeScale;
 }
 
+// Free_Memoryを空にする。
 void ImDrawList::_ClearFreeMemory()
 {
     CmdBuffer.clear();
@@ -491,8 +515,10 @@ void ImDrawList::_ClearFreeMemory()
 }
 
 // Note: For multi-threaded rendering, consider using `imgui_threaded_rendering` from https://github.com/ocornut/imgui_club
+// dst->CmdBufferを更新する。dst->IdxBufferを更新する。
 ImDrawList* ImDrawList::CloneOutput() const
 {
+    // dst は IM_NEW から取得した dst。処理結果として呼び出し元に返す。
     ImDrawList* dst = IM_NEW(ImDrawList(NULL));
     dst->CmdBuffer = CmdBuffer;
     dst->IdxBuffer = IdxBuffer;
@@ -501,24 +527,30 @@ ImDrawList* ImDrawList::CloneOutput() const
     return dst;
 }
 
+// 描画 Cmdを加える。
 void ImDrawList::AddDrawCmd()
 {
+    // draw_cmd は draw_cmdを保持し、IM_ASSERT に渡すときに使う。
     ImDrawCmd draw_cmd;
     draw_cmd.ClipRect = _CmdHeader.ClipRect;    // Same as calling ImDrawCmd_HeaderCopy()
     draw_cmd.TexRef = _CmdHeader.TexRef;
     draw_cmd.VtxOffset = _CmdHeader.VtxOffset;
     draw_cmd.IdxOffset = IdxBuffer.Size;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(draw_cmd.ClipRect.x <= draw_cmd.ClipRect.z && draw_cmd.ClipRect.y <= draw_cmd.ClipRect.w);
     CmdBuffer.push_back(draw_cmd);
 }
 
 // Pop trailing draw command (used before merging or presenting to user)
 // Note that this leaves the ImDrawList in a state unfit for further commands, as most code assume that CmdBuffer.Size > 0 && CmdBuffer.back().UserCallback == NULL
+// Unused 描画 Cmdを取り出す。
 void ImDrawList::_PopUnusedDrawCmd()
 {
+    // 条件 (CmdBuffer.Size > 0) を満たす間繰り返す。各回で pop_backを処理する。
     while (CmdBuffer.Size > 0)
     {
+        // curr_cmd は curr_cmdを保持し、条件を満たすか判定するために使う。
         ImDrawCmd* curr_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
         if (curr_cmd->ElemCount != 0 || curr_cmd->UserCallback != NULL)
             return;// break;
@@ -526,9 +558,11 @@ void ImDrawList::_PopUnusedDrawCmd()
     }
 }
 
+// Callbackを加える。
 void ImDrawList::AddCallback(ImDrawCallback callback, void* userdata, size_t userdata_size)
 {
     IM_ASSERT_PARANOID(CmdBuffer.Size > 0);
+    // curr_cmd は curr_cmdを保持し、条件を満たすか判定するために使う。
     ImDrawCmd* curr_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
     IM_ASSERT(callback != NULL);
     IM_ASSERT(curr_cmd->UserCallback == NULL);
@@ -538,6 +572,7 @@ void ImDrawList::AddCallback(ImDrawCallback callback, void* userdata, size_t use
         curr_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
     }
 
+    // curr_cmd->UserCallbackを更新する。
     curr_cmd->UserCallback = callback;
     if (userdata_size == 0)
     {
@@ -558,6 +593,7 @@ void ImDrawList::AddCallback(ImDrawCallback callback, void* userdata, size_t use
         memcpy(_CallbacksDataBuf.Data + (size_t)curr_cmd->UserCallbackDataOffset, userdata, userdata_size);
     }
 
+    // 描画 Cmdを加える。
     AddDrawCmd(); // Force a new command after us (see comment below)
 }
 
@@ -568,10 +604,13 @@ void ImDrawList::AddCallback(ImDrawCallback callback, void* userdata, size_t use
 #define ImDrawCmd_AreSequentialIdxOffset(CMD_0, CMD_1)  (CMD_0->IdxOffset + CMD_0->ElemCount == CMD_1->IdxOffset)
 
 // Try to merge two last draw commands
+// Merge 描画 Cmdsの条件を満たす場合に処理する。
 void ImDrawList::_TryMergeDrawCmds()
 {
     IM_ASSERT_PARANOID(CmdBuffer.Size > 0);
+    // curr_cmd は curr_cmdを保持し、条件を満たすか判定するために使う。
     ImDrawCmd* curr_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
+    // prev_cmd は prev_cmdを保持し、条件を満たすか判定するために使う。
     ImDrawCmd* prev_cmd = curr_cmd - 1;
     if (ImDrawCmd_HeaderCompare(curr_cmd, prev_cmd) == 0 && ImDrawCmd_AreSequentialIdxOffset(prev_cmd, curr_cmd) && curr_cmd->UserCallback == NULL && prev_cmd->UserCallback == NULL)
     {
@@ -582,10 +621,12 @@ void ImDrawList::_TryMergeDrawCmds()
 
 // Our scheme may appears a bit unusual, basically we want the most-common calls AddLine AddRect etc. to not have to perform any check so we always have a command ready in the stack.
 // The cost of figuring out if a new command has to be added or if we can merge is paid in those Update** functions only.
+// IM_ASSERT_PARANOIDを処理する。描画 Cmdを加える。
 void ImDrawList::_OnChangedClipRect()
 {
     // If current command is used with different settings we need to add a new command
     IM_ASSERT_PARANOID(CmdBuffer.Size > 0);
+    // curr_cmd は curr_cmdを保持し、条件を満たすか判定するために使う。
     ImDrawCmd* curr_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
     if (curr_cmd->ElemCount != 0 && memcmp(&curr_cmd->ClipRect, &_CmdHeader.ClipRect, sizeof(ImVec4)) != 0)
     {
@@ -604,10 +645,12 @@ void ImDrawList::_OnChangedClipRect()
     curr_cmd->ClipRect = _CmdHeader.ClipRect;
 }
 
+// IM_ASSERT_PARANOIDを処理する。描画 Cmdを加える。
 void ImDrawList::_OnChangedTexture()
 {
     // If current command is used with different settings we need to add a new command
     IM_ASSERT_PARANOID(CmdBuffer.Size > 0);
+    // curr_cmd は curr_cmdを保持し、条件を満たすか判定するために使う。
     ImDrawCmd* curr_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
     if (curr_cmd->ElemCount != 0 && curr_cmd->TexRef != _CmdHeader.TexRef)
     {
@@ -629,11 +672,13 @@ void ImDrawList::_OnChangedTexture()
     curr_cmd->TexRef = _CmdHeader.TexRef;
 }
 
+// Vtx 現在 Idxを更新する。IM_ASSERT_PARANOIDを処理する。
 void ImDrawList::_OnChangedVtxOffset()
 {
     // We don't need to compare curr_cmd->VtxOffset != _CmdHeader.VtxOffset because we know it'll be different at the time we call this.
     _VtxCurrentIdx = 0;
     IM_ASSERT_PARANOID(CmdBuffer.Size > 0);
+    // curr_cmd は curr_cmdを保持し、条件を満たすか判定するために使う。
     ImDrawCmd* curr_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
     //IM_ASSERT(curr_cmd->VtxOffset != _CmdHeader.VtxOffset); // See #3349
     if (curr_cmd->ElemCount != 0)
@@ -645,6 +690,7 @@ void ImDrawList::_OnChangedVtxOffset()
     curr_cmd->VtxOffset = _CmdHeader.VtxOffset;
 }
 
+// Circle Auto Segment 件数を算出する。
 int ImDrawList::_CalcCircleAutoSegmentCount(float radius) const
 {
     // Automatic segment count
@@ -656,11 +702,14 @@ int ImDrawList::_CalcCircleAutoSegmentCount(float radius) const
 }
 
 // Render-level scissoring. This is passed down to your render function but not used for CPU-side coarse clipping. Prefer using higher-level ImGui::PushClipRect() to affect logic (hit-testing and widget culling)
+// Clip_Rectを積む。
 void ImDrawList::PushClipRect(const ImVec2& cr_min, const ImVec2& cr_max, bool intersect_with_current_clip_rect)
 {
+    // cr は crを保持し、条件を満たすか判定するために使う。
     ImVec4 cr(cr_min.x, cr_min.y, cr_max.x, cr_max.y);
     if (intersect_with_current_clip_rect)
     {
+        // current は 現在を保持し、条件を満たすか判定するために使う。
         ImVec4 current = _CmdHeader.ClipRect;
         if (cr.x < current.x) cr.x = current.x;
         if (cr.y < current.y) cr.y = current.y;
@@ -670,16 +719,19 @@ void ImDrawList::PushClipRect(const ImVec2& cr_min, const ImVec2& cr_max, bool i
     cr.z = ImMax(cr.x, cr.z);
     cr.w = ImMax(cr.y, cr.w);
 
+    // push_backを処理する。
     _ClipRectStack.push_back(cr);
     _CmdHeader.ClipRect = cr;
     _OnChangedClipRect();
 }
 
+// Clip_Rect_Full_Screenを積む。
 void ImDrawList::PushClipRectFullScreen()
 {
     PushClipRect(ImVec2(_Data->ClipRectFullscreen.x, _Data->ClipRectFullscreen.y), ImVec2(_Data->ClipRectFullscreen.z, _Data->ClipRectFullscreen.w));
 }
 
+// Clip_Rectを取り出す。
 void ImDrawList::PopClipRect()
 {
     _ClipRectStack.pop_back();
@@ -687,6 +739,7 @@ void ImDrawList::PopClipRect()
     _OnChangedClipRect();
 }
 
+// テクスチャを積む。
 void ImDrawList::PushTexture(ImTextureRef tex_ref)
 {
     _TextureStack.push_back(tex_ref);
@@ -696,6 +749,7 @@ void ImDrawList::PushTexture(ImTextureRef tex_ref)
     _OnChangedTexture();
 }
 
+// テクスチャを取り出す。
 void ImDrawList::PopTexture()
 {
     _TextureStack.pop_back();
@@ -704,6 +758,7 @@ void ImDrawList::PopTexture()
 }
 
 // This is used by ImGui::PushFont()/PopFont(). It works because we never use _TextureIdStack[] elsewhere than in PushTexture()/PopTexture().
+// テクスチャを設定する。
 void ImDrawList::_SetTexture(ImTextureRef tex_ref)
 {
     if (_CmdHeader.TexRef == tex_ref)
@@ -716,6 +771,7 @@ void ImDrawList::_SetTexture(ImTextureRef tex_ref)
 // Reserve space for a number of vertices and indices.
 // You must finish filling your reserved data before calling PrimReserve() again, as it may reallocate or
 // submit the intermediate results. PrimUnreserve() can be used to release unused allocations.
+// IM_ASSERT_PARANOIDを処理する。_CmdHeader.VtxOffsetを更新する。
 void ImDrawList::PrimReserve(int idx_count, int vtx_count)
 {
     // Large mesh support (when enabled)
@@ -729,23 +785,28 @@ void ImDrawList::PrimReserve(int idx_count, int vtx_count)
         _OnChangedVtxOffset();
     }
 
+    // * draw_cmdを用意する。
     ImDrawCmd* draw_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
     draw_cmd->ElemCount += idx_count;
 
+    // vtx バッファ old サイズを用意する。
     int vtx_buffer_old_size = VtxBuffer.Size;
     VtxBuffer.resize(vtx_buffer_old_size + vtx_count);
     _VtxWritePtr = VtxBuffer.Data + vtx_buffer_old_size;
 
+    // idx バッファ old サイズを用意する。
     int idx_buffer_old_size = IdxBuffer.Size;
     IdxBuffer.resize(idx_buffer_old_size + idx_count);
     _IdxWritePtr = IdxBuffer.Data + idx_buffer_old_size;
 }
 
 // Release the number of reserved vertices/indices from the end of the last reservation made with PrimReserve().
+// IM_ASSERT_PARANOIDを処理する。draw_cmd->ElemCountを更新する。
 void ImDrawList::PrimUnreserve(int idx_count, int vtx_count)
 {
     IM_ASSERT_PARANOID(idx_count >= 0 && vtx_count >= 0);
 
+    // * draw_cmdを用意する。
     ImDrawCmd* draw_cmd = &CmdBuffer.Data[CmdBuffer.Size - 1];
     draw_cmd->ElemCount -= idx_count;
     VtxBuffer.shrink(VtxBuffer.Size - vtx_count);
@@ -753,8 +814,10 @@ void ImDrawList::PrimUnreserve(int idx_count, int vtx_count)
 }
 
 // Fully unrolled with inline call to keep our debug builds decently fast.
+// _IdxWritePtr[0]を更新する。_IdxWritePtr[1]を更新する。
 void ImDrawList::PrimRect(const ImVec2& a, const ImVec2& c, ImU32 col)
 {
+    // uv は uvを作業値として保持し、処理中に更新する。
     ImVec2 b(c.x, a.y), d(a.x, c.y), uv(_Data->TexUvWhitePixel);
     ImDrawIdx idx = (ImDrawIdx)_VtxCurrentIdx;
     _IdxWritePtr[0] = idx; _IdxWritePtr[1] = (ImDrawIdx)(idx+1); _IdxWritePtr[2] = (ImDrawIdx)(idx+2);
@@ -768,6 +831,7 @@ void ImDrawList::PrimRect(const ImVec2& a, const ImVec2& c, ImU32 col)
     _IdxWritePtr += 6;
 }
 
+// _IdxWritePtr[0]を更新する。_IdxWritePtr[1]を更新する。
 void ImDrawList::PrimRectUV(const ImVec2& a, const ImVec2& c, const ImVec2& uv_a, const ImVec2& uv_c, ImU32 col)
 {
     ImVec2 b(c.x, a.y), d(a.x, c.y), uv_b(uv_c.x, uv_a.y), uv_d(uv_a.x, uv_c.y);
@@ -783,6 +847,7 @@ void ImDrawList::PrimRectUV(const ImVec2& a, const ImVec2& c, const ImVec2& uv_a
     _IdxWritePtr += 6;
 }
 
+// _IdxWritePtr[0]を更新する。_IdxWritePtr[1]を更新する。
 void ImDrawList::PrimQuadUV(const ImVec2& a, const ImVec2& b, const ImVec2& c, const ImVec2& d, const ImVec2& uv_a, const ImVec2& uv_b, const ImVec2& uv_c, const ImVec2& uv_d, ImU32 col)
 {
     ImDrawIdx idx = (ImDrawIdx)_VtxCurrentIdx;
@@ -806,24 +871,30 @@ void ImDrawList::PrimQuadUV(const ImVec2& a, const ImVec2& b, const ImVec2& c, c
 
 // TODO: Thickness anti-aliased lines cap are missing their AA fringe.
 // We avoid using the ImVec2 math operators here to reduce cost to a minimum for debug/non-inlined builds.
+// Polylineを加える。
 void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32 col, ImDrawFlags flags, float thickness)
 {
     if (points_count < 2 || (col & IM_COL32_A_MASK) == 0)
         return;
 
+    // closedを用意する。
     const bool closed = (flags & ImDrawFlags_Closed) != 0;
     const ImVec2 opaque_uv = _Data->TexUvWhitePixel;
     const int count = closed ? points_count : points_count - 1; // The number of line segments we need to draw
+    // thick_line は thick_lineのフラグ。条件分岐の切り替えに使う。
     const bool thick_line = (thickness > _FringeScale);
 
+    // 条件 (Flags & ImDrawListFlags_AntiAliasedLines) を確認する。
     if (Flags & ImDrawListFlags_AntiAliasedLines)
     {
         // Anti-aliased stroke
         const float AA_SIZE = _FringeScale;
+        // col_trans は 列 transを保持し、関連する処理で状態や値を参照するために使う。
         const ImU32 col_trans = col & ~IM_COL32_A_MASK;
 
         // Thicknesses <1.0 should behave like thickness 1.0
         thickness = ImMax(thickness, 1.0f);
+        // integer_thickness は integer_thicknessを保持し、配列や一覧の参照位置を指定する。
         const int integer_thickness = (int)thickness;
         const float fractional_thickness = thickness - integer_thickness;
 
@@ -835,21 +906,29 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
         // We should never hit this, because NewFrame() doesn't set ImDrawListFlags_AntiAliasedLinesUseTex unless ImFontAtlasFlags_NoBakedLines is off
         IM_ASSERT_PARANOID(!use_texture || !(_Data->Font->OwnerAtlas->Flags & ImFontAtlasFlags_NoBakedLines));
 
+        // idx 件数を用意する。
         const int idx_count = use_texture ? (count * 6) : (thick_line ? count * 18 : count * 12);
+        // vtx_count は vtx 件数を保持し、PrimReserve に渡すときに使う。
         const int vtx_count = use_texture ? (points_count * 2) : (thick_line ? points_count * 4 : points_count * 3);
         PrimReserve(idx_count, vtx_count);
 
         // Temporary buffer
         // The first <points_count> items are normals at each line point, then after that there are either 2 or 4 temp points for each line point
         _Data->TempBuffer.reserve_discard(points_count * ((use_texture || !thick_line) ? 3 : 5));
+        // temp_normals は temp_normalsを作業値として保持し、処理中に更新する。
         ImVec2* temp_normals = _Data->TempBuffer.Data;
+        // temp_points は temp 地点一覧を作業値として保持し、処理中に更新する。
         ImVec2* temp_points = temp_normals + points_count;
 
         // Calculate normals (tangents) for each line segment
+        // i1がcount未満の範囲を順に処理する。各回で IM_NORMALIZE2F_OVER_ZEROを処理する。temp_normals[i1].xを更新する。
         for (int i1 = 0; i1 < count; i1++)
         {
+            // i2 は i2を保持し、配列や一覧の参照位置を指定する。
             const int i2 = (i1 + 1) == points_count ? 0 : i1 + 1;
+            // dx は dxを保持し、IM_NORMALIZE2F_OVER_ZERO に渡すときに使う。
             float dx = points[i2].x - points[i1].x;
+            // dy は dyを保持し、IM_NORMALIZE2F_OVER_ZERO に渡すときに使う。
             float dy = points[i2].y - points[i1].y;
             IM_NORMALIZE2F_OVER_ZERO(dx, dy);
             temp_normals[i1].x = dy;
@@ -884,6 +963,7 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
             // This takes points n and n+1 and writes into n+1, with the first point in a closed line being generated from the final one (as n+1 wraps)
             // FIXME-OPT: Merge the different loops, possibly remove the temporary buffer.
             unsigned int idx1 = _VtxCurrentIdx; // Vertex index for start of line segment
+            // i1がcount未満の範囲を順に処理する。各回で IM_FIXNORMAL2Fを処理する。dm_xを更新する。
             for (int i1 = 0; i1 < count; i1++) // i1 is the first point of the line segment
             {
                 const int i2 = (i1 + 1) == points_count ? 0 : i1 + 1; // i2 is the second point of the line segment
@@ -891,6 +971,7 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
 
                 // Average normals
                 float dm_x = (temp_normals[i1].x + temp_normals[i2].x) * 0.5f;
+                // dm_y は dm Y座標を保持し、IM_FIXNORMAL2F に渡すときに使う。
                 float dm_y = (temp_normals[i1].y + temp_normals[i2].y) * 0.5f;
                 IM_FIXNORMAL2F(dm_x, dm_y);
                 dm_x *= half_draw_size; // dm_x, dm_y are offset to the outer edge of the AA area
@@ -903,6 +984,7 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
                 out_vtx[1].x = points[i2].x - dm_x;
                 out_vtx[1].y = points[i2].y - dm_y;
 
+                // 条件 (use_texture) を確認する。
                 if (use_texture)
                 {
                     // Add indices for two triangles
@@ -920,6 +1002,7 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
                     _IdxWritePtr += 12;
                 }
 
+                // idx1を更新する。
                 idx1 = idx2;
             }
 
@@ -938,6 +1021,7 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
                 }*/
                 ImVec2 tex_uv0(tex_uvs.x, tex_uvs.y);
                 ImVec2 tex_uv1(tex_uvs.z, tex_uvs.w);
+                // iがpoints_count未満の範囲を順に処理する。各回で _VtxWritePtr[0].posを更新する。_VtxWritePtr[0].uvを更新する。
                 for (int i = 0; i < points_count; i++)
                 {
                     _VtxWritePtr[0].pos = temp_points[i * 2 + 0]; _VtxWritePtr[0].uv = tex_uv0; _VtxWritePtr[0].col = col; // Left-side outer edge
@@ -948,6 +1032,7 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
             else
             {
                 // If we're not using a texture, we need the center vertex as well
+                // iがpoints_count未満の範囲を順に処理する。各回で _VtxWritePtr[0].posを更新する。_VtxWritePtr[0].uvを更新する。
                 for (int i = 0; i < points_count; i++)
                 {
                     _VtxWritePtr[0].pos = points[i];              _VtxWritePtr[0].uv = opaque_uv; _VtxWritePtr[0].col = col;       // Center of line
@@ -965,6 +1050,7 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
             // If line is not closed, the first and last points need to be generated differently as there are no normals to blend
             if (!closed)
             {
+                // points_last は 地点一覧 末尾を保持し、配列や一覧の参照位置を指定する。
                 const int points_last = points_count - 1;
                 temp_points[0] = points[0] + temp_normals[0] * (half_inner_thickness + AA_SIZE);
                 temp_points[1] = points[0] + temp_normals[0] * (half_inner_thickness);
@@ -980,6 +1066,7 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
             // This takes points n and n+1 and writes into n+1, with the first point in a closed line being generated from the final one (as n+1 wraps)
             // FIXME-OPT: Merge the different loops, possibly remove the temporary buffer.
             unsigned int idx1 = _VtxCurrentIdx; // Vertex index for start of line segment
+            // i1がcount未満の範囲を順に処理する。各回で IM_FIXNORMAL2Fを処理する。out_vtx[0].xを更新する。
             for (int i1 = 0; i1 < count; i1++) // i1 is the first point of the line segment
             {
                 const int i2 = (i1 + 1) == points_count ? 0 : (i1 + 1); // i2 is the second point of the line segment
@@ -987,11 +1074,16 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
 
                 // Average normals
                 float dm_x = (temp_normals[i1].x + temp_normals[i2].x) * 0.5f;
+                // dm_y は dm Y座標を保持し、IM_FIXNORMAL2F に渡すときに使う。
                 float dm_y = (temp_normals[i1].y + temp_normals[i2].y) * 0.5f;
                 IM_FIXNORMAL2F(dm_x, dm_y);
+                // dm_out_x は dm out X座標を保持し、関連する処理で状態や値を参照するために使う。
                 float dm_out_x = dm_x * (half_inner_thickness + AA_SIZE);
+                // dm_out_y は dm out Y座標を保持し、関連する処理で状態や値を参照するために使う。
                 float dm_out_y = dm_y * (half_inner_thickness + AA_SIZE);
+                // dm_in_x は dm in X座標を保持し、関連する処理で状態や値を参照するために使う。
                 float dm_in_x = dm_x * half_inner_thickness;
+                // dm_in_y は dm in Y座標を保持し、関連する処理で状態や値を参照するために使う。
                 float dm_in_y = dm_y * half_inner_thickness;
 
                 // Add temporary vertices
@@ -1014,10 +1106,12 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
                 _IdxWritePtr[15] = (ImDrawIdx)(idx1 + 3); _IdxWritePtr[16] = (ImDrawIdx)(idx2 + 3); _IdxWritePtr[17] = (ImDrawIdx)(idx2 + 2);
                 _IdxWritePtr += 18;
 
+                // idx1を更新する。
                 idx1 = idx2;
             }
 
             // Add vertices
+            // iがpoints_count未満の範囲を順に処理する。各回で _VtxWritePtr[0].posを更新する。_VtxWritePtr[0].uvを更新する。
             for (int i = 0; i < points_count; i++)
             {
                 _VtxWritePtr[0].pos = temp_points[i * 4 + 0]; _VtxWritePtr[0].uv = opaque_uv; _VtxWritePtr[0].col = col_trans;
@@ -1036,24 +1130,30 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
         const int vtx_count = count * 4;    // FIXME-OPT: Not sharing edges
         PrimReserve(idx_count, vtx_count);
 
+        // i1がcount未満の範囲を順に処理する。各回で IM_NORMALIZE2F_OVER_ZEROを処理する。dxを更新する。
         for (int i1 = 0; i1 < count; i1++)
         {
+            // i2 は i2を保持し、配列や一覧の参照位置を指定する。
             const int i2 = (i1 + 1) == points_count ? 0 : i1 + 1;
             const ImVec2& p1 = points[i1];
             const ImVec2& p2 = points[i2];
 
+            // dxを用意する。
             float dx = p2.x - p1.x;
+            // dy は dyを保持し、IM_NORMALIZE2F_OVER_ZERO に渡すときに使う。
             float dy = p2.y - p1.y;
             IM_NORMALIZE2F_OVER_ZERO(dx, dy);
             dx *= (thickness * 0.5f);
             dy *= (thickness * 0.5f);
 
+            // _VtxWritePtr[0].pos.xを更新する。
             _VtxWritePtr[0].pos.x = p1.x + dy; _VtxWritePtr[0].pos.y = p1.y - dx; _VtxWritePtr[0].uv = opaque_uv; _VtxWritePtr[0].col = col;
             _VtxWritePtr[1].pos.x = p2.x + dy; _VtxWritePtr[1].pos.y = p2.y - dx; _VtxWritePtr[1].uv = opaque_uv; _VtxWritePtr[1].col = col;
             _VtxWritePtr[2].pos.x = p2.x - dy; _VtxWritePtr[2].pos.y = p2.y + dx; _VtxWritePtr[2].uv = opaque_uv; _VtxWritePtr[2].col = col;
             _VtxWritePtr[3].pos.x = p1.x - dy; _VtxWritePtr[3].pos.y = p1.y + dx; _VtxWritePtr[3].uv = opaque_uv; _VtxWritePtr[3].col = col;
             _VtxWritePtr += 4;
 
+            // _IdxWritePtr[0]を更新する。
             _IdxWritePtr[0] = (ImDrawIdx)(_VtxCurrentIdx); _IdxWritePtr[1] = (ImDrawIdx)(_VtxCurrentIdx + 1); _IdxWritePtr[2] = (ImDrawIdx)(_VtxCurrentIdx + 2);
             _IdxWritePtr[3] = (ImDrawIdx)(_VtxCurrentIdx); _IdxWritePtr[4] = (ImDrawIdx)(_VtxCurrentIdx + 2); _IdxWritePtr[5] = (ImDrawIdx)(_VtxCurrentIdx + 3);
             _IdxWritePtr += 6;
@@ -1064,25 +1164,33 @@ void ImDrawList::AddPolyline(const ImVec2* points, const int points_count, ImU32
 
 // - We intentionally avoid using ImVec2 and its math operators here to reduce cost to a minimum for debug/non-inlined builds.
 // - Filled shapes must always use clockwise winding order. The anti-aliasing fringe depends on it. Counter-clockwise shapes will have "inward" anti-aliasing.
+// Convex_Poly_Filledを加える。
 void ImDrawList::AddConvexPolyFilled(const ImVec2* points, const int points_count, ImU32 col)
 {
     if (points_count < 3 || (col & IM_COL32_A_MASK) == 0)
         return;
 
+    // uvを用意する。
     const ImVec2 uv = _Data->TexUvWhitePixel;
 
+    // 条件 (Flags & ImDrawListFlags_AntiAliasedFill) を確認する。
     if (Flags & ImDrawListFlags_AntiAliasedFill)
     {
         // Anti-aliased Fill
         const float AA_SIZE = _FringeScale;
+        // col_trans は 列 transを保持し、関連する処理で状態や値を参照するために使う。
         const ImU32 col_trans = col & ~IM_COL32_A_MASK;
+        // idx_count は idx 件数を保持し、PrimReserve に渡すときに使う。
         const int idx_count = (points_count - 2)*3 + points_count * 6;
+        // vtx_count は vtx 件数を保持し、PrimReserve に渡すときに使う。
         const int vtx_count = (points_count * 2);
         PrimReserve(idx_count, vtx_count);
 
         // Add indexes for fill
         unsigned int vtx_inner_idx = _VtxCurrentIdx;
+        // vtx_outer_idx は vtx_outer_idxを保持し、一覧から対象を特定するために使う。
         unsigned int vtx_outer_idx = _VtxCurrentIdx + 1;
+        // iがpoints_count未満の範囲を順に処理する。各回で _IdxWritePtr[0]を更新する。_IdxWritePtr[1]を更新する。
         for (int i = 2; i < points_count; i++)
         {
             _IdxWritePtr[0] = (ImDrawIdx)(vtx_inner_idx); _IdxWritePtr[1] = (ImDrawIdx)(vtx_inner_idx + ((i - 1) << 1)); _IdxWritePtr[2] = (ImDrawIdx)(vtx_inner_idx + (i << 1));
@@ -1091,24 +1199,31 @@ void ImDrawList::AddConvexPolyFilled(const ImVec2* points, const int points_coun
 
         // Compute normals
         _Data->TempBuffer.reserve_discard(points_count);
+        // temp_normals は temp_normalsを作業値として保持し、処理中に更新する。
         ImVec2* temp_normals = _Data->TempBuffer.Data;
+        // i1がpoints_count未満の範囲を順に処理する。各回で IM_NORMALIZE2F_OVER_ZEROを処理する。temp_normals[i0].xを更新する。
         for (int i0 = points_count - 1, i1 = 0; i1 < points_count; i0 = i1++)
         {
             const ImVec2& p0 = points[i0];
             const ImVec2& p1 = points[i1];
+            // dx は dxを保持し、IM_NORMALIZE2F_OVER_ZERO に渡すときに使う。
             float dx = p1.x - p0.x;
+            // dy は dyを保持し、IM_NORMALIZE2F_OVER_ZERO に渡すときに使う。
             float dy = p1.y - p0.y;
             IM_NORMALIZE2F_OVER_ZERO(dx, dy);
             temp_normals[i0].x = dy;
             temp_normals[i0].y = -dx;
         }
 
+        // i1がpoints_count未満の範囲を順に処理する。各回で IM_FIXNORMAL2Fを処理する。dm_xを更新する。
         for (int i0 = points_count - 1, i1 = 0; i1 < points_count; i0 = i1++)
         {
             // Average normals
             const ImVec2& n0 = temp_normals[i0];
             const ImVec2& n1 = temp_normals[i1];
+            // dm_x は dm X座標を保持し、IM_FIXNORMAL2F に渡すときに使う。
             float dm_x = (n0.x + n1.x) * 0.5f;
+            // dm_y は dm Y座標を保持し、IM_FIXNORMAL2F に渡すときに使う。
             float dm_y = (n0.y + n1.y) * 0.5f;
             IM_FIXNORMAL2F(dm_x, dm_y);
             dm_x *= AA_SIZE * 0.5f;
@@ -1130,13 +1245,16 @@ void ImDrawList::AddConvexPolyFilled(const ImVec2* points, const int points_coun
     {
         // Non Anti-aliased Fill
         const int idx_count = (points_count - 2)*3;
+        // vtx_count は vtx 件数を保持し、PrimReserve に渡すときに使う。
         const int vtx_count = points_count;
         PrimReserve(idx_count, vtx_count);
+        // iがvtx_count未満の範囲を順に処理する。各回で _VtxWritePtr[0].posを更新する。_VtxWritePtr[0].uvを更新する。
         for (int i = 0; i < vtx_count; i++)
         {
             _VtxWritePtr[0].pos = points[i]; _VtxWritePtr[0].uv = uv; _VtxWritePtr[0].col = col;
             _VtxWritePtr++;
         }
+        // iがpoints_count未満の範囲を順に処理する。各回で _IdxWritePtr[0]を更新する。_IdxWritePtr[1]を更新する。
         for (int i = 2; i < points_count; i++)
         {
             _IdxWritePtr[0] = (ImDrawIdx)(_VtxCurrentIdx); _IdxWritePtr[1] = (ImDrawIdx)(_VtxCurrentIdx + i - 1); _IdxWritePtr[2] = (ImDrawIdx)(_VtxCurrentIdx + i);
@@ -1146,6 +1264,7 @@ void ImDrawList::AddConvexPolyFilled(const ImVec2* points, const int points_coun
     }
 }
 
+// push_backを処理する。a ステップを更新する。
 void ImDrawList::_PathArcToFastEx(const ImVec2& center, float radius, int a_min_sample, int a_max_sample, int a_step)
 {
     if (radius < 0.5f)
@@ -1161,16 +1280,22 @@ void ImDrawList::_PathArcToFastEx(const ImVec2& center, float radius, int a_min_
     // Make sure we never do steps larger than one quarter of the circle
     a_step = ImClamp(a_step, 1, IM_DRAWLIST_ARCFAST_TABLE_SIZE / 4);
 
+    // sample 範囲を用意する。
     const int sample_range = ImAbs(a_max_sample - a_min_sample);
+    // a_next_step は a 次 ステップを保持し、関連する処理で状態や値を参照するために使う。
     const int a_next_step = a_step;
 
+    // samplesを用意する。
     int samples = sample_range + 1;
+    // extra_max_sample は extra 最大 sampleのフラグ。条件分岐の切り替えに使う。
     bool extra_max_sample = false;
     if (a_step > 1)
     {
         samples            = sample_range / a_step + 1;
+        // overstep は overstepを保持し、条件を満たすか判定するために使う。
         const int overstep = sample_range % a_step;
 
+        // 条件 (overstep > 0) を確認する。
         if (overstep > 0)
         {
             extra_max_sample = true;
@@ -1183,9 +1308,12 @@ void ImDrawList::_PathArcToFastEx(const ImVec2& center, float radius, int a_min_
         }
     }
 
+    // resizeを処理する。
     _Path.resize(_Path.Size + samples);
+    // out_ptr は out_ptrを保持し、IM_ASSERT_PARANOID に渡すときに使う。
     ImVec2* out_ptr = _Path.Data + (_Path.Size - samples);
 
+    // sample インデックスを用意する。
     int sample_index = a_min_sample;
     if (sample_index < 0 || sample_index >= IM_DRAWLIST_ARCFAST_SAMPLE_MAX)
     {
@@ -1194,14 +1322,17 @@ void ImDrawList::_PathArcToFastEx(const ImVec2& center, float radius, int a_min_
             sample_index += IM_DRAWLIST_ARCFAST_SAMPLE_MAX;
     }
 
+    // 条件 (a_max_sample >= a_min_sample) を確認する。
     if (a_max_sample >= a_min_sample)
     {
+        // aがa_max_sample以下の範囲を順に処理する。各回で sample インデックスを更新する。out_ptr->xを更新する。
         for (int a = a_min_sample; a <= a_max_sample; a += a_step, sample_index += a_step, a_step = a_next_step)
         {
             // a_step is clamped to IM_DRAWLIST_ARCFAST_SAMPLE_MAX, so we have guaranteed that it will not wrap over range twice or more
             if (sample_index >= IM_DRAWLIST_ARCFAST_SAMPLE_MAX)
                 sample_index -= IM_DRAWLIST_ARCFAST_SAMPLE_MAX;
 
+            // sを用意する。
             const ImVec2 s = _Data->ArcFastVtx[sample_index];
             out_ptr->x = center.x + s.x * radius;
             out_ptr->y = center.y + s.y * radius;
@@ -1210,12 +1341,14 @@ void ImDrawList::_PathArcToFastEx(const ImVec2& center, float radius, int a_min_
     }
     else
     {
+        // 継続条件 a >= a_max_sample を満たす間繰り返す。各回で sample インデックスを更新する。out_ptr->xを更新する。
         for (int a = a_min_sample; a >= a_max_sample; a -= a_step, sample_index -= a_step, a_step = a_next_step)
         {
             // a_step is clamped to IM_DRAWLIST_ARCFAST_SAMPLE_MAX, so we have guaranteed that it will not wrap over range twice or more
             if (sample_index < 0)
                 sample_index += IM_DRAWLIST_ARCFAST_SAMPLE_MAX;
 
+            // sを用意する。
             const ImVec2 s = _Data->ArcFastVtx[sample_index];
             out_ptr->x = center.x + s.x * radius;
             out_ptr->y = center.y + s.y * radius;
@@ -1223,21 +1356,26 @@ void ImDrawList::_PathArcToFastEx(const ImVec2& center, float radius, int a_min_
         }
     }
 
+    // 条件 (extra_max_sample) を確認する。
     if (extra_max_sample)
     {
+        // normalized_max_sample は normalized 最大 sampleを保持し、配列や一覧の参照位置を指定する。
         int normalized_max_sample = a_max_sample % IM_DRAWLIST_ARCFAST_SAMPLE_MAX;
         if (normalized_max_sample < 0)
             normalized_max_sample += IM_DRAWLIST_ARCFAST_SAMPLE_MAX;
 
+        // sを用意する。
         const ImVec2 s = _Data->ArcFastVtx[normalized_max_sample];
         out_ptr->x = center.x + s.x * radius;
         out_ptr->y = center.y + s.y * radius;
         out_ptr++;
     }
 
+    // IM_ASSERT_PARANOIDを処理する。
     IM_ASSERT_PARANOID(_Path.Data + _Path.Size == out_ptr);
 }
 
+// push_backを処理する。reserveを処理する。
 void ImDrawList::_PathArcToN(const ImVec2& center, float radius, float a_min, float a_max, int num_segments)
 {
     if (radius < 0.5f)
@@ -1249,14 +1387,17 @@ void ImDrawList::_PathArcToN(const ImVec2& center, float radius, float a_min, fl
     // Note that we are adding a point at both a_min and a_max.
     // If you are trying to draw a full closed circle you don't want the overlapping points!
     _Path.reserve(_Path.Size + (num_segments + 1));
+    // iがnum_segments以下の範囲を順に処理する。各回で push_backを処理する。
     for (int i = 0; i <= num_segments; i++)
     {
+        // a は aを保持し、ImCos に渡すときに使う。
         const float a = a_min + ((float)i / (float)num_segments) * (a_max - a_min);
         _Path.push_back(ImVec2(center.x + ImCos(a) * radius, center.y + ImSin(a) * radius));
     }
 }
 
 // 0: East, 3: South, 6: West, 9: North, 12: East
+// push_backを処理する。パス Arc To Fast Exを処理する。
 void ImDrawList::PathArcToFast(const ImVec2& center, float radius, int a_min_of_12, int a_max_of_12)
 {
     if (radius < 0.5f)
@@ -1267,6 +1408,7 @@ void ImDrawList::PathArcToFast(const ImVec2& center, float radius, int a_min_of_
     _PathArcToFastEx(center, radius, a_min_of_12 * IM_DRAWLIST_ARCFAST_SAMPLE_MAX / 12, a_max_of_12 * IM_DRAWLIST_ARCFAST_SAMPLE_MAX / 12, 0);
 }
 
+// push_backを処理する。パス Arc To Nを処理する。
 void ImDrawList::PathArcTo(const ImVec2& center, float radius, float a_min, float a_max, int num_segments)
 {
     if (radius < 0.5f)
@@ -1275,6 +1417,7 @@ void ImDrawList::PathArcTo(const ImVec2& center, float radius, float a_min, floa
         return;
     }
 
+    // 条件 (num_segments > 0) を確認する。
     if (num_segments > 0)
     {
         _PathArcToN(center, radius, a_min, a_max, num_segments);
@@ -1284,22 +1427,32 @@ void ImDrawList::PathArcTo(const ImVec2& center, float radius, float a_min, floa
     // Automatic segment count
     if (radius <= _Data->ArcFastRadiusCutoff)
     {
+        // a_is_reverse は a_is_reverseのフラグ。対象の状態を表すために使う。
         const bool a_is_reverse = a_max < a_min;
 
         // We are going to use precomputed values for mid samples.
         // Determine first and last sample in lookup table that belong to the arc.
         const float a_min_sample_f = IM_DRAWLIST_ARCFAST_SAMPLE_MAX * a_min / (IM_PI * 2.0f);
+        // a_max_sample_f は a 最大 sample fを保持し、ImCeil に渡すときに使う。
         const float a_max_sample_f = IM_DRAWLIST_ARCFAST_SAMPLE_MAX * a_max / (IM_PI * 2.0f);
 
+        // a 最小 sampleを用意する。
         const int a_min_sample = a_is_reverse ? (int)ImFloor(a_min_sample_f) : (int)ImCeil(a_min_sample_f);
+        // a_max_sample は a 最大 sampleを保持し、ImMax に渡すときに使う。
         const int a_max_sample = a_is_reverse ? (int)ImCeil(a_max_sample_f) : (int)ImFloor(a_max_sample_f);
+        // a_mid_samples は a_mid_samplesを保持し、条件を満たすか判定するために使う。
         const int a_mid_samples = a_is_reverse ? ImMax(a_min_sample - a_max_sample, 0) : ImMax(a_max_sample - a_min_sample, 0);
 
+        // a 最小 segment angleを用意する。
         const float a_min_segment_angle = a_min_sample * IM_PI * 2.0f / IM_DRAWLIST_ARCFAST_SAMPLE_MAX;
+        // a_max_segment_angle は a 最大 segment 角度を保持し、ImAbs に渡すときに使う。
         const float a_max_segment_angle = a_max_sample * IM_PI * 2.0f / IM_DRAWLIST_ARCFAST_SAMPLE_MAX;
+        // a_emit_start は a emit 開始のフラグ。条件分岐の切り替えに使う。
         const bool a_emit_start = ImAbs(a_min_segment_angle - a_min) >= 1e-5f;
+        // a_emit_end は a emit 終了のフラグ。条件分岐の切り替えに使う。
         const bool a_emit_end = ImAbs(a_max - a_max_segment_angle) >= 1e-5f;
 
+        // reserveを処理する。
         _Path.reserve(_Path.Size + (a_mid_samples + 1 + (a_emit_start ? 1 : 0) + (a_emit_end ? 1 : 0)));
         if (a_emit_start)
             _Path.push_back(ImVec2(center.x + ImCos(a_min) * radius, center.y + ImSin(a_min) * radius));
@@ -1310,13 +1463,17 @@ void ImDrawList::PathArcTo(const ImVec2& center, float radius, float a_min, floa
     }
     else
     {
+        // arc_length は ImAbs から取得した arc 長さ。ImCeil に渡すときに使う。
         const float arc_length = ImAbs(a_max - a_min);
+        // circle_segment_count は _CalcCircleAutoSegmentCount から取得した circle segment 件数。ImCeil に渡すときに使う。
         const int circle_segment_count = _CalcCircleAutoSegmentCount(radius);
+        // arc_segment_count は ImMax から取得した arc segment 件数。_PathArcToN に渡すときに使う。
         const int arc_segment_count = ImMax((int)ImCeil(circle_segment_count * arc_length / (IM_PI * 2.0f)), (int)(2.0f * IM_PI / arc_length));
         _PathArcToN(center, radius, a_min, a_max, arc_segment_count);
     }
 }
 
+// num_segmentsを更新する。reserveを処理する。
 void ImDrawList::PathEllipticalArcTo(const ImVec2& center, const ImVec2& radius, float rot, float a_min, float a_max, int num_segments)
 {
     if (num_segments <= 0)
@@ -1324,11 +1481,16 @@ void ImDrawList::PathEllipticalArcTo(const ImVec2& center, const ImVec2& radius,
 
     _Path.reserve(_Path.Size + (num_segments + 1));
 
+    // cos_rotを用意する。
     const float cos_rot = ImCos(rot);
+    // sin_rot は ImSin から取得した sin_rot。後続の計算や参照に使う。
     const float sin_rot = ImSin(rot);
+    // iがnum_segments以下の範囲を順に処理する。各回で point.xを更新する。point.yを更新する。
     for (int i = 0; i <= num_segments; i++)
     {
+        // a は aを保持し、ImCos に渡すときに使う。
         const float a = a_min + ((float)i / (float)num_segments) * (a_max - a_min);
+        // point は 地点を作業値として保持し、処理中に更新する。
         ImVec2 point(ImCos(a) * radius.x, ImSin(a) * radius.y);
         const ImVec2 rel((point.x * cos_rot) - (point.y * sin_rot), (point.x * sin_rot) + (point.y * cos_rot));
         point.x = rel.x + center.x;
@@ -1337,31 +1499,45 @@ void ImDrawList::PathEllipticalArcTo(const ImVec2& center, const ImVec2& radius,
     }
 }
 
+// ImBezierCubicCalcを処理する。
 ImVec2 ImBezierCubicCalc(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, float t)
 {
     float u = 1.0f - t;
+    // w1 は w1を保持し、ImVec2 に渡すときに使う。
     float w1 = u * u * u;
+    // w2 は w2を保持し、ImVec2 に渡すときに使う。
     float w2 = 3 * u * u * t;
+    // w3 は w3を保持し、処理結果として呼び出し元へ返す。
     float w3 = 3 * u * t * t;
+    // w4 は w4を保持し、処理結果として呼び出し元へ返す。
     float w4 = t * t * t;
     return ImVec2(w1 * p1.x + w2 * p2.x + w3 * p3.x + w4 * p4.x, w1 * p1.y + w2 * p2.y + w3 * p3.y + w4 * p4.y);
 }
 
+// ImBezierQuadraticCalcを処理する。
 ImVec2 ImBezierQuadraticCalc(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, float t)
 {
     float u = 1.0f - t;
+    // w1 は w1を保持し、処理結果として呼び出し元へ返す。
     float w1 = u * u;
+    // w2 は w2を保持し、処理結果として呼び出し元へ返す。
     float w2 = 2 * u * t;
+    // w3 は w3を保持し、処理結果として呼び出し元へ返す。
     float w3 = t * t;
     return ImVec2(w1 * p1.x + w2 * p2.x + w3 * p3.x, w1 * p1.y + w2 * p2.y + w3 * p3.y);
 }
 
 // Closely mimics ImBezierCubicClosestPointCasteljau() in imgui.cpp
+// d2を更新する。d3を更新する。
 static void PathBezierCubicCurveToCasteljau(ImVector<ImVec2>* path, float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, float tess_tol, int level)
 {
+    // dx は dxを保持し、条件を満たすか判定するために使う。
     float dx = x4 - x1;
+    // dy は dyを保持し、条件を満たすか判定するために使う。
     float dy = y4 - y1;
+    // d2 は d2を保持し、条件を満たすか判定するために使う。
     float d2 = (x2 - x4) * dy - (y2 - y4) * dx;
+    // d3 は d3を保持し、条件を満たすか判定するために使う。
     float d3 = (x3 - x4) * dy - (y3 - y4) * dx;
     d2 = (d2 >= 0) ? d2 : -d2;
     d3 = (d3 >= 0) ? d3 : -d3;
@@ -1371,20 +1547,28 @@ static void PathBezierCubicCurveToCasteljau(ImVector<ImVec2>* path, float x1, fl
     }
     else if (level < 10)
     {
+        // x12 は x12を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。 y12 は y12を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。
         float x12 = (x1 + x2) * 0.5f, y12 = (y1 + y2) * 0.5f;
         float x23 = (x2 + x3) * 0.5f, y23 = (y2 + y3) * 0.5f;
+        // x34 は x34を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。 y34 は y34を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。
         float x34 = (x3 + x4) * 0.5f, y34 = (y3 + y4) * 0.5f;
+        // x123 は x123を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。 y123 は y123を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。
         float x123 = (x12 + x23) * 0.5f, y123 = (y12 + y23) * 0.5f;
+        // x234 は x234を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。 y234 は y234を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。
         float x234 = (x23 + x34) * 0.5f, y234 = (y23 + y34) * 0.5f;
+        // x1234 は x1234を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。 y1234 は y1234を保持し、PathBezierCubicCurveToCasteljau に渡すときに使う。
         float x1234 = (x123 + x234) * 0.5f, y1234 = (y123 + y234) * 0.5f;
         PathBezierCubicCurveToCasteljau(path, x1, y1, x12, y12, x123, y123, x1234, y1234, tess_tol, level + 1);
         PathBezierCubicCurveToCasteljau(path, x1234, y1234, x234, y234, x34, y34, x4, y4, tess_tol, level + 1);
     }
 }
 
+// push_backを処理する。パス Bezier Quadratic Curve To Casteljauを処理する。
 static void PathBezierQuadraticCurveToCasteljau(ImVector<ImVec2>* path, float x1, float y1, float x2, float y2, float x3, float y3, float tess_tol, int level)
 {
+    // dx は dxを保持し、条件を満たすか判定するために使う。 dy は dyを保持し、条件を満たすか判定するために使う。
     float dx = x3 - x1, dy = y3 - y1;
+    // det は detを保持し、条件を満たすか判定するために使う。
     float det = (x2 - x3) * dy - (y2 - y3) * dx;
     if (det * det * 4.0f < tess_tol * (dx * dx + dy * dy))
     {
@@ -1392,16 +1576,21 @@ static void PathBezierQuadraticCurveToCasteljau(ImVector<ImVec2>* path, float x1
     }
     else if (level < 10)
     {
+        // x12 は x12を保持し、PathBezierQuadraticCurveToCasteljau に渡すときに使う。 y12 は y12を保持し、PathBezierQuadraticCurveToCasteljau に渡すときに使う。
         float x12 = (x1 + x2) * 0.5f, y12 = (y1 + y2) * 0.5f;
+        // x23 は x23を保持し、PathBezierQuadraticCurveToCasteljau に渡すときに使う。 y23 は y23を保持し、PathBezierQuadraticCurveToCasteljau に渡すときに使う。
         float x23 = (x2 + x3) * 0.5f, y23 = (y2 + y3) * 0.5f;
+        // x123 は x123を保持し、PathBezierQuadraticCurveToCasteljau に渡すときに使う。 y123 は y123を保持し、PathBezierQuadraticCurveToCasteljau に渡すときに使う。
         float x123 = (x12 + x23) * 0.5f, y123 = (y12 + y23) * 0.5f;
         PathBezierQuadraticCurveToCasteljau(path, x1, y1, x12, y12, x123, y123, tess_tol, level + 1);
         PathBezierQuadraticCurveToCasteljau(path, x123, y123, x23, y23, x3, y3, tess_tol, level + 1);
     }
 }
 
+// IM_ASSERTを処理する。パス Bezier Cubic Curve To Casteljauを処理する。
 void ImDrawList::PathBezierCubicCurveTo(const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, int num_segments)
 {
+    // p1 は back から取得した p1。PathBezierCubicCurveToCasteljau に渡すときに使う。
     ImVec2 p1 = _Path.back();
     if (num_segments == 0)
     {
@@ -1410,14 +1599,18 @@ void ImDrawList::PathBezierCubicCurveTo(const ImVec2& p2, const ImVec2& p3, cons
     }
     else
     {
+        // t_step は t ステップを保持し、ImBezierCubicCalc に渡すときに使う。
         float t_step = 1.0f / (float)num_segments;
+        // i_stepがnum_segments以下の範囲を順に処理する。各回で push_backを処理する。
         for (int i_step = 1; i_step <= num_segments; i_step++)
             _Path.push_back(ImBezierCubicCalc(p1, p2, p3, p4, t_step * i_step));
     }
 }
 
+// IM_ASSERTを処理する。パス Bezier Quadratic Curve To Casteljauを処理する。
 void ImDrawList::PathBezierQuadraticCurveTo(const ImVec2& p2, const ImVec2& p3, int num_segments)
 {
+    // p1 は back から取得した p1。PathBezierQuadraticCurveToCasteljau に渡すときに使う。
     ImVec2 p1 = _Path.back();
     if (num_segments == 0)
     {
@@ -1426,12 +1619,15 @@ void ImDrawList::PathBezierQuadraticCurveTo(const ImVec2& p2, const ImVec2& p3, 
     }
     else
     {
+        // t_step は t ステップを保持し、ImBezierQuadraticCalc に渡すときに使う。
         float t_step = 1.0f / (float)num_segments;
+        // i_stepがnum_segments以下の範囲を順に処理する。各回で push_backを処理する。
         for (int i_step = 1; i_step <= num_segments; i_step++)
             _Path.push_back(ImBezierQuadraticCalc(p1, p2, p3, t_step * i_step));
     }
 }
 
+// IM_ASSERTを処理する。フラグを更新する。
 static inline ImDrawFlags FixRectCornerFlags(ImDrawFlags flags)
 {
     /*
@@ -1450,12 +1646,15 @@ static inline ImDrawFlags FixRectCornerFlags(ImDrawFlags flags)
     // See details in 1.82 Changelog as well as 2021/03/12 and 2023/09/08 entries in "API BREAKING CHANGES" section.
     IM_ASSERT((flags & 0x0F) == 0 && "Misuse of legacy hardcoded ImDrawCornerFlags values!");
 
+    // 条件 ((flags & ImDrawFlags_RoundCornersMask_) == 0) を確認する。
     if ((flags & ImDrawFlags_RoundCornersMask_) == 0)
         flags |= ImDrawFlags_RoundCornersAll;
 
+    // フラグを返す。
     return flags;
 }
 
+// フラグを更新する。roundingを更新する。
 void ImDrawList::PathRect(const ImVec2& a, const ImVec2& b, float rounding, ImDrawFlags flags)
 {
     if (rounding >= 0.5f)
@@ -1473,9 +1672,13 @@ void ImDrawList::PathRect(const ImVec2& a, const ImVec2& b, float rounding, ImDr
     }
     else
     {
+        // rounding_tl は rounding_tlを保持し、ImVec2 に渡すときに使う。
         const float rounding_tl = (flags & ImDrawFlags_RoundCornersTopLeft)     ? rounding : 0.0f;
+        // rounding_tr は rounding_trを保持し、ImVec2 に渡すときに使う。
         const float rounding_tr = (flags & ImDrawFlags_RoundCornersTopRight)    ? rounding : 0.0f;
+        // rounding_br は rounding_brを保持し、ImVec2 に渡すときに使う。
         const float rounding_br = (flags & ImDrawFlags_RoundCornersBottomRight) ? rounding : 0.0f;
+        // rounding_bl は rounding_blを保持し、ImVec2 に渡すときに使う。
         const float rounding_bl = (flags & ImDrawFlags_RoundCornersBottomLeft)  ? rounding : 0.0f;
         PathArcToFast(ImVec2(a.x + rounding_tl, a.y + rounding_tl), rounding_tl, 6, 9);
         PathArcToFast(ImVec2(b.x - rounding_tr, a.y + rounding_tr), rounding_tr, 9, 12);
@@ -1484,6 +1687,7 @@ void ImDrawList::PathRect(const ImVec2& a, const ImVec2& b, float rounding, ImDr
     }
 }
 
+// 線を加える。
 void ImDrawList::AddLine(const ImVec2& p1, const ImVec2& p2, ImU32 col, float thickness)
 {
     if ((col & IM_COL32_A_MASK) == 0)
@@ -1495,6 +1699,7 @@ void ImDrawList::AddLine(const ImVec2& p1, const ImVec2& p2, ImU32 col, float th
 
 // p_min = upper-left, p_max = lower-right
 // Note we don't render 1 pixels sized rectangles properly.
+// Rectを加える。
 void ImDrawList::AddRect(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, ImDrawFlags flags, float thickness)
 {
     if ((col & IM_COL32_A_MASK) == 0)
@@ -1506,6 +1711,7 @@ void ImDrawList::AddRect(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, fl
     PathStroke(col, ImDrawFlags_Closed, thickness);
 }
 
+// Rect_Filledを加える。
 void ImDrawList::AddRectFilled(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, ImDrawFlags flags)
 {
     if ((col & IM_COL32_A_MASK) == 0)
@@ -1523,11 +1729,13 @@ void ImDrawList::AddRectFilled(const ImVec2& p_min, const ImVec2& p_max, ImU32 c
 }
 
 // p_min = upper-left, p_max = lower-right
+// Rect Filled Multi 色を加える。
 void ImDrawList::AddRectFilledMultiColor(const ImVec2& p_min, const ImVec2& p_max, ImU32 col_upr_left, ImU32 col_upr_right, ImU32 col_bot_right, ImU32 col_bot_left)
 {
     if (((col_upr_left | col_upr_right | col_bot_right | col_bot_left) & IM_COL32_A_MASK) == 0)
         return;
 
+    // uvを用意する。
     const ImVec2 uv = _Data->TexUvWhitePixel;
     PrimReserve(6, 4);
     PrimWriteIdx((ImDrawIdx)(_VtxCurrentIdx)); PrimWriteIdx((ImDrawIdx)(_VtxCurrentIdx + 1)); PrimWriteIdx((ImDrawIdx)(_VtxCurrentIdx + 2));
@@ -1538,11 +1746,13 @@ void ImDrawList::AddRectFilledMultiColor(const ImVec2& p_min, const ImVec2& p_ma
     PrimWriteVtx(ImVec2(p_min.x, p_max.y), uv, col_bot_left);
 }
 
+// Quadを加える。
 void ImDrawList::AddQuad(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, ImU32 col, float thickness)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // パス 線 Toを処理する。
     PathLineTo(p1);
     PathLineTo(p2);
     PathLineTo(p3);
@@ -1550,11 +1760,13 @@ void ImDrawList::AddQuad(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, c
     PathStroke(col, ImDrawFlags_Closed, thickness);
 }
 
+// Quad_Filledを加える。
 void ImDrawList::AddQuadFilled(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, ImU32 col)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // パス 線 Toを処理する。
     PathLineTo(p1);
     PathLineTo(p2);
     PathLineTo(p3);
@@ -1562,33 +1774,39 @@ void ImDrawList::AddQuadFilled(const ImVec2& p1, const ImVec2& p2, const ImVec2&
     PathFillConvex(col);
 }
 
+// 三角形を加える。
 void ImDrawList::AddTriangle(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, ImU32 col, float thickness)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // パス 線 Toを処理する。
     PathLineTo(p1);
     PathLineTo(p2);
     PathLineTo(p3);
     PathStroke(col, ImDrawFlags_Closed, thickness);
 }
 
+// 三角形 Filledを加える。
 void ImDrawList::AddTriangleFilled(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, ImU32 col)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // パス 線 Toを処理する。
     PathLineTo(p1);
     PathLineTo(p2);
     PathLineTo(p3);
     PathFillConvex(col);
 }
 
+// Circleを加える。
 void ImDrawList::AddCircle(const ImVec2& center, float radius, ImU32 col, int num_segments, float thickness)
 {
     if ((col & IM_COL32_A_MASK) == 0 || radius < 0.5f)
         return;
 
+    // 条件 (num_segments <= 0) を確認する。
     if (num_segments <= 0)
     {
         // Use arc with automatic segment count
@@ -1605,14 +1823,17 @@ void ImDrawList::AddCircle(const ImVec2& center, float radius, ImU32 col, int nu
         PathArcTo(center, radius - 0.5f, 0.0f, a_max, num_segments - 1);
     }
 
+    // パス Strokeを処理する。
     PathStroke(col, ImDrawFlags_Closed, thickness);
 }
 
+// Circle_Filledを加える。
 void ImDrawList::AddCircleFilled(const ImVec2& center, float radius, ImU32 col, int num_segments)
 {
     if ((col & IM_COL32_A_MASK) == 0 || radius < 0.5f)
         return;
 
+    // 条件 (num_segments <= 0) を確認する。
     if (num_segments <= 0)
     {
         // Use arc with automatic segment count
@@ -1629,10 +1850,12 @@ void ImDrawList::AddCircleFilled(const ImVec2& center, float radius, ImU32 col, 
         PathArcTo(center, radius, 0.0f, a_max, num_segments - 1);
     }
 
+    // パス Fill Convexを処理する。
     PathFillConvex(col);
 }
 
 // Guaranteed to honor 'num_segments'
+// Ngonを加える。
 void ImDrawList::AddNgon(const ImVec2& center, float radius, ImU32 col, int num_segments, float thickness)
 {
     if ((col & IM_COL32_A_MASK) == 0 || num_segments <= 2)
@@ -1645,6 +1868,7 @@ void ImDrawList::AddNgon(const ImVec2& center, float radius, ImU32 col, int num_
 }
 
 // Guaranteed to honor 'num_segments'
+// Ngon_Filledを加える。
 void ImDrawList::AddNgonFilled(const ImVec2& center, float radius, ImU32 col, int num_segments)
 {
     if ((col & IM_COL32_A_MASK) == 0 || num_segments <= 2)
@@ -1657,11 +1881,13 @@ void ImDrawList::AddNgonFilled(const ImVec2& center, float radius, ImU32 col, in
 }
 
 // Ellipse
+// Ellipseを加える。
 void ImDrawList::AddEllipse(const ImVec2& center, const ImVec2& radius, ImU32 col, float rot, int num_segments, float thickness)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // 条件 (num_segments <= 0) を確認する。
     if (num_segments <= 0)
         num_segments = _CalcCircleAutoSegmentCount(ImMax(radius.x, radius.y)); // A bit pessimistic, maybe there's a better computation to do here.
 
@@ -1671,11 +1897,13 @@ void ImDrawList::AddEllipse(const ImVec2& center, const ImVec2& radius, ImU32 co
     PathStroke(col, true, thickness);
 }
 
+// Ellipse_Filledを加える。
 void ImDrawList::AddEllipseFilled(const ImVec2& center, const ImVec2& radius, ImU32 col, float rot, int num_segments)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // 条件 (num_segments <= 0) を確認する。
     if (num_segments <= 0)
         num_segments = _CalcCircleAutoSegmentCount(ImMax(radius.x, radius.y)); // A bit pessimistic, maybe there's a better computation to do here.
 
@@ -1686,27 +1914,32 @@ void ImDrawList::AddEllipseFilled(const ImVec2& center, const ImVec2& radius, Im
 }
 
 // Cubic Bezier takes 4 controls points
+// Bezier_Cubicを加える。
 void ImDrawList::AddBezierCubic(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, ImU32 col, float thickness, int num_segments)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // パス 線 Toを処理する。
     PathLineTo(p1);
     PathBezierCubicCurveTo(p2, p3, p4, num_segments);
     PathStroke(col, 0, thickness);
 }
 
 // Quadratic Bezier takes 3 controls points
+// Bezier_Quadraticを加える。
 void ImDrawList::AddBezierQuadratic(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, ImU32 col, float thickness, int num_segments)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // パス 線 Toを処理する。
     PathLineTo(p1);
     PathBezierQuadraticCurveTo(p2, p3, num_segments);
     PathStroke(col, 0, thickness);
 }
 
+// Textを加える。
 void ImDrawList::AddText(ImFont* font, float font_size, const ImVec2& pos, ImU32 col, const char* text_begin, const char* text_end, float wrap_width, const ImVec4* cpu_fine_clip_rect)
 {
     if ((col & IM_COL32_A_MASK) == 0)
@@ -1723,6 +1956,7 @@ void ImDrawList::AddText(ImFont* font, float font_size, const ImVec2& pos, ImU32
     if (font_size == 0.0f)
         font_size = _Data->FontSize;
 
+    // clip_rectを用意する。
     ImVec4 clip_rect = _CmdHeader.ClipRect;
     if (cpu_fine_clip_rect)
     {
@@ -1734,48 +1968,59 @@ void ImDrawList::AddText(ImFont* font, float font_size, const ImVec2& pos, ImU32
     font->RenderText(this, font_size, pos, col, clip_rect, text_begin, text_end, wrap_width, (cpu_fine_clip_rect != NULL) ? ImDrawTextFlags_CpuFineClip : ImDrawTextFlags_None);
 }
 
+// Textを加える。
 void ImDrawList::AddText(const ImVec2& pos, ImU32 col, const char* text_begin, const char* text_end)
 {
     AddText(_Data->Font, _Data->FontSize, pos, col, text_begin, text_end);
 }
 
+// Imageを加える。
 void ImDrawList::AddImage(ImTextureRef tex_ref, const ImVec2& p_min, const ImVec2& p_max, const ImVec2& uv_min, const ImVec2& uv_max, ImU32 col)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // push テクスチャ IDを用意する。
     const bool push_texture_id = tex_ref != _CmdHeader.TexRef;
     if (push_texture_id)
         PushTexture(tex_ref);
 
+    // PrimReserveを処理する。
     PrimReserve(6, 4);
     PrimRectUV(p_min, p_max, uv_min, uv_max, col);
 
+    // 条件 (push_texture_id) を確認する。
     if (push_texture_id)
         PopTexture();
 }
 
+// Image_Quadを加える。
 void ImDrawList::AddImageQuad(ImTextureRef tex_ref, const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, const ImVec2& uv1, const ImVec2& uv2, const ImVec2& uv3, const ImVec2& uv4, ImU32 col)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // push テクスチャ IDを用意する。
     const bool push_texture_id = tex_ref != _CmdHeader.TexRef;
     if (push_texture_id)
         PushTexture(tex_ref);
 
+    // PrimReserveを処理する。
     PrimReserve(6, 4);
     PrimQuadUV(p1, p2, p3, p4, uv1, uv2, uv3, uv4, col);
 
+    // 条件 (push_texture_id) を確認する。
     if (push_texture_id)
         PopTexture();
 }
 
+// Image_Roundedを加える。
 void ImDrawList::AddImageRounded(ImTextureRef tex_ref, const ImVec2& p_min, const ImVec2& p_max, const ImVec2& uv_min, const ImVec2& uv_max, ImU32 col, float rounding, ImDrawFlags flags)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // フラグを更新する。
     flags = FixRectCornerFlags(flags);
     if (rounding < 0.5f || (flags & ImDrawFlags_RoundCornersMask_) == ImDrawFlags_RoundCornersNone)
     {
@@ -1783,16 +2028,20 @@ void ImDrawList::AddImageRounded(ImTextureRef tex_ref, const ImVec2& p_min, cons
         return;
     }
 
+    // push テクスチャ IDを用意する。
     const bool push_texture_id = tex_ref != _CmdHeader.TexRef;
     if (push_texture_id)
         PushTexture(tex_ref);
 
+    // vert 開始 idxを用意する。
     int vert_start_idx = VtxBuffer.Size;
     PathRect(p_min, p_max, rounding, flags);
     PathFillConvex(col);
+    // vert_end_idx は vert 終了 idxを保持し、一覧から対象を特定するために使う。
     int vert_end_idx = VtxBuffer.Size;
     ImGui::ShadeVertsLinearUV(this, vert_start_idx, vert_end_idx, p_min, p_max, uv_min, uv_max, true);
 
+    // 条件 (push_texture_id) を確認する。
     if (push_texture_id)
         PopTexture();
 }
@@ -1817,27 +2066,39 @@ enum ImTriangulatorNodeType
 
 struct ImTriangulatorNode
 {
+    /// Type は Typeを保持し、条件を満たすか判定するために使う。
     ImTriangulatorNodeType  Type;
+    /// Index は インデックスを保持し、一覧から対象を特定するために使う。
     int                     Index;
+    /// Pos は 位置を保持し、条件を満たすか判定するために使う。
     ImVec2                  Pos;
+    /// Next は 次を保持し、条件を満たすか判定するために使う。
     ImTriangulatorNode*     Next;
+    /// Prev は Prevを保持し、条件を満たすか判定するために使う。
     ImTriangulatorNode*     Prev;
 
+    // Next->Prevを更新する。Prev->Nextを更新する。
     void    Unlink()        { Next->Prev = Prev; Prev->Next = Next; }
 };
 
 struct ImTriangulatorNodeSpan
 {
+    /// Data は データを保持し、処理結果として呼び出し元へ返す。
     ImTriangulatorNode**    Data = NULL;
+    /// Size は サイズを保持し、配列や一覧の参照位置を指定する。
     int                     Size = 0;
 
+    // Data[Size++]を更新する。
     void    push_back(ImTriangulatorNode* node) { Data[Size++] = node; }
+    // Data[i]を更新する。
     void    find_erase_unsorted(int idx)        { for (int i = Size - 1; i >= 0; i--) if (Data[i]->Index == idx) { Data[i] = Data[Size - 1]; Size--; return; } }
 };
 
 struct ImTriangulator
 {
+    // Estimate 三角形 件数を処理する。
     static int EstimateTriangleCount(int points_count)      { return (points_count < 3) ? 0 : points_count - 2; }
+    // Estimate Scratch バッファ サイズを処理する。
     static int EstimateScratchBufferSize(int points_count)  { return sizeof(ImTriangulatorNode) * points_count + sizeof(ImTriangulatorNode*) * points_count * 2; }
 
     void    Init(const ImVec2* points, int points_count, void* scratch_buffer);
@@ -1853,14 +2114,18 @@ struct ImTriangulator
 
     // Internal members
     int                     _TrianglesLeft = 0;
+    /// _Nodes は _Nodesを保持し、条件を満たすか判定するために使う。
     ImTriangulatorNode*     _Nodes = NULL;
+    /// _Ears は _Earsを保持し、配列や一覧の参照位置を指定する。
     ImTriangulatorNodeSpan  _Ears;
+    /// _Reflexes は _Reflexesを作業値として保持し、処理中に更新する。
     ImTriangulatorNodeSpan  _Reflexes;
 };
 
 // Distribute storage for nodes, ears and reflexes.
 // FIXME-OPT: if everything is convex, we could report it to caller and let it switch to an convex renderer
 // (this would require first building reflexes to bail to convex if empty, without even building nodes)
+// IM_ASSERTを処理する。_TrianglesLeftを更新する。
 void ImTriangulator::Init(const ImVec2* points, int points_count, void* scratch_buffer)
 {
     IM_ASSERT(scratch_buffer != NULL && points_count >= 3);
@@ -1873,8 +2138,10 @@ void ImTriangulator::Init(const ImVec2* points, int points_count, void* scratch_
     BuildEars();
 }
 
+// Nodesを組み立てる。
 void ImTriangulator::BuildNodes(const ImVec2* points, int points_count)
 {
+    // iがpoints_count未満の範囲を順に処理する。各回で _Nodes[i].Typeを更新する。_Nodes[i].Indexを更新する。
     for (int i = 0; i < points_count; i++)
     {
         _Nodes[i].Type = ImTriangulatorNodeType_Convex;
@@ -1887,9 +2154,12 @@ void ImTriangulator::BuildNodes(const ImVec2* points, int points_count)
     _Nodes[points_count - 1].Next = _Nodes;
 }
 
+// Reflexesを組み立てる。
 void ImTriangulator::BuildReflexes()
 {
+    // n1 は n1を保持し、条件を満たすか判定するために使う。
     ImTriangulatorNode* n1 = _Nodes;
+    // 継続条件 i >= 0 を満たす間繰り返す。各回で n1->Typeを更新する。push_backを処理する。
     for (int i = _TrianglesLeft; i >= 0; i--, n1 = n1->Next)
     {
         if (ImTriangleIsClockwise(n1->Prev->Pos, n1->Pos, n1->Next->Pos))
@@ -1899,9 +2169,12 @@ void ImTriangulator::BuildReflexes()
     }
 }
 
+// Earsを組み立てる。
 void ImTriangulator::BuildEars()
 {
+    // n1 は n1を保持し、条件を満たすか判定するために使う。
     ImTriangulatorNode* n1 = _Nodes;
+    // 継続条件 i >= 0 を満たす間繰り返す。各回で n1->Typeを更新する。push_backを処理する。
     for (int i = _TrianglesLeft; i >= 0; i--, n1 = n1->Next)
     {
         if (n1->Type != ImTriangulatorNodeType_Convex)
@@ -1913,13 +2186,16 @@ void ImTriangulator::BuildEars()
     }
 }
 
+// Next 三角形を取得する。
 void ImTriangulator::GetNextTriangle(unsigned int out_triangle[3])
 {
     if (_Ears.Size == 0)
     {
         FlipNodeList();
 
+        // * nodeを用意する。
         ImTriangulatorNode* node = _Nodes;
+        // 継続条件 i >= 0 を満たす間繰り返す。各回で node->Typeを更新する。
         for (int i = _TrianglesLeft; i >= 0; i--, node = node->Next)
             node->Type = ImTriangulatorNodeType_Convex;
         _Reflexes.Size = 0;
@@ -1936,36 +2212,46 @@ void ImTriangulator::GetNextTriangle(unsigned int out_triangle[3])
         }
     }
 
+    // * earを用意する。
     ImTriangulatorNode* ear = _Ears.Data[--_Ears.Size];
     out_triangle[0] = ear->Prev->Index;
     out_triangle[1] = ear->Index;
     out_triangle[2] = ear->Next->Index;
 
+    // Unlinkを処理する。
     ear->Unlink();
     if (ear == _Nodes)
         _Nodes = ear->Next;
 
+    // ReclassifyNodeを処理する。
     ReclassifyNode(ear->Prev);
     ReclassifyNode(ear->Next);
     _TrianglesLeft--;
 }
 
+// prev->Nextを更新する。prev->Prevを更新する。
 void ImTriangulator::FlipNodeList()
 {
+    // prev は prevを作業値として保持し、処理中に更新する。
     ImTriangulatorNode* prev = _Nodes;
+    // temp は tempを作業値として保持し、処理中に更新する。
     ImTriangulatorNode* temp = _Nodes;
+    // current は 現在を保持し、条件を満たすか判定するために使う。
     ImTriangulatorNode* current = _Nodes->Next;
     prev->Next = prev;
     prev->Prev = prev;
+    // 条件 (current != _Nodes) を満たす間繰り返す。各回で tempを更新する。current->Nextを更新する。
     while (current != _Nodes)
     {
         temp = current->Next;
 
+        // current->Nextを更新する。
         current->Next = prev;
         prev->Prev = current;
         _Nodes->Next = current;
         current->Prev = _Nodes;
 
+        // prevを更新する。
         prev = current;
         current = temp;
     }
@@ -1973,11 +2259,15 @@ void ImTriangulator::FlipNodeList()
 }
 
 // A triangle is an ear is no other vertex is inside it. We can test reflexes vertices only (see reference algorithm)
+// Earに該当するか判定する。
 bool ImTriangulator::IsEar(int i0, int i1, int i2, const ImVec2& v0, const ImVec2& v1, const ImVec2& v2) const
 {
+    // p_end は 終了を保持し、関連する処理で状態や値を参照するために使う。
     ImTriangulatorNode** p_end = _Reflexes.Data + _Reflexes.Size;
+    // pがp_end未満の範囲を順に処理する。
     for (ImTriangulatorNode** p = _Reflexes.Data; p < p_end; p++)
     {
+        // reflex は reflexを保持し、条件を満たすか判定するために使う。
         ImTriangulatorNode* reflex = *p;
         if (reflex->Index != i0 && reflex->Index != i1 && reflex->Index != i2)
             if (ImTriangleContainsPoint(v0, v1, v2, reflex->Pos))
@@ -1986,11 +2276,14 @@ bool ImTriangulator::IsEar(int i0, int i1, int i2, const ImVec2& v0, const ImVec
     return true;
 }
 
+// typeを更新する。find_erase_unsortedを処理する。
 void ImTriangulator::ReclassifyNode(ImTriangulatorNode* n1)
 {
     // Classify node
     ImTriangulatorNodeType type;
+    // n0 は n0を保持し、条件を満たすか判定するために使う。
     const ImTriangulatorNode* n0 = n1->Prev;
+    // n2 は n2を保持し、条件を満たすか判定するために使う。
     const ImTriangulatorNode* n2 = n1->Next;
     if (!ImTriangleIsClockwise(n0->Pos, n1->Pos, n2->Pos))
         type = ImTriangulatorNodeType_Reflex;
@@ -2018,29 +2311,39 @@ void ImTriangulator::ReclassifyNode(ImTriangulatorNode* n1)
 // It is up to caller to ensure not making costly calls that will be outside of visible area.
 // As concave fill is noticeably more expensive than other primitives, be mindful of this...
 // Caller can build AABB of points, and avoid filling if 'draw_list->_CmdHeader.ClipRect.Overlays(points_bb) == false')
+// Concave_Poly_Filledを加える。
 void ImDrawList::AddConcavePolyFilled(const ImVec2* points, const int points_count, ImU32 col)
 {
     if (points_count < 3 || (col & IM_COL32_A_MASK) == 0)
         return;
 
+    // uvを用意する。
     const ImVec2 uv = _Data->TexUvWhitePixel;
+    // triangulator は triangulatorを保持し、条件を満たすか判定するために使う。
     ImTriangulator triangulator;
+    // triangle は triangleを保持し、GetNextTriangle に渡すときに使う。
     unsigned int triangle[3];
     if (Flags & ImDrawListFlags_AntiAliasedFill)
     {
         // Anti-aliased Fill
         const float AA_SIZE = _FringeScale;
+        // col_trans は 列 transを保持し、関連する処理で状態や値を参照するために使う。
         const ImU32 col_trans = col & ~IM_COL32_A_MASK;
+        // idx_count は idx 件数を保持し、PrimReserve に渡すときに使う。
         const int idx_count = (points_count - 2) * 3 + points_count * 6;
+        // vtx_count は vtx 件数を保持し、PrimReserve に渡すときに使う。
         const int vtx_count = (points_count * 2);
         PrimReserve(idx_count, vtx_count);
 
         // Add indexes for fill
         unsigned int vtx_inner_idx = _VtxCurrentIdx;
+        // vtx_outer_idx は vtx_outer_idxを保持し、一覧から対象を特定するために使う。
         unsigned int vtx_outer_idx = _VtxCurrentIdx + 1;
 
+        // reserve_discardを処理する。
         _Data->TempBuffer.reserve_discard((ImTriangulator::EstimateScratchBufferSize(points_count) + sizeof(ImVec2)) / sizeof(ImVec2));
         triangulator.Init(points, points_count, _Data->TempBuffer.Data);
+        // 条件 (triangulator._TrianglesLeft > 0) を満たす間繰り返す。各回で Next 三角形を取得する。_IdxWritePtr[0]を更新する。
         while (triangulator._TrianglesLeft > 0)
         {
             triangulator.GetNextTriangle(triangle);
@@ -2050,24 +2353,31 @@ void ImDrawList::AddConcavePolyFilled(const ImVec2* points, const int points_cou
 
         // Compute normals
         _Data->TempBuffer.reserve_discard(points_count);
+        // temp_normals は temp_normalsを作業値として保持し、処理中に更新する。
         ImVec2* temp_normals = _Data->TempBuffer.Data;
+        // i1がpoints_count未満の範囲を順に処理する。各回で IM_NORMALIZE2F_OVER_ZEROを処理する。temp_normals[i0].xを更新する。
         for (int i0 = points_count - 1, i1 = 0; i1 < points_count; i0 = i1++)
         {
             const ImVec2& p0 = points[i0];
             const ImVec2& p1 = points[i1];
+            // dx は dxを保持し、IM_NORMALIZE2F_OVER_ZERO に渡すときに使う。
             float dx = p1.x - p0.x;
+            // dy は dyを保持し、IM_NORMALIZE2F_OVER_ZERO に渡すときに使う。
             float dy = p1.y - p0.y;
             IM_NORMALIZE2F_OVER_ZERO(dx, dy);
             temp_normals[i0].x = dy;
             temp_normals[i0].y = -dx;
         }
 
+        // i1がpoints_count未満の範囲を順に処理する。各回で IM_FIXNORMAL2Fを処理する。dm_xを更新する。
         for (int i0 = points_count - 1, i1 = 0; i1 < points_count; i0 = i1++)
         {
             // Average normals
             const ImVec2& n0 = temp_normals[i0];
             const ImVec2& n1 = temp_normals[i1];
+            // dm_x は dm X座標を保持し、IM_FIXNORMAL2F に渡すときに使う。
             float dm_x = (n0.x + n1.x) * 0.5f;
+            // dm_y は dm Y座標を保持し、IM_FIXNORMAL2F に渡すときに使う。
             float dm_y = (n0.y + n1.y) * 0.5f;
             IM_FIXNORMAL2F(dm_x, dm_y);
             dm_x *= AA_SIZE * 0.5f;
@@ -2089,8 +2399,10 @@ void ImDrawList::AddConcavePolyFilled(const ImVec2* points, const int points_cou
     {
         // Non Anti-aliased Fill
         const int idx_count = (points_count - 2) * 3;
+        // vtx_count は vtx 件数を保持し、PrimReserve に渡すときに使う。
         const int vtx_count = points_count;
         PrimReserve(idx_count, vtx_count);
+        // iがvtx_count未満の範囲を順に処理する。各回で _VtxWritePtr[0].posを更新する。_VtxWritePtr[0].uvを更新する。
         for (int i = 0; i < vtx_count; i++)
         {
             _VtxWritePtr[0].pos = points[i]; _VtxWritePtr[0].uv = uv; _VtxWritePtr[0].col = col;
@@ -2098,6 +2410,7 @@ void ImDrawList::AddConcavePolyFilled(const ImVec2* points, const int points_cou
         }
         _Data->TempBuffer.reserve_discard((ImTriangulator::EstimateScratchBufferSize(points_count) + sizeof(ImVec2)) / sizeof(ImVec2));
         triangulator.Init(points, points_count, _Data->TempBuffer.Data);
+        // 条件 (triangulator._TrianglesLeft > 0) を満たす間繰り返す。各回で Next 三角形を取得する。_IdxWritePtr[0]を更新する。
         while (triangulator._TrianglesLeft > 0)
         {
             triangulator.GetNextTriangle(triangle);
@@ -2114,8 +2427,10 @@ void ImDrawList::AddConcavePolyFilled(const ImVec2* points, const int points_cou
 // FIXME: This may be a little confusing, trying to be a little too low-level/optimal instead of just doing vector swap..
 //-----------------------------------------------------------------------------
 
+// Free_Memoryを空にする。
 void ImDrawListSplitter::ClearFreeMemory()
 {
+    // iが_Channels.Size未満の範囲を順に処理する。各回で memsetを処理する。clearを処理する。
     for (int i = 0; i < _Channels.Size; i++)
     {
         if (i == _Current)
@@ -2128,10 +2443,12 @@ void ImDrawListSplitter::ClearFreeMemory()
     _Channels.clear();
 }
 
+// IM_UNUSEDを処理する。IM_ASSERTを処理する。
 void ImDrawListSplitter::Split(ImDrawList* draw_list, int channels_count)
 {
     IM_UNUSED(draw_list);
     IM_ASSERT(_Current == 0 && _Count <= 1 && "Nested channel splitting is not supported. Please use separate instances of ImDrawListSplitter.");
+    // old_channels_count は old channels 件数を保持し、条件を満たすか判定するために使う。
     int old_channels_count = _Channels.Size;
     if (old_channels_count < channels_count)
     {
@@ -2144,6 +2461,7 @@ void ImDrawListSplitter::Split(ImDrawList* draw_list, int channels_count)
     // The content of Channels[0] at this point doesn't matter. We clear it to make state tidy in a debugger but we don't strictly need to.
     // When we switch to the next channel, we'll copy draw_list->_CmdBuffer/_IdxBuffer into Channels[0] and then Channels[1] into draw_list->CmdBuffer/_IdxBuffer
     memset(&_Channels[0], 0, sizeof(ImDrawChannel));
+    // iがchannels_count未満の範囲を順に処理する。各回で Im 描画 Channelを処理する。resizeを処理する。
     for (int i = 1; i < channels_count; i++)
     {
         if (i >= old_channels_count)
@@ -2158,26 +2476,33 @@ void ImDrawListSplitter::Split(ImDrawList* draw_list, int channels_count)
     }
 }
 
+// 現在 Channelを設定する。Unused 描画 Cmdを取り出す。
 void ImDrawListSplitter::Merge(ImDrawList* draw_list)
 {
     // Note that we never use or rely on _Channels.Size because it is merely a buffer that we never shrink back to 0 to keep all sub-buffers ready for use.
     if (_Count <= 1)
         return;
 
+    // 現在 Channelを設定する。
     SetCurrentChannel(draw_list, 0);
     draw_list->_PopUnusedDrawCmd();
 
     // Calculate our final buffer sizes. Also fix the incorrect IdxOffset values in each command.
     int new_cmd_buffer_count = 0;
+    // new_idx_buffer_count は new idx バッファ 件数を保持し、resize に渡すときに使う。
     int new_idx_buffer_count = 0;
+    // last_cmd は 末尾 cmdを保持し、条件を満たすか判定するために使う。
     ImDrawCmd* last_cmd = (_Count > 0 && draw_list->CmdBuffer.Size > 0) ? &draw_list->CmdBuffer.back() : NULL;
+    // idx_offset は idx オフセットを作業値として保持し、処理中に更新する。
     int idx_offset = last_cmd ? last_cmd->IdxOffset + last_cmd->ElemCount : 0;
+    // iが_Count未満の範囲を順に処理する。各回で pop_backを処理する。last_cmd->ElemCountを更新する。
     for (int i = 1; i < _Count; i++)
     {
         ImDrawChannel& ch = _Channels[i];
         if (ch._CmdBuffer.Size > 0 && ch._CmdBuffer.back().ElemCount == 0 && ch._CmdBuffer.back().UserCallback == NULL) // Equivalent of PopUnusedDrawCmd()
             ch._CmdBuffer.pop_back();
 
+        // 条件 (ch._CmdBuffer.Size > 0 && last_cmd != NULL) を確認する。
         if (ch._CmdBuffer.Size > 0 && last_cmd != NULL)
         {
             // Do not include ImDrawCmd_AreSequentialIdxOffset() in the compare as we rebuild IdxOffset values ourselves.
@@ -2195,6 +2520,7 @@ void ImDrawListSplitter::Merge(ImDrawList* draw_list)
             last_cmd = &ch._CmdBuffer.back();
         new_cmd_buffer_count += ch._CmdBuffer.Size;
         new_idx_buffer_count += ch._IdxBuffer.Size;
+        // cmd_nがch._CmdBuffer.Size未満の範囲を順に処理する。各回で ch._CmdBuffer.Data[cmd_n].IdxOffsetを更新する。idx オフセットを更新する。
         for (int cmd_n = 0; cmd_n < ch._CmdBuffer.Size; cmd_n++)
         {
             ch._CmdBuffer.Data[cmd_n].IdxOffset = idx_offset;
@@ -2206,7 +2532,9 @@ void ImDrawListSplitter::Merge(ImDrawList* draw_list)
 
     // Write commands and indices in order (they are fairly small structures, we don't copy vertices only indices)
     ImDrawCmd* cmd_write = draw_list->CmdBuffer.Data + draw_list->CmdBuffer.Size - new_cmd_buffer_count;
+    // idx_write は idx_writeを保持し、memcpy に渡すときに使う。
     ImDrawIdx* idx_write = draw_list->IdxBuffer.Data + draw_list->IdxBuffer.Size - new_idx_buffer_count;
+    // iが_Count未満の範囲を順に処理する。各回で memcpyを処理する。cmd_writeを更新する。
     for (int i = 1; i < _Count; i++)
     {
         ImDrawChannel& ch = _Channels[i];
@@ -2226,9 +2554,11 @@ void ImDrawListSplitter::Merge(ImDrawList* draw_list)
     else if (ImDrawCmd_HeaderCompare(curr_cmd, &draw_list->_CmdHeader) != 0)
         draw_list->AddDrawCmd();
 
+    // 件数を更新する。
     _Count = 1;
 }
 
+// 現在 Channelを設定する。
 void ImDrawListSplitter::SetCurrentChannel(ImDrawList* draw_list, int idx)
 {
     IM_ASSERT(idx >= 0 && idx < _Count);
@@ -2257,6 +2587,7 @@ void ImDrawListSplitter::SetCurrentChannel(ImDrawList* draw_list, int idx)
 // [SECTION] ImDrawData
 //-----------------------------------------------------------------------------
 
+// Validを更新する。Cmd Lists 件数を更新する。
 void ImDrawData::Clear()
 {
     Valid = false;
@@ -2269,6 +2600,7 @@ void ImDrawData::Clear()
 
 // Important: 'out_list' is generally going to be draw_data->CmdLists, but may be another temporary list
 // as long at it is expected that the result will be later merged into draw_data->CmdLists[].
+// 描画 一覧 To 描画 データ Exを加える。
 void ImGui::AddDrawListToDrawDataEx(ImDrawData* draw_data, ImVector<ImDrawList*>* out_list, ImDrawList* draw_list)
 {
     if (draw_list->CmdBuffer.Size == 0)
@@ -2303,6 +2635,7 @@ void ImGui::AddDrawListToDrawDataEx(ImDrawData* draw_data, ImVector<ImDrawList*>
 
     // Resolve callback data pointers
     if (draw_list->_CallbacksDataBuf.Size > 0)
+        // draw_list->CmdBufferの要素数分を順に処理する。各回で cmd.UserCallbackDataを更新する。
         for (ImDrawCmd& cmd : draw_list->CmdBuffer)
             if (cmd.UserCallback != NULL && cmd.UserCallbackDataOffset != -1 && cmd.UserCallbackDataSize > 0)
                 cmd.UserCallbackData = draw_list->_CallbacksDataBuf.Data + cmd.UserCallbackDataOffset;
@@ -2314,6 +2647,7 @@ void ImGui::AddDrawListToDrawDataEx(ImDrawData* draw_data, ImVector<ImDrawList*>
     draw_data->TotalIdxCount += draw_list->IdxBuffer.Size;
 }
 
+// 描画 一覧を加える。
 void ImDrawData::AddDrawList(ImDrawList* draw_list)
 {
     IM_ASSERT(CmdLists.Size == CmdListsCount);
@@ -2322,15 +2656,19 @@ void ImDrawData::AddDrawList(ImDrawList* draw_list)
 }
 
 // For backward compatibility: convert all buffers from indexed to de-indexed, in case you cannot render indexed. Note: this is slow and most likely a waste of resources. Always prefer indexed rendering!
+// Total Vtx 件数を更新する。resizeを処理する。
 void ImDrawData::DeIndexAllBuffers()
 {
+    // new_vtx_buffer は new vtx バッファを保持し、swap に渡すときに使う。
     ImVector<ImDrawVert> new_vtx_buffer;
     TotalVtxCount = TotalIdxCount = 0;
+    // CmdListsの要素数分を順に処理する。各回で resizeを処理する。new_vtx_buffer[j]を更新する。
     for (ImDrawList* draw_list : CmdLists)
     {
         if (draw_list->IdxBuffer.empty())
             continue;
         new_vtx_buffer.resize(draw_list->IdxBuffer.Size);
+        // jがdraw_list->IdxBuffer.Size未満の範囲を順に処理する。各回で new_vtx_buffer[j]を更新する。
         for (int j = 0; j < draw_list->IdxBuffer.Size; j++)
             new_vtx_buffer[j] = draw_list->VtxBuffer[draw_list->IdxBuffer[j]];
         draw_list->VtxBuffer.swap(new_vtx_buffer);
@@ -2342,9 +2680,12 @@ void ImDrawData::DeIndexAllBuffers()
 // Helper to scale the ClipRect field of each ImDrawCmd.
 // Use if your final output buffer is at a different scale than draw_data->DisplaySize,
 // or if there is a difference between your window resolution and framebuffer resolution.
+// cmd.ClipRectを更新する。
 void ImDrawData::ScaleClipRects(const ImVec2& fb_scale)
 {
+    // CmdListsの要素数分を順に処理する。各回で cmd.ClipRectを更新する。
     for (ImDrawList* draw_list : CmdLists)
+        // draw_list->CmdBufferの要素数分を順に処理する。各回で cmd.ClipRectを更新する。
         for (ImDrawCmd& cmd : draw_list->CmdBuffer)
             cmd.ClipRect = ImVec4(cmd.ClipRect.x * fb_scale.x, cmd.ClipRect.y * fb_scale.y, cmd.ClipRect.z * fb_scale.x, cmd.ClipRect.w * fb_scale.y);
 }
@@ -2354,21 +2695,32 @@ void ImDrawData::ScaleClipRects(const ImVec2& fb_scale)
 //-----------------------------------------------------------------------------
 
 // Generic linear color gradient, write to RGB fields, leave A untouched.
+// vert->colを更新する。
 void ImGui::ShadeVertsLinearColorGradientKeepAlpha(ImDrawList* draw_list, int vert_start_idx, int vert_end_idx, ImVec2 gradient_p0, ImVec2 gradient_p1, ImU32 col0, ImU32 col1)
 {
+    // gradient_extent は gradient_extentを保持し、ImLengthSqr に渡すときに使う。
     ImVec2 gradient_extent = gradient_p1 - gradient_p0;
+    // gradient_inv_length2 は gradient_inv_length2を保持し、ImClamp に渡すときに使う。
     float gradient_inv_length2 = 1.0f / ImLengthSqr(gradient_extent);
+    // vert_start は vert 開始を保持し、関連する処理で状態や値を参照するために使う。
     ImDrawVert* vert_start = draw_list->VtxBuffer.Data + vert_start_idx;
+    // vert_end は vert 終了を保持し、関連する処理で状態や値を参照するために使う。
     ImDrawVert* vert_end = draw_list->VtxBuffer.Data + vert_end_idx;
     const int col0_r = (int)(col0 >> IM_COL32_R_SHIFT) & 0xFF;
     const int col0_g = (int)(col0 >> IM_COL32_G_SHIFT) & 0xFF;
     const int col0_b = (int)(col0 >> IM_COL32_B_SHIFT) & 0xFF;
+    // col_delta_r は 列 差分 rを保持し、関連する処理で状態や値を参照するために使う。
     const int col_delta_r = ((int)(col1 >> IM_COL32_R_SHIFT) & 0xFF) - col0_r;
+    // col_delta_g は 列 差分 gを保持し、関連する処理で状態や値を参照するために使う。
     const int col_delta_g = ((int)(col1 >> IM_COL32_G_SHIFT) & 0xFF) - col0_g;
+    // col_delta_b は 列 差分 bを保持し、関連する処理で状態や値を参照するために使う。
     const int col_delta_b = ((int)(col1 >> IM_COL32_B_SHIFT) & 0xFF) - col0_b;
+    // vertがvert_end未満の範囲を順に処理する。各回で vert->colを更新する。
     for (ImDrawVert* vert = vert_start; vert < vert_end; vert++)
     {
+        // d は ImDot から取得した d。ImClamp に渡すときに使う。
         float d = ImDot(vert->pos - gradient_p0, gradient_extent);
+        // t は ImClamp から取得した t。後続の計算や参照に使う。
         float t = ImClamp(d * gradient_inv_length2, 0.0f, 1.0f);
         int r = (int)(col0_r + col_delta_r * t);
         int g = (int)(col0_g + col_delta_g * t);
@@ -2378,34 +2730,48 @@ void ImGui::ShadeVertsLinearColorGradientKeepAlpha(ImDrawList* draw_list, int ve
 }
 
 // Distribute UV over (a, b) rectangle
+// vertex->uvを更新する。
 void ImGui::ShadeVertsLinearUV(ImDrawList* draw_list, int vert_start_idx, int vert_end_idx, const ImVec2& a, const ImVec2& b, const ImVec2& uv_a, const ImVec2& uv_b, bool clamp)
 {
+    // size は サイズを保持し、ImVec2 に渡すときに使う。
     const ImVec2 size = b - a;
+    // uv_size は uv サイズを保持し、ImVec2 に渡すときに使う。
     const ImVec2 uv_size = uv_b - uv_a;
+    // scale は ImVec2 から取得した 倍率。ImMul に渡すときに使う。
     const ImVec2 scale = ImVec2(
         size.x != 0.0f ? (uv_size.x / size.x) : 0.0f,
         size.y != 0.0f ? (uv_size.y / size.y) : 0.0f);
 
+    // * vert_startを用意する。
     ImDrawVert* vert_start = draw_list->VtxBuffer.Data + vert_start_idx;
+    // vert_end は vert 終了を保持し、関連する処理で状態や値を参照するために使う。
     ImDrawVert* vert_end = draw_list->VtxBuffer.Data + vert_end_idx;
     if (clamp)
     {
+        // min は ImMin から取得した 最小。ImClamp に渡すときに使う。
         const ImVec2 min = ImMin(uv_a, uv_b);
+        // max は ImMax から取得した 最大。ImClamp に渡すときに使う。
         const ImVec2 max = ImMax(uv_a, uv_b);
+        // vertexがvert_end未満の範囲を順に処理する。各回で vertex->uvを更新する。
         for (ImDrawVert* vertex = vert_start; vertex < vert_end; ++vertex)
             vertex->uv = ImClamp(uv_a + ImMul(ImVec2(vertex->pos.x, vertex->pos.y) - a, scale), min, max);
     }
     else
     {
+        // vertexがvert_end未満の範囲を順に処理する。各回で vertex->uvを更新する。
         for (ImDrawVert* vertex = vert_start; vertex < vert_end; ++vertex)
             vertex->uv = uv_a + ImMul(ImVec2(vertex->pos.x, vertex->pos.y) - a, scale);
     }
 }
 
+// vertex->posを更新する。
 void ImGui::ShadeVertsTransformPos(ImDrawList* draw_list, int vert_start_idx, int vert_end_idx, const ImVec2& pivot_in, float cos_a, float sin_a, const ImVec2& pivot_out)
 {
+    // vert_start は vert 開始を保持し、関連する処理で状態や値を参照するために使う。
     ImDrawVert* vert_start = draw_list->VtxBuffer.Data + vert_start_idx;
+    // vert_end は vert 終了を保持し、関連する処理で状態や値を参照するために使う。
     ImDrawVert* vert_end = draw_list->VtxBuffer.Data + vert_end_idx;
+    // vertexがvert_end未満の範囲を順に処理する。各回で vertex->posを更新する。
     for (ImDrawVert* vertex = vert_start; vertex < vert_end; ++vertex)
         vertex->pos = ImRotate(vertex->pos- pivot_in, cos_a, sin_a) + pivot_out;
 }
@@ -2415,6 +2781,7 @@ void ImGui::ShadeVertsTransformPos(ImDrawList* draw_list, int vert_start_idx, in
 //-----------------------------------------------------------------------------
 
 // FIXME-NEWATLAS: Oversample specification could be more dynamic. For now, favoring automatic selection.
+// ImFontConfig のインスタンスを初期化する。
 ImFontConfig::ImFontConfig()
 {
     memset(this, 0, sizeof(*this));
@@ -2434,8 +2801,10 @@ ImFontConfig::ImFontConfig()
 // - ImTextureData::DestroyPixels()
 //-----------------------------------------------------------------------------
 
+// IM_ASSERTを処理する。
 int ImTextureDataGetFormatBytesPerPixel(ImTextureFormat format)
 {
+    // (format) に応じて Im テクスチャ 形式 Alpha8 と Im テクスチャ 形式 RGBA32 などの処理を振り分ける。
     switch (format)
     {
     case ImTextureFormat_Alpha8: return 1;
@@ -2445,8 +2814,10 @@ int ImTextureDataGetFormatBytesPerPixel(ImTextureFormat format)
     return 0;
 }
 
+// Im テクスチャ データ Get 状態 Nameを処理する。
 const char* ImTextureDataGetStatusName(ImTextureStatus status)
 {
+    // (status) に応じて Im テクスチャ 状態 OK と Im テクスチャ 状態 Destroyed と Im テクスチャ 状態 Want Create と Im テクスチャ 状態 Want Updates と Im テクスチャ 状態 Want Destroy などの処理を振り分ける。
     switch (status)
     {
     case ImTextureStatus_OK: return "OK";
@@ -2458,8 +2829,10 @@ const char* ImTextureDataGetStatusName(ImTextureStatus status)
     return "N/A";
 }
 
+// Im テクスチャ データ Get 形式 Nameを処理する。
 const char* ImTextureDataGetFormatName(ImTextureFormat format)
 {
+    // (format) に応じて Im テクスチャ 形式 Alpha8 と Im テクスチャ 形式 RGBA32 などの処理を振り分ける。
     switch (format)
     {
     case ImTextureFormat_Alpha8: return "Alpha8";
@@ -2468,6 +2841,7 @@ const char* ImTextureDataGetFormatName(ImTextureFormat format)
     return "N/A";
 }
 
+// IM_ASSERTを処理する。DestroyPixelsを処理する。
 void ImTextureData::Create(ImTextureFormat format, int w, int h)
 {
     IM_ASSERT(Status == ImTextureStatus_Destroyed);
@@ -2486,6 +2860,7 @@ void ImTextureData::Create(ImTextureFormat format, int w, int h)
     UpdateRect.w = UpdateRect.h = 0;
 }
 
+// IM_FREEを処理する。Pixelsを更新する。
 void ImTextureData::DestroyPixels()
 {
     if (Pixels)
@@ -2585,7 +2960,9 @@ void ImTextureData::DestroyPixels()
 // The 2x2 white texels on the top left are the ones we'll use everywhere in Dear ImGui to render filled shapes.
 // (This is used when io.MouseDrawCursor = true)
 const int FONT_ATLAS_DEFAULT_TEX_DATA_W = 122; // Actual texture will be 2 times that + 1 spacing.
+// FONT_ATLAS_DEFAULT_TEX_DATA_H は FONT ATLAS 既定 TEX データ Hを保持し、ImVec2i に渡すときに使う。
 const int FONT_ATLAS_DEFAULT_TEX_DATA_H = 27;
+// FONT_ATLAS_DEFAULT_TEX_DATA_PIXELS は FONT ATLAS 既定 TEX データ PIXELSを保持し、ImFontAtlasBuildRenderBitmapFromString に渡すときに使う。
 static const char FONT_ATLAS_DEFAULT_TEX_DATA_PIXELS[FONT_ATLAS_DEFAULT_TEX_DATA_W * FONT_ATLAS_DEFAULT_TEX_DATA_H + 1] =
 {
     "..-         -XXXXXXX-    X    -           X           -XXXXXXX          -          XXXXXXX-     XX          - XX       XX "
@@ -2617,6 +2994,7 @@ static const char FONT_ATLAS_DEFAULT_TEX_DATA_PIXELS[FONT_ATLAS_DEFAULT_TEX_DATA
     "                                                      -    XX           XX    -                                           "
 };
 
+// FONT_ATLAS_DEFAULT_TEX_CURSOR_DATA は FONT ATLAS 既定 TEX CURSOR データを保持し、関連する処理で状態や値を参照するために使う。
 static const ImVec2 FONT_ATLAS_DEFAULT_TEX_CURSOR_DATA[ImGuiMouseCursor_COUNT][3] =
 {
     // Pos ........ Size ......... Offset ......
@@ -2636,6 +3014,7 @@ static const ImVec2 FONT_ATLAS_DEFAULT_TEX_CURSOR_DATA[ImGuiMouseCursor_COUNT][3
 #define IM_FONTGLYPH_INDEX_UNUSED           ((ImU16)-1) // 0xFFFF
 #define IM_FONTGLYPH_INDEX_NOT_FOUND        ((ImU16)-2) // 0xFFFE
 
+// ImFontAtlas のインスタンスを初期化する。
 ImFontAtlas::ImFontAtlas()
 {
     memset(this, 0, sizeof(*this));
@@ -2652,6 +3031,7 @@ ImFontAtlas::ImFontAtlas()
     Builder = NULL;
 }
 
+// ImFontAtlas が破棄されるときに保持している状態を終了する。
 ImFontAtlas::~ImFontAtlas()
 {
     IM_ASSERT(!Locked && "Cannot modify a locked ImFontAtlas!");
@@ -2662,8 +3042,10 @@ ImFontAtlas::~ImFontAtlas()
     TexData = NULL;
 }
 
+// RendererHasTexturesを更新する。Fontsを空にする。
 void ImFontAtlas::Clear()
 {
+    // backup_renderer_has_textures は backup_renderer_has_texturesのフラグ。対象の状態を表すために使う。
     bool backup_renderer_has_textures = RendererHasTextures;
     RendererHasTextures = false; // Full Clear() is supported, but ClearTexData() only isn't.
     ClearFonts();
@@ -2671,24 +3053,30 @@ void ImFontAtlas::Clear()
     RendererHasTextures = backup_renderer_has_textures;
 }
 
+// Im Font Atlas テクスチャ Compactを処理する。
 void ImFontAtlas::CompactCache()
 {
     ImFontAtlasTextureCompact(this);
 }
 
+// Font_Loaderを設定する。
 void ImFontAtlas::SetFontLoader(const ImFontLoader* font_loader)
 {
     ImFontAtlasBuildSetupFontLoader(this, font_loader);
 }
 
+// 入力 データを空にする。
 void ImFontAtlas::ClearInputData()
 {
     IM_ASSERT(!Locked && "Cannot modify a locked ImFontAtlas!");
 
+    // Fontsの要素数分を順に処理する。各回で ImFontAtlasFontDestroyOutputを処理する。
     for (ImFont* font : Fonts)
         ImFontAtlasFontDestroyOutput(this, font);
+    // Sourcesの要素数分を順に処理する。各回で Im Font Atlas Font Destroy 元 データを処理する。
     for (ImFontConfig& font_cfg : Sources)
         ImFontAtlasFontDestroySourceData(this, &font_cfg);
+    // Fontsの要素数分を順に処理する。各回で clearを処理する。font->Flagsを更新する。
     for (ImFont* font : Fonts)
     {
         // When clearing this we lose access to the font name and other information used to build the font.
@@ -2699,15 +3087,18 @@ void ImFontAtlas::ClearInputData()
 }
 
 // Clear CPU-side copy of the texture data.
+// Tex データを空にする。
 void ImFontAtlas::ClearTexData()
 {
     IM_ASSERT(!Locked && "Cannot modify a locked ImFontAtlas!");
     IM_ASSERT(RendererHasTextures == false && "Not supported for dynamic atlases, but you may call Clear().");
+    // Tex 一覧の要素数分を順に処理する。各回で DestroyPixelsを処理する。
     for (ImTextureData* tex : TexList)
         tex->DestroyPixels();
     //Locked = true; // Hoped to be able to lock this down but some reload patterns may not be happy with it.
 }
 
+// Fontsを空にする。
 void ImFontAtlas::ClearFonts()
 {
     // FIXME-NEWATLAS: Illegal to remove currently bound font.
@@ -2716,6 +3107,7 @@ void ImFontAtlas::ClearFonts()
     ClearInputData();
     Fonts.clear_delete();
     TexIsBuilt = false;
+    // 描画 一覧 Shared Datasの要素数分を順に処理する。各回で shared_data->Fontを更新する。shared_data->FontScaleを更新する。
     for (ImDrawListSharedData* shared_data : DrawListSharedDatas)
         if (shared_data->FontAtlas == this)
         {
@@ -2724,6 +3116,7 @@ void ImFontAtlas::ClearFonts()
         }
 }
 
+// atlas->RendererHasTexturesを更新する。
 static void ImFontAtlasBuildUpdateRendererHasTexturesFromContext(ImFontAtlas* atlas)
 {
     // [LEGACY] Copy back the ImGuiBackendFlags_RendererHasTextures flag from ImGui context.
@@ -2731,6 +3124,7 @@ static void ImFontAtlasBuildUpdateRendererHasTexturesFromContext(ImFontAtlas* at
     //   time of an early call to Build(), it would be impossible for us to tell if the backend supports texture update.
     // - Without this hack, we would have quite a pitfall as many legacy codebases have an early call to Build().
     //   Whereas conversely, the portion of people using ImDrawList without ImGui is expected to be pathologically rare.
+    // atlas->DrawListSharedDatasの要素数分を順に処理する。各回で atlas->RendererHasTexturesを更新する。
     for (ImDrawListSharedData* shared_data : atlas->DrawListSharedDatas)
         if (ImGuiContext* imgui_ctx = shared_data->Context)
         {
@@ -2743,6 +3137,7 @@ static void ImFontAtlasBuildUpdateRendererHasTexturesFromContext(ImFontAtlas* at
 // If you manually manage font atlases, you'll need to call this yourself.
 // - 'frame_count' needs to be provided because we can gc/prioritize baked fonts based on their age.
 // - 'frame_count' may not match those of all imgui contexts using this atlas, as contexts may be updated as different frequencies. But generally you can use ImGui::GetFrameCount() on one of your context.
+// IM_ASSERTを処理する。atlas->RendererHasTexturesを更新する。
 void ImFontAtlasUpdateNewFrame(ImFontAtlas* atlas, int frame_count, bool renderer_has_textures)
 {
     IM_ASSERT(atlas->Builder == NULL || atlas->Builder->FrameCount < frame_count); // Protection against being called twice.
@@ -2765,18 +3160,23 @@ void ImFontAtlasUpdateNewFrame(ImFontAtlas* atlas, int frame_count, bool rendere
     // We also rely on ImFontBaked* pointers never crossing frames.
     ImFontAtlasBuilder* builder = atlas->Builder;
     builder->FrameCount = frame_count;
+    // atlas->Fontsの要素数分を順に処理する。各回で font->LastBakedを更新する。
     for (ImFont* font : atlas->Fonts)
         font->LastBaked = NULL;
 
     // Garbage collect BakedPool
     if (builder->BakedDiscardedCount > 0)
     {
+        // dst_n は dst_nを保持し、配列や一覧の参照位置を指定する。 src_n は src_nを保持し、配列や一覧の参照位置を指定する。
         int dst_n = 0, src_n = 0;
+        // src_nがbuilder->BakedPool.Size未満の範囲を順に処理する。各回で memcpyを処理する。Void_Ptrを設定する。
         for (; src_n < builder->BakedPool.Size; src_n++)
         {
+            // p_src は p_srcを保持し、条件を満たすか判定するために使う。
             ImFontBaked* p_src = &builder->BakedPool[src_n];
             if (p_src->WantDestroy)
                 continue;
+            // p_dst は p_dstを保持し、条件を満たすか判定するために使う。
             ImFontBaked* p_dst = &builder->BakedPool[dst_n++];
             if (p_dst == p_src)
                 continue;
@@ -2789,9 +3189,12 @@ void ImFontAtlasUpdateNewFrame(ImFontAtlas* atlas, int frame_count, bool rendere
     }
 
     // Update texture status
+    // tex_nがatlas->TexList.Size未満の範囲を順に処理する。各回で resizeを処理する。tex->UpdateRect.xを更新する。
     for (int tex_n = 0; tex_n < atlas->TexList.Size; tex_n++)
     {
+        // tex は texを保持し、条件を満たすか判定するために使う。
         ImTextureData* tex = atlas->TexList[tex_n];
+        // remove_from_list は remove from 一覧のフラグ。条件分岐の切り替えに使う。
         bool remove_from_list = false;
         if (tex->Status == ImTextureStatus_OK)
         {
@@ -2844,31 +3247,42 @@ void ImFontAtlasUpdateNewFrame(ImFontAtlas* atlas, int frame_count, bool rendere
     }
 }
 
+// IM_ASSERTを処理する。memcpyを処理する。
 void ImFontAtlasTextureBlockConvert(const unsigned char* src_pixels, ImTextureFormat src_fmt, int src_pitch, unsigned char* dst_pixels, ImTextureFormat dst_fmt, int dst_pitch, int w, int h)
 {
     IM_ASSERT(src_pixels != NULL && dst_pixels != NULL);
     if (src_fmt == dst_fmt)
     {
+        // line_sz は line_szを保持し、memcpy に渡すときに使う。
         int line_sz = w * ImTextureDataGetFormatBytesPerPixel(src_fmt);
+        // 継続条件 ny > 0 を満たす間繰り返す。各回で memcpyを処理する。
         for (int ny = h; ny > 0; ny--, src_pixels += src_pitch, dst_pixels += dst_pitch)
             memcpy(dst_pixels, src_pixels, line_sz);
     }
     else if (src_fmt == ImTextureFormat_Alpha8 && dst_fmt == ImTextureFormat_RGBA32)
     {
+        // 継続条件 ny > 0 を満たす間繰り返す。各回で *dst_p++を更新する。
         for (int ny = h; ny > 0; ny--, src_pixels += src_pitch, dst_pixels += dst_pitch)
         {
+            // src_p は src_pを保持し、IM_COL32 に渡すときに使う。
             const ImU8* src_p = (const ImU8*)src_pixels;
+            // dst_p は dst_pを作業値として保持し、処理中に更新する。
             ImU32* dst_p = (ImU32*)(void*)dst_pixels;
+            // 継続条件 nx > 0 を満たす間繰り返す。各回で *dst_p++を更新する。
             for (int nx = w; nx > 0; nx--)
                 *dst_p++ = IM_COL32(255, 255, 255, (unsigned int)(*src_p++));
         }
     }
     else if (src_fmt == ImTextureFormat_RGBA32 && dst_fmt == ImTextureFormat_Alpha8)
     {
+        // 継続条件 ny > 0 を満たす間繰り返す。各回で *dst_p++を更新する。
         for (int ny = h; ny > 0; ny--, src_pixels += src_pitch, dst_pixels += dst_pitch)
         {
+            // src_p は src_pを保持し、IM_COL32 に渡すときに使う。
             const ImU32* src_p = (const ImU32*)(void*)src_pixels;
+            // dst_p は dst_pを作業値として保持し、処理中に更新する。
             ImU8* dst_p = (ImU8*)dst_pixels;
+            // 継続条件 nx > 0 を満たす間繰り返す。各回で *dst_p++を更新する。
             for (int nx = w; nx > 0; nx--)
                 *dst_p++ = ((*src_p++) >> IM_COL32_A_SHIFT) & 0xFF;
         }
@@ -2881,6 +3295,7 @@ void ImFontAtlasTextureBlockConvert(const unsigned char* src_pixels, ImTextureFo
 
 // Source buffer may be written to (used for in-place mods).
 // Post-process hooks may eventually be added here.
+// Im Font Atlas テクスチャ Block Post Process Multiplyを処理する。
 void ImFontAtlasTextureBlockPostProcess(ImFontAtlasPostProcessData* data)
 {
     // Multiply operator (legacy)
@@ -2888,17 +3303,24 @@ void ImFontAtlasTextureBlockPostProcess(ImFontAtlasPostProcessData* data)
         ImFontAtlasTextureBlockPostProcessMultiply(data, data->FontSrc->RasterizerMultiply);
 }
 
+// *pを更新する。IM_ASSERTを処理する。
 void ImFontAtlasTextureBlockPostProcessMultiply(ImFontAtlasPostProcessData* data, float multiply_factor)
 {
+    // pixels は pixelsを作業値として保持し、処理中に更新する。
     unsigned char* pixels = (unsigned char*)data->Pixels;
+    // pitch は 上下角を保持し、関連する処理で状態や値を参照するために使う。
     int pitch = data->Pitch;
     if (data->Format == ImTextureFormat_Alpha8)
     {
+        // 継続条件 ny > 0 を満たす間繰り返す。各回で *pを更新する。
         for (int ny = data->Height; ny > 0; ny--, pixels += pitch)
         {
+            // p は pを保持し、ImMin に渡すときに使う。
             ImU8* p = (ImU8*)pixels;
+            // 継続条件 nx > 0 を満たす間繰り返す。各回で *pを更新する。
             for (int nx = data->Width; nx > 0; nx--, p++)
             {
+                // v は ImMin から取得した v。後続の計算や参照に使う。
                 unsigned int v = ImMin((unsigned int)(*p * multiply_factor), (unsigned int)255);
                 *p = (unsigned char)v;
             }
@@ -2906,11 +3328,15 @@ void ImFontAtlasTextureBlockPostProcessMultiply(ImFontAtlasPostProcessData* data
     }
     else if (data->Format == ImTextureFormat_RGBA32) //-V547
     {
+        // 継続条件 ny > 0 を満たす間繰り返す。各回で *pを更新する。
         for (int ny = data->Height; ny > 0; ny--, pixels += pitch)
         {
+            // p は pを保持し、ImMin に渡すときに使う。
             ImU32* p = (ImU32*)(void*)pixels;
+            // 継続条件 nx > 0 を満たす間繰り返す。各回で *pを更新する。
             for (int nx = data->Width; nx > 0; nx--, p++)
             {
+                // a は ImMin から取得した a。IM_COL32 に渡すときに使う。
                 unsigned int a = ImMin((unsigned int)(((*p >> IM_COL32_A_SHIFT) & 0xFF) * multiply_factor), (unsigned int)255);
                 *p = IM_COL32((*p >> IM_COL32_R_SHIFT) & 0xFF, (*p >> IM_COL32_G_SHIFT) & 0xFF, (*p >> IM_COL32_B_SHIFT) & 0xFF, a);
             }
@@ -2923,19 +3349,25 @@ void ImFontAtlasTextureBlockPostProcessMultiply(ImFontAtlasPostProcessData* data
 }
 
 // Fill with single color. We don't use this directly but it is convenient for anyone working on uploading custom rects.
+// memsetを処理する。*pを更新する。
 void ImFontAtlasTextureBlockFill(ImTextureData* dst_tex, int dst_x, int dst_y, int w, int h, ImU32 col)
 {
     if (dst_tex->Format == ImTextureFormat_Alpha8)
     {
+        // col_a は 列 aを保持し、memset に渡すときに使う。
         ImU8 col_a = (col >> IM_COL32_A_SHIFT) & 0xFF;
+        // yがh未満の範囲を順に処理する。各回で memsetを処理する。
         for (int y = 0; y < h; y++)
             memset((ImU8*)dst_tex->GetPixelsAt(dst_x, dst_y + y), col_a, w);
     }
     else
     {
+        // yがh未満の範囲を順に処理する。各回で *pを更新する。
         for (int y = 0; y < h; y++)
         {
+            // p は pを作業値として保持し、処理中に更新する。
             ImU32* p = (ImU32*)(void*)dst_tex->GetPixelsAt(dst_x, dst_y + y);
+            // 継続条件 x > 0 を満たす間繰り返す。各回で *pを更新する。
             for (int x = w; x > 0; x--, p++)
                 *p = col;
         }
@@ -2943,6 +3375,7 @@ void ImFontAtlasTextureBlockFill(ImTextureData* dst_tex, int dst_x, int dst_y, i
 }
 
 // Copy block from one texture to another
+// IM_ASSERTを処理する。memcpyを処理する。
 void ImFontAtlasTextureBlockCopy(ImTextureData* src_tex, int src_x, int src_y, ImTextureData* dst_tex, int dst_x, int dst_y, int w, int h)
 {
     IM_ASSERT(src_tex->Pixels != NULL && dst_tex->Pixels != NULL);
@@ -2951,19 +3384,24 @@ void ImFontAtlasTextureBlockCopy(ImTextureData* src_tex, int src_x, int src_y, I
     IM_ASSERT(src_y >= 0 && src_y + h <= src_tex->Height);
     IM_ASSERT(dst_x >= 0 && dst_x + w <= dst_tex->Width);
     IM_ASSERT(dst_y >= 0 && dst_y + h <= dst_tex->Height);
+    // yがh未満の範囲を順に処理する。各回で memcpyを処理する。
     for (int y = 0; y < h; y++)
         memcpy(dst_tex->GetPixelsAt(dst_x, dst_y + y), src_tex->GetPixelsAt(src_x, src_y + y), w * dst_tex->BytesPerPixel);
 }
 
 // Queue texture block update for renderer backend
+// IM_ASSERTを処理する。IM_UNUSEDを処理する。
 void ImFontAtlasTextureBlockQueueUpload(ImFontAtlas* atlas, ImTextureData* tex, int x, int y, int w, int h)
 {
     IM_ASSERT(tex->Status != ImTextureStatus_WantDestroy && tex->Status != ImTextureStatus_Destroyed);
     IM_ASSERT(x >= 0 && x <= 0xFFFF && y >= 0 && y <= 0xFFFF && w >= 0 && x + w <= 0x10000 && h >= 0 && y + h <= 0x10000);
     IM_UNUSED(atlas);
 
+    // reqを用意する。
     ImTextureRect req = { (unsigned short)x, (unsigned short)y, (unsigned short)w, (unsigned short)h };
+    // new_x1 は ImMax から取得した new_x1。後続の計算や参照に使う。
     int new_x1 = ImMax(tex->UpdateRect.w == 0 ? 0 : tex->UpdateRect.x + tex->UpdateRect.w, req.x + req.w);
+    // new_y1 は ImMax から取得した new_y1。後続の計算や参照に使う。
     int new_y1 = ImMax(tex->UpdateRect.h == 0 ? 0 : tex->UpdateRect.y + tex->UpdateRect.h, req.y + req.h);
     tex->UpdateRect.x = ImMin(tex->UpdateRect.x, req.x);
     tex->UpdateRect.y = ImMin(tex->UpdateRect.y, req.y);
@@ -2984,8 +3422,10 @@ void ImFontAtlasTextureBlockQueueUpload(ImFontAtlas* atlas, ImTextureData* tex, 
 }
 
 #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+// Tex データ As 形式を取得する。
 static void GetTexDataAsFormat(ImFontAtlas* atlas, ImTextureFormat format, unsigned char** out_pixels, int* out_width, int* out_height, int* out_bytes_per_pixel)
 {
+    // tex は texを保持し、条件を満たすか判定するために使う。
     ImTextureData* tex = atlas->TexData;
     if (!atlas->TexIsBuilt || tex == NULL || tex->Pixels == NULL || atlas->TexDesiredFormat != format)
     {
@@ -2999,16 +3439,19 @@ static void GetTexDataAsFormat(ImFontAtlas* atlas, ImTextureFormat format, unsig
     if (out_bytes_per_pixel) { *out_bytes_per_pixel = tex->BytesPerPixel; }
 }
 
+// Tex データ As Alpha8を取得する。
 void ImFontAtlas::GetTexDataAsAlpha8(unsigned char** out_pixels, int* out_width, int* out_height, int* out_bytes_per_pixel)
 {
     GetTexDataAsFormat(this, ImTextureFormat_Alpha8, out_pixels, out_width, out_height, out_bytes_per_pixel);
 }
 
+// Tex データ As RGBA32を取得する。
 void ImFontAtlas::GetTexDataAsRGBA32(unsigned char** out_pixels, int* out_width, int* out_height, int* out_bytes_per_pixel)
 {
     GetTexDataAsFormat(this, ImTextureFormat_RGBA32, out_pixels, out_width, out_height, out_bytes_per_pixel);
 }
 
+// Build の条件を判定して結果を返す。
 bool ImFontAtlas::Build()
 {
     ImFontAtlasBuildMain(this);
@@ -3016,6 +3459,7 @@ bool ImFontAtlas::Build()
 }
 #endif // #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
 
+// Fontを加える。
 ImFont* ImFontAtlas::AddFont(const ImFontConfig* font_cfg_in)
 {
     // Sanity Checks
@@ -3049,6 +3493,7 @@ ImFont* ImFontAtlas::AddFont(const ImFontConfig* font_cfg_in)
 
     // Add to list
     Sources.push_back(*font_cfg_in);
+    // font_cfg は font_cfgを保持し、条件を満たすか判定するために使う。
     ImFontConfig* font_cfg = &Sources.back();
     if (font_cfg->DstFont == NULL)
         font_cfg->DstFont = font;
@@ -3065,7 +3510,9 @@ ImFont* ImFontAtlas::AddFont(const ImFontConfig* font_cfg_in)
     // We don't round cfg.SizePixels yet as relative size of merged fonts are used afterwards.
     if (font_cfg->GlyphExcludeRanges != NULL)
     {
+        // size は サイズを保持し、IM_ASSERT に渡すときに使う。
         int size = 0;
+        // 継続条件 p[0] != 0 を満たす間繰り返す。
         for (const ImWchar* p = font_cfg->GlyphExcludeRanges; p[0] != 0; p++, size++) {}
         IM_ASSERT((size & 1) == 0 && "GlyphExcludeRanges[] size must be multiple of two!");
         IM_ASSERT((size <= 64) && "GlyphExcludeRanges[] size must be small!");
@@ -3078,6 +3525,7 @@ ImFont* ImFontAtlas::AddFont(const ImFontConfig* font_cfg_in)
     }
     IM_ASSERT(font_cfg->FontLoaderData == NULL);
 
+    // 条件 (!ImFontAtlasFontSourceInit(this, font_cfg)) を確認する。
     if (!ImFontAtlasFontSourceInit(this, font_cfg))
     {
         // Rollback (this is a fragile/rarely exercised code-path. TestSuite's "misc_atlas_add_invalid_font" aim to test this)
@@ -3093,15 +3541,19 @@ ImFont* ImFontAtlas::AddFont(const ImFontConfig* font_cfg_in)
     }
     ImFontAtlasFontSourceAddToFont(this, font, font_cfg);
 
+    // fontを返す。
     return font;
 }
 
 // Default font TTF is compressed with stb_compress then base85 encoded (see misc/fonts/binary_to_compressed_c.cpp for encoder)
 static unsigned int stb_decompress_length(const unsigned char* input);
 static unsigned int stb_decompress(unsigned char* output, const unsigned char* input, unsigned int length);
+// Decode85Byteを処理する。
 static unsigned int Decode85Byte(char c)                                    { return c >= '\\' ? c-36 : c-35; }
+// dst[0]を更新する。dst[1]を更新する。
 static void         Decode85(const unsigned char* src, unsigned char* dst)
 {
+    // 条件 (*src) を満たす間繰り返す。各回で dst[0]を更新する。dst[1]を更新する。
     while (*src)
     {
         unsigned int tmp = Decode85Byte(src[0]) + 85 * (Decode85Byte(src[1]) + 85 * (Decode85Byte(src[2]) + 85 * (Decode85Byte(src[3]) + 85 * Decode85Byte(src[4]))));
@@ -3116,9 +3568,11 @@ static const char* GetDefaultCompressedFontDataTTF(int* out_size);
 
 // Load embedded ProggyClean.ttf at size 13, disable oversampling
 // If you want a similar font which may be better scaled, consider using ProggyVector from the same author!
+// Font 既定を加える。
 ImFont* ImFontAtlas::AddFontDefault(const ImFontConfig* font_cfg_template)
 {
 #ifndef IMGUI_DISABLE_DEFAULT_FONT
+    // font_cfg は font_cfgを保持し、処理結果として呼び出し元へ返す。
     ImFontConfig font_cfg = font_cfg_template ? *font_cfg_template : ImFontConfig();
     if (!font_cfg_template)
     {
@@ -3132,7 +3586,9 @@ ImFont* ImFontAtlas::AddFontDefault(const ImFontConfig* font_cfg_template)
     font_cfg.EllipsisChar = (ImWchar)0x0085;
     font_cfg.GlyphOffset.y += 1.0f * IM_TRUNC(font_cfg.SizePixels / 13.0f);  // Add +1 offset per 13 units
 
+    // ttf_compressed_size は ttf compressed サイズを保持し、処理結果として呼び出し元へ返す。
     int ttf_compressed_size = 0;
+    // ttf_compressed は GetDefaultCompressedFontDataTTF から取得した ttf_compressed。処理結果として呼び出し元に返す。
     const char* ttf_compressed = GetDefaultCompressedFontDataTTF(&ttf_compressed_size);
     return AddFontFromMemoryCompressedTTF(ttf_compressed, ttf_compressed_size, font_cfg.SizePixels, &font_cfg);
 #else
@@ -3142,10 +3598,13 @@ ImFont* ImFontAtlas::AddFontDefault(const ImFontConfig* font_cfg_template)
 #endif // #ifndef IMGUI_DISABLE_DEFAULT_FONT
 }
 
+// Font From ファイル TTFを加える。
 ImFont* ImFontAtlas::AddFontFromFileTTF(const char* filename, float size_pixels, const ImFontConfig* font_cfg_template, const ImWchar* glyph_ranges)
 {
     IM_ASSERT(!Locked && "Cannot modify a locked ImFontAtlas!");
+    // data_size は データ サイズを保持し、処理結果として呼び出し元へ返す。
     size_t data_size = 0;
+    // data は ImFileLoadToMemory から取得した データ。処理結果として呼び出し元に返す。
     void* data = ImFileLoadToMemory(filename, "rb", &data_size, 0);
     if (!data)
     {
@@ -3156,11 +3615,13 @@ ImFont* ImFontAtlas::AddFontFromFileTTF(const char* filename, float size_pixels,
         }
         return NULL;
     }
+    // font_cfg は font_cfgを保持し、処理結果として呼び出し元へ返す。
     ImFontConfig font_cfg = font_cfg_template ? *font_cfg_template : ImFontConfig();
     if (font_cfg.Name[0] == '\0')
     {
         // Store a short copy of filename into into the font name for convenience
         const char* p;
+        // 継続条件 p > filename && p[-1] != '/' && p[-1] != '\\' を満たす間繰り返す。
         for (p = filename + ImStrlen(filename); p > filename && p[-1] != '/' && p[-1] != '\\'; p--) {}
         ImFormatString(font_cfg.Name, IM_ARRAYSIZE(font_cfg.Name), "%s", p);
     }
@@ -3168,9 +3629,11 @@ ImFont* ImFontAtlas::AddFontFromFileTTF(const char* filename, float size_pixels,
 }
 
 // NB: Transfer ownership of 'ttf_data' to ImFontAtlas, unless font_cfg_template->FontDataOwnedByAtlas == false. Owned TTF buffer will be deleted after Build().
+// Font_From_Memory_TTFを加える。
 ImFont* ImFontAtlas::AddFontFromMemoryTTF(void* font_data, int font_data_size, float size_pixels, const ImFontConfig* font_cfg_template, const ImWchar* glyph_ranges)
 {
     IM_ASSERT(!Locked && "Cannot modify a locked ImFontAtlas!");
+    // font_cfg は font_cfgを保持し、処理結果として呼び出し元へ返す。
     ImFontConfig font_cfg = font_cfg_template ? *font_cfg_template : ImFontConfig();
     IM_ASSERT(font_cfg.FontData == NULL);
     IM_ASSERT(font_data_size > 100 && "Incorrect value for font_data_size!"); // Heuristic to prevent accidentally passing a wrong value to font_data_size.
@@ -3182,23 +3645,31 @@ ImFont* ImFontAtlas::AddFontFromMemoryTTF(void* font_data, int font_data_size, f
     return AddFont(&font_cfg);
 }
 
+// Font_From_Memory_Compressed_TTFを加える。
 ImFont* ImFontAtlas::AddFontFromMemoryCompressedTTF(const void* compressed_ttf_data, int compressed_ttf_size, float size_pixels, const ImFontConfig* font_cfg_template, const ImWchar* glyph_ranges)
 {
+    // buf_decompressed_size は stb_decompress_length から取得した buf decompressed サイズ。処理結果として呼び出し元に返す。
     const unsigned int buf_decompressed_size = stb_decompress_length((const unsigned char*)compressed_ttf_data);
+    // buf_decompressed_data は buf decompressed データを保持し、処理結果として呼び出し元へ返す。
     unsigned char* buf_decompressed_data = (unsigned char*)IM_ALLOC(buf_decompressed_size);
     stb_decompress(buf_decompressed_data, (const unsigned char*)compressed_ttf_data, (unsigned int)compressed_ttf_size);
 
+    // font_cfgを用意する。
     ImFontConfig font_cfg = font_cfg_template ? *font_cfg_template : ImFontConfig();
     IM_ASSERT(font_cfg.FontData == NULL);
     font_cfg.FontDataOwnedByAtlas = true;
     return AddFontFromMemoryTTF(buf_decompressed_data, (int)buf_decompressed_size, size_pixels, &font_cfg, glyph_ranges);
 }
 
+// Font_From_Memory_Compressed_Base85_TTFを加える。
 ImFont* ImFontAtlas::AddFontFromMemoryCompressedBase85TTF(const char* compressed_ttf_data_base85, float size_pixels, const ImFontConfig* font_cfg, const ImWchar* glyph_ranges)
 {
+    // compressed_ttf_size は compressed ttf サイズを保持し、IM_ALLOC に渡すときに使う。
     int compressed_ttf_size = (((int)ImStrlen(compressed_ttf_data_base85) + 4) / 5) * 4;
+    // compressed_ttf は IM_ALLOC から取得した compressed_ttf。Decode85 に渡すときに使う。
     void* compressed_ttf = IM_ALLOC((size_t)compressed_ttf_size);
     Decode85((const unsigned char*)compressed_ttf_data_base85, (unsigned char*)compressed_ttf);
+    // font は AddFontFromMemoryCompressedTTF から取得した font。処理結果として呼び出し元に返す。
     ImFont* font = AddFontFromMemoryCompressedTTF(compressed_ttf, compressed_ttf_size, size_pixels, font_cfg, glyph_ranges);
     IM_FREE(compressed_ttf);
     return font;
@@ -3206,8 +3677,10 @@ ImFont* ImFontAtlas::AddFontFromMemoryCompressedBase85TTF(const char* compressed
 
 // On font removal we need to remove references (otherwise we could queue removal?)
 // We allow old_font == new_font which forces updating all values (e.g. sizes)
+// shared_data->Fontを更新する。ctx->IO.FontDefaultを更新する。
 static void ImFontAtlasBuildNotifySetFont(ImFontAtlas* atlas, ImFont* old_font, ImFont* new_font)
 {
+    // atlas->DrawListSharedDatasの要素数分を順に処理する。各回で shared_data->Fontを更新する。ctx->IO.FontDefaultを更新する。
     for (ImDrawListSharedData* shared_data : atlas->DrawListSharedDatas)
     {
         if (shared_data->Font == old_font)
@@ -3218,7 +3691,9 @@ static void ImFontAtlasBuildNotifySetFont(ImFontAtlas* atlas, ImFont* old_font, 
                 ctx->IO.FontDefault = new_font;
             if (ctx->Font == old_font)
             {
+                // curr_ctx は GetCurrentContext から取得した curr_ctx。SetCurrentContext に渡すときに使う。
                 ImGuiContext* curr_ctx = ImGui::GetCurrentContext();
+                // need_bind_ctx は need_bind_ctxのフラグ。条件分岐の切り替えに使う。
                 bool need_bind_ctx = ctx != curr_ctx;
                 if (need_bind_ctx)
                     ImGui::SetCurrentContext(ctx);
@@ -3226,6 +3701,7 @@ static void ImFontAtlasBuildNotifySetFont(ImFontAtlas* atlas, ImFont* old_font, 
                 if (need_bind_ctx)
                     ImGui::SetCurrentContext(curr_ctx);
             }
+            // ctx->FontStackの要素数分を順に処理する。各回で font_stack_data.Fontを更新する。
             for (ImFontStackData& font_stack_data : ctx->FontStack)
                 if (font_stack_data.Font == old_font)
                     font_stack_data.Font = new_font;
@@ -3233,24 +3709,31 @@ static void ImFontAtlasBuildNotifySetFont(ImFontAtlas* atlas, ImFont* old_font, 
     }
 }
 
+// Fontを取り除く。
 void ImFontAtlas::RemoveFont(ImFont* font)
 {
     IM_ASSERT(!Locked && "Cannot modify a locked ImFontAtlas!");
     font->ClearOutputData();
 
+    // ImFontAtlasFontDestroyOutputを処理する。
     ImFontAtlasFontDestroyOutput(this, font);
+    // font->Sourcesの要素数分を順に処理する。各回で Im Font Atlas Font Destroy 元 データを処理する。
     for (ImFontConfig* src : font->Sources)
         ImFontAtlasFontDestroySourceData(this, src);
+    // src_nがSources.Size未満の範囲を順に処理する。各回で eraseを処理する。
     for (int src_n = 0; src_n < Sources.Size; src_n++)
         if (Sources[src_n].DstFont == font)
             Sources.erase(&Sources[src_n--]);
 
+    // removedを用意する。
     bool removed = Fonts.find_erase(font);
     IM_ASSERT(removed);
     IM_UNUSED(removed);
 
+    // ImFontAtlasBuildUpdatePointersを処理する。
     ImFontAtlasBuildUpdatePointers(this);
 
+    // font->OwnerAtlasを更新する。
     font->OwnerAtlas = NULL;
     IM_DELETE(font);
 
@@ -3260,28 +3743,34 @@ void ImFontAtlas::RemoveFont(ImFont* font)
 }
 
 // At it is common to do an AddCustomRect() followed by a GetCustomRect(), we provide an optional 'ImFontAtlasRect* out_r = NULL' argument to retrieve the info straight away.
+// Custom_Rectを加える。
 ImFontAtlasRectId ImFontAtlas::AddCustomRect(int width, int height, ImFontAtlasRect* out_r)
 {
     IM_ASSERT(width > 0 && width <= 0xFFFF);
     IM_ASSERT(height > 0 && height <= 0xFFFF);
 
+    // 条件 (Builder == NULL) を確認する。
     if (Builder == NULL)
         ImFontAtlasBuildInit(this);
 
+    // r IDを用意する。
     ImFontAtlasRectId r_id = ImFontAtlasPackAddRect(this, width, height);
     if (r_id == ImFontAtlasRectId_Invalid)
         return ImFontAtlasRectId_Invalid;
     if (out_r != NULL)
         GetCustomRect(r_id, out_r);
 
+    // 条件 (RendererHasTextures) を確認する。
     if (RendererHasTextures)
     {
+        // r は ImFontAtlasPackGetRect から取得した r。ImFontAtlasTextureBlockQueueUpload に渡すときに使う。
         ImTextureRect* r = ImFontAtlasPackGetRect(this, r_id);
         ImFontAtlasTextureBlockQueueUpload(this, TexData, r->x, r->y, r->w, r->h);
     }
     return r_id;
 }
 
+// Custom_Rectを取り除く。
 void ImFontAtlas::RemoveCustomRect(ImFontAtlasRectId id)
 {
     if (ImFontAtlasPackGetRectSafe(this, id) == NULL)
@@ -3296,13 +3785,16 @@ void ImFontAtlas::RemoveCustomRect(ImFontAtlasRectId id)
 //     ImFont* myfont = io.Fonts->AddFontFromFileTTF(....);
 //     myfont->GetFontBaked(16.0f);
 //     myfont->Flags |= ImFontFlags_LockBakedSizes;
+// Custom_Rect_Font_Glyphを加える。
 ImFontAtlasRectId ImFontAtlas::AddCustomRectFontGlyph(ImFont* font, ImWchar codepoint, int width, int height, float advance_x, const ImVec2& offset)
 {
+    // font_size は font サイズを保持し、処理結果として呼び出し元へ返す。
     float font_size = font->LegacySize;
     return AddCustomRectFontGlyphForSize(font, font_size, codepoint, width, height, advance_x, offset);
 }
 // FIXME: we automatically set glyph.Colored=true by default.
 // If you need to alter this, you can write 'font->Glyphs.back()->Colored' after calling AddCustomRectFontGlyph().
+// Custom Rect Font Glyph For サイズを加える。
 ImFontAtlasRectId ImFontAtlas::AddCustomRectFontGlyphForSize(ImFont* font, float font_size, ImWchar codepoint, int width, int height, float advance_x, const ImVec2& offset)
 {
 #ifdef IMGUI_USE_WCHAR32
@@ -3312,18 +3804,23 @@ ImFontAtlasRectId ImFontAtlas::AddCustomRectFontGlyphForSize(ImFont* font, float
     IM_ASSERT(width > 0 && width <= 0xFFFF);
     IM_ASSERT(height > 0 && height <= 0xFFFF);
 
+    // * bakedを用意する。
     ImFontBaked* baked = font->GetFontBaked(font_size);
 
+    // r IDを用意する。
     ImFontAtlasRectId r_id = ImFontAtlasPackAddRect(this, width, height);
     if (r_id == ImFontAtlasRectId_Invalid)
         return ImFontAtlasRectId_Invalid;
+    // r は ImFontAtlasPackGetRect から取得した r。ImFontAtlasTextureBlockQueueUpload に渡すときに使う。
     ImTextureRect* r = ImFontAtlasPackGetRect(this, r_id);
     if (RendererHasTextures)
         ImFontAtlasTextureBlockQueueUpload(this, TexData, r->x, r->y, r->w, r->h);
 
+    // 条件 (baked->IsGlyphLoaded(codepoint)) を確認する。
     if (baked->IsGlyphLoaded(codepoint))
         ImFontAtlasBakedDiscardFontGlyph(this, font, baked, baked->FindGlyph(codepoint));
 
+    // glyphを用意する。
     ImFontGlyph glyph;
     glyph.Codepoint = codepoint;
     glyph.AdvanceX = advance_x;
@@ -3339,8 +3836,10 @@ ImFontAtlasRectId ImFontAtlas::AddCustomRectFontGlyphForSize(ImFont* font, float
 }
 #endif // #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
 
+// Custom_Rectを取得する。
 bool ImFontAtlas::GetCustomRect(ImFontAtlasRectId id, ImFontAtlasRect* out_r) const
 {
+    // r は ImFontAtlasPackGetRectSafe から取得した r。後続処理を続けられるか判定するために使う。
     ImTextureRect* r = ImFontAtlasPackGetRectSafe((ImFontAtlas*)this, id);
     if (r == NULL)
         return false;
@@ -3356,6 +3855,7 @@ bool ImFontAtlas::GetCustomRect(ImFontAtlasRectId id, ImFontAtlasRect* out_r) co
     return true;
 }
 
+// ImFontAtlasGetMouseCursorTexData の条件を判定して結果を返す。
 bool ImFontAtlasGetMouseCursorTexData(ImFontAtlas* atlas, ImGuiMouseCursor cursor_type, ImVec2* out_offset, ImVec2* out_size, ImVec2 out_uv_border[2], ImVec2 out_uv_fill[2])
 {
     if (cursor_type <= ImGuiMouseCursor_None || cursor_type >= ImGuiMouseCursor_COUNT)
@@ -3363,8 +3863,11 @@ bool ImFontAtlasGetMouseCursorTexData(ImFontAtlas* atlas, ImGuiMouseCursor curso
     if (atlas->Flags & ImFontAtlasFlags_NoMouseCursors)
         return false;
 
+    // * rを用意する。
     ImTextureRect* r = ImFontAtlasPackGetRect(atlas, atlas->Builder->PackIdMouseCursors);
+    // pos は 位置を作業値として保持し、処理中に更新する。
     ImVec2 pos = FONT_ATLAS_DEFAULT_TEX_CURSOR_DATA[cursor_type][0] + ImVec2((float)r->x, (float)r->y);
+    // size は サイズを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2 size = FONT_ATLAS_DEFAULT_TEX_CURSOR_DATA[cursor_type][1];
     *out_size = size;
     *out_offset = FONT_ATLAS_DEFAULT_TEX_CURSOR_DATA[cursor_type][2];
@@ -3377,12 +3880,14 @@ bool ImFontAtlasGetMouseCursorTexData(ImFontAtlas* atlas, ImGuiMouseCursor curso
 }
 
 // When atlas->RendererHasTextures = true, this is only called if no font were loaded.
+// IM_ASSERTを処理する。ImFontAtlasBuildClearを処理する。
 void ImFontAtlasBuildMain(ImFontAtlas* atlas)
 {
     IM_ASSERT(!atlas->Locked && "Cannot modify a locked ImFontAtlas!");
     if (atlas->TexData && atlas->TexData->Format != atlas->TexDesiredFormat)
         ImFontAtlasBuildClear(atlas);
 
+    // 条件 (atlas->Builder == NULL) を確認する。
     if (atlas->Builder == NULL)
         ImFontAtlasBuildInit(atlas);
 
@@ -3397,6 +3902,7 @@ void ImFontAtlasBuildMain(ImFontAtlas* atlas)
     atlas->TexIsBuilt = true;
 }
 
+// *out_oversample_hを更新する。*out_oversample_vを更新する。
 void ImFontAtlasBuildGetOversampleFactors(ImFontConfig* src, ImFontBaked* baked, int* out_oversample_h, int* out_oversample_v)
 {
     // Automatically disable horizontal oversampling over size 36
@@ -3407,46 +3913,60 @@ void ImFontAtlasBuildGetOversampleFactors(ImFontConfig* src, ImFontBaked* baked,
 
 // Setup main font loader for the atlas
 // Every font source (ImFontConfig) will use this unless ImFontConfig::FontLoader specify a custom loader.
+// IM_ASSERTを処理する。ImFontAtlasFontDestroyOutputを処理する。
 void ImFontAtlasBuildSetupFontLoader(ImFontAtlas* atlas, const ImFontLoader* font_loader)
 {
     if (atlas->FontLoader == font_loader)
         return;
     IM_ASSERT(!atlas->Locked && "Cannot modify a locked ImFontAtlas!");
 
+    // atlas->Fontsの要素数分を順に処理する。各回で ImFontAtlasFontDestroyOutputを処理する。
     for (ImFont* font : atlas->Fonts)
         ImFontAtlasFontDestroyOutput(atlas, font);
     if (atlas->Builder && atlas->FontLoader && atlas->FontLoader->LoaderShutdown)
         atlas->FontLoader->LoaderShutdown(atlas);
 
+    // atlas->FontLoaderを更新する。
     atlas->FontLoader = font_loader;
     atlas->FontLoaderName = font_loader ? font_loader->Name : "NULL";
     IM_ASSERT(atlas->FontLoaderData == NULL);
 
+    // 条件 (atlas->Builder && atlas->FontLoader && atlas->FontLoader->LoaderInit) を確認する。
     if (atlas->Builder && atlas->FontLoader && atlas->FontLoader->LoaderInit)
         atlas->FontLoader->LoaderInit(atlas);
+    // atlas->Fontsの要素数分を順に処理する。各回で ImFontAtlasFontInitOutputを処理する。
     for (ImFont* font : atlas->Fonts)
         ImFontAtlasFontInitOutput(atlas, font);
+    // atlas->Fontsの要素数分を順に処理する。各回で Im Font Atlas Font 元 Add To Fontを処理する。
     for (ImFont* font : atlas->Fonts)
+        // font->Sourcesの要素数分を順に処理する。各回で Im Font Atlas Font 元 Add To Fontを処理する。
         for (ImFontConfig* src : font->Sources)
             ImFontAtlasFontSourceAddToFont(atlas, font, src);
 }
 
 // Preload all glyph ranges for legacy backends.
 // This may lead to multiple texture creation which might be a little slower than before.
+// atlas->Builder->PreloadedAllGlyphsRangesを更新する。Glyphを検索する。
 void ImFontAtlasBuildLegacyPreloadAllGlyphRanges(ImFontAtlas* atlas)
 {
     atlas->Builder->PreloadedAllGlyphsRanges = true;
+    // atlas->Fontsの要素数分を順に処理する。各回で Glyphを検索する。
     for (ImFont* font : atlas->Fonts)
     {
+        // baked は GetFontBaked から取得した baked。後続の計算や参照に使う。
         ImFontBaked* baked = font->GetFontBaked(font->LegacySize);
         if (font->FallbackChar != 0)
             baked->FindGlyph(font->FallbackChar);
         if (font->EllipsisChar != 0)
             baked->FindGlyph(font->EllipsisChar);
+        // font->Sourcesの要素数分を順に処理する。各回で Glyphを検索する。
         for (ImFontConfig* src : font->Sources)
         {
+            // ranges は rangesを作業値として保持し、処理中に更新する。
             const ImWchar* ranges = src->GlyphRanges ? src->GlyphRanges : atlas->GetGlyphRangesDefault();
+            // 継続条件 ranges[0] を満たす間繰り返す。各回で Glyphを検索する。
             for (; ranges[0]; ranges += 2)
+                // 継続条件 c <= ranges[1] && c <= IM_UNICODE_CODEPOINT_MAX を満たす間繰り返す。各回で Glyphを検索する。
                 for (unsigned int c = ranges[0]; c <= ranges[1] && c <= IM_UNICODE_CODEPOINT_MAX; c++) //-V560
                     baked->FindGlyph((ImWchar)c);
         }
@@ -3454,35 +3974,47 @@ void ImFontAtlasBuildLegacyPreloadAllGlyphRanges(ImFontAtlas* atlas)
 }
 
 // FIXME: May make ImFont::Sources a ImSpan<> and move ownership to ImFontAtlas
+// resizeを処理する。push_backを処理する。
 void ImFontAtlasBuildUpdatePointers(ImFontAtlas* atlas)
 {
+    // atlas->Fontsの要素数分を順に処理する。各回で resizeを処理する。
     for (ImFont* font : atlas->Fonts)
         font->Sources.resize(0);
+    // atlas->Sourcesの要素数分を順に処理する。各回で push_backを処理する。
     for (ImFontConfig& src : atlas->Sources)
         src.DstFont->Sources.push_back(&src);
 }
 
 // Render a white-colored bitmap encoded in a string
+// IM_ASSERTを処理する。out_p[off_x]を更新する。
 void ImFontAtlasBuildRenderBitmapFromString(ImFontAtlas* atlas, int x, int y, int w, int h, const char* in_str, char in_marker_char)
 {
+    // tex は texを保持し、条件を満たすか判定するために使う。
     ImTextureData* tex = atlas->TexData;
     IM_ASSERT(x >= 0 && x + w <= tex->Width);
     IM_ASSERT(y >= 0 && y + h <= tex->Height);
 
+    // (tex->Format) に応じて Im テクスチャ 形式 Alpha8 と Im テクスチャ 形式 RGBA32 などの処理を振り分ける。
     switch (tex->Format)
     {
     case ImTextureFormat_Alpha8:
     {
+        // out_p は out_pを作業値として保持し、処理中に更新する。
         ImU8* out_p = (ImU8*)tex->GetPixelsAt(x, y);
+        // off_yがh未満の範囲を順に処理する。各回で out_p[off_x]を更新する。
         for (int off_y = 0; off_y < h; off_y++, out_p += tex->Width, in_str += w)
+            // off_xがw未満の範囲を順に処理する。各回で out_p[off_x]を更新する。
             for (int off_x = 0; off_x < w; off_x++)
                 out_p[off_x] = (in_str[off_x] == in_marker_char) ? 0xFF : 0x00;
         break;
     }
     case ImTextureFormat_RGBA32:
     {
+        // out_p は out_pを作業値として保持し、処理中に更新する。
         ImU32* out_p = (ImU32*)tex->GetPixelsAt(x, y);
+        // off_yがh未満の範囲を順に処理する。各回で out_p[off_x]を更新する。
         for (int off_y = 0; off_y < h; off_y++, out_p += tex->Width, in_str += w)
+            // off_xがw未満の範囲を順に処理する。各回で out_p[off_x]を更新する。
             for (int off_x = 0; off_x < w; off_x++)
                 out_p[off_x] = (in_str[off_x] == in_marker_char) ? IM_COL32_WHITE : IM_COL32_BLACK_TRANS;
         break;
@@ -3490,14 +4022,18 @@ void ImFontAtlasBuildRenderBitmapFromString(ImFontAtlas* atlas, int x, int y, in
     }
 }
 
+// builder->PackIdMouseCursorsを更新する。IM_ASSERTを処理する。
 static void ImFontAtlasBuildUpdateBasicTexData(ImFontAtlas* atlas)
 {
     // Pack and store identifier so we can refresh UV coordinates on texture resize.
     // FIXME-NEWATLAS: User/custom rects where user code wants to store UV coordinates will need to do the same thing.
     ImFontAtlasBuilder* builder = atlas->Builder;
+    // pack_size は pack サイズを保持し、AddCustomRect に渡すときに使う。
     ImVec2i pack_size = (atlas->Flags & ImFontAtlasFlags_NoMouseCursors) ? ImVec2i(2, 2) : ImVec2i(FONT_ATLAS_DEFAULT_TEX_DATA_W * 2 + 1, FONT_ATLAS_DEFAULT_TEX_DATA_H);
 
+    // rを用意する。
     ImFontAtlasRect r;
+    // add_and_draw は add_and_drawのフラグ。条件分岐の切り替えに使う。
     bool add_and_draw = (atlas->GetCustomRect(builder->PackIdMouseCursors, &r) == false);
     if (add_and_draw)
     {
@@ -3514,6 +4050,7 @@ static void ImFontAtlasBuildUpdateBasicTexData(ImFontAtlas* atlas)
         {
             // 2x2 white pixels + mouse cursors
             const int x_for_white = r.x;
+            // x_for_black は X座標 for blackを保持し、ImFontAtlasBuildRenderBitmapFromString に渡すときに使う。
             const int x_for_black = r.x + FONT_ATLAS_DEFAULT_TEX_DATA_W + 1;
             ImFontAtlasBuildRenderBitmapFromString(atlas, x_for_white, r.y, FONT_ATLAS_DEFAULT_TEX_DATA_W, FONT_ATLAS_DEFAULT_TEX_DATA_H, FONT_ATLAS_DEFAULT_TEX_DATA_PIXELS, '.');
             ImFontAtlasBuildRenderBitmapFromString(atlas, x_for_black, r.y, FONT_ATLAS_DEFAULT_TEX_DATA_W, FONT_ATLAS_DEFAULT_TEX_DATA_H, FONT_ATLAS_DEFAULT_TEX_DATA_PIXELS, 'X');
@@ -3524,6 +4061,7 @@ static void ImFontAtlasBuildUpdateBasicTexData(ImFontAtlas* atlas)
     atlas->TexUvWhitePixel = ImVec2((r.x + 0.5f) * atlas->TexUvScale.x, (r.y + 0.5f) * atlas->TexUvScale.y);
 }
 
+// builder->PackIdLinesTexDataを更新する。IM_ASSERTを処理する。
 static void ImFontAtlasBuildUpdateLinesTexData(ImFontAtlas* atlas)
 {
     if (atlas->Flags & ImFontAtlasFlags_NoBakedLines)
@@ -3531,12 +4069,16 @@ static void ImFontAtlasBuildUpdateLinesTexData(ImFontAtlas* atlas)
 
     // Pack and store identifier so we can refresh UV coordinates on texture resize.
     ImTextureData* tex = atlas->TexData;
+    // builder は builderを保持し、GetCustomRect に渡すときに使う。
     ImFontAtlasBuilder* builder = atlas->Builder;
 
+    // rを用意する。
     ImFontAtlasRect r;
+    // add_and_draw は add_and_drawのフラグ。条件分岐の切り替えに使う。
     bool add_and_draw = atlas->GetCustomRect(builder->PackIdLinesTexData, &r) == false;
     if (add_and_draw)
     {
+        // pack_size は ImVec2i から取得した pack サイズ。AddCustomRect に渡すときに使う。
         ImVec2i pack_size = ImVec2i(IM_DRAWLIST_TEX_LINES_WIDTH_MAX + 2, IM_DRAWLIST_TEX_LINES_WIDTH_MAX + 1);
         builder->PackIdLinesTexData = atlas->AddCustomRect(pack_size.x, pack_size.y, &r);
         IM_ASSERT(builder->PackIdLinesTexData != ImFontAtlasRectId_Invalid);
@@ -3545,43 +4087,56 @@ static void ImFontAtlasBuildUpdateLinesTexData(ImFontAtlas* atlas)
     // Register texture region for thick lines
     // The +2 here is to give space for the end caps, whilst height +1 is to accommodate the fact we have a zero-width row
     // This generates a triangular shape in the texture, with the various line widths stacked on top of each other to allow interpolation between them
+    // nがIM_DRAWLIST_TEX_LINES_WIDTH_MAX + 1未満の範囲を順に処理する。各回で IM_ASSERTを処理する。*(write_ptr + i)を更新する。
     for (int n = 0; n < IM_DRAWLIST_TEX_LINES_WIDTH_MAX + 1; n++) // +1 because of the zero-width row
     {
         // Each line consists of at least two empty pixels at the ends, with a line of solid pixels in the middle
         const int y = n;
+        // line_width は line 幅を保持し、IM_ASSERT に渡すときに使う。
         const int line_width = n;
+        // pad_left は pad_leftを保持し、IM_ASSERT に渡すときに使う。
         const int pad_left = (r.w - line_width) / 2;
+        // pad_right は pad_rightを保持し、IM_ASSERT に渡すときに使う。
         const int pad_right = r.w - (pad_left + line_width);
         IM_ASSERT(pad_left + line_width + pad_right == r.w && y < r.h); // Make sure we're inside the texture bounds before we start writing pixels
 
         // Write each slice
         if (add_and_draw && tex->Format == ImTextureFormat_Alpha8)
         {
+            // write_ptr は write_ptrを作業値として保持し、処理中に更新する。
             ImU8* write_ptr = (ImU8*)tex->GetPixelsAt(r.x, r.y + y);
+            // iがpad_left未満の範囲を順に処理する。各回で *(write_ptr + i)を更新する。
             for (int i = 0; i < pad_left; i++)
                 *(write_ptr + i) = 0x00;
 
+            // iがline_width未満の範囲を順に処理する。各回で *(write_ptr + pad_left + i)を更新する。
             for (int i = 0; i < line_width; i++)
                 *(write_ptr + pad_left + i) = 0xFF;
 
+            // iがpad_right未満の範囲を順に処理する。各回で *(write_ptr + pad_left + line_width + i)を更新する。
             for (int i = 0; i < pad_right; i++)
                 *(write_ptr + pad_left + line_width + i) = 0x00;
         }
         else if (add_and_draw && tex->Format == ImTextureFormat_RGBA32)
         {
+            // write_ptr は write_ptrを作業値として保持し、処理中に更新する。
             ImU32* write_ptr = (ImU32*)(void*)tex->GetPixelsAt(r.x, r.y + y);
+            // iがpad_left未満の範囲を順に処理する。各回で *(write_ptr + i)を更新する。
             for (int i = 0; i < pad_left; i++)
                 *(write_ptr + i) = IM_COL32(255, 255, 255, 0);
 
+            // iがline_width未満の範囲を順に処理する。各回で *(write_ptr + pad_left + i)を更新する。
             for (int i = 0; i < line_width; i++)
                 *(write_ptr + pad_left + i) = IM_COL32_WHITE;
 
+            // iがpad_right未満の範囲を順に処理する。各回で *(write_ptr + pad_left + line_width + i)を更新する。
             for (int i = 0; i < pad_right; i++)
                 *(write_ptr + pad_left + line_width + i) = IM_COL32(255, 255, 255, 0);
         }
 
         // Refresh UV coordinates
         ImVec2 uv0 = ImVec2((float)(r.x + pad_left - 1), (float)(r.y + y)) * atlas->TexUvScale;
+        // uv1 は uv1を保持し、ImVec4 に渡すときに使う。
         ImVec2 uv1 = ImVec2((float)(r.x + pad_left + line_width + 1), (float)(r.y + y + 1)) * atlas->TexUvScale;
         float half_v = (uv0.y + uv1.y) * 0.5f; // Calculate a constant V in the middle of the row to avoid sampling artifacts
         atlas->TexUvLines[n] = ImVec4(uv0.x, half_v, uv1.x, half_v);
@@ -3591,9 +4146,12 @@ static void ImFontAtlasBuildUpdateLinesTexData(ImFontAtlas* atlas)
 //-----------------------------------------------------------------------------------------------------------------------------
 
 // Was tempted to lazily init FontSrc but wouldn't save much + makes it more complicated to detect invalid data at AddFont()
+// ImFontAtlasFontInitOutput の条件を判定して結果を返す。
 bool ImFontAtlasFontInitOutput(ImFontAtlas* atlas, ImFont* font)
 {
+    // ret は retのフラグ。IM_ASSERT に渡す判定値として使う。
     bool ret = true;
+    // font->Sourcesの要素数分を順に処理する。各回で retを更新する。
     for (ImFontConfig* src : font->Sources)
         if (!ImFontAtlasFontSourceInit(atlas, src))
             ret = false;
@@ -3602,11 +4160,14 @@ bool ImFontAtlasFontInitOutput(ImFontAtlas* atlas, ImFont* font)
 }
 
 // Keep source/input FontData
+// Output データを空にする。FontSrcDestroyを処理する。
 void ImFontAtlasFontDestroyOutput(ImFontAtlas* atlas, ImFont* font)
 {
     font->ClearOutputData();
+    // font->Sourcesの要素数分を順に処理する。各回で FontSrcDestroyを処理する。
     for (ImFontConfig* src : font->Sources)
     {
+        // loader は loaderを保持し、条件を満たすか判定するために使う。
         const ImFontLoader* loader = src->FontLoader ? src->FontLoader : atlas->FontLoader;
         if (loader && loader->FontSrcDestroy != NULL)
             loader->FontSrcDestroy(atlas, src);
@@ -3615,14 +4176,17 @@ void ImFontAtlasFontDestroyOutput(ImFontAtlas* atlas, ImFont* font)
 
 //-----------------------------------------------------------------------------------------------------------------------------
 
+// ImFontAtlasFontSourceInit の条件を判定して結果を返す。
 bool ImFontAtlasFontSourceInit(ImFontAtlas* atlas, ImFontConfig* src)
 {
+    // loader は loaderを保持し、条件を満たすか判定するために使う。
     const ImFontLoader* loader = src->FontLoader ? src->FontLoader : atlas->FontLoader;
     if (loader->FontSrcInit != NULL && !loader->FontSrcInit(atlas, src))
         return false;
     return true;
 }
 
+// Output データを空にする。font->OwnerAtlasを更新する。
 void ImFontAtlasFontSourceAddToFont(ImFontAtlas* atlas, ImFont* font, ImFontConfig* src)
 {
     if (src->MergeMode == false)
@@ -3636,6 +4200,7 @@ void ImFontAtlasFontSourceAddToFont(ImFontAtlas* atlas, ImFont* font, ImFontConf
     ImFontAtlasBuildSetupFontSpecialGlyphs(atlas, font, src);
 }
 
+// IM_UNUSEDを処理する。IM_FREEを処理する。
 void ImFontAtlasFontDestroySourceData(ImFontAtlas* atlas, ImFontConfig* src)
 {
     IM_UNUSED(atlas);
@@ -3650,25 +4215,35 @@ void ImFontAtlasFontDestroySourceData(ImFontAtlas* atlas, ImFontConfig* src)
 // Create a compact, baked "..." if it doesn't exist, by using the ".".
 // This may seem overly complicated right now but the point is to exercise and improve a technique which should be increasingly used.
 // FIXME-NEWATLAS: This borrows too much from FontLoader's FontLoadGlyph() handlers and suggest that we should add further helpers.
+// IM_ASSERTを処理する。dot_glyphを更新する。
 static ImFontGlyph* ImFontAtlasBuildSetupFontBakedEllipsis(ImFontAtlas* atlas, ImFontBaked* baked)
 {
+    // font は fontを保持し、IM_ASSERT に渡すときに使う。
     ImFont* font = baked->OwnerFont;
     IM_ASSERT(font->EllipsisChar != 0);
 
+    // * dot_glyphを用意する。
     const ImFontGlyph* dot_glyph = baked->FindGlyphNoFallback((ImWchar)'.');
     if (dot_glyph == NULL)
         dot_glyph = baked->FindGlyphNoFallback((ImWchar)0xFF0E);
     if (dot_glyph == NULL)
         return NULL;
     ImFontAtlasRectId dot_r_id = dot_glyph->PackId; // Deep copy to avoid invalidation of glyphs and rect pointers
+    // dot_r は ImFontAtlasPackGetRect から取得した dot_r。ImFontAtlasPackAddRect に渡すときに使う。
     ImTextureRect* dot_r = ImFontAtlasPackGetRect(atlas, dot_r_id);
+    // dot_spacing は dot_spacingを保持し、ImFontAtlasPackAddRect に渡すときに使う。
     const int dot_spacing = 1;
+    // dot_step は dot ステップを保持し、ImMax に渡すときに使う。
     const float dot_step = (dot_glyph->X1 - dot_glyph->X0) + dot_spacing;
 
+    // pack IDを用意する。
     ImFontAtlasRectId pack_id = ImFontAtlasPackAddRect(atlas, (dot_r->w * 3 + dot_spacing * 2), dot_r->h);
+    // r は ImFontAtlasPackGetRect から取得した r。ImFontAtlasTextureBlockCopy に渡すときに使う。
     ImTextureRect* r = ImFontAtlasPackGetRect(atlas, pack_id);
 
+    // glyph_inを用意する。
     ImFontGlyph glyph_in = {};
+    // glyph は glyphを保持し、処理結果として呼び出し元へ返す。
     ImFontGlyph* glyph = &glyph_in;
     glyph->Codepoint = font->EllipsisChar;
     glyph->AdvanceX = ImMax(dot_glyph->AdvanceX, dot_glyph->X0 + dot_step * 3.0f - dot_spacing); // FIXME: Slightly odd for normally mono-space fonts but since this is used for trailing contents.
@@ -3684,27 +4259,35 @@ static ImFontGlyph* ImFontAtlasBuildSetupFontBakedEllipsis(ImFontAtlas* atlas, I
     // Copy to texture, post-process and queue update for backend
     // FIXME-NEWATLAS-V2: Dot glyph is already post-processed as this point, so this would damage it.
     dot_r = ImFontAtlasPackGetRect(atlas, dot_r_id);
+    // tex は texを保持し、ImFontAtlasTextureBlockCopy に渡すときに使う。
     ImTextureData* tex = atlas->TexData;
+    // nが3未満の範囲を順に処理する。各回で Im Font Atlas テクスチャ Block Copyを処理する。
     for (int n = 0; n < 3; n++)
         ImFontAtlasTextureBlockCopy(tex, dot_r->x, dot_r->y, tex, r->x + (dot_r->w + dot_spacing) * n, r->y, dot_r->w, dot_r->h);
     ImFontAtlasTextureBlockQueueUpload(atlas, tex, r->x, r->y, r->w, r->h);
 
+    // glyphを返す。
     return glyph;
 }
 
 // Load fallback in order to obtain its index
 // (this is called from in hot-path so we avoid extraneous parameters to minimize impact on code size)
+// IM_ASSERTを処理する。fallback_glyphを更新する。
 static void ImFontAtlasBuildSetupFontBakedFallback(ImFontBaked* baked)
 {
     IM_ASSERT(baked->FallbackGlyphIndex == -1);
     IM_ASSERT(baked->FallbackAdvanceX == 0.0f);
+    // font は fontを保持し、条件を満たすか判定するために使う。
     ImFont* font = baked->OwnerFont;
+    // fallback_glyph は fallback_glyphを保持し、条件を満たすか判定するために使う。
     ImFontGlyph* fallback_glyph = NULL;
     if (font->FallbackChar != 0)
         fallback_glyph = baked->FindGlyphNoFallback(font->FallbackChar);
     if (fallback_glyph == NULL)
     {
+        // space_glyph は FindGlyphNoFallback から取得した space_glyph。後続の計算や参照に使う。
         ImFontGlyph* space_glyph = baked->FindGlyphNoFallback((ImWchar)' ');
+        // glyph は glyphを保持し、ImFontAtlasBakedAddFontGlyph に渡すときに使う。
         ImFontGlyph glyph;
         glyph.Codepoint = 0;
         glyph.AdvanceX = space_glyph ? space_glyph->AdvanceX : IM_ROUND(baked->Size * 0.40f);
@@ -3714,6 +4297,7 @@ static void ImFontAtlasBuildSetupFontBakedFallback(ImFontBaked* baked)
     baked->FallbackAdvanceX = fallback_glyph->AdvanceX;
 }
 
+// space_glyph->Visibleを更新する。tab_glyph.Codepointを更新する。
 static void ImFontAtlasBuildSetupFontBakedBlanks(ImFontAtlas* atlas, ImFontBaked* baked)
 {
     // Mark space as always hidden (not strictly correct/necessary. but some e.g. icons fonts don't have a space. it tends to look neater in previews)
@@ -3725,6 +4309,7 @@ static void ImFontAtlasBuildSetupFontBakedBlanks(ImFontAtlas* atlas, ImFontBaked
     // FIXME: Needs proper TAB handling but it needs to be contextualized (or we could arbitrary say that each string starts at "column 0" ?)
     if (baked->FindGlyphNoFallback('\t') == NULL && space_glyph != NULL)
     {
+        // tab_glyph は tab_glyphを保持し、ImFontAtlasBakedAddFontGlyph に渡すときに使う。
         ImFontGlyph tab_glyph;
         tab_glyph.Codepoint = '\t';
         tab_glyph.AdvanceX = space_glyph->AdvanceX * IM_TABSIZE;
@@ -3734,6 +4319,7 @@ static void ImFontAtlasBuildSetupFontBakedBlanks(ImFontAtlas* atlas, ImFontBaked
 
 // Load/identify special glyphs
 // (note that this is called again for fonts with MergeMode)
+// IM_UNUSEDを処理する。IM_ASSERTを処理する。
 void ImFontAtlasBuildSetupFontSpecialGlyphs(ImFontAtlas* atlas, ImFont* font, ImFontConfig* src)
 {
     IM_UNUSED(atlas);
@@ -3742,6 +4328,7 @@ void ImFontAtlasBuildSetupFontSpecialGlyphs(ImFontAtlas* atlas, ImFont* font, Im
     // Find Fallback character. Actual glyph loaded in GetFontBaked().
     const ImWchar fallback_chars[] = { font->FallbackChar, (ImWchar)IM_UNICODE_CODEPOINT_INVALID, (ImWchar)'?', (ImWchar)' ' };
     if (font->FallbackChar == 0)
+        // fallback_charsの要素数分を順に処理する。各回で font->FallbackCharを更新する。
         for (ImWchar candidate_char : fallback_chars)
             if (candidate_char != 0 && font->IsGlyphInFont(candidate_char))
             {
@@ -3754,6 +4341,7 @@ void ImFontAtlasBuildSetupFontSpecialGlyphs(ImFontAtlas* atlas, ImFont* font, Im
     // FIXME: Note that 0x2026 is rarely included in our font ranges. Because of this we are more likely to use three individual dots.
     const ImWchar ellipsis_chars[] = { src->EllipsisChar, (ImWchar)0x2026, (ImWchar)0x0085 };
     if (font->EllipsisChar == 0)
+        // ellipsis_charsの要素数分を順に処理する。各回で font->EllipsisCharを更新する。
         for (ImWchar candidate_char : ellipsis_chars)
             if (candidate_char != 0 && font->IsGlyphInFont(candidate_char))
             {
@@ -3767,6 +4355,7 @@ void ImFontAtlasBuildSetupFontSpecialGlyphs(ImFontAtlas* atlas, ImFont* font, Im
     }
 }
 
+// ImFontAtlasPackDiscardRectを処理する。glyph->PackIdを更新する。
 void ImFontAtlasBakedDiscardFontGlyph(ImFontAtlas* atlas, ImFont* font, ImFontBaked* baked, ImFontGlyph* glyph)
 {
     if (glyph->PackId != ImFontAtlasRectId_Invalid)
@@ -3774,6 +4363,7 @@ void ImFontAtlasBakedDiscardFontGlyph(ImFontAtlas* atlas, ImFont* font, ImFontBa
         ImFontAtlasPackDiscardRect(atlas, glyph->PackId);
         glyph->PackId = ImFontAtlasRectId_Invalid;
     }
+    // c は cを保持し、配列や一覧の参照位置を指定する。
     ImWchar c = (ImWchar)glyph->Codepoint;
     IM_ASSERT(font->FallbackChar != c && font->EllipsisChar != c); // Unsupported for simplicity
     IM_ASSERT(glyph >= baked->Glyphs.Data && glyph < baked->Glyphs.Data + baked->Glyphs.Size);
@@ -3782,9 +4372,11 @@ void ImFontAtlasBakedDiscardFontGlyph(ImFontAtlas* atlas, ImFont* font, ImFontBa
     baked->IndexAdvanceX[c] = baked->FallbackAdvanceX;
 }
 
+// IMGUI デバッグ LOG FONTを処理する。baked->Sizeを更新する。
 ImFontBaked* ImFontAtlasBakedAdd(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density, ImGuiID baked_id)
 {
     IMGUI_DEBUG_LOG_FONT("[font] Created baked %.2fpx\n", font_size);
+    // baked は push_back から取得した baked。処理結果として呼び出し元に返す。
     ImFontBaked* baked = atlas->Builder->BakedPool.push_back(ImFontBaked());
     baked->Size = font_size;
     baked->RasterizerDensity = font_rasterizer_density;
@@ -3794,35 +4386,47 @@ ImFontBaked* ImFontAtlasBakedAdd(ImFontAtlas* atlas, ImFont* font, float font_si
 
     // Initialize backend data
     size_t loader_data_size = 0;
+    // font->Sourcesの要素数分を順に処理する。各回で loader データ サイズを更新する。
     for (ImFontConfig* src : font->Sources) // Cannot easily be cached as we allow changing backend
     {
+        // loader は loaderを保持し、条件を満たすか判定するために使う。
         const ImFontLoader* loader = src->FontLoader ? src->FontLoader : atlas->FontLoader;
         loader_data_size += loader->FontBakedSrcLoaderDataSize;
     }
     baked->FontLoaderDatas = (loader_data_size > 0) ? IM_ALLOC(loader_data_size) : NULL;
+    // loader_data_p は loader データ pを保持し、FontBakedInit に渡すときに使う。
     char* loader_data_p = (char*)baked->FontLoaderDatas;
+    // font->Sourcesの要素数分を順に処理する。各回で FontBakedInitを処理する。loader データ pを更新する。
     for (ImFontConfig* src : font->Sources)
     {
+        // loader は loaderを保持し、条件を満たすか判定するために使う。
         const ImFontLoader* loader = src->FontLoader ? src->FontLoader : atlas->FontLoader;
         if (loader->FontBakedInit)
             loader->FontBakedInit(atlas, src, baked, loader_data_p);
         loader_data_p += loader->FontBakedSrcLoaderDataSize;
     }
 
+    // ImFontAtlasBuildSetupFontBakedBlanksを処理する。
     ImFontAtlasBuildSetupFontBakedBlanks(atlas, baked);
     return baked;
 }
 
 // FIXME-OPT: This is not a fast query. Adding a BakedCount field in Font might allow to take a shortcut for the most common case.
+// closest_larger_matchを更新する。closest_smaller_matchを更新する。
 ImFontBaked* ImFontAtlasBakedGetClosestMatch(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density)
 {
     ImFontAtlasBuilder* builder = atlas->Builder;
+    // step_nが2未満の範囲を順に処理する。各回で closest_larger_matchを更新する。closest_smaller_matchを更新する。
     for (int step_n = 0; step_n < 2; step_n++)
     {
+        // closest_larger_match は closest_larger_matchを保持し、処理結果として呼び出し元へ返す。
         ImFontBaked* closest_larger_match = NULL;
+        // closest_smaller_match は closest_smaller_matchを保持し、処理結果として呼び出し元へ返す。
         ImFontBaked* closest_smaller_match = NULL;
+        // baked_nがbuilder->BakedPool.Size未満の範囲を順に処理する。各回で closest_larger_matchを更新する。closest_smaller_matchを更新する。
         for (int baked_n = 0; baked_n < builder->BakedPool.Size; baked_n++)
         {
+            // baked は bakedを保持し、条件を満たすか判定するために使う。
             ImFontBaked* baked = &builder->BakedPool[baked_n];
             if (baked->OwnerFont != font || baked->WantDestroy)
                 continue;
@@ -3842,18 +4446,24 @@ ImFontBaked* ImFontAtlasBakedGetClosestMatch(ImFontAtlas* atlas, ImFont* font, f
     return NULL;
 }
 
+// IMGUI デバッグ LOG FONTを処理する。ImFontAtlasPackDiscardRectを処理する。
 void ImFontAtlasBakedDiscard(ImFontAtlas* atlas, ImFont* font, ImFontBaked* baked)
 {
+    // builder は builderを作業値として保持し、処理中に更新する。
     ImFontAtlasBuilder* builder = atlas->Builder;
     IMGUI_DEBUG_LOG_FONT("[font] Discard baked %.2f for \"%s\"\n", baked->Size, font->GetDebugName());
 
+    // baked->Glyphsの要素数分を順に処理する。各回で ImFontAtlasPackDiscardRectを処理する。
     for (ImFontGlyph& glyph : baked->Glyphs)
         if (glyph.PackId != ImFontAtlasRectId_Invalid)
             ImFontAtlasPackDiscardRect(atlas, glyph.PackId);
 
+    // * loader_data_pを用意する。
     char* loader_data_p = (char*)baked->FontLoaderDatas;
+    // font->Sourcesの要素数分を順に処理する。各回で FontBakedDestroyを処理する。loader データ pを更新する。
     for (ImFontConfig* src : font->Sources)
     {
+        // loader は loaderを保持し、条件を満たすか判定するために使う。
         const ImFontLoader* loader = src->FontLoader ? src->FontLoader : atlas->FontLoader;
         if (loader->FontBakedDestroy)
             loader->FontBakedDestroy(atlas, src, baked, loader_data_p);
@@ -3872,11 +4482,14 @@ void ImFontAtlasBakedDiscard(ImFontAtlas* atlas, ImFont* font, ImFontBaked* bake
 }
 
 // use unused_frames==0 to discard everything.
+// ImFontAtlasBakedDiscardを処理する。
 void ImFontAtlasFontDiscardBakes(ImFontAtlas* atlas, ImFont* font, int unused_frames)
 {
     if (ImFontAtlasBuilder* builder = atlas->Builder) // This can be called from font destructor
+        // baked_nがbuilder->BakedPool.Size未満の範囲を順に処理する。各回で ImFontAtlasBakedDiscardを処理する。
         for (int baked_n = 0; baked_n < builder->BakedPool.Size; baked_n++)
         {
+            // baked は bakedを保持し、条件を満たすか判定するために使う。
             ImFontBaked* baked = &builder->BakedPool[baked_n];
             if (baked->LastUsedFrame + unused_frames > atlas->Builder->FrameCount)
                 continue;
@@ -3887,11 +4500,14 @@ void ImFontAtlasFontDiscardBakes(ImFontAtlas* atlas, ImFont* font, int unused_fr
 }
 
 // use unused_frames==0 to discard everything.
+// ImFontAtlasBakedDiscardを処理する。
 void ImFontAtlasBuildDiscardBakes(ImFontAtlas* atlas, int unused_frames)
 {
     ImFontAtlasBuilder* builder = atlas->Builder;
+    // baked_nがbuilder->BakedPool.Size未満の範囲を順に処理する。各回で ImFontAtlasBakedDiscardを処理する。
     for (int baked_n = 0; baked_n < builder->BakedPool.Size; baked_n++)
     {
+        // baked は bakedを保持し、条件を満たすか判定するために使う。
         ImFontBaked* baked = &builder->BakedPool[baked_n];
         if (baked->LastUsedFrame + unused_frames > atlas->Builder->FrameCount)
             continue;
@@ -3902,12 +4518,14 @@ void ImFontAtlasBuildDiscardBakes(ImFontAtlas* atlas, int unused_frames)
 }
 
 // Those functions are designed to facilitate changing the underlying structures for ImFontAtlas to store an array of ImDrawListSharedData*
+// IM_ASSERTを処理する。push_backを処理する。
 void ImFontAtlasAddDrawListSharedData(ImFontAtlas* atlas, ImDrawListSharedData* data)
 {
     IM_ASSERT(!atlas->DrawListSharedDatas.contains(data));
     atlas->DrawListSharedDatas.push_back(data);
 }
 
+// IM_ASSERTを処理する。find_eraseを処理する。
 void ImFontAtlasRemoveDrawListSharedData(ImFontAtlas* atlas, ImDrawListSharedData* data)
 {
     IM_ASSERT(atlas->DrawListSharedDatas.contains(data));
@@ -3915,14 +4533,17 @@ void ImFontAtlasRemoveDrawListSharedData(ImFontAtlas* atlas, ImDrawListSharedDat
 }
 
 // Update texture identifier in all active draw lists
+// テクスチャを設定する。stacked_texを更新する。
 void ImFontAtlasUpdateDrawListsTextures(ImFontAtlas* atlas, ImTextureRef old_tex, ImTextureRef new_tex)
 {
+    // atlas->DrawListSharedDatasの要素数分を順に処理する。各回で テクスチャを設定する。stacked_texを更新する。
     for (ImDrawListSharedData* shared_data : atlas->DrawListSharedDatas)
     {
         // If Context 2 uses font owned by Context 1 which already called EndFrame()/Render(), we don't want to mess with draw commands for Context 1
         if (shared_data->Context && !shared_data->Context->WithinFrameScope)
             continue;
 
+        // shared_data->DrawListsの要素数分を順に処理する。各回で テクスチャを設定する。stacked_texを更新する。
         for (ImDrawList* draw_list : shared_data->DrawLists)
         {
             // Replace in command-buffer
@@ -3932,6 +4553,7 @@ void ImFontAtlasUpdateDrawListsTextures(ImFontAtlas* atlas, ImTextureRef old_tex
                 draw_list->_SetTexture(new_tex);
 
             // Replace in stack
+            // draw_list->_TextureStackの要素数分を順に処理する。各回で stacked_texを更新する。
             for (ImTextureRef& stacked_tex : draw_list->_TextureStack)
                 if (stacked_tex == old_tex)
                     stacked_tex = new_tex;
@@ -3941,8 +4563,10 @@ void ImFontAtlasUpdateDrawListsTextures(ImFontAtlas* atlas, ImTextureRef old_tex
 
 // Update texture coordinates in all draw list shared context
 // FIXME-NEWATLAS FIXME-OPT: Doesn't seem necessary to update for all, only one bound to current context?
+// shared_data->TexUvWhitePixelを更新する。shared_data->TexUvLinesを更新する。
 void ImFontAtlasUpdateDrawListsSharedData(ImFontAtlas* atlas)
 {
+    // atlas->DrawListSharedDatasの要素数分を順に処理する。各回で shared_data->TexUvWhitePixelを更新する。shared_data->TexUvLinesを更新する。
     for (ImDrawListSharedData* shared_data : atlas->DrawListSharedDatas)
         if (shared_data->FontAtlas == atlas)
         {
@@ -3952,8 +4576,10 @@ void ImFontAtlasUpdateDrawListsSharedData(ImFontAtlas* atlas)
 }
 
 // Set current texture. This is mostly called from AddTexture() + to handle a failed resize.
+// atlas->TexDataを更新する。atlas->TexUvScaleを更新する。
 static void ImFontAtlasBuildSetTexture(ImFontAtlas* atlas, ImTextureData* tex)
 {
+    // old_tex_ref は old_tex_refを保持し、ImFontAtlasUpdateDrawListsTextures に渡すときに使う。
     ImTextureRef old_tex_ref = atlas->TexRef;
     atlas->TexData = tex;
     atlas->TexUvScale = ImVec2(1.0f / tex->Width, 1.0f / tex->Height);
@@ -3963,9 +4589,12 @@ static void ImFontAtlasBuildSetTexture(ImFontAtlas* atlas, ImTextureData* tex)
 }
 
 // Create a new texture, discard previous one
+// new_texを更新する。new_tex->UniqueIDを更新する。
 ImTextureData* ImFontAtlasTextureAdd(ImFontAtlas* atlas, int w, int h)
 {
+    // old_tex は old_texを保持し、条件を満たすか判定するために使う。
     ImTextureData* old_tex = atlas->TexData;
+    // new_tex は new_texを保持し、処理結果として呼び出し元へ返す。
     ImTextureData* new_tex;
 
     // FIXME: Cannot reuse texture because old UV may have been used already (unless we remap UV).
@@ -3992,32 +4621,41 @@ ImTextureData* ImFontAtlasTextureAdd(ImFontAtlas* atlas, int w, int h)
         IM_ASSERT(old_tex->Status == ImTextureStatus_OK || old_tex->Status == ImTextureStatus_WantCreate || old_tex->Status == ImTextureStatus_WantUpdates);
     }
 
+    // Createを処理する。
     new_tex->Create(atlas->TexDesiredFormat, w, h);
     atlas->TexIsBuilt = false;
 
+    // Im Font Atlas Build Set テクスチャを処理する。
     ImFontAtlasBuildSetTexture(atlas, new_tex);
 
+    // new_texを返す。
     return new_tex;
 }
 
 #if 0
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../stb/stb_image_write.h"
+// Im 形式 Stringを処理する。stbi_write_pngを処理する。
 static void ImFontAtlasDebugWriteTexToDisk(ImTextureData* tex, const char* description)
 {
     ImGuiContext& g = *GImGui;
+    // buf は bufを保持し、ImFormatString に渡すときに使う。
     char buf[128];
     ImFormatString(buf, IM_ARRAYSIZE(buf), "[%05d] Texture #%03d - %s.png", g.FrameCount, tex->UniqueID, description);
     stbi_write_png(buf, tex->Width, tex->Height, tex->BytesPerPixel, tex->Pixels, tex->GetPitch()); // tex->BytesPerPixel is technically not component, but ok for the formats we support.
 }
 #endif
 
+// builder->LockDisableResizeを更新する。new_tex->UseColorsを更新する。
 void ImFontAtlasTextureRepack(ImFontAtlas* atlas, int w, int h)
 {
+    // builder は builderを保持し、swap に渡すときに使う。
     ImFontAtlasBuilder* builder = atlas->Builder;
     builder->LockDisableResize = true;
 
+    // * old_texを用意する。
     ImTextureData* old_tex = atlas->TexData;
+    // new_tex は ImFontAtlasTextureAdd から取得した new_tex。IMGUI_DEBUG_LOG_FONT に渡すときに使う。
     ImTextureData* new_tex = ImFontAtlasTextureAdd(atlas, w, h);
     new_tex->UseColors = old_tex->UseColors;
     IMGUI_DEBUG_LOG_FONT("[font] Texture #%03d: resize+repack %dx%d => Texture #%03d: %dx%d\n", old_tex->UniqueID, old_tex->Width, old_tex->Height, new_tex->UniqueID, new_tex->Width, new_tex->Height);
@@ -4031,10 +4669,13 @@ void ImFontAtlasTextureRepack(ImFontAtlas* atlas, int w, int h)
     // FIXME-NEWATLAS-V2: Repacking in batch would be beneficial to packing heuristic, and fix stability.
     // FIXME-NEWATLAS-TESTS: Test calling RepackTexture with size too small to fits existing rects.
     ImFontAtlasPackInit(atlas);
+    // old_rects は old_rectsを保持し、swap に渡すときに使う。
     ImVector<ImTextureRect> old_rects;
+    // old_index は old インデックスを保持し、一覧から対象を特定するために使う。
     ImVector<ImFontAtlasRectEntry> old_index = builder->RectsIndex;
     old_rects.swap(builder->Rects);
 
+    // builder->RectsIndexの要素数分を順に処理する。各回で IMGUI デバッグ LOG FONTを処理する。new_tex->WantDestroyNextFrameを更新する。
     for (ImFontAtlasRectEntry& index_entry : builder->RectsIndex)
     {
         if (index_entry.IsUsed == false)
@@ -4042,6 +4683,7 @@ void ImFontAtlasTextureRepack(ImFontAtlas* atlas, int w, int h)
         ImTextureRect& old_r = old_rects[index_entry.TargetIndex];
         if (old_r.w == 0 && old_r.h == 0)
             continue;
+        // new_r_id は ImFontAtlasPackAddRect から取得した new r ID。後続処理を続けられるか判定するために使う。
         ImFontAtlasRectId new_r_id = ImFontAtlasPackAddRect(atlas, old_r.w, old_r.h, &index_entry);
         if (new_r_id == ImFontAtlasRectId_Invalid)
         {
@@ -4056,6 +4698,7 @@ void ImFontAtlasTextureRepack(ImFontAtlas* atlas, int w, int h)
             return;
         }
         IM_ASSERT(ImFontAtlasRectId_GetIndex(new_r_id) == builder->RectsIndex.index_from_ptr(&index_entry));
+        // new_r は ImFontAtlasPackGetRect から取得した new_r。ImFontAtlasTextureBlockCopy に渡すときに使う。
         ImTextureRect* new_r = ImFontAtlasPackGetRect(atlas, new_r_id);
         ImFontAtlasTextureBlockCopy(old_tex, old_r.x, old_r.y, new_tex, new_r->x, new_r->y, new_r->w, new_r->h);
     }
@@ -4064,10 +4707,13 @@ void ImFontAtlasTextureRepack(ImFontAtlas* atlas, int w, int h)
     builder->RectsDiscardedSurface = 0;
 
     // Patch glyphs UV
+    // baked_nがbuilder->BakedPool.Size未満の範囲を順に処理する。各回で glyph.U0を更新する。glyph.V0を更新する。
     for (int baked_n = 0; baked_n < builder->BakedPool.Size; baked_n++)
+        // builder->BakedPool[baked_n].Glyphsの要素数分を順に処理する。各回で glyph.U0を更新する。glyph.V0を更新する。
         for (ImFontGlyph& glyph : builder->BakedPool[baked_n].Glyphs)
             if (glyph.PackId != ImFontAtlasRectId_Invalid)
             {
+                // r は ImFontAtlasPackGetRect から取得した r。後続の計算や参照に使う。
                 ImTextureRect* r = ImFontAtlasPackGetRect(atlas, glyph.PackId);
                 glyph.U0 = (r->x) * atlas->TexUvScale.x;
                 glyph.V0 = (r->y) * atlas->TexUvScale.y;
@@ -4079,11 +4725,13 @@ void ImFontAtlasTextureRepack(ImFontAtlas* atlas, int w, int h)
     ImFontAtlasBuildUpdateLinesTexData(atlas);
     ImFontAtlasBuildUpdateBasicTexData(atlas);
 
+    // builder->LockDisableResizeを更新する。
     builder->LockDisableResize = false;
     ImFontAtlasUpdateDrawListsSharedData(atlas);
     //ImFontAtlasDebugWriteTexToDisk(new_tex, "After Pack");
 }
 
+// old_tex_wを更新する。old_tex_hを更新する。
 void ImFontAtlasTextureGrow(ImFontAtlas* atlas, int old_tex_w, int old_tex_h)
 {
     //ImFontAtlasDebugWriteTexToDisk(atlas->TexData, "Before Grow");
@@ -4102,6 +4750,7 @@ void ImFontAtlasTextureGrow(ImFontAtlas* atlas, int old_tex_w, int old_tex_h)
     // - Grow height before width, as width imply more packing nodes.
     // - Caller should be taking account of RectsDiscardedSurface and may not need to grow.
     int new_tex_w = (old_tex_h <= old_tex_w) ? old_tex_w : old_tex_w * 2;
+    // new_tex_h は new_tex_hを保持し、条件を満たすか判定するために使う。
     int new_tex_h = (old_tex_h <= old_tex_w) ? old_tex_h * 2 : old_tex_h;
 
     // Handle minimum size first (for pathologically large packed rects)
@@ -4113,9 +4762,11 @@ void ImFontAtlasTextureGrow(ImFontAtlas* atlas, int old_tex_w, int old_tex_h)
     if (new_tex_w == old_tex_w && new_tex_h == old_tex_h)
         return;
 
+    // Im Font Atlas テクスチャ Repackを処理する。
     ImFontAtlasTextureRepack(atlas, new_tex_w, new_tex_h);
 }
 
+// ImFontAtlasBuildDiscardBakesを処理する。Im Font Atlas テクスチャ Growを処理する。
 void ImFontAtlasTextureMakeSpace(ImFontAtlas* atlas)
 {
     // Can some baked contents be ditched?
@@ -4130,20 +4781,27 @@ void ImFontAtlasTextureMakeSpace(ImFontAtlas* atlas)
         ImFontAtlasTextureRepack(atlas, atlas->TexData->Width, atlas->TexData->Height);
 }
 
+// 最小 wを更新する。最小 hを更新する。
 ImVec2i ImFontAtlasTextureGetSizeEstimate(ImFontAtlas* atlas)
 {
+    // min_w は ImUpperPowerOfTwo から取得した 最小 w。処理結果として呼び出し元に返す。
     int min_w = ImUpperPowerOfTwo(atlas->TexMinWidth);
+    // min_h は ImUpperPowerOfTwo から取得した 最小 h。処理結果として呼び出し元に返す。
     int min_h = ImUpperPowerOfTwo(atlas->TexMinHeight);
     if (atlas->Builder == NULL || atlas->TexData == NULL || atlas->TexData->Status == ImTextureStatus_WantDestroy)
         return ImVec2i(min_w, min_h);
 
+    // * builderを用意する。
     ImFontAtlasBuilder* builder = atlas->Builder;
     min_w = ImMax(ImUpperPowerOfTwo(builder->MaxRectSize.x), min_w);
     min_h = ImMax(ImUpperPowerOfTwo(builder->MaxRectSize.y), min_h);
     const int surface_approx = builder->RectsPackedSurface - builder->RectsDiscardedSurface; // Expected surface after repack
+    // surface_sqrt は surface_sqrtを保持し、ImUpperPowerOfTwo に渡すときに使う。
     const int surface_sqrt = (int)sqrtf((float)surface_approx);
 
+    // new_tex_wを用意する。
     int new_tex_w;
+    // new_tex_h は new_tex_hを保持し、処理結果として呼び出し元へ返す。
     int new_tex_h;
     if (min_w >= min_h)
     {
@@ -4160,41 +4818,54 @@ ImVec2i ImFontAtlasTextureGetSizeEstimate(ImFontAtlas* atlas)
         new_tex_w = ImMax(min_w, (int)((surface_approx + new_tex_h - 1) / new_tex_h));
     }
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(ImIsPowerOfTwo(new_tex_w) && ImIsPowerOfTwo(new_tex_h));
     return ImVec2i(new_tex_w, new_tex_h);
 }
 
 // Clear all output. Invalidates all AddCustomRect() return values!
+// ImFontAtlasBuildDestroyを処理する。Im Font Atlas テクスチャ Addを処理する。
 void ImFontAtlasBuildClear(ImFontAtlas* atlas)
 {
+    // new_tex_size は ImFontAtlasTextureGetSizeEstimate から取得した new tex サイズ。ImFontAtlasTextureAdd に渡すときに使う。
     ImVec2i new_tex_size = ImFontAtlasTextureGetSizeEstimate(atlas);
     ImFontAtlasBuildDestroy(atlas);
     ImFontAtlasTextureAdd(atlas, new_tex_size.x, new_tex_size.y);
     ImFontAtlasBuildInit(atlas);
+    // atlas->Sourcesの要素数分を順に処理する。各回で Im Font Atlas Font 元 Initを処理する。
     for (ImFontConfig& src : atlas->Sources)
         ImFontAtlasFontSourceInit(atlas, &src);
+    // atlas->Fontsの要素数分を順に処理する。各回で Im Font Atlas Font 元 Add To Fontを処理する。
     for (ImFont* font : atlas->Fonts)
+        // font->Sourcesの要素数分を順に処理する。各回で Im Font Atlas Font 元 Add To Fontを処理する。
         for (ImFontConfig* src : font->Sources)
             ImFontAtlasFontSourceAddToFont(atlas, font, src);
 }
 
 // You should not need to call this manually!
 // If you think you do, let us know and we can advise about policies auto-compact.
+// ImFontAtlasBuildDiscardBakesを処理する。Im Font Atlas テクスチャ Repackを処理する。
 void ImFontAtlasTextureCompact(ImFontAtlas* atlas)
 {
+    // builder は builderを保持し、条件を満たすか判定するために使う。
     ImFontAtlasBuilder* builder = atlas->Builder;
     ImFontAtlasBuildDiscardBakes(atlas, 1);
 
+    // * old_texを用意する。
     ImTextureData* old_tex = atlas->TexData;
+    // old_tex_size は ImVec2i から取得した old tex サイズ。後続処理を続けられるか判定するために使う。
     ImVec2i old_tex_size = ImVec2i(old_tex->Width, old_tex->Height);
+    // new_tex_size は ImFontAtlasTextureGetSizeEstimate から取得した new tex サイズ。後続処理を続けられるか判定するために使う。
     ImVec2i new_tex_size = ImFontAtlasTextureGetSizeEstimate(atlas);
     if (builder->RectsDiscardedCount == 0 && new_tex_size.x == old_tex_size.x && new_tex_size.y == old_tex_size.y)
         return;
 
+    // Im Font Atlas テクスチャ Repackを処理する。
     ImFontAtlasTextureRepack(atlas, new_tex_size.x, new_tex_size.y);
 }
 
 // Start packing over current empty texture
+// Font_Loaderを設定する。IM_ASSERTを処理する。
 void ImFontAtlasBuildInit(ImFontAtlas* atlas)
 {
     // Select Backend
@@ -4217,12 +4888,15 @@ void ImFontAtlasBuildInit(ImFontAtlas* atlas)
     if (atlas->TexData == NULL || atlas->TexData->Pixels == NULL)
         ImFontAtlasTextureAdd(atlas, ImUpperPowerOfTwo(atlas->TexMinWidth), ImUpperPowerOfTwo(atlas->TexMinHeight));
 
+    // atlas->Builderを更新する。
     atlas->Builder = IM_NEW(ImFontAtlasBuilder)();
     if (atlas->FontLoader->LoaderInit)
         atlas->FontLoader->LoaderInit(atlas);
 
+    // Im Font Atlas Build Update Renderer Has Textures From コンテキストを処理する。
     ImFontAtlasBuildUpdateRendererHasTexturesFromContext(atlas);
 
+    // ImFontAtlasPackInitを処理する。
     ImFontAtlasPackInit(atlas);
 
     // Add required texture data
@@ -4239,8 +4913,10 @@ void ImFontAtlasBuildInit(ImFontAtlas* atlas)
 }
 
 // Destroy builder and all cached glyphs. Do not destroy actual fonts.
+// ImFontAtlasFontDestroyOutputを処理する。LoaderShutdownを処理する。
 void ImFontAtlasBuildDestroy(ImFontAtlas* atlas)
 {
+    // atlas->Fontsの要素数分を順に処理する。各回で ImFontAtlasFontDestroyOutputを処理する。
     for (ImFont* font : atlas->Fonts)
         ImFontAtlasFontDestroyOutput(atlas, font);
     if (atlas->Builder && atlas->FontLoader && atlas->FontLoader->LoaderShutdown)
@@ -4252,9 +4928,12 @@ void ImFontAtlasBuildDestroy(ImFontAtlas* atlas)
     atlas->Builder = NULL;
 }
 
+// resizeを処理する。IM_STATIC_ASSERTを処理する。
 void ImFontAtlasPackInit(ImFontAtlas * atlas)
 {
+    // tex は texを保持し、stbrp_init_target に渡すときに使う。
     ImTextureData* tex = atlas->TexData;
+    // builder は builderを保持し、stbrp_init_target に渡すときに使う。
     ImFontAtlasBuilder* builder = atlas->Builder;
 
     // In theory we could decide to reduce the number of nodes, e.g. halve them, and waste a little texture space, but it doesn't seem worth it.
@@ -4268,10 +4947,14 @@ void ImFontAtlasPackInit(ImFontAtlas * atlas)
 }
 
 // This is essentially a free-list pattern, it may be nice to wrap it into a dedicated type.
+// resizeを処理する。インデックス idxを更新する。
 static ImFontAtlasRectId ImFontAtlasPackAllocRectEntry(ImFontAtlas* atlas, int rect_idx)
 {
+    // builder は builderを保持し、条件を満たすか判定するために使う。
     ImFontAtlasBuilder* builder = (ImFontAtlasBuilder*)atlas->Builder;
+    // index_idx は インデックス idxを保持し、配列や一覧の参照位置を指定する。
     int index_idx;
+    // index_entry は インデックス entryを保持し、処理結果として呼び出し元へ返す。
     ImFontAtlasRectEntry* index_entry;
     if (builder->RectsIndexFreeListStart < 0)
     {
@@ -4293,25 +4976,32 @@ static ImFontAtlasRectId ImFontAtlasPackAllocRectEntry(ImFontAtlas* atlas, int r
 }
 
 // Overwrite existing entry
+// IM_ASSERTを処理する。index_entry->TargetIndexを更新する。
 static ImFontAtlasRectId ImFontAtlasPackReuseRectEntry(ImFontAtlas* atlas, ImFontAtlasRectEntry* index_entry)
 {
     IM_ASSERT(index_entry->IsUsed);
     index_entry->TargetIndex = atlas->Builder->Rects.Size - 1;
+    // index_idx は インデックス idxを保持し、一覧から対象を特定するために使う。
     int index_idx = atlas->Builder->RectsIndex.index_from_ptr(index_entry);
     return ImFontAtlasRectId_Make(index_idx, index_entry->Generation);
 }
 
 // This is expected to be called in batches and followed by a repack
+// IM_ASSERTを処理する。index_entry->IsUsedを更新する。
 void ImFontAtlasPackDiscardRect(ImFontAtlas* atlas, ImFontAtlasRectId id)
 {
     IM_ASSERT(id != ImFontAtlasRectId_Invalid);
 
+    // * rectを用意する。
     ImTextureRect* rect = ImFontAtlasPackGetRect(atlas, id);
     if (rect == NULL)
         return;
 
+    // * builderを用意する。
     ImFontAtlasBuilder* builder = atlas->Builder;
+    // index_idx は インデックス idxを保持し、配列や一覧の参照位置を指定する。
     int index_idx = ImFontAtlasRectId_GetIndex(id);
+    // index_entry は インデックス entryを保持し、条件を満たすか判定するために使う。
     ImFontAtlasRectEntry* index_entry = &builder->RectsIndex[index_idx];
     IM_ASSERT(index_entry->IsUsed && index_entry->TargetIndex >= 0);
     index_entry->IsUsed = false;
@@ -4329,18 +5019,22 @@ void ImFontAtlasPackDiscardRect(ImFontAtlas* atlas, ImFontAtlasRectId id)
 
 // Important: Calling this may recreate a new texture and therefore change atlas->TexData
 // FIXME-NEWFONTS: Expose other glyph padding settings for custom alteration (e.g. drop shadows). See #7962
+// IM_ASSERTを処理する。builder->MaxRectSize.xを更新する。
 ImFontAtlasRectId ImFontAtlasPackAddRect(ImFontAtlas* atlas, int w, int h, ImFontAtlasRectEntry* overwrite_entry)
 {
     IM_ASSERT(w > 0 && w <= 0xFFFF);
     IM_ASSERT(h > 0 && h <= 0xFFFF);
 
+    // * builderを用意する。
     ImFontAtlasBuilder* builder = (ImFontAtlasBuilder*)atlas->Builder;
+    // pack_padding は pack_paddingを保持し、ImMax に渡すときに使う。
     const int pack_padding = atlas->TexGlyphPadding;
     builder->MaxRectSize.x = ImMax(builder->MaxRectSize.x, w);
     builder->MaxRectSize.y = ImMax(builder->MaxRectSize.y, h);
 
     // Pack
     ImTextureRect r = { 0, 0, (unsigned short)w, (unsigned short)h };
+    // 継続条件 attempts_remaining >= 0 を満たす間繰り返す。各回で pack_r.wを更新する。pack_r.hを更新する。
     for (int attempts_remaining = 3; attempts_remaining >= 0; attempts_remaining--)
     {
         // Try packing
@@ -4364,11 +5058,13 @@ ImFontAtlasRectId ImFontAtlasPackAddRect(ImFontAtlas* atlas, int w, int h, ImFon
         ImFontAtlasTextureMakeSpace(atlas);
     }
 
+    // builder->MaxRectBounds.xを更新する。
     builder->MaxRectBounds.x = ImMax(builder->MaxRectBounds.x, r.x + r.w + pack_padding);
     builder->MaxRectBounds.y = ImMax(builder->MaxRectBounds.y, r.y + r.h + pack_padding);
     builder->RectsPackedCount++;
     builder->RectsPackedSurface += (w + pack_padding) * (h + pack_padding);
 
+    // push_backを処理する。
     builder->Rects.push_back(r);
     if (overwrite_entry != NULL)
         return ImFontAtlasPackReuseRectEntry(atlas, overwrite_entry); // Write into an existing entry instead of adding one (used during repack)
@@ -4377,11 +5073,15 @@ ImFontAtlasRectId ImFontAtlasPackAddRect(ImFontAtlas* atlas, int w, int h, ImFon
 }
 
 // Generally for non-user facing functions: assert on invalid ID.
+// IM_ASSERTを処理する。
 ImTextureRect* ImFontAtlasPackGetRect(ImFontAtlas* atlas, ImFontAtlasRectId id)
 {
     IM_ASSERT(id != ImFontAtlasRectId_Invalid);
+    // index_idx は インデックス idxを保持し、配列や一覧の参照位置を指定する。
     int index_idx = ImFontAtlasRectId_GetIndex(id);
+    // builder は builderを保持し、処理結果として呼び出し元へ返す。
     ImFontAtlasBuilder* builder = (ImFontAtlasBuilder*)atlas->Builder;
+    // index_entry は インデックス entryを保持し、配列や一覧の参照位置を指定する。
     ImFontAtlasRectEntry* index_entry = &builder->RectsIndex[index_idx];
     IM_ASSERT(index_entry->Generation == ImFontAtlasRectId_GetGeneration(id));
     IM_ASSERT(index_entry->IsUsed);
@@ -4390,17 +5090,21 @@ ImTextureRect* ImFontAtlasPackGetRect(ImFontAtlas* atlas, ImFontAtlasRectId id)
 
 // For user-facing functions: return NULL on invalid ID.
 // Important: return pointer is valid until next call to AddRect(), e.g. FindGlyph(), CalcTextSize() can all potentially invalidate previous pointers.
+// ImFontAtlasBuildInitを処理する。IM_MSVC_WARNING_SUPPRESSを処理する。
 ImTextureRect* ImFontAtlasPackGetRectSafe(ImFontAtlas* atlas, ImFontAtlasRectId id)
 {
     if (id == ImFontAtlasRectId_Invalid)
         return NULL;
+    // index_idx は インデックス idxを保持し、配列や一覧の参照位置を指定する。
     int index_idx = ImFontAtlasRectId_GetIndex(id);
     if (atlas->Builder == NULL)
         ImFontAtlasBuildInit(atlas);
+    // builder は builderを保持し、処理結果として呼び出し元へ返す。
     ImFontAtlasBuilder* builder = (ImFontAtlasBuilder*)atlas->Builder;
     IM_MSVC_WARNING_SUPPRESS(28182); // Static Analysis false positive "warning C28182: Dereferencing NULL pointer 'builder'"
     if (index_idx >= builder->RectsIndex.Size)
         return NULL;
+    // index_entry は インデックス entryを保持し、配列や一覧の参照位置を指定する。
     ImFontAtlasRectEntry* index_entry = &builder->RectsIndex[index_idx];
     if (index_entry->Generation != ImFontAtlasRectId_GetGeneration(id) || !index_entry->IsUsed)
         return NULL;
@@ -4409,15 +5113,18 @@ ImTextureRect* ImFontAtlasPackGetRectSafe(ImFontAtlas* atlas, ImFontAtlasRectId 
 
 // Important! This assume by ImFontConfig::GlyphExcludeRanges[] is a SMALL ARRAY (e.g. <10 entries)
 // Use "Input Glyphs Overlap Detection Tool" to display a list of glyphs provided by multiple sources in order to set this array up.
+// ImFontAtlasBuildAcceptCodepointForSource の条件を判定して結果を返す。
 static bool ImFontAtlasBuildAcceptCodepointForSource(ImFontConfig* src, ImWchar codepoint)
 {
     if (const ImWchar* exclude_list = src->GlyphExcludeRanges)
+        // 継続条件 exclude_list[0] != 0 を満たす間繰り返す。
         for (; exclude_list[0] != 0; exclude_list += 2)
             if (codepoint >= exclude_list[0] && codepoint <= exclude_list[1])
                 return false;
     return true;
 }
 
+// IM_ASSERTを処理する。resizeを処理する。
 static void ImFontBaked_BuildGrowIndex(ImFontBaked* baked, int new_size)
 {
     IM_ASSERT(baked->IndexAdvanceX.Size == baked->IndexLookup.Size);
@@ -4427,6 +5134,7 @@ static void ImFontBaked_BuildGrowIndex(ImFontBaked* baked, int new_size)
     baked->IndexLookup.resize(new_size, IM_FONTGLYPH_INDEX_UNUSED);
 }
 
+// IM_UNUSEDを処理する。*cを更新する。
 static void ImFontAtlas_FontHookRemapCodepoint(ImFontAtlas* atlas, ImFont* font, ImWchar* c)
 {
     IM_UNUSED(atlas);
@@ -4434,9 +5142,12 @@ static void ImFontAtlas_FontHookRemapCodepoint(ImFontAtlas* atlas, ImFont* font,
         *c = (ImWchar)font->RemapPairs.GetInt((ImGuiID)*c, (int)*c);
 }
 
+// ImFontAtlasBuildSetupFontBakedFallbackを処理する。Im Font Atlas Font フック Remap Codepointを処理する。
 static ImFontGlyph* ImFontBaked_BuildLoadGlyph(ImFontBaked* baked, ImWchar codepoint, float* only_load_advance_x)
 {
+    // font は fontを保持し、条件を満たすか判定するために使う。
     ImFont* font = baked->OwnerFont;
+    // atlas は atlasを保持し、処理結果として呼び出し元へ返す。
     ImFontAtlas* atlas = font->OwnerAtlas;
     if (atlas->Locked || (font->Flags & ImFontFlags_NoLoadGlyphs))
     {
@@ -4461,14 +5172,18 @@ static ImFontGlyph* ImFontBaked_BuildLoadGlyph(ImFontBaked* baked, ImWchar codep
 
     // Call backend
     char* loader_user_data_p = (char*)baked->FontLoaderDatas;
+    // src_n は src_nを作業値として保持し、処理中に更新する。
     int src_n = 0;
+    // font->Sourcesの要素数分を順に処理する。各回で glyph_buf.Codepointを更新する。glyph_buf.SourceIdxを更新する。
     for (ImFontConfig* src : font->Sources)
     {
+        // loader は loaderを保持し、条件を満たすか判定するために使う。
         const ImFontLoader* loader = src->FontLoader ? src->FontLoader : atlas->FontLoader;
         if (!src->GlyphExcludeRanges || ImFontAtlasBuildAcceptCodepointForSource(src, codepoint))
         {
             if (only_load_advance_x == NULL)
             {
+                // glyph_buf は glyph_bufを保持し、処理結果として呼び出し元へ返す。
                 ImFontGlyph glyph_buf;
                 if (loader->FontBakedLoadGlyph(atlas, src, baked, loader_user_data_p, codepoint, &glyph_buf, NULL))
                 {
@@ -4505,23 +5220,27 @@ static ImFontGlyph* ImFontBaked_BuildLoadGlyph(ImFontBaked* baked, ImWchar codep
     return NULL;
 }
 
+// ImFontBaked_BuildLoadGlyphAdvanceXを処理する。
 static float ImFontBaked_BuildLoadGlyphAdvanceX(ImFontBaked* baked, ImWchar codepoint)
 {
     if (baked->Size >= IMGUI_FONT_SIZE_THRESHOLD_FOR_LOADADVANCEXONLYMODE || baked->LoadNoRenderOnLayout)
     {
         // First load AdvanceX value used by CalcTextSize() API then load the rest when loaded by drawing API.
         float only_advance_x = 0.0f;
+        // glyph は ImFontBaked_BuildLoadGlyph から取得した glyph。処理結果として呼び出し元に返す。
         ImFontGlyph* glyph = ImFontBaked_BuildLoadGlyph(baked, (ImWchar)codepoint, &only_advance_x);
         return glyph ? glyph->AdvanceX : only_advance_x;
     }
     else
     {
+        // glyph は ImFontBaked_BuildLoadGlyph から取得した glyph。処理結果として呼び出し元に返す。
         ImFontGlyph* glyph = ImFontBaked_BuildLoadGlyph(baked, (ImWchar)codepoint, NULL);
         return glyph ? glyph->AdvanceX : baked->FallbackAdvanceX;
     }
 }
 
 // The point of this indirection is to not be inlined in debug mode in order to not bloat inner loop.b
+// Load_Glyph_Get_Advance_Or_Fallbackを組み立てる。
 IM_MSVC_RUNTIME_CHECKS_OFF
 static float BuildLoadGlyphGetAdvanceOrFallback(ImFontBaked* baked, unsigned int codepoint)
 {
@@ -4530,11 +5249,13 @@ static float BuildLoadGlyphGetAdvanceOrFallback(ImFontBaked* baked, unsigned int
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
+// IM_UNUSEDを処理する。IM_ASSERTを処理する。
 void ImFontAtlasDebugLogTextureRequests(ImFontAtlas* atlas)
 {
     // [DEBUG] Log texture update requests
     ImGuiContext& g = *GImGui;
     IM_UNUSED(g);
+    // atlas->TexListの要素数分を順に処理する。各回で IM_ASSERTを処理する。IMGUI デバッグ LOG FONTを処理する。
     for (ImTextureData* tex : atlas->TexList)
     {
         if ((g.IO.BackendFlags & ImGuiBackendFlags_RendererHasTextures) == 0)
@@ -4546,6 +5267,7 @@ void ImFontAtlasDebugLogTextureRequests(ImFontAtlas* atlas)
         else if (tex->Status == ImTextureStatus_WantUpdates)
         {
             IMGUI_DEBUG_LOG_FONT("[font] Texture #%03d: update %d regions, texid=0x%" IM_PRIX64 ", backend_data=0x%" IM_PRIX64 "\n", tex->UniqueID, tex->Updates.Size, IM_TEXTUREID_TO_U64(tex->TexID), (ImU64)(intptr_t)tex->BackendUserData);
+            // tex->Updatesの要素数分を順に処理する。各回で IM_UNUSEDを処理する。IM_ASSERTを処理する。
             for (const ImTextureRect& r : tex->Updates)
             {
                 IM_UNUSED(r);
@@ -4569,14 +5291,18 @@ void ImFontAtlasDebugLogTextureRequests(ImFontAtlas* atlas)
 // One for each ConfigData
 struct ImGui_ImplStbTrueType_FontSrcData
 {
+    /// FontInfo は FontInfoを保持し、条件を満たすか判定するために使う。
     stbtt_fontinfo  FontInfo;
+    /// ScaleFactor は 倍率 Factorを作業値として保持し、処理中に更新する。
     float           ScaleFactor;
 };
 
+// ImGui_ImplStbTrueType_FontSrcInit の条件を判定して結果を返す。
 static bool ImGui_ImplStbTrueType_FontSrcInit(ImFontAtlas* atlas, ImFontConfig* src)
 {
     IM_UNUSED(atlas);
 
+    // * bd_font_dataを用意する。
     ImGui_ImplStbTrueType_FontSrcData* bd_font_data = IM_NEW(ImGui_ImplStbTrueType_FontSrcData);
     IM_ASSERT(src->FontLoaderData == NULL);
 
@@ -4596,10 +5322,12 @@ static bool ImGui_ImplStbTrueType_FontSrcInit(ImFontAtlas* atlas, ImFontConfig* 
     }
     src->FontLoaderData = bd_font_data;
 
+    // ref サイズを用意する。
     const float ref_size = src->DstFont->Sources[0]->SizePixels;
     if (src->MergeMode && src->SizePixels == 0.0f)
         src->SizePixels = ref_size;
 
+    // 条件 (src->SizePixels >= 0.0f) を確認する。
     if (src->SizePixels >= 0.0f)
         bd_font_data->ScaleFactor = stbtt_ScaleForPixelHeight(&bd_font_data->FontInfo, 1.0f);
     else
@@ -4610,35 +5338,43 @@ static bool ImGui_ImplStbTrueType_FontSrcInit(ImFontAtlas* atlas, ImFontConfig* 
     return true;
 }
 
+// IM_UNUSEDを処理する。IM_DELETEを処理する。
 static void ImGui_ImplStbTrueType_FontSrcDestroy(ImFontAtlas* atlas, ImFontConfig* src)
 {
     IM_UNUSED(atlas);
+    // bd_font_data は bd font データを保持し、IM_DELETE に渡すときに使う。
     ImGui_ImplStbTrueType_FontSrcData* bd_font_data = (ImGui_ImplStbTrueType_FontSrcData*)src->FontLoaderData;
     IM_DELETE(bd_font_data);
     src->FontLoaderData = NULL;
 }
 
+// ImGui_ImplStbTrueType_FontSrcContainsGlyph の条件を判定して結果を返す。
 static bool ImGui_ImplStbTrueType_FontSrcContainsGlyph(ImFontAtlas* atlas, ImFontConfig* src, ImWchar codepoint)
 {
     IM_UNUSED(atlas);
 
+    // * bd_font_dataを用意する。
     ImGui_ImplStbTrueType_FontSrcData* bd_font_data = (ImGui_ImplStbTrueType_FontSrcData*)src->FontLoaderData;
     IM_ASSERT(bd_font_data != NULL);
 
+    // glyph インデックスを用意する。
     int glyph_index = stbtt_FindGlyphIndex(&bd_font_data->FontInfo, (int)codepoint);
     return glyph_index != 0;
 }
 
+// ImGui_ImplStbTrueType_FontBakedInit の条件を判定して結果を返す。
 static bool ImGui_ImplStbTrueType_FontBakedInit(ImFontAtlas* atlas, ImFontConfig* src, ImFontBaked* baked, void*)
 {
     IM_UNUSED(atlas);
 
+    // * bd_font_dataを用意する。
     ImGui_ImplStbTrueType_FontSrcData* bd_font_data = (ImGui_ImplStbTrueType_FontSrcData*)src->FontLoaderData;
     if (src->MergeMode == false)
     {
         // FIXME-NEWFONTS: reevaluate how to use sizing metrics
         // FIXME-NEWFONTS: make use of line gap value
         float scale_for_layout = bd_font_data->ScaleFactor * baked->Size;
+        // unscaled_ascent は unscaled_ascentを保持し、stbtt_GetFontVMetrics に渡すときに使う。 unscaled_descent は unscaled_descentを保持し、stbtt_GetFontVMetrics に渡すときに使う。 unscaled_line_gap は unscaled_line_gapを保持し、stbtt_GetFontVMetrics に渡すときに使う。
         int unscaled_ascent, unscaled_descent, unscaled_line_gap;
         stbtt_GetFontVMetrics(&bd_font_data->FontInfo, &unscaled_ascent, &unscaled_descent, &unscaled_line_gap);
         baked->Ascent = ImCeil(unscaled_ascent * scale_for_layout);
@@ -4647,11 +5383,13 @@ static bool ImGui_ImplStbTrueType_FontBakedInit(ImFontAtlas* atlas, ImFontConfig
     return true;
 }
 
+// ImGui_ImplStbTrueType_FontBakedLoadGlyph の条件を判定して結果を返す。
 static bool ImGui_ImplStbTrueType_FontBakedLoadGlyph(ImFontAtlas* atlas, ImFontConfig* src, ImFontBaked* baked, void*, ImWchar codepoint, ImFontGlyph* out_glyph, float* out_advance_x)
 {
     // Search for first font which has the glyph
     ImGui_ImplStbTrueType_FontSrcData* bd_font_data = (ImGui_ImplStbTrueType_FontSrcData*)src->FontLoaderData;
     IM_ASSERT(bd_font_data);
+    // glyph_index は glyph インデックスを保持し、一覧から対象を特定するために使う。
     int glyph_index = stbtt_FindGlyphIndex(&bd_font_data->FontInfo, (int)codepoint);
     if (glyph_index == 0)
         return false;
@@ -4659,13 +5397,17 @@ static bool ImGui_ImplStbTrueType_FontBakedLoadGlyph(ImFontAtlas* atlas, ImFontC
     // Fonts unit to pixels
     int oversample_h, oversample_v;
     ImFontAtlasBuildGetOversampleFactors(src, baked, &oversample_h, &oversample_v);
+    // scale_for_layout は 倍率 for レイアウトを保持し、関連する処理で状態や値を参照するために使う。
     const float scale_for_layout = bd_font_data->ScaleFactor * baked->Size;
     const float rasterizer_density = src->RasterizerDensity * baked->RasterizerDensity;
+    // scale_for_raster_x は 倍率 for raster X座標を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。
     const float scale_for_raster_x = bd_font_data->ScaleFactor * baked->Size * rasterizer_density * oversample_h;
+    // scale_for_raster_y は 倍率 for raster Y座標を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。
     const float scale_for_raster_y = bd_font_data->ScaleFactor * baked->Size * rasterizer_density * oversample_v;
 
     // Obtain size and advance
     int x0, y0, x1, y1;
+    // advance は advanceを保持し、stbtt_GetGlyphHMetrics に渡すときに使う。 lsb は lsbを保持し、stbtt_GetGlyphHMetrics に渡すときに使う。
     int advance, lsb;
     stbtt_GetGlyphBitmapBoxSubpixel(&bd_font_data->FontInfo, glyph_index, scale_for_raster_x, scale_for_raster_y, 0, 0, &x0, &y0, &x1, &y1);
     stbtt_GetGlyphHMetrics(&bd_font_data->FontInfo, glyph_index, &advance, &lsb);
@@ -4687,8 +5429,11 @@ static bool ImGui_ImplStbTrueType_FontBakedLoadGlyph(ImFontAtlas* atlas, ImFontC
     const bool is_visible = (x0 != x1 && y0 != y1);
     if (is_visible)
     {
+        // w は wを保持し、ImFontAtlasPackAddRect に渡すときに使う。
         const int w = (x1 - x0 + oversample_h - 1);
+        // h は hを保持し、ImFontAtlasPackAddRect に渡すときに使う。
         const int h = (y1 - y0 + oversample_v - 1);
+        // pack_id は ImFontAtlasPackAddRect から取得した pack ID。後続処理を続けられるか判定するために使う。
         ImFontAtlasRectId pack_id = ImFontAtlasPackAddRect(atlas, w, h);
         if (pack_id == ImFontAtlasRectId_Invalid)
         {
@@ -4696,12 +5441,14 @@ static bool ImGui_ImplStbTrueType_FontBakedLoadGlyph(ImFontAtlas* atlas, ImFontC
             IM_ASSERT(pack_id != ImFontAtlasRectId_Invalid && "Out of texture memory.");
             return false;
         }
+        // r は ImFontAtlasPackGetRect から取得した r。ImFontAtlasBakedSetFontGlyphBitmap に渡すときに使う。
         ImTextureRect* r = ImFontAtlasPackGetRect(atlas, pack_id);
 
         // Render
         stbtt_GetGlyphBitmapBox(&bd_font_data->FontInfo, glyph_index, scale_for_raster_x, scale_for_raster_y, &x0, &y0, &x1, &y1);
         ImFontAtlasBuilder* builder = atlas->Builder;
         builder->TempBuffer.resize(w * h * 1);
+        // bitmap_pixels は bitmap_pixelsを保持し、memset に渡すときに使う。
         unsigned char* bitmap_pixels = builder->TempBuffer.Data;
         memset(bitmap_pixels, 0, w * h * 1);
 
@@ -4711,9 +5458,13 @@ static bool ImGui_ImplStbTrueType_FontBakedLoadGlyph(ImFontAtlas* atlas, ImFontC
         stbtt_MakeGlyphBitmapSubpixelPrefilter(&bd_font_data->FontInfo, bitmap_pixels, w, h, w,
             scale_for_raster_x, scale_for_raster_y, 0, 0, oversample_h, oversample_v, &sub_x, &sub_y, glyph_index);
 
+        // ref サイズを用意する。
         const float ref_size = baked->OwnerFont->Sources[0]->SizePixels;
+        // offsets_scale は offsets 倍率を保持し、関連する処理で状態や値を参照するために使う。
         const float offsets_scale = (ref_size != 0.0f) ? (baked->Size / ref_size) : 1.0f;
+        // font_off_x は font off X座標を保持し、IM_ROUND に渡すときに使う。
         float font_off_x = (src->GlyphOffset.x * offsets_scale);
+        // font_off_y は font off Y座標を保持し、IM_ROUND に渡すときに使う。
         float font_off_y = (src->GlyphOffset.y * offsets_scale);
         if (src->PixelSnapH) // Snap scaled offset. This is to mitigate backward compatibility issues for GlyphOffset, but a better design would be welcome.
             font_off_x = IM_ROUND(font_off_x);
@@ -4736,11 +5487,14 @@ static bool ImGui_ImplStbTrueType_FontBakedLoadGlyph(ImFontAtlas* atlas, ImFontC
         ImFontAtlasBakedSetFontGlyphBitmap(atlas, baked, src, out_glyph, r, bitmap_pixels, ImTextureFormat_Alpha8, w);
     }
 
+    // trueを返す。
     return true;
 }
 
+// loader.Nameを更新する。loader.FontSrcInitを更新する。
 const ImFontLoader* ImFontAtlasGetFontLoaderForStbTruetype()
 {
+    // loader は loaderを保持し、処理結果として呼び出し元へ返す。
     static ImFontLoader loader;
     loader.Name = "stb_truetype";
     loader.FontSrcInit = ImGui_ImplStbTrueType_FontSrcInit;
@@ -4770,8 +5524,10 @@ const ImFontLoader* ImFontAtlasGetFontLoaderForStbTruetype()
 //-----------------------------------------------------------------------------
 
 // Retrieve list of range (2 int per range, values are inclusive)
+// Glyph Ranges 既定を取得する。
 const ImWchar*   ImFontAtlas::GetGlyphRangesDefault()
 {
+    // ranges は rangesを保持し、処理結果として呼び出し元へ返す。
     static const ImWchar ranges[] =
     {
         0x0020, 0x00FF, // Basic Latin + Latin Supplement
@@ -4781,8 +5537,10 @@ const ImWchar*   ImFontAtlas::GetGlyphRangesDefault()
 }
 
 #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+// Glyph_Ranges_Greekを取得する。
 const ImWchar*   ImFontAtlas::GetGlyphRangesGreek()
 {
+    // ranges は rangesを保持し、処理結果として呼び出し元へ返す。
     static const ImWchar ranges[] =
     {
         0x0020, 0x00FF, // Basic Latin + Latin Supplement
@@ -4792,8 +5550,10 @@ const ImWchar*   ImFontAtlas::GetGlyphRangesGreek()
     return &ranges[0];
 }
 
+// Glyph_Ranges_Koreanを取得する。
 const ImWchar*  ImFontAtlas::GetGlyphRangesKorean()
 {
+    // ranges は rangesを保持し、処理結果として呼び出し元へ返す。
     static const ImWchar ranges[] =
     {
         0x0020, 0x00FF, // Basic Latin + Latin Supplement
@@ -4805,8 +5565,10 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesKorean()
     return &ranges[0];
 }
 
+// Glyph_Ranges_Chinese_Fullを取得する。
 const ImWchar*  ImFontAtlas::GetGlyphRangesChineseFull()
 {
+    // ranges は rangesを保持し、処理結果として呼び出し元へ返す。
     static const ImWchar ranges[] =
     {
         0x0020, 0x00FF, // Basic Latin + Latin Supplement
@@ -4821,8 +5583,10 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesChineseFull()
     return &ranges[0];
 }
 
+// out_ranges[0]を更新する。base_codepointを更新する。
 static void UnpackAccumulativeOffsetsIntoRanges(int base_codepoint, const short* accumulative_offsets, int accumulative_offsets_count, ImWchar* out_ranges)
 {
+    // nがaccumulative_offsets_count未満の範囲を順に処理する。各回で out_ranges[0]を更新する。base_codepointを更新する。
     for (int n = 0; n < accumulative_offsets_count; n++, out_ranges += 2)
     {
         out_ranges[0] = out_ranges[1] = (ImWchar)(base_codepoint + accumulative_offsets[n]);
@@ -4831,6 +5595,7 @@ static void UnpackAccumulativeOffsetsIntoRanges(int base_codepoint, const short*
     out_ranges[0] = 0;
 }
 
+// Glyph_Ranges_Chinese_Simplified_Commonを取得する。
 const ImWchar*  ImFontAtlas::GetGlyphRangesChineseSimplifiedCommon()
 {
     // Store 2500 regularly used characters for Simplified Chinese.
@@ -4881,6 +5646,7 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesChineseSimplifiedCommon()
         2,2,7,34,21,13,70,2,128,1,1,2,1,1,2,1,1,3,2,2,2,15,1,4,1,3,4,42,10,6,1,49,85,8,1,2,1,1,4,4,2,3,6,1,5,7,4,3,211,4,1,2,1,2,5,1,2,4,2,2,6,5,6,
         10,3,4,48,100,6,2,16,296,5,27,387,2,2,3,7,16,8,5,38,15,39,21,9,10,3,7,59,13,27,21,47,5,21,6
     };
+    // base_ranges は base_rangesを保持し、IM_ARRAYSIZE に渡すときに使う。
     static ImWchar base_ranges[] = // not zero-terminated
     {
         0x0020, 0x00FF, // Basic Latin + Latin Supplement
@@ -4890,6 +5656,7 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesChineseSimplifiedCommon()
         0xFF00, 0xFFEF, // Half-width characters
         0xFFFD, 0xFFFD  // Invalid
     };
+    // full_ranges は full_rangesを保持し、処理結果として呼び出し元へ返す。
     static ImWchar full_ranges[IM_ARRAYSIZE(base_ranges) + IM_ARRAYSIZE(accumulative_offsets_from_0x4E00) * 2 + 1] = { 0 };
     if (!full_ranges[0])
     {
@@ -4899,6 +5666,7 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesChineseSimplifiedCommon()
     return &full_ranges[0];
 }
 
+// Glyph_Ranges_Japaneseを取得する。
 const ImWchar*  ImFontAtlas::GetGlyphRangesJapanese()
 {
     // 2999 ideograms code points for Japanese
@@ -4972,6 +5740,7 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesJapanese()
         4,1,10,3,1,6,1,2,51,5,40,15,24,43,22928,11,1,13,154,70,3,1,1,7,4,10,1,2,1,1,2,1,2,1,2,2,1,1,2,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,
         3,2,1,1,1,1,2,1,1,
     };
+    // base_ranges は base_rangesを保持し、IM_ARRAYSIZE に渡すときに使う。
     static ImWchar base_ranges[] = // not zero-terminated
     {
         0x0020, 0x00FF, // Basic Latin + Latin Supplement
@@ -4980,6 +5749,7 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesJapanese()
         0xFF00, 0xFFEF, // Half-width characters
         0xFFFD, 0xFFFD  // Invalid
     };
+    // full_ranges は full_rangesを保持し、処理結果として呼び出し元へ返す。
     static ImWchar full_ranges[IM_ARRAYSIZE(base_ranges) + IM_ARRAYSIZE(accumulative_offsets_from_0x4E00)*2 + 1] = { 0 };
     if (!full_ranges[0])
     {
@@ -4989,8 +5759,10 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesJapanese()
     return &full_ranges[0];
 }
 
+// Glyph_Ranges_Cyrillicを取得する。
 const ImWchar*  ImFontAtlas::GetGlyphRangesCyrillic()
 {
+    // ranges は rangesを保持し、処理結果として呼び出し元へ返す。
     static const ImWchar ranges[] =
     {
         0x0020, 0x00FF, // Basic Latin + Latin Supplement
@@ -5002,8 +5774,10 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesCyrillic()
     return &ranges[0];
 }
 
+// Glyph_Ranges_Thaiを取得する。
 const ImWchar*  ImFontAtlas::GetGlyphRangesThai()
 {
+    // ranges は rangesを保持し、処理結果として呼び出し元へ返す。
     static const ImWchar ranges[] =
     {
         0x0020, 0x00FF, // Basic Latin
@@ -5014,8 +5788,10 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesThai()
     return &ranges[0];
 }
 
+// Glyph_Ranges_Vietnameseを取得する。
 const ImWchar*  ImFontAtlas::GetGlyphRangesVietnamese()
 {
+    // ranges は rangesを保持し、処理結果として呼び出し元へ返す。
     static const ImWchar ranges[] =
     {
         0x0020, 0x00FF, // Basic Latin
@@ -5036,13 +5812,17 @@ const ImWchar*  ImFontAtlas::GetGlyphRangesVietnamese()
 // [SECTION] ImFontGlyphRangesBuilder
 //-----------------------------------------------------------------------------
 
+// Textを加える。
 void ImFontGlyphRangesBuilder::AddText(const char* text, const char* text_end)
 {
     if (text_end == NULL)
         text_end = text + strlen(text);
+    // 条件 (text < text_end) を満たす間繰り返す。各回で textを更新する。Charを加える。
     while (text < text_end)
     {
+        // c は cを保持し、ImTextCharFromUtf8 に渡すときに使う。
         unsigned int c = 0;
+        // c_len は ImTextCharFromUtf8 から取得した c_len。後続処理を続けられるか判定するために使う。
         int c_len = ImTextCharFromUtf8(&c, text, text_end);
         text += c_len;
         if (c_len == 0)
@@ -5051,20 +5831,27 @@ void ImFontGlyphRangesBuilder::AddText(const char* text, const char* text_end)
     }
 }
 
+// Rangesを加える。
 void ImFontGlyphRangesBuilder::AddRanges(const ImWchar* ranges)
 {
+    // 継続条件 ranges[0] を満たす間繰り返す。各回で Charを加える。
     for (; ranges[0]; ranges += 2)
+        // 継続条件 c <= ranges[1] && c <= IM_UNICODE_CODEPOINT_MAX を満たす間繰り返す。各回で Charを加える。
         for (unsigned int c = ranges[0]; c <= ranges[1] && c <= IM_UNICODE_CODEPOINT_MAX; c++) //-V560
             AddChar((ImWchar)c);
 }
 
+// Rangesを組み立てる。
 void ImFontGlyphRangesBuilder::BuildRanges(ImVector<ImWchar>* out_ranges)
 {
+    // max_codepoint は 最大 codepointを保持し、条件を満たすか判定するために使う。
     const int max_codepoint = IM_UNICODE_CODEPOINT_MAX;
+    // nがmax_codepoint以下の範囲を順に処理する。各回で push_backを処理する。
     for (int n = 0; n <= max_codepoint; n++)
         if (GetBit(n))
         {
             out_ranges->push_back((ImWchar)n);
+            // 条件 (n < max_codepoint && GetBit(n + 1)) を満たす間繰り返す。
             while (n < max_codepoint && GetBit(n + 1))
                 n++;
             out_ranges->push_back((ImWchar)n);
@@ -5076,12 +5863,14 @@ void ImFontGlyphRangesBuilder::BuildRanges(ImVector<ImWchar>* out_ranges)
 // [SECTION] ImFont
 //-----------------------------------------------------------------------------
 
+// ImFontBaked のインスタンスを初期化する。
 ImFontBaked::ImFontBaked()
 {
     memset(this, 0, sizeof(*this));
     FallbackGlyphIndex = -1;
 }
 
+// Output データを空にする。
 void ImFontBaked::ClearOutputData()
 {
     FallbackAdvanceX = 0.0f;
@@ -5093,6 +5882,7 @@ void ImFontBaked::ClearOutputData()
     MetricsTotalSurface = 0;
 }
 
+// ImFont のインスタンスを初期化する。
 ImFont::ImFont()
 {
     memset(this, 0, sizeof(*this));
@@ -5101,11 +5891,13 @@ ImFont::ImFont()
 #endif
 }
 
+// ImFont が破棄されるときに保持している状態を終了する。
 ImFont::~ImFont()
 {
     ClearOutputData();
 }
 
+// Output データを空にする。
 void ImFont::ClearOutputData()
 {
     if (ImFontAtlas* atlas = OwnerAtlas)
@@ -5117,10 +5909,13 @@ void ImFont::ClearOutputData()
 
 // API is designed this way to avoid exposing the 8K page size
 // e.g. use with IsGlyphRangeUnused(0, 255)
+// Glyph 範囲 Unusedに該当するか判定する。
 bool ImFont::IsGlyphRangeUnused(unsigned int c_begin, unsigned int c_last)
 {
     unsigned int page_begin = (c_begin / 8192);
+    // page_last は page 末尾を保持し、関連する処理で状態や値を参照するために使う。
     unsigned int page_last = (c_last / 8192);
+    // page_nがpage_last以下の範囲を順に処理する。
     for (unsigned int page_n = page_begin; page_n <= page_last; page_n++)
         if ((page_n >> 3) < sizeof(Used8kPagesMap))
             if (Used8kPagesMap[page_n >> 3] & (1 << (page_n & 7)))
@@ -5131,16 +5926,20 @@ bool ImFont::IsGlyphRangeUnused(unsigned int c_begin, unsigned int c_last)
 // x0/y0/x1/y1 are offset from the character upper-left layout position, in pixels. Therefore x0/y0 are often fairly close to zero.
 // Not to be mistaken with texture coordinates, which are held by u0/v0/u1/v1 in normalized format (0.0..1.0 on each texture axis).
 // - 'src' is not necessarily == 'this->Sources' because multiple source fonts+configs can be used to build one target font.
+// push_backを処理する。IM_ASSERTを処理する。
 ImFontGlyph* ImFontAtlasBakedAddFontGlyph(ImFontAtlas* atlas, ImFontBaked* baked, ImFontConfig* src, const ImFontGlyph* in_glyph)
 {
+    // glyph_idx は glyph_idxを保持し、配列や一覧の参照位置を指定する。
     int glyph_idx = baked->Glyphs.Size;
     baked->Glyphs.push_back(*in_glyph);
+    // glyph は glyphを保持し、処理結果として呼び出し元へ返す。
     ImFontGlyph* glyph = &baked->Glyphs[glyph_idx];
     IM_ASSERT(baked->Glyphs.Size < 0xFFFE); // IndexLookup[] hold 16-bit values and -1/-2 are reserved.
 
     // Set UV from packed rectangle
     if (glyph->PackId != ImFontAtlasRectId_Invalid)
     {
+        // r は ImFontAtlasPackGetRect から取得した r。後続の計算や参照に使う。
         ImTextureRect* r = ImFontAtlasPackGetRect(atlas, glyph->PackId);
         IM_ASSERT(glyph->U0 == 0.0f && glyph->V0 == 0.0f && glyph->U1 == 0.0f && glyph->V1 == 0.0f);
         glyph->U0 = (r->x) * atlas->TexUvScale.x;
@@ -5150,14 +5949,18 @@ ImFontGlyph* ImFontAtlasBakedAddFontGlyph(ImFontAtlas* atlas, ImFontBaked* baked
         baked->MetricsTotalSurface += r->w * r->h;
     }
 
+    // 条件 (src != NULL) を確認する。
     if (src != NULL)
     {
         // Clamp & recenter if needed
         const float ref_size = baked->OwnerFont->Sources[0]->SizePixels;
+        // offsets_scale は offsets 倍率を保持し、ImClamp に渡すときに使う。
         const float offsets_scale = (ref_size != 0.0f) ? (baked->Size / ref_size) : 1.0f;
+        // advance_x は ImClamp から取得した advance X座標。後続処理を続けられるか判定するために使う。
         float advance_x = ImClamp(glyph->AdvanceX, src->GlyphMinAdvanceX * offsets_scale, src->GlyphMaxAdvanceX * offsets_scale);
         if (advance_x != glyph->AdvanceX)
         {
+            // char_off_x は char off X座標を保持し、関連する処理で状態や値を参照するために使う。
             float char_off_x = src->PixelSnapH ? ImTrunc((advance_x - glyph->AdvanceX) * 0.5f) : (advance_x - glyph->AdvanceX) * 0.5f;
             glyph->X0 += char_off_x;
             glyph->X1 += char_off_x;
@@ -5178,13 +5981,16 @@ ImFontGlyph* ImFontAtlasBakedAddFontGlyph(ImFontAtlas* atlas, ImFontBaked* baked
     ImFontBaked_BuildGrowIndex(baked, codepoint + 1);
     baked->IndexAdvanceX[codepoint] = glyph->AdvanceX;
     baked->IndexLookup[codepoint] = (ImU16)glyph_idx;
+    // page_n は page_nを保持し、配列や一覧の参照位置を指定する。
     const int page_n = codepoint / 8192;
     baked->OwnerFont->Used8kPagesMap[page_n >> 3] |= 1 << (page_n & 7);
 
+    // glyphを返す。
     return glyph;
 }
 
 // FIXME: Code is duplicated with code above.
+// IM_UNUSEDを処理する。advance_xを更新する。
 void ImFontAtlasBakedAddFontGlyphAdvancedX(ImFontAtlas* atlas, ImFontBaked* baked, ImFontConfig* src, ImWchar codepoint, float advance_x)
 {
     IM_UNUSED(atlas);
@@ -5192,6 +5998,7 @@ void ImFontAtlasBakedAddFontGlyphAdvancedX(ImFontAtlas* atlas, ImFontBaked* bake
     {
         // Clamp & recenter if needed
         const float ref_size = baked->OwnerFont->Sources[0]->SizePixels;
+        // offsets_scale は offsets 倍率を保持し、ImClamp に渡すときに使う。
         const float offsets_scale = (ref_size != 0.0f) ? (baked->Size / ref_size) : 1.0f;
         advance_x = ImClamp(advance_x, src->GlyphMinAdvanceX * offsets_scale, src->GlyphMaxAdvanceX * offsets_scale);
 
@@ -5203,27 +6010,33 @@ void ImFontAtlasBakedAddFontGlyphAdvancedX(ImFontAtlas* atlas, ImFontBaked* bake
         advance_x += src->GlyphExtraAdvanceX;
     }
 
+    // Im Font Baked Build Grow インデックスを処理する。
     ImFontBaked_BuildGrowIndex(baked, codepoint + 1);
     baked->IndexAdvanceX[codepoint] = advance_x;
 }
 
 // Copy to texture, post-process and queue update for backend
+// IM_ASSERTを処理する。Im Font Atlas テクスチャ Block Convertを処理する。
 void ImFontAtlasBakedSetFontGlyphBitmap(ImFontAtlas* atlas, ImFontBaked* baked, ImFontConfig* src, ImFontGlyph* glyph, ImTextureRect* r, const unsigned char* src_pixels, ImTextureFormat src_fmt, int src_pitch)
 {
+    // tex は texを保持し、IM_ASSERT に渡すときに使う。
     ImTextureData* tex = atlas->TexData;
     IM_ASSERT(r->x + r->w <= tex->Width && r->y + r->h <= tex->Height);
     ImFontAtlasTextureBlockConvert(src_pixels, src_fmt, src_pitch, (unsigned char*)tex->GetPixelsAt(r->x, r->y), tex->Format, tex->GetPitch(), r->w, r->h);
+    // pp_data は pp データを保持し、ImFontAtlasTextureBlockPostProcess に渡すときに使う。
     ImFontAtlasPostProcessData pp_data = { atlas, baked->OwnerFont, src, baked, glyph, tex->GetPixelsAt(r->x, r->y), tex->Format, tex->GetPitch(), r->w, r->h };
     ImFontAtlasTextureBlockPostProcess(&pp_data);
     ImFontAtlasTextureBlockQueueUpload(atlas, tex, r->x, r->y, r->w, r->h);
 }
 
+// Remap_Charを加える。
 void ImFont::AddRemapChar(ImWchar from_codepoint, ImWchar to_codepoint)
 {
     RemapPairs.SetInt((ImGuiID)from_codepoint, (int)to_codepoint);
 }
 
 // Find glyph, load if necessary, return fallback if missing
+// Glyphを検索する。
 ImFontGlyph* ImFontBaked::FindGlyph(ImWchar c)
 {
     if (c < (size_t)IndexLookup.Size) IM_LIKELY
@@ -5234,11 +6047,13 @@ ImFontGlyph* ImFontBaked::FindGlyph(ImWchar c)
         if (i != IM_FONTGLYPH_INDEX_UNUSED)
             return &Glyphs.Data[i];
     }
+    // glyph は ImFontBaked_BuildLoadGlyph から取得した glyph。処理結果として呼び出し元に返す。
     ImFontGlyph* glyph = ImFontBaked_BuildLoadGlyph(this, c, NULL);
     return glyph ? glyph : &Glyphs.Data[FallbackGlyphIndex];
 }
 
 // Attempt to load but when missing, return NULL instead of FallbackGlyph
+// Glyph_No_Fallbackを検索する。
 ImFontGlyph* ImFontBaked::FindGlyphNoFallback(ImWchar c)
 {
     if (c < (size_t)IndexLookup.Size) IM_LIKELY
@@ -5250,11 +6065,13 @@ ImFontGlyph* ImFontBaked::FindGlyphNoFallback(ImWchar c)
             return &Glyphs.Data[i];
     }
     LoadNoFallback = true; // This is actually a rare call, not done in hot-loop, so we prioritize not adding extra cruft to ImFontBaked_BuildLoadGlyph() call sites.
+    // glyph は ImFontBaked_BuildLoadGlyph から取得した glyph。処理結果として呼び出し元に返す。
     ImFontGlyph* glyph = ImFontBaked_BuildLoadGlyph(this, c, NULL);
     LoadNoFallback = false;
     return glyph;
 }
 
+// Glyph_Loadedに該当するか判定する。
 bool ImFontBaked::IsGlyphLoaded(ImWchar c)
 {
     if (c < (size_t)IndexLookup.Size) IM_LIKELY
@@ -5269,12 +6086,16 @@ bool ImFontBaked::IsGlyphLoaded(ImWchar c)
 }
 
 // This is not fast query
+// Glyph_In_Fontに該当するか判定する。
 bool ImFont::IsGlyphInFont(ImWchar c)
 {
+    // atlas は atlasを保持し、条件を満たすか判定するために使う。
     ImFontAtlas* atlas = OwnerAtlas;
     ImFontAtlas_FontHookRemapCodepoint(atlas, this, &c);
+    // Sourcesの要素数分を順に処理する。
     for (ImFontConfig* src : Sources)
     {
+        // loader は loaderを保持し、条件を満たすか判定するために使う。
         const ImFontLoader* loader = src->FontLoader ? src->FontLoader : atlas->FontLoader;
         if (loader->FontSrcContainsGlyph != NULL && loader->FontSrcContainsGlyph(atlas, src, c))
             return true;
@@ -5283,6 +6104,7 @@ bool ImFont::IsGlyphInFont(ImWchar c)
 }
 
 // This is manually inlined in CalcTextSizeA() and CalcWordWrapPosition(), with a non-inline call to BuildLoadGlyphGetAdvanceOrFallback().
+// Char_Advanceを取得する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 float ImFontBaked::GetCharAdvance(ImWchar c)
 {
@@ -5295,10 +6117,12 @@ float ImFontBaked::GetCharAdvance(ImWchar c)
     }
     return ImFontBaked_BuildLoadGlyphAdvanceX(this, c);
 }
+// hashed_data.FontIdを更新する。hashed_data.BakedSizeを更新する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 ImGuiID ImFontAtlasBakedGetId(ImGuiID font_id, float baked_size, float rasterizer_density)
 {
+    // hashed_data は hashed データを保持し、処理結果として呼び出し元へ返す。
     struct { ImGuiID FontId; float BakedSize; float RasterizerDensity; } hashed_data;
     hashed_data.FontId = font_id;
     hashed_data.BakedSize = baked_size;
@@ -5307,19 +6131,23 @@ ImGuiID ImFontAtlasBakedGetId(ImGuiID font_id, float baked_size, float rasterize
 }
 
 // ImFontBaked pointers are valid for the entire frame but shall never be kept between frames.
+// Font_Bakedを取得する。
 ImFontBaked* ImFont::GetFontBaked(float size, float density)
 {
+    // baked は bakedを保持し、処理結果として呼び出し元へ返す。
     ImFontBaked* baked = LastBaked;
 
     // Round font size
     // - ImGui::PushFont() will already round, but other paths calling GetFontBaked() directly also needs it (e.g. ImFontAtlasBuildPreloadAllGlyphRanges)
     size = ImGui::GetRoundedFontSize(size);
 
+    // 条件 (density < 0.0f) を確認する。
     if (density < 0.0f)
         density = CurrentRasterizerDensity;
     if (baked && baked->Size == size && baked->RasterizerDensity == density)
         return baked;
 
+    // * atlasを用意する。
     ImFontAtlas* atlas = OwnerAtlas;
     ImFontAtlasBuilder* builder = atlas->Builder;
     baked = ImFontAtlasBakedGetOrAdd(atlas, this, size, density);
@@ -5330,14 +6158,18 @@ ImFontBaked* ImFont::GetFontBaked(float size, float density)
     return baked;
 }
 
+// IM_ASSERTを処理する。bakedを更新する。
 ImFontBaked* ImFontAtlasBakedGetOrAdd(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density)
 {
     // FIXME-NEWATLAS: Design for picking a nearest size based on some criteria?
     // FIXME-NEWATLAS: Altering font density won't work right away.
     IM_ASSERT(font_size > 0.0f && font_rasterizer_density > 0.0f);
+    // baked_id は ImFontAtlasBakedGetId から取得した baked ID。GetVoidPtrRef に渡すときに使う。
     ImGuiID baked_id = ImFontAtlasBakedGetId(font->FontId, font_size, font_rasterizer_density);
     ImFontAtlasBuilder* builder = atlas->Builder;
+    // p_baked_in_map は baked in マップを作業値として保持し、処理中に更新する。
     ImFontBaked** p_baked_in_map = (ImFontBaked**)builder->BakedMap.GetVoidPtrRef(baked_id);
+    // baked は bakedを保持し、処理結果として呼び出し元へ返す。
     ImFontBaked* baked = *p_baked_in_map;
     if (baked != NULL)
     {
@@ -5366,9 +6198,11 @@ ImFontBaked* ImFontAtlasBakedGetOrAdd(ImFontAtlas* atlas, ImFont* font, float fo
 }
 
 // Trim trailing space and find beginning of next line
+// Im Text Calc Word Wrap Next 線 開始を処理する。
 const char* ImTextCalcWordWrapNextLineStart(const char* text, const char* text_end, ImDrawTextFlags flags)
 {
     if ((flags & ImDrawTextFlags_WrapKeepBlanks) == 0)
+        // 条件 (text < text_end && ImCharIsBlankA(*text)) を満たす間繰り返す。
         while (text < text_end && ImCharIsBlankA(*text))
             text++;
     if (*text == '\n')
@@ -5379,6 +6213,7 @@ const char* ImTextCalcWordWrapNextLineStart(const char* text, const char* text_e
 // Simple word-wrapping for English, not full-featured. Please submit failing cases!
 // This will return the next location to wrap from. If no wrapping if necessary, this will fast-forward to e.g. text_end.
 // FIXME: Much possible improvements (don't cut things like "word !", "word!!!" but cut within "word,,,,", more sensible support for punctuations, support for Unicode punctuations, etc.)
+// wrap 幅を更新する。IM_ASSERTを処理する。
 const char* ImFontCalcWordWrapPositionEx(ImFont* font, float size, const char* text, const char* text_end, float wrap_width, ImDrawTextFlags flags)
 {
     // For references, possible wrap point marked with ^
@@ -5393,29 +6228,42 @@ const char* ImFontCalcWordWrapPositionEx(ImFont* font, float size, const char* t
     // Cut words that cannot possibly fit within one line.
     // e.g.: "The tropical fish" with ~5 characters worth of width --> "The tr" "opical" "fish"
 
+    // baked は GetFontBaked から取得した baked。BuildLoadGlyphGetAdvanceOrFallback に渡すときに使う。
     ImFontBaked* baked = font->GetFontBaked(size);
+    // scale は 倍率を保持し、関連する処理で状態や値を参照するために使う。
     const float scale = size / baked->Size;
 
+    // 線 幅を用意する。
     float line_width = 0.0f;
+    // word_width は word 幅を保持し、条件を満たすか判定するために使う。
     float word_width = 0.0f;
+    // blank_width は blank 幅を作業値として保持し、処理中に更新する。
     float blank_width = 0.0f;
     wrap_width /= scale; // We work with unscaled widths to avoid scaling every characters
 
+    // word_end は word 終了を作業値として保持し、処理中に更新する。
     const char* word_end = text;
+    // prev_word_end は prev word 終了を作業値として保持し、処理中に更新する。
     const char* prev_word_end = NULL;
+    // inside_word は inside_wordのフラグ。条件分岐の切り替えに使う。
     bool inside_word = true;
 
+    // * sを用意する。
     const char* s = text;
     IM_ASSERT(text_end != NULL);
+    // 条件 (s < text_end) を満たす間繰り返す。各回で next_sを更新する。sを更新する。
     while (s < text_end)
     {
+        // c は cを保持し、配列や一覧の参照位置を指定する。
         unsigned int c = (unsigned int)*s;
+        // next_s は 次 sを作業値として保持し、処理中に更新する。
         const char* next_s;
         if (c < 0x80)
             next_s = s + 1;
         else
             next_s = s + ImTextCharFromUtf8(&c, s, text_end);
 
+        // 条件 (c < 32) を確認する。
         if (c < 32)
         {
             if (c == '\n')
@@ -5432,6 +6280,7 @@ const char* ImFontCalcWordWrapPositionEx(ImFont* font, float size, const char* t
         if (char_width < 0.0f)
             char_width = BuildLoadGlyphGetAdvanceOrFallback(baked, c);
 
+        // 条件 (ImCharIsBlankW(c)) を確認する。
         if (ImCharIsBlankW(c))
         {
             if (inside_word)
@@ -5472,6 +6321,7 @@ const char* ImFontCalcWordWrapPositionEx(ImFont* font, float size, const char* t
             break;
         }
 
+        // sを更新する。
         s = next_s;
     }
 
@@ -5482,11 +6332,13 @@ const char* ImFontCalcWordWrapPositionEx(ImFont* font, float size, const char* t
     return s;
 }
 
+// Word Wrap 位置を算出する。
 const char* ImFont::CalcWordWrapPosition(float size, const char* text, const char* text_end, float wrap_width)
 {
     return ImFontCalcWordWrapPositionEx(this, size, text, text_end, wrap_width, ImDrawTextFlags_None);
 }
 
+// text_endを更新する。text_end_displayを更新する。
 ImVec2 ImFontCalcTextSizeEx(ImFont* font, float size, float max_width, float wrap_width, const char* text_begin, const char* text_end_display, const char* text_end, const char** out_remaining, ImVec2* out_offset, ImDrawTextFlags flags)
 {
     if (!text_end)
@@ -5494,17 +6346,26 @@ ImVec2 ImFontCalcTextSizeEx(ImFont* font, float size, float max_width, float wra
     if (!text_end_display)
         text_end_display = text_end;
 
+    // * bakedを用意する。
     ImFontBaked* baked = font->GetFontBaked(size);
+    // line_height は line 高さを保持し、ImVec2 に渡すときに使う。
     const float line_height = size;
+    // scale は 倍率を保持し、関連する処理で状態や値を参照するために使う。
     const float scale = line_height / baked->Size;
 
+    // text サイズを用意する。
     ImVec2 text_size = ImVec2(0, 0);
+    // line_width は line 幅を保持し、条件を満たすか判定するために使う。
     float line_width = 0.0f;
 
+    // word_wrap_enabledを用意する。
     const bool word_wrap_enabled = (wrap_width > 0.0f);
+    // word_wrap_eol は word_wrap_eolを保持し、条件を満たすか判定するために使う。
     const char* word_wrap_eol = NULL;
 
+    // * sを用意する。
     const char* s = text_begin;
+    // 条件 (s < text_end_display) を満たす間繰り返す。各回で word_wrap_eolを更新する。text_size.xを更新する。
     while (s < text_end_display)
     {
         // Word-wrapping
@@ -5514,6 +6375,7 @@ ImVec2 ImFontCalcTextSizeEx(ImFont* font, float size, float max_width, float wra
             if (!word_wrap_eol)
                 word_wrap_eol = ImFontCalcWordWrapPositionEx(font, size, s, text_end, wrap_width - line_width, flags);
 
+            // 条件 (s >= word_wrap_eol) を確認する。
             if (s >= word_wrap_eol)
             {
                 if (text_size.x < line_width)
@@ -5530,12 +6392,14 @@ ImVec2 ImFontCalcTextSizeEx(ImFont* font, float size, float max_width, float wra
 
         // Decode and advance source
         const char* prev_s = s;
+        // c は cを保持し、配列や一覧の参照位置を指定する。
         unsigned int c = (unsigned int)*s;
         if (c < 0x80)
             s += 1;
         else
             s += ImTextCharFromUtf8(&c, s, text_end);
 
+        // 条件 (c == '\n') を確認する。
         if (c == '\n')
         {
             text_size.x = ImMax(text_size.x, line_width);
@@ -5554,57 +6418,78 @@ ImVec2 ImFontCalcTextSizeEx(ImFont* font, float size, float max_width, float wra
             char_width = BuildLoadGlyphGetAdvanceOrFallback(baked, c);
         char_width *= scale;
 
+        // 条件 (line_width + char_width >= max_width) を確認する。
         if (line_width + char_width >= max_width)
         {
             s = prev_s;
             break;
         }
 
+        // 線 幅を更新する。
         line_width += char_width;
     }
 
+    // 条件 (text_size.x < line_width) を確認する。
     if (text_size.x < line_width)
         text_size.x = line_width;
 
+    // 条件 (out_offset != NULL) を確認する。
     if (out_offset != NULL)
         *out_offset = ImVec2(line_width, text_size.y + line_height);  // offset allow for the possibility of sitting after a trailing \n
 
     if (line_width > 0 || text_size.y == 0.0f)                        // whereas size.y will ignore the trailing \n
         text_size.y += line_height;
 
+    // 条件 (out_remaining != NULL) を確認する。
     if (out_remaining != NULL)
         *out_remaining = s;
 
+    // text サイズを返す。
     return text_size;
 }
 
+// Text サイズ Aを算出する。
 ImVec2 ImFont::CalcTextSizeA(float size, float max_width, float wrap_width, const char* text_begin, const char* text_end, const char** out_remaining)
 {
     return ImFontCalcTextSizeEx(this, size, max_width, wrap_width, text_begin, text_end, text_end, out_remaining, NULL, ImDrawTextFlags_None);
 }
 
 // Note: as with every ImDrawList drawing function, this expects that the font atlas texture is bound.
+// Charを描画する。
 void ImFont::RenderChar(ImDrawList* draw_list, float size, const ImVec2& pos, ImU32 col, ImWchar c, const ImVec4* cpu_fine_clip)
 {
+    // baked は GetFontBaked から取得した baked。後続の計算や参照に使う。
     ImFontBaked* baked = GetFontBaked(size);
+    // glyph は FindGlyph から取得した glyph。後続処理を続けられるか判定するために使う。
     const ImFontGlyph* glyph = baked->FindGlyph(c);
     if (!glyph || !glyph->Visible)
         return;
     if (glyph->Colored)
         col |= ~IM_COL32_A_MASK;
+    // scale は 倍率を保持し、関連する処理で状態や値を参照するために使う。
     float scale = (size >= 0.0f) ? (size / baked->Size) : 1.0f;
+    // x は IM_TRUNC から取得した X座標。後続処理を続けられるか判定するために使う。
     float x = IM_TRUNC(pos.x);
+    // y は IM_TRUNC から取得した Y座標。後続処理を続けられるか判定するために使う。
     float y = IM_TRUNC(pos.y);
 
+    // x1を用意する。
     float x1 = x + glyph->X0 * scale;
+    // x2 は x2を保持し、条件を満たすか判定するために使う。
     float x2 = x + glyph->X1 * scale;
     if (cpu_fine_clip && (x1 > cpu_fine_clip->z || x2 < cpu_fine_clip->x))
         return;
+    // y1 は y1を保持し、条件を満たすか判定するために使う。
     float y1 = y + glyph->Y0 * scale;
+    // y2 は y2を保持し、条件を満たすか判定するために使う。
     float y2 = y + glyph->Y1 * scale;
+    // u1 は u1を保持し、ImVec2 に渡すときに使う。
     float u1 = glyph->U0;
+    // v1 は v1を保持し、ImVec2 に渡すときに使う。
     float v1 = glyph->V0;
+    // u2 は u2を保持し、ImVec2 に渡すときに使う。
     float u2 = glyph->U1;
+    // v2 は v2を保持し、ImVec2 に渡すときに使う。
     float v2 = glyph->V1;
 
     // Always CPU fine clip. Code extracted from RenderText().
@@ -5624,30 +6509,41 @@ void ImFont::RenderChar(ImDrawList* draw_list, float size, const ImVec2& pos, Im
 
 // Note: as with every ImDrawList drawing function, this expects that the font atlas texture is bound.
 // DO NOT CALL DIRECTLY THIS WILL CHANGE WILDLY IN 2025-2025. Use ImDrawList::AddText().
+// Textを描画する。
 void ImFont::RenderText(ImDrawList* draw_list, float size, const ImVec2& pos, ImU32 col, const ImVec4& clip_rect, const char* text_begin, const char* text_end, float wrap_width, ImDrawTextFlags flags)
 {
     // Align to be pixel perfect
 begin:
+    // x は IM_TRUNC から取得した X座標。後続処理を続けられるか判定するために使う。
     float x = IM_TRUNC(pos.x);
+    // y は IM_TRUNC から取得した Y座標。後続処理を続けられるか判定するために使う。
     float y = IM_TRUNC(pos.y);
     if (y > clip_rect.w)
         return;
 
+    // 条件 (!text_end) を確認する。
     if (!text_end)
         text_end = text_begin + ImStrlen(text_begin); // ImGui:: functions generally already provides a valid text_end, so this is merely to handle direct calls.
 
+    // line_height は line 高さを保持し、条件を満たすか判定するために使う。
     const float line_height = size;
+    // baked は GetFontBaked から取得した baked。後続の計算や参照に使う。
     ImFontBaked* baked = GetFontBaked(size);
 
+    // scaleを用意する。
     const float scale = size / baked->Size;
+    // origin_x は 原点 X座標を保持し、ImFontCalcWordWrapPositionEx に渡すときに使う。
     const float origin_x = x;
+    // word_wrap_enabled は word wrap 有効のフラグ。条件分岐の切り替えに使う。
     const bool word_wrap_enabled = (wrap_width > 0.0f);
 
     // Fast-forward to first visible line
     const char* s = text_begin;
     if (y + line_height < clip_rect.y)
+        // 条件 (y + line_height < clip_rect.y && s < text_end) を満たす間繰り返す。各回で sを更新する。yを更新する。
         while (y + line_height < clip_rect.y && s < text_end)
         {
+            // line_end は line 終了を保持し、ImFontCalcWordWrapPositionEx に渡すときに使う。
             const char* line_end = (const char*)ImMemchr(s, '\n', text_end - s);
             if (word_wrap_enabled)
             {
@@ -5668,8 +6564,11 @@ begin:
     // Note that very large horizontal line will still be affected by the issue (e.g. a one megabyte string buffer without a newline will likely crash atm)
     if (text_end - s > 10000 && !word_wrap_enabled)
     {
+        // s_end は 終了を保持し、条件を満たすか判定するために使う。
         const char* s_end = s;
+        // y_end は Y座標 終了を保持し、条件を満たすか判定するために使う。
         float y_end = y;
+        // 条件 (y_end < clip_rect.w && s_end < text_end) を満たす間繰り返す。各回で s_endを更新する。y_endを更新する。
         while (y_end < clip_rect.w && s_end < text_end)
         {
             s_end = (const char*)ImMemchr(s_end, '\n', text_end - s_end);
@@ -5683,18 +6582,28 @@ begin:
 
     // Reserve vertices for remaining worse case (over-reserving is useful and easily amortized)
     const int vtx_count_max = (int)(text_end - s) * 4;
+    // idx_count_max は idx 件数 最大を保持し、PrimReserve に渡すときに使う。
     const int idx_count_max = (int)(text_end - s) * 6;
+    // idx_expected_size は idx 期待 サイズを保持し、処理対象の数や範囲を決めるために使う。
     const int idx_expected_size = draw_list->IdxBuffer.Size + idx_count_max;
     draw_list->PrimReserve(idx_count_max, vtx_count_max);
+    // vtx_write は vtx_writeを作業値として保持し、処理中に更新する。
     ImDrawVert*  vtx_write = draw_list->_VtxWritePtr;
+    // idx_write は idx_writeを作業値として保持し、処理中に更新する。
     ImDrawIdx*   idx_write = draw_list->_IdxWritePtr;
+    // vtx_index は vtx インデックスを保持し、一覧から対象を特定するために使う。
     unsigned int vtx_index = draw_list->_VtxCurrentIdx;
+    // cmd_count は cmd 件数を保持し、条件を満たすか判定するために使う。
     const int cmd_count = draw_list->CmdBuffer.Size;
+    // cpu_fine_clip は cpu_fine_clipのフラグ。条件分岐の切り替えに使う。
     const bool cpu_fine_clip = (flags & ImDrawTextFlags_CpuFineClip) != 0;
 
+    // col_untintedを用意する。
     const ImU32 col_untinted = col | ~IM_COL32_A_MASK;
+    // word_wrap_eol は word_wrap_eolを保持し、条件を満たすか判定するために使う。
     const char* word_wrap_eol = NULL;
 
+    // 条件 (s < text_end) を満たす間繰り返す。各回で word_wrap_eolを更新する。xを更新する。
     while (s < text_end)
     {
         if (word_wrap_enabled)
@@ -5703,6 +6612,7 @@ begin:
             if (!word_wrap_eol)
                 word_wrap_eol = ImFontCalcWordWrapPositionEx(this, size, s, text_end, wrap_width - (x - origin_x), flags);
 
+            // 条件 (s >= word_wrap_eol) を確認する。
             if (s >= word_wrap_eol)
             {
                 x = origin_x;
@@ -5722,6 +6632,7 @@ begin:
         else
             s += ImTextCharFromUtf8(&c, s, text_end);
 
+        // 条件 (c < 32) を確認する。
         if (c < 32)
         {
             if (c == '\n')
@@ -5736,24 +6647,32 @@ begin:
                 continue;
         }
 
+        // * glyphを用意する。
         const ImFontGlyph* glyph = baked->FindGlyph((ImWchar)c);
         //if (glyph == NULL)
         //    continue;
 
+        // char_width は char 幅を保持し、関連する処理で状態や値を参照するために使う。
         float char_width = glyph->AdvanceX * scale;
         if (glyph->Visible)
         {
             // We don't do a second finer clipping test on the Y axis as we've already skipped anything before clip_rect.y and exit once we pass clip_rect.w
             float x1 = x + glyph->X0 * scale;
+            // x2 は x2を保持し、条件を満たすか判定するために使う。
             float x2 = x + glyph->X1 * scale;
+            // y1 は y1を保持し、条件を満たすか判定するために使う。
             float y1 = y + glyph->Y0 * scale;
+            // y2 は y2を保持し、条件を満たすか判定するために使う。
             float y2 = y + glyph->Y1 * scale;
             if (x1 <= clip_rect.z && x2 >= clip_rect.x)
             {
                 // Render a character
                 float u1 = glyph->U0;
+                // v1 は v1を作業値として保持し、処理中に更新する。
                 float v1 = glyph->V0;
+                // u2 は u2を作業値として保持し、処理中に更新する。
                 float u2 = glyph->U1;
+                // v2 は v2を作業値として保持し、処理中に更新する。
                 float v2 = glyph->V1;
 
                 // CPU side clipping used to fit text in their frame when the frame is too small. Only does clipping for axis aligned quads.
@@ -5846,13 +6765,19 @@ begin:
 //-----------------------------------------------------------------------------
 
 // Render an arrow aimed to be aligned with text (p_min is a position in the same space text would be positioned). To e.g. denote expanded/collapsed state
+// Arrowを描画する。
 void ImGui::RenderArrow(ImDrawList* draw_list, ImVec2 pos, ImU32 col, ImGuiDir dir, float scale)
 {
+    // h は hを保持し、ImVec2 に渡すときに使う。
     const float h = draw_list->_Data->FontSize * 1.00f;
+    // r は rを作業値として保持し、処理中に更新する。
     float r = h * 0.40f * scale;
+    // center は 中心を保持し、AddTriangleFilled に渡すときに使う。
     ImVec2 center = pos + ImVec2(h * 0.50f, h * 0.50f * scale);
 
+    // aを用意する。
     ImVec2 a, b, c;
+    // (dir) に応じて ImGuiDir_Up と ImGuiDir_Down と ImGuiDir_Left と ImGuiDir_Right と ImGuiDir_None などの処理を振り分ける。
     switch (dir)
     {
     case ImGuiDir_Up:
@@ -5877,6 +6802,7 @@ void ImGui::RenderArrow(ImDrawList* draw_list, ImVec2 pos, ImU32 col, ImGuiDir d
     draw_list->AddTriangleFilled(center + a, center + b, center + c, col);
 }
 
+// Bulletを描画する。
 void ImGui::RenderBullet(ImDrawList* draw_list, ImVec2 pos, ImU32 col)
 {
     // FIXME-OPT: This should be baked in font now that it's easier.
@@ -5884,14 +6810,19 @@ void ImGui::RenderBullet(ImDrawList* draw_list, ImVec2 pos, ImU32 col)
     draw_list->AddCircleFilled(pos, font_size * 0.20f, col, (font_size < 22) ? 8 : (font_size < 40) ? 12 : 0); // Hardcode optimal/nice tessellation threshold
 }
 
+// Check_Markを描画する。
 void ImGui::RenderCheckMark(ImDrawList* draw_list, ImVec2 pos, ImU32 col, float sz)
 {
+    // thickness は ImMax から取得した thickness。ImVec2 に渡すときに使う。
     float thickness = ImMax(sz / 5.0f, 1.0f);
     sz -= thickness * 0.5f;
     pos += ImVec2(thickness * 0.25f, thickness * 0.25f);
 
+    // thirdを用意する。
     float third = sz / 3.0f;
+    // bx は bxを保持し、ImVec2 に渡すときに使う。
     float bx = pos.x + third;
+    // by は byを保持し、ImVec2 に渡すときに使う。
     float by = pos.y + sz - third * 0.5f;
     draw_list->PathLineTo(ImVec2(bx - third, by - third));
     draw_list->PathLineTo(ImVec2(bx, by));
@@ -5900,8 +6831,10 @@ void ImGui::RenderCheckMark(ImDrawList* draw_list, ImVec2 pos, ImU32 col, float 
 }
 
 // Render an arrow. 'pos' is position of the arrow tip. half_sz.x is length from base to tip. half_sz.y is length on each side.
+// Arrow_Pointing_Atを描画する。
 void ImGui::RenderArrowPointingAt(ImDrawList* draw_list, ImVec2 pos, ImVec2 half_sz, ImGuiDir direction, ImU32 col)
 {
+    // (direction) に応じて ImGuiDir_Left と ImGuiDir_Right と ImGuiDir_Up と ImGuiDir_Down と ImGuiDir_None などの処理を振り分ける。
     switch (direction)
     {
     case ImGuiDir_Left:  draw_list->AddTriangleFilled(ImVec2(pos.x + half_sz.x, pos.y - half_sz.y), ImVec2(pos.x + half_sz.x, pos.y + half_sz.y), pos, col); return;
@@ -5914,12 +6847,14 @@ void ImGui::RenderArrowPointingAt(ImDrawList* draw_list, ImVec2 pos, ImVec2 half
 
 // This is less wide than RenderArrow() and we use in dock nodes instead of the regular RenderArrow() to denote a change of functionality,
 // and because the saved space means that the left-most tab label can stay at exactly the same position as the label of a loose window.
+// Arrow Dock メニューを描画する。
 void ImGui::RenderArrowDockMenu(ImDrawList* draw_list, ImVec2 p_min, float sz, ImU32 col)
 {
     draw_list->AddRectFilled(p_min + ImVec2(sz * 0.20f, sz * 0.15f), p_min + ImVec2(sz * 0.80f, sz * 0.30f), col);
     RenderArrowPointingAt(draw_list, p_min + ImVec2(sz * 0.50f, sz * 0.85f), ImVec2(sz * 0.30f, sz * 0.40f), ImGuiDir_Down, col);
 }
 
+// ImAcos01を処理する。
 static inline float ImAcos01(float x)
 {
     if (x <= 0.0f) return IM_PI * 0.5f;
@@ -5929,6 +6864,7 @@ static inline float ImAcos01(float x)
 }
 
 // FIXME: Cleanup and move code to ImDrawList.
+// Rect Filled 範囲 Hを描画する。
 void ImGui::RenderRectFilledRangeH(ImDrawList* draw_list, const ImRect& rect, ImU32 col, float x_start_norm, float x_end_norm, float rounding)
 {
     if (x_end_norm == x_start_norm)
@@ -5936,7 +6872,9 @@ void ImGui::RenderRectFilledRangeH(ImDrawList* draw_list, const ImRect& rect, Im
     if (x_start_norm > x_end_norm)
         ImSwap(x_start_norm, x_end_norm);
 
+    // p0を用意する。
     ImVec2 p0 = ImVec2(ImLerp(rect.Min.x, rect.Max.x, x_start_norm), rect.Min.y);
+    // p1 は ImVec2 から取得した p1。後続処理を続けられるか判定するために使う。
     ImVec2 p1 = ImVec2(ImLerp(rect.Min.x, rect.Max.x, x_end_norm), rect.Max.y);
     if (rounding == 0.0f)
     {
@@ -5944,11 +6882,16 @@ void ImGui::RenderRectFilledRangeH(ImDrawList* draw_list, const ImRect& rect, Im
         return;
     }
 
+    // roundingを更新する。
     rounding = ImClamp(ImMin((rect.Max.x - rect.Min.x) * 0.5f, (rect.Max.y - rect.Min.y) * 0.5f) - 1.0f, 0.0f, rounding);
+    // inv_rounding は inv_roundingを保持し、ImAcos01 に渡すときに使う。
     const float inv_rounding = 1.0f / rounding;
+    // arc0_b は ImAcos01 から取得した arc0_b。後続処理を続けられるか判定するために使う。
     const float arc0_b = ImAcos01(1.0f - (p0.x - rect.Min.x) * inv_rounding);
+    // arc0_e は ImAcos01 から取得した arc0_e。後続処理を続けられるか判定するために使う。
     const float arc0_e = ImAcos01(1.0f - (p1.x - rect.Min.x) * inv_rounding);
     const float half_pi = IM_PI * 0.5f; // We will == compare to this because we know this is the exact value ImAcos01 can return.
+    // x0 は ImMax から取得した x0。ImVec2 に渡すときに使う。
     const float x0 = ImMax(p0.x, rect.Min.x + rounding);
     if (arc0_b == arc0_e)
     {
@@ -5967,8 +6910,11 @@ void ImGui::RenderRectFilledRangeH(ImDrawList* draw_list, const ImRect& rect, Im
     }
     if (p1.x > rect.Min.x + rounding)
     {
+        // arc1_b は ImAcos01 から取得した arc1_b。後続処理を続けられるか判定するために使う。
         const float arc1_b = ImAcos01(1.0f - (rect.Max.x - p1.x) * inv_rounding);
+        // arc1_e は ImAcos01 から取得した arc1_e。後続処理を続けられるか判定するために使う。
         const float arc1_e = ImAcos01(1.0f - (rect.Max.x - p0.x) * inv_rounding);
+        // x1 は ImMin から取得した x1。ImVec2 に渡すときに使う。
         const float x1 = ImMin(p1.x, rect.Max.x - rounding);
         if (arc1_b == arc1_e)
         {
@@ -5989,11 +6935,16 @@ void ImGui::RenderRectFilledRangeH(ImDrawList* draw_list, const ImRect& rect, Im
     draw_list->PathFillConvex(col);
 }
 
+// Rect_Filled_With_Holeを描画する。
 void ImGui::RenderRectFilledWithHole(ImDrawList* draw_list, const ImRect& outer, const ImRect& inner, ImU32 col, float rounding)
 {
+    // fill_L は fill_Lのフラグ。条件分岐の切り替えに使う。
     const bool fill_L = (inner.Min.x > outer.Min.x);
+    // fill_R は fill_Rのフラグ。条件分岐の切り替えに使う。
     const bool fill_R = (inner.Max.x < outer.Max.x);
+    // fill_U は fill_Uのフラグ。条件分岐の切り替えに使う。
     const bool fill_U = (inner.Min.y > outer.Min.y);
+    // fill_D は fill_Dのフラグ。条件分岐の切り替えに使う。
     const bool fill_D = (inner.Max.y < outer.Max.y);
     if (fill_L) draw_list->AddRectFilled(ImVec2(outer.Min.x, inner.Min.y), ImVec2(inner.Min.x, inner.Max.y), col, rounding, ImDrawFlags_RoundCornersNone | (fill_U ? 0 : ImDrawFlags_RoundCornersTopLeft)    | (fill_D ? 0 : ImDrawFlags_RoundCornersBottomLeft));
     if (fill_R) draw_list->AddRectFilled(ImVec2(inner.Max.x, inner.Min.y), ImVec2(outer.Max.x, inner.Max.y), col, rounding, ImDrawFlags_RoundCornersNone | (fill_U ? 0 : ImDrawFlags_RoundCornersTopRight)   | (fill_D ? 0 : ImDrawFlags_RoundCornersBottomRight));
@@ -6005,11 +6956,16 @@ void ImGui::RenderRectFilledWithHole(ImDrawList* draw_list, const ImRect& outer,
     if (fill_R && fill_D) draw_list->AddRectFilled(ImVec2(inner.Max.x, inner.Max.y), ImVec2(outer.Max.x, outer.Max.y), col, rounding, ImDrawFlags_RoundCornersBottomRight);
 }
 
+// Rounding フラグ For Rect In Rectを算出する。
 ImDrawFlags ImGui::CalcRoundingFlagsForRectInRect(const ImRect& r_in, const ImRect& r_outer, float threshold)
 {
+    // round_l は round_lのフラグ。対象の状態を表すために使う。
     bool round_l = r_in.Min.x <= r_outer.Min.x + threshold;
+    // round_r は round_rのフラグ。判定結果として呼び出し元に返す。
     bool round_r = r_in.Max.x >= r_outer.Max.x - threshold;
+    // round_t は round_tのフラグ。対象の状態を表すために使う。
     bool round_t = r_in.Min.y <= r_outer.Min.y + threshold;
+    // round_b は round_bのフラグ。判定結果として呼び出し元に返す。
     bool round_b = r_in.Max.y >= r_outer.Max.y - threshold;
     return ImDrawFlags_RoundCornersNone
         | ((round_t && round_l) ? ImDrawFlags_RoundCornersTopLeft : 0) | ((round_t && round_r) ? ImDrawFlags_RoundCornersTopRight : 0)
@@ -6020,27 +6976,36 @@ ImDrawFlags ImGui::CalcRoundingFlagsForRectInRect(const ImRect& r_in, const ImRe
 // NB: This is rather brittle and will show artifact when rounding this enabled if rounded corners overlap multiple cells. Caller currently responsible for avoiding that.
 // Spent a non reasonable amount of time trying to getting this right for ColorButton with rounding+anti-aliasing+ImGuiColorEditFlags_HalfAlphaPreview flag + various grid sizes and offsets, and eventually gave up... probably more reasonable to disable rounding altogether.
 // FIXME: uses ImGui::GetColorU32
+// 色 Rect With Alpha Checkerboardを描画する。
 void ImGui::RenderColorRectWithAlphaCheckerboard(ImDrawList* draw_list, ImVec2 p_min, ImVec2 p_max, ImU32 col, float grid_step, ImVec2 grid_off, float rounding, ImDrawFlags flags)
 {
     if ((flags & ImDrawFlags_RoundCornersMask_) == 0)
         flags = ImDrawFlags_RoundCornersDefault_;
     if (((col & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT) < 0xFF)
     {
+        // col_bg1 は GetColorU32 から取得した 列 bg1。AddRectFilled に渡すときに使う。
         ImU32 col_bg1 = GetColorU32(ImAlphaBlendColors(IM_COL32(204, 204, 204, 255), col));
+        // col_bg2 は GetColorU32 から取得した 列 bg2。AddRectFilled に渡すときに使う。
         ImU32 col_bg2 = GetColorU32(ImAlphaBlendColors(IM_COL32(128, 128, 128, 255), col));
         draw_list->AddRectFilled(p_min, p_max, col_bg1, rounding, flags);
 
+        // yiを用意する。
         int yi = 0;
+        // yがp_max.y未満の範囲を順に処理する。各回で セル フラグを更新する。Rect_Filledを加える。
         for (float y = p_min.y + grid_off.y; y < p_max.y; y += grid_step, yi++)
         {
+            // y1 は ImClamp から取得した y1。後続処理を続けられるか判定するために使う。 y2 は ImMin から取得した y2。後続処理を続けられるか判定するために使う。
             float y1 = ImClamp(y, p_min.y, p_max.y), y2 = ImMin(y + grid_step, p_max.y);
             if (y2 <= y1)
                 continue;
+            // xがp_max.x未満の範囲を順に処理する。各回で セル フラグを更新する。Rect_Filledを加える。
             for (float x = p_min.x + grid_off.x + (yi & 1) * grid_step; x < p_max.x; x += grid_step * 2.0f)
             {
+                // x1 は ImClamp から取得した x1。後続処理を続けられるか判定するために使う。 x2 は ImMin から取得した x2。後続処理を続けられるか判定するために使う。
                 float x1 = ImClamp(x, p_min.x, p_max.x), x2 = ImMin(x + grid_step, p_max.x);
                 if (x2 <= x1)
                     continue;
+                // cell_flags は セル フラグを保持し、AddRectFilled に渡すときに使う。
                 ImDrawFlags cell_flags = ImDrawFlags_RoundCornersNone;
                 if (y1 <= p_min.y) { if (x1 <= p_min.x) cell_flags |= ImDrawFlags_RoundCornersTopLeft; if (x2 >= p_max.x) cell_flags |= ImDrawFlags_RoundCornersTopRight; }
                 if (y2 >= p_max.y) { if (x1 <= p_min.x) cell_flags |= ImDrawFlags_RoundCornersBottomLeft; if (x2 >= p_max.x) cell_flags |= ImDrawFlags_RoundCornersBottomRight; }
@@ -6066,23 +7031,30 @@ void ImGui::RenderColorRectWithAlphaCheckerboard(ImDrawList* draw_list, ImVec2 p
 // Decompression from stb.h (public domain) by Sean Barrett https://github.com/nothings/stb/blob/master/stb.h
 //-----------------------------------------------------------------------------
 
+// stb_decompress_lengthを処理する。
 static unsigned int stb_decompress_length(const unsigned char *input)
 {
     return (input[8] << 24) + (input[9] << 16) + (input[10] << 8) + input[11];
 }
 
+// stb__barrier_out_e は stb__barrier_out_eを保持し、条件を満たすか判定するために使う。 stb__barrier_out_b は stb__barrier_out_bを保持し、条件を満たすか判定するために使う。
 static unsigned char *stb__barrier_out_e, *stb__barrier_out_b;
+// stb__barrier_in_b は stb__barrier_in_bを保持し、条件を満たすか判定するために使う。
 static const unsigned char *stb__barrier_in_b;
+// stb__dout は stb__doutを保持し、条件を満たすか判定するために使う。
 static unsigned char *stb__dout;
+// IM_ASSERTを処理する。stb__doutを更新する。
 static void stb__match(const unsigned char *data, unsigned int length)
 {
     // INVERSE of memmove... write each byte before copying the next...
     IM_ASSERT(stb__dout + length <= stb__barrier_out_e);
     if (stb__dout + length > stb__barrier_out_e) { stb__dout += length; return; }
     if (data < stb__barrier_out_b) { stb__dout = stb__barrier_out_e+1; return; }
+    // 条件 (length--) を満たす間繰り返す。各回で *stb__dout++を更新する。
     while (length--) *stb__dout++ = *data++;
 }
 
+// IM_ASSERTを処理する。stb__doutを更新する。
 static void stb__lit(const unsigned char *data, unsigned int length)
 {
     IM_ASSERT(stb__dout + length <= stb__barrier_out_e);
@@ -6096,6 +7068,7 @@ static void stb__lit(const unsigned char *data, unsigned int length)
 #define stb__in3(x)   ((i[x] << 16) + stb__in2((x)+1))
 #define stb__in4(x)   ((i[x] << 24) + stb__in3((x)+1))
 
+// stb_decompress_tokenを処理する。
 static const unsigned char *stb_decompress_token(const unsigned char *i)
 {
     if (*i >= 0x20) { // use fewer if's for cases that expand small
@@ -6113,14 +7086,20 @@ static const unsigned char *stb_decompress_token(const unsigned char *i)
     return i;
 }
 
+// バッファを更新する。buflenを更新する。
 static unsigned int stb_adler32(unsigned int adler32, unsigned char *buffer, unsigned int buflen)
 {
     const unsigned long ADLER_MOD = 65521;
+    // s1 は s1を保持し、処理結果として呼び出し元へ返す。 s2 は s2を保持し、処理結果として呼び出し元へ返す。
     unsigned long s1 = adler32 & 0xffff, s2 = adler32 >> 16;
+    // blocklen は blocklenを作業値として保持し、処理中に更新する。
     unsigned long blocklen = buflen % 5552;
 
+    // iを用意する。
     unsigned long i;
+    // 条件 (buflen) を満たす間繰り返す。各回で バッファを更新する。buflenを更新する。
     while (buflen) {
+        // 継続条件 i + 7 < blocklen を満たす間繰り返す。各回で バッファを更新する。
         for (i=0; i + 7 < blocklen; i += 8) {
             s1 += buffer[0], s2 += s1;
             s1 += buffer[1], s2 += s1;
@@ -6131,9 +7110,11 @@ static unsigned int stb_adler32(unsigned int adler32, unsigned char *buffer, uns
             s1 += buffer[6], s2 += s1;
             s1 += buffer[7], s2 += s1;
 
+            // バッファを更新する。
             buffer += 8;
         }
 
+        // iがblocklen未満の範囲を順に処理する。
         for (; i < blocklen; ++i)
             s1 += *buffer++, s2 += s1;
 
@@ -6144,18 +7125,23 @@ static unsigned int stb_adler32(unsigned int adler32, unsigned char *buffer, uns
     return (unsigned int)(s2 << 16) + (unsigned int)s1;
 }
 
+// stb__barrier_in_bを更新する。stb__barrier_out_eを更新する。
 static unsigned int stb_decompress(unsigned char *output, const unsigned char *i, unsigned int /*length*/)
 {
     if (stb__in4(0) != 0x57bC0000) return 0;
     if (stb__in4(4) != 0)          return 0; // error! stream is > 4GB
+    // olen は stb_decompress_length から取得した olen。処理結果として呼び出し元に返す。
     const unsigned int olen = stb_decompress_length(i);
     stb__barrier_in_b = i;
     stb__barrier_out_e = output + olen;
     stb__barrier_out_b = output;
     i += 16;
 
+    // stb__doutを更新する。
     stb__dout = output;
+    // 終了条件に達するまで繰り返す。各回で iを更新する。IM_ASSERTを処理する。
     for (;;) {
+        // old_i は old_iを保持し、条件を満たすか判定するために使う。
         const unsigned char *old_i = i;
         i = stb_decompress_token(i);
         if (i == old_i) {
@@ -6191,6 +7177,7 @@ static unsigned int stb_decompress(unsigned char *output, const unsigned char *i
 // File: 'ProggyClean.ttf' (41208 bytes)
 // Exported using binary_to_compressed_c.exe -u8 "ProggyClean.ttf" proggy_clean_ttf
 static const unsigned int proggy_clean_ttf_compressed_size = 9583;
+// proggy_clean_ttf_compressed_data は proggy clean ttf compressed データを保持し、処理結果として呼び出し元へ返す。
 static const unsigned char proggy_clean_ttf_compressed_data[9583] =
 {
     87,188,0,0,0,0,0,0,0,0,160,248,0,4,0,0,55,0,1,0,0,0,12,0,128,0,3,0,64,79,83,47,50,136,235,116,144,0,0,1,72,130,21,44,78,99,109,97,112,2,18,35,117,0,0,3,160,130,19,36,82,99,118,116,
@@ -6361,6 +7348,7 @@ static const unsigned char proggy_clean_ttf_compressed_data[9583] =
     239,32,57,141,239,32,57,141,239,32,57,141,239,32,57,141,239,32,57,141,239,35,57,102,0,0,5,250,72,249,98,247,
 };
 
+// 既定 Compressed Font データ TTFを取得する。
 static const char* GetDefaultCompressedFontDataTTF(int* out_size)
 {
     *out_size = proggy_clean_ttf_compressed_size;

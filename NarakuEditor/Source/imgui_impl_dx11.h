@@ -1,3 +1,4 @@
+// Dear ImGui の描画コマンドを DirectX 11 に渡すバックエンド。
 // dear imgui: Renderer Backend for DirectX11
 // This needs to be used along with a Platform Backend (e.g. Win32)
 
@@ -43,9 +44,13 @@ IMGUI_IMPL_API void     ImGui_ImplDX11_UpdateTexture(ImTextureData* tex);
 // (Please open an issue if you feel you need access to more data)
 struct ImGui_ImplDX11_RenderState
 {
+    /// Device は デバイスを保持し、関連する処理で状態や値を参照するために使う。
     ID3D11Device*           Device;
+    /// DeviceContext は デバイス コンテキストを保持し、関連する処理で状態や値を参照するために使う。
     ID3D11DeviceContext*    DeviceContext;
+    /// SamplerDefault は Sampler 既定を保持し、関連する処理で状態や値を参照するために使う。
     ID3D11SamplerState*     SamplerDefault;
+    /// VertexConstantBuffer は 頂点 Constant バッファを保持し、関連する処理で状態や値を参照するために使う。
     ID3D11Buffer*           VertexConstantBuffer;
 };
 

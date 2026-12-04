@@ -1,3 +1,4 @@
+// Dear ImGui のUI状態と描画や入力を扱う共通コード。
 // dear imgui, v1.92.5 WIP
 // (headers)
 
@@ -295,13 +296,19 @@ typedef void    (*ImGuiMemFreeFunc)(void* ptr, void* user_data);                
 // ImVec2: 2D vector used to store positions, sizes etc. [Compile-time configurable type]
 // - This is a frequently used type in the API. Consider using IM_VEC2_CLASS_EXTRA to create implicit cast from/to our preferred type.
 // - Add '#define IMGUI_DEFINE_MATH_OPERATORS' before including this file (or in imconfig.h) to access courtesy maths operators for ImVec2 and ImVec4.
+/// @brief IM_ASSERTを処理する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 struct ImVec2
 {
+    // x は X座標を保持し、関連する処理で状態や値を参照するために使う。 y は Y座標を保持し、関連する処理で状態や値を参照するために使う。
     float                                   x, y;
+    /// @brief ImVec2を処理する。
     constexpr ImVec2()                      : x(0.0f), y(0.0f) { }
+    /// @brief ImVec2を処理する。
     constexpr ImVec2(float _x, float _y)    : x(_x), y(_y) { }
+    /// @brief IM_ASSERTを処理する。
     float& operator[] (size_t idx)          { IM_ASSERT(idx == 0 || idx == 1); return ((float*)(void*)(char*)this)[idx]; } // We very rarely use this [] operator, so the assert overhead is fine.
+    /// @brief IM_ASSERTを処理する。
     float  operator[] (size_t idx) const    { IM_ASSERT(idx == 0 || idx == 1); return ((const float*)(const void*)(const char*)this)[idx]; }
 #ifdef IM_VEC2_CLASS_EXTRA
     IM_VEC2_CLASS_EXTRA     // Define additional constructors and implicit cast operators in imconfig.h to convert back and forth between your math types and ImVec2.
@@ -311,8 +318,11 @@ struct ImVec2
 // ImVec4: 4D vector used to store clipping rectangles, colors etc. [Compile-time configurable type]
 struct ImVec4
 {
+    /// x は X座標を保持し、処理結果として呼び出し元へ返す。 y は Y座標を保持し、処理結果として呼び出し元へ返す。 z は Z座標を保持し、処理結果として呼び出し元へ返す。 w は wを保持し、処理結果として呼び出し元へ返す。
     float                                                     x, y, z, w;
+    /// @brief ImVec4を処理する。
     constexpr ImVec4()                                        : x(0.0f), y(0.0f), z(0.0f), w(0.0f) { }
+    /// @brief ImVec4を処理する。
     constexpr ImVec4(float _x, float _y, float _z, float _w)  : x(_x), y(_y), z(_z), w(_w) { }
 #ifdef IM_VEC4_CLASS_EXTRA
     IM_VEC4_CLASS_EXTRA     // Define additional constructors and implicit cast operators in imconfig.h to convert back and forth between your math types and ImVec4.
@@ -365,21 +375,27 @@ typedef ImU64 ImTextureID;      // Default: store up to 64-bits (any pointer or 
 //      inline ImTextureRef ImTextureRefFromID(ImTextureID tex_id) { ImTextureRef tex_ref = { ._TexData = NULL, .TexID = tex_id }; return tex_ref; }
 // In 1.92 we changed most drawing functions using ImTextureID to use ImTextureRef.
 // We intentionally do not provide an implicit ImTextureRef -> ImTextureID cast operator because it is technically lossy to convert ImTextureRef to ImTextureID before rendering.
+/// @brief Tex データを更新する。Tex IDを更新する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 struct ImTextureRef
 {
+    /// @brief Tex データを更新する。Tex IDを更新する。
     ImTextureRef()                          { _TexData = NULL; _TexID = ImTextureID_Invalid; }
+    /// @brief Tex データを更新する。Tex IDを更新する。
     ImTextureRef(ImTextureID tex_id)        { _TexData = NULL; _TexID = tex_id; }
 #if !defined(IMGUI_DISABLE_OBSOLETE_FUNCTIONS) && !defined(ImTextureID)
+    /// @brief Tex データを更新する。Tex IDを更新する。
     ImTextureRef(void* tex_id)              { _TexData = NULL; _TexID = (ImTextureID)(size_t)tex_id; }  // For legacy backends casting to ImTextureID
 #endif
 
+    // Get Tex IDを用意する。
     inline ImTextureID  GetTexID() const;   // == (_TexData ? _TexData->TexID : _TexID) // Implemented below in the file.
 
     // Members (either are set, never both!)
     ImTextureData*      _TexData;           //      A texture, generally owned by a ImFontAtlas. Will convert to ImTextureID during render loop, after texture has been uploaded.
     ImTextureID         _TexID;             // _OR_ Low-level backend texture identifier, if already uploaded or created by user/app. Generally provided to e.g. ImGui::Image() calls.
 };
+/// @brief namespaceを処理する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 //-----------------------------------------------------------------------------
@@ -395,6 +411,7 @@ namespace ImGui
     //   for each static/DLL boundary you are calling from. Read "Context and Memory Allocators" section of imgui.cpp for details.
     IMGUI_API ImGuiContext* CreateContext(ImFontAtlas* shared_font_atlas = NULL);
     IMGUI_API void          DestroyContext(ImGuiContext* ctx = NULL);   // NULL = destroy current context
+    // ImGuiContext* GetCurrentContext() は Im Gui Context* Get 現在 Context()を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiContext* GetCurrentContext();
     IMGUI_API void          SetCurrentContext(ImGuiContext* ctx);
 
@@ -778,6 +795,7 @@ namespace ImGui
     //   which is suited to advanced trees setups already implementing filters and clipper. We will work simplifying the current demo.
     // - 'selection_size' and 'items_count' parameters are optional and used by a few features. If they are costly for you to compute, you may avoid them.
     IMGUI_API ImGuiMultiSelectIO*   BeginMultiSelect(ImGuiMultiSelectFlags flags, int selection_size = -1, int items_count = -1);
+    // ImGuiMultiSelectIO*   EndMultiSelect() は Im Gui Multi Select IO* 終了 Multi Select()を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiMultiSelectIO*   EndMultiSelect();
     IMGUI_API void                  SetNextItemSelectionUserData(ImGuiSelectionUserData selection_user_data);
     IMGUI_API bool                  IsItemToggledSelection();                                   // Was the last item selection state toggled? Useful if you need the per-item information _before_ reaching EndMultiSelect(). We only returns toggle _event_ in order to handle clipping correctly.
@@ -2216,6 +2234,7 @@ struct ImGuiTableSortSpecs
     int                         SpecsCount;     // Sort spec count. Most often 1. May be > 1 when ImGuiTableFlags_SortMulti is enabled. May be == 0 when ImGuiTableFlags_SortTristate is enabled.
     bool                        SpecsDirty;     // Set to true when specs have changed since last time! Use this to sort again, then clear the flag.
 
+    /// @brief memsetを処理する。
     ImGuiTableSortSpecs()       { memset(this, 0, sizeof(*this)); }
 };
 
@@ -2227,6 +2246,7 @@ struct ImGuiTableColumnSortSpecs
     ImS16                       SortOrder;          // Index within parent ImGuiTableSortSpecs (always stored in order starting from 0, tables sorted on a single criteria will always have a 0 here)
     ImGuiSortDirection          SortDirection;      // ImGuiSortDirection_Ascending or ImGuiSortDirection_Descending
 
+    /// @brief memsetを処理する。
     ImGuiTableColumnSortSpecs() { memset(this, 0, sizeof(*this)); }
 };
 
@@ -2251,12 +2271,15 @@ struct ImGuiTableColumnSortSpecs
 //-----------------------------------------------------------------------------
 
 struct ImNewWrapper {};
+/// @brief operator newを処理する。
 inline void* operator new(size_t, ImNewWrapper, void* ptr) { return ptr; }
+/// @brief operator deleteを処理する。
 inline void  operator delete(void*, ImNewWrapper, void*)   {} // This is only required so we can use the symmetrical new()
 #define IM_ALLOC(_SIZE)                     ImGui::MemAlloc(_SIZE)
 #define IM_FREE(_PTR)                       ImGui::MemFree(_PTR)
 #define IM_PLACEMENT_NEW(_PTR)              new(ImNewWrapper(), _PTR)
 #define IM_NEW(_TYPE)                       new(ImNewWrapper(), ImGui::MemAlloc(sizeof(_TYPE))) _TYPE
+/// @brief MemFreeを処理する。
 template<typename T> void IM_DELETE(T* p)   { if (p) { p->~T(); ImGui::MemFree(p); } }
 
 //-----------------------------------------------------------------------------
@@ -2270,6 +2293,7 @@ template<typename T> void IM_DELETE(T* p)   { if (p) { p->~T(); ImGui::MemFree(p
 //   Do NOT use this class as a std::vector replacement in your own code! Many of the structures used by dear imgui can be safely initialized by a zero-memset.
 //-----------------------------------------------------------------------------
 
+// Size は サイズを保持し、配列や一覧の参照位置を指定する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 template<typename T>
 struct ImVector
@@ -2286,54 +2310,96 @@ struct ImVector
     // Constructors, destructor
     inline ImVector()                                       { Size = Capacity = 0; Data = NULL; }
     inline ImVector(const ImVector<T>& src)                 { Size = Capacity = 0; Data = NULL; operator=(src); }
+    /// @brief clearを処理する。resizeを処理する。
     inline ImVector<T>& operator=(const ImVector<T>& src)   { clear(); resize(src.Size); if (Data && src.Data) memcpy(Data, src.Data, (size_t)Size * sizeof(T)); return *this; }
+    /// @brief ImVector が破棄されるときに保持している状態を終了する。
     inline ~ImVector()                                      { if (Data) IM_FREE(Data); } // Important: does not destruct anything
 
+    /// @brief サイズを更新する。IM_FREEを処理する。
     inline void         clear()                             { if (Data) { Size = Capacity = 0; IM_FREE(Data); Data = NULL; } }  // Important: does not destruct anything
+    /// @brief IM_DELETEを処理する。clearを処理する。
     inline void         clear_delete()                      { for (int n = 0; n < Size; n++) IM_DELETE(Data[n]); clear(); }     // Important: never called automatically! always explicit.
+    /// @brief clearを処理する。
     inline void         clear_destruct()                    { for (int n = 0; n < Size; n++) Data[n].~T(); clear(); }           // Important: never called automatically! always explicit.
 
+    /// @brief empty の条件を判定して結果を返す。
     inline bool         empty() const                       { return Size == 0; }
+    /// @brief サイズを処理する。
     inline int          size() const                        { return Size; }
+    /// @brief サイズ in bytesを処理する。
     inline int          size_in_bytes() const               { return Size * (int)sizeof(T); }
+    /// @brief 最大 サイズを処理する。
     inline int          max_size() const                    { return 0x7FFFFFFF / (int)sizeof(T); }
+    /// @brief capacityを処理する。
     inline int          capacity() const                    { return Capacity; }
+    /// @brief IM_ASSERTを処理する。
     inline T&           operator[](int i)                   { IM_ASSERT(i >= 0 && i < Size); return Data[i]; }
+    /// @brief IM_ASSERTを処理する。
     inline const T&     operator[](int i) const             { IM_ASSERT(i >= 0 && i < Size); return Data[i]; }
 
+    /// @brief beginを処理する。
     inline T*           begin()                             { return Data; }
+    /// @brief beginを処理する。
     inline const T*     begin() const                       { return Data; }
+    /// @brief endを処理する。
     inline T*           end()                               { return Data + Size; }
+    /// @brief endを処理する。
     inline const T*     end() const                         { return Data + Size; }
+    /// @brief IM_ASSERTを処理する。
     inline T&           front()                             { IM_ASSERT(Size > 0); return Data[0]; }
+    /// @brief IM_ASSERTを処理する。
     inline const T&     front() const                       { IM_ASSERT(Size > 0); return Data[0]; }
+    /// @brief IM_ASSERTを処理する。
     inline T&           back()                              { IM_ASSERT(Size > 0); return Data[Size - 1]; }
+    /// @brief IM_ASSERTを処理する。
     inline const T&     back() const                        { IM_ASSERT(Size > 0); return Data[Size - 1]; }
+    /// @brief rhs.Sizeを更新する。サイズを更新する。
     inline void         swap(ImVector<T>& rhs)              { int rhs_size = rhs.Size; rhs.Size = Size; Size = rhs_size; int rhs_cap = rhs.Capacity; rhs.Capacity = Capacity; Capacity = rhs_cap; T* rhs_data = rhs.Data; rhs.Data = Data; Data = rhs_data; }
 
+    /// @brief _grow_capacityを処理する。
     inline int          _grow_capacity(int sz) const        { int new_capacity = Capacity ? (Capacity + Capacity / 2) : 8; return new_capacity > sz ? new_capacity : sz; }
+    /// @brief reserveを処理する。サイズを更新する。
     inline void         resize(int new_size)                { if (new_size > Capacity) reserve(_grow_capacity(new_size)); Size = new_size; }
+    /// @brief reserveを処理する。memcpyを処理する。
     inline void         resize(int new_size, const T& v)    { if (new_size > Capacity) reserve(_grow_capacity(new_size)); if (new_size > Size) for (int n = Size; n < new_size; n++) memcpy(&Data[n], &v, sizeof(v)); Size = new_size; }
+    /// @brief IM_ASSERTを処理する。サイズを更新する。
     inline void         shrink(int new_size)                { IM_ASSERT(new_size <= Size); Size = new_size; } // Resize a vector to a smaller size, guaranteed not to cause a reallocation
+    /// @brief memcpyを処理する。IM_FREEを処理する。
     inline void         reserve(int new_capacity)           { if (new_capacity <= Capacity) return; T* new_data = (T*)IM_ALLOC((size_t)new_capacity * sizeof(T)); if (Data) { memcpy(new_data, Data, (size_t)Size * sizeof(T)); IM_FREE(Data); } Data = new_data; Capacity = new_capacity; }
+    /// @brief IM_FREEを処理する。データを更新する。
     inline void         reserve_discard(int new_capacity)   { if (new_capacity <= Capacity) return; if (Data) IM_FREE(Data); Data = (T*)IM_ALLOC((size_t)new_capacity * sizeof(T)); Capacity = new_capacity; }
 
     // NB: It is illegal to call push_back/push_front/insert with a reference pointing inside the ImVector data itself! e.g. v.push_back(v[10]) is forbidden.
+    /// @brief reserveを処理する。memcpyを処理する。
     inline void         push_back(const T& v)               { if (Size == Capacity) reserve(_grow_capacity(Size + 1)); memcpy(&Data[Size], &v, sizeof(v)); Size++; }
+    /// @brief IM_ASSERTを処理する。
     inline void         pop_back()                          { IM_ASSERT(Size > 0); Size--; }
+    /// @brief push_backを処理する。insertを処理する。
     inline void         push_front(const T& v)              { if (Size == 0) push_back(v); else insert(Data, v); }
+    /// @brief IM_ASSERTを処理する。memmoveを処理する。
     inline T*           erase(const T* it)                  { IM_ASSERT(it >= Data && it < Data + Size); const ptrdiff_t off = it - Data; memmove(Data + off, Data + off + 1, ((size_t)Size - (size_t)off - 1) * sizeof(T)); Size--; return Data + off; }
+    /// @brief IM_ASSERTを処理する。memmoveを処理する。
     inline T*           erase(const T* it, const T* it_last){ IM_ASSERT(it >= Data && it < Data + Size && it_last >= it && it_last <= Data + Size); const ptrdiff_t count = it_last - it; const ptrdiff_t off = it - Data; memmove(Data + off, Data + off + count, ((size_t)Size - (size_t)off - (size_t)count) * sizeof(T)); Size -= (int)count; return Data + off; }
+    /// @brief IM_ASSERTを処理する。memcpyを処理する。
     inline T*           erase_unsorted(const T* it)         { IM_ASSERT(it >= Data && it < Data + Size);  const ptrdiff_t off = it - Data; if (it < Data + Size - 1) memcpy(Data + off, Data + Size - 1, sizeof(T)); Size--; return Data + off; }
+    /// @brief IM_ASSERTを処理する。reserveを処理する。
     inline T*           insert(const T* it, const T& v)     { IM_ASSERT(it >= Data && it <= Data + Size); const ptrdiff_t off = it - Data; if (Size == Capacity) reserve(_grow_capacity(Size + 1)); if (off < (int)Size) memmove(Data + off + 1, Data + off, ((size_t)Size - (size_t)off) * sizeof(T)); memcpy(&Data[off], &v, sizeof(v)); Size++; return Data + off; }
+    /// @brief contains の条件を判定して結果を返す。
     inline bool         contains(const T& v) const          { const T* data = Data;  const T* data_end = Data + Size; while (data < data_end) if (*data++ == v) return true; return false; }
+    /// @brief findを処理する。
     inline T*           find(const T& v)                    { T* data = Data;  const T* data_end = Data + Size; while (data < data_end) if (*data == v) break; else ++data; return data; }
+    /// @brief findを処理する。
     inline const T*     find(const T& v) const              { const T* data = Data;  const T* data_end = Data + Size; while (data < data_end) if (*data == v) break; else ++data; return data; }
+    /// @brief find インデックスを処理する。
     inline int          find_index(const T& v) const        { const T* data_end = Data + Size; const T* it = find(v); if (it == data_end) return -1; const ptrdiff_t off = it - Data; return (int)off; }
+    /// @brief find_erase の条件を判定して結果を返す。
     inline bool         find_erase(const T& v)              { const T* it = find(v); if (it < Data + Size) { erase(it); return true; } return false; }
+    /// @brief find_erase_unsorted の条件を判定して結果を返す。
     inline bool         find_erase_unsorted(const T& v)     { const T* it = find(v); if (it < Data + Size) { erase_unsorted(it); return true; } return false; }
+    /// @brief IM_ASSERTを処理する。
     inline int          index_from_ptr(const T* it) const   { IM_ASSERT(it >= Data && it < Data + Size); const ptrdiff_t off = it - Data; return (int)off; }
 };
+/// @brief struct ImGuiStyleを処理する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 //-----------------------------------------------------------------------------
@@ -2702,6 +2768,7 @@ struct ImGuiIO
     // As this is will affect all users of custom engines/backends, we are providing proper legacy redirection (will obsolete).
     const char* (*GetClipboardTextFn)(void* user_data);
     void        (*SetClipboardTextFn)(void* user_data, const char* text);
+    /// ClipboardUserData は Clipboard User データを保持し、関連する処理で状態や値を参照するために使う。
     void*       ClipboardUserData;
 
     //void ClearInputCharacters() { InputQueueCharacters.resize(0); } // [Obsoleted in 1.89.8] Clear the current frame text input buffer. Now included within ClearInputKeys(). Removed this as it is ambiguous/misleading and generally incorrect to use with the existence of a higher-level input queue.
@@ -2750,8 +2817,11 @@ struct ImGuiInputTextCallbackData
     IMGUI_API ImGuiInputTextCallbackData();
     IMGUI_API void      DeleteChars(int pos, int bytes_count);
     IMGUI_API void      InsertChars(int pos, const char* text, const char* text_end = NULL);
+    /// @brief Allを選択する。
     void                SelectAll()             { SelectionStart = 0; SelectionEnd = BufTextLen; }
+    /// @brief Selectionを空にする。
     void                ClearSelection()        { SelectionStart = SelectionEnd = BufTextLen; }
+    /// @brief Selectionが存在するか判定する。
     bool                HasSelection() const    { return SelectionStart != SelectionEnd; }
 };
 
@@ -2784,6 +2854,7 @@ struct ImGuiWindowClass
     bool                DockingAlwaysTabBar;        // Set to true to enforce single floating windows of this class always having their own docking node (equivalent of setting the global io.ConfigDockingAlwaysTabBar)
     bool                DockingAllowUnclassed;      // Set to true to allow windows of this class to be docked/merged with an unclassed window. // FIXME-DOCK: Move to DockNodeFlags override?
 
+    /// @brief memsetを処理する。Parent Viewport IDを更新する。
     ImGuiWindowClass() { memset(this, 0, sizeof(*this)); ParentViewportId = (ImGuiID)-1; DockingAllowUnclassed = true; }
 };
 
@@ -2802,10 +2873,15 @@ struct ImGuiPayload
     bool            Preview;            // Set when AcceptDragDropPayload() was called and mouse has been hovering the target item (nb: handle overlapping drag targets)
     bool            Delivery;           // Set when AcceptDragDropPayload() was called and mouse button is released over the target item.
 
+    /// @brief Clearを処理する。
     ImGuiPayload()  { Clear(); }
+    /// @brief 元 IDを更新する。データを更新する。
     void Clear()    { SourceId = SourceParentId = 0; Data = NULL; DataSize = 0; memset(DataType, 0, sizeof(DataType)); DataFrameCount = -1; Preview = Delivery = false; }
+    /// @brief データ Typeに該当するか判定する。
     bool IsDataType(const char* type) const { return DataFrameCount != -1 && strcmp(type, DataType) == 0; }
+    /// @brief プレビューに該当するか判定する。
     bool IsPreview() const                  { return Preview; }
+    /// @brief Deliveryに該当するか判定する。
     bool IsDelivery() const                 { return Delivery; }
 };
 
@@ -2825,8 +2901,11 @@ struct ImGuiPayload
 // Usage: static ImGuiOnceUponAFrame oaf; if (oaf) ImGui::Text("This will be called only once per frame");
 struct ImGuiOnceUponAFrame
 {
+    /// @brief Ref フレームを更新する。
     ImGuiOnceUponAFrame() { RefFrame = -1; }
+    /// RefFrame は Ref フレームを保持し、条件を満たすか判定するために使う。
     mutable int RefFrame;
+    /// @brief Ref フレームを更新する。
     operator bool() const { int current_frame = ImGui::GetFrameCount(); if (RefFrame == current_frame) return false; RefFrame = current_frame; return true; }
 };
 
@@ -2837,22 +2916,32 @@ struct ImGuiTextFilter
     IMGUI_API bool      Draw(const char* label = "Filter (inc,-exc)", float width = 0.0f);  // Helper calling InputText+Build
     IMGUI_API bool      PassFilter(const char* text, const char* text_end = NULL) const;
     IMGUI_API void      Build();
+    /// @brief InputBuf[0]を更新する。Buildを処理する。
     void                Clear()          { InputBuf[0] = 0; Build(); }
+    /// @brief 有効に該当するか判定する。
     bool                IsActive() const { return !Filters.empty(); }
 
     // [Internal]
     struct ImGuiTextRange
     {
+        /// b は bを保持し、処理結果として呼び出し元へ返す。
         const char*     b;
+        /// e は eを保持し、処理結果として呼び出し元へ返す。
         const char*     e;
 
+        /// @brief bを更新する。
         ImGuiTextRange()                                { b = e = NULL; }
+        /// @brief bを更新する。eを更新する。
         ImGuiTextRange(const char* _b, const char* _e)  { b = _b; e = _e; }
+        /// @brief empty の条件を判定して結果を返す。
         bool            empty() const                   { return b == e; }
         IMGUI_API void  split(char separator, ImVector<ImGuiTextRange>* out) const;
     };
+    /// InputBuf は 入力 Bufを作業値として保持し、処理中に更新する。
     char                    InputBuf[256];
+    /// Filters は Filtersを保持し、処理結果として呼び出し元へ返す。
     ImVector<ImGuiTextRange>Filters;
+    /// CountGrep は 件数 Grepを保持し、関連する処理で状態や値を参照するために使う。
     int                     CountGrep;
 };
 
@@ -2860,18 +2949,30 @@ struct ImGuiTextFilter
 // (this could be called 'ImGuiTextBuilder' / 'ImGuiStringBuilder')
 struct ImGuiTextBuffer
 {
+    /// Buf は Bufを保持し、処理結果として呼び出し元へ返す。
     ImVector<char>      Buf;
+    /// EmptyString は EmptyStringを保持し、処理結果として呼び出し元へ返す。
     IMGUI_API static char EmptyString[1];
 
+    /// @brief Im Gui Text バッファを処理する。
     ImGuiTextBuffer()   { }
+    /// @brief IM_ASSERTを処理する。
     inline char         operator[](int i) const { IM_ASSERT(Buf.Data != NULL); return Buf.Data[i]; }
+    /// @brief beginを処理する。
     const char*         begin() const           { return Buf.Data ? &Buf.front() : EmptyString; }
+    /// @brief endを処理する。
     const char*         end() const             { return Buf.Data ? &Buf.back() : EmptyString; } // Buf is zero-terminated, so end() will point on the zero-terminator
+    /// @brief サイズを処理する。
     int                 size() const            { return Buf.Size ? Buf.Size - 1 : 0; }
+    /// @brief empty の条件を判定して結果を返す。
     bool                empty() const           { return Buf.Size <= 1; }
+    /// @brief clearを処理する。
     void                clear()                 { Buf.clear(); }
+    /// @brief Buf.Data[size]を更新する。resizeを処理する。
     void                resize(int size)        { if (Buf.Size > size) Buf.Data[size] = 0; Buf.resize(size ? size + 1 : 0, 0); } // Similar to resize(0) on ImVector: empty string but don't free buffer.
+    /// @brief reserveを処理する。
     void                reserve(int capacity)   { Buf.reserve(capacity); }
+    /// @brief c_strを処理する。
     const char*         c_str() const           { return Buf.Data ? Buf.Data : EmptyString; }
     IMGUI_API void      append(const char* str, const char* str_end = NULL);
     IMGUI_API void      appendf(const char* fmt, ...) IM_FMTARGS(2);
@@ -2881,10 +2982,14 @@ struct ImGuiTextBuffer
 // [Internal] Key+Value for ImGuiStorage
 struct ImGuiStoragePair
 {
+    /// key は キーを作業値として保持し、処理中に更新する。
     ImGuiID     key;
     union       { int val_i; float val_f; void* val_p; };
+    /// @brief キーを更新する。val_iを更新する。
     ImGuiStoragePair(ImGuiID _key, int _val)    { key = _key; val_i = _val; }
+    /// @brief キーを更新する。val_fを更新する。
     ImGuiStoragePair(ImGuiID _key, float _val)  { key = _key; val_f = _val; }
+    /// @brief キーを更新する。val_pを更新する。
     ImGuiStoragePair(ImGuiID _key, void* _val)  { key = _key; val_p = _val; }
 };
 
@@ -2904,6 +3009,7 @@ struct ImGuiStorage
     // - Get***() functions find pair, never add/allocate. Pairs are sorted so a query is O(log N)
     // - Set***() functions find pair, insertion on demand if missing.
     // - Sorted insertion is costly, paid once. A typical frame shouldn't need to insert any new pair.
+    /// @brief clearを処理する。
     void                Clear() { Data.clear(); }
     IMGUI_API int       GetInt(ImGuiID key, int default_val = 0) const;
     IMGUI_API void      SetInt(ImGuiID key, int val);
@@ -2982,6 +3088,7 @@ struct ImGuiListClipper
 
     // Call IncludeItemByIndex() or IncludeItemsByIndex() *BEFORE* first call to Step() if you need a range of items to not be clipped, regardless of their visibility.
     // (Due to alignment / padding of certain items it is possible that an extra item may be included on either end of the display range).
+    /// @brief Include Items By インデックスを処理する。
     inline void     IncludeItemByIndex(int item_index)                  { IncludeItemsByIndex(item_index, item_index + 1); }
     IMGUI_API void  IncludeItemsByIndex(int item_begin, int item_end);  // item_end is exclusive e.g. use (42, 42+1) to make item 42 never clipped.
 
@@ -3004,32 +3111,56 @@ struct ImGuiListClipper
 // - We intentionally provide ImVec2*float but not float*ImVec2: this is rare enough and we want to reduce the surface for possible user mistake.
 #ifdef IMGUI_DEFINE_MATH_OPERATORS
 #define IMGUI_DEFINE_MATH_OPERATORS_IMPLEMENTED
+/// @brief ImVec2  operator*を処理する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 // ImVec2 operators
 inline ImVec2  operator*(const ImVec2& lhs, const float rhs)    { return ImVec2(lhs.x * rhs, lhs.y * rhs); }
+/// @brief operator/を処理する。
 inline ImVec2  operator/(const ImVec2& lhs, const float rhs)    { return ImVec2(lhs.x / rhs, lhs.y / rhs); }
+/// @brief operator+を処理する。
 inline ImVec2  operator+(const ImVec2& lhs, const ImVec2& rhs)  { return ImVec2(lhs.x + rhs.x, lhs.y + rhs.y); }
+/// @brief operator-を処理する。
 inline ImVec2  operator-(const ImVec2& lhs, const ImVec2& rhs)  { return ImVec2(lhs.x - rhs.x, lhs.y - rhs.y); }
+/// @brief operator*を処理する。
 inline ImVec2  operator*(const ImVec2& lhs, const ImVec2& rhs)  { return ImVec2(lhs.x * rhs.x, lhs.y * rhs.y); }
+/// @brief operator/を処理する。
 inline ImVec2  operator/(const ImVec2& lhs, const ImVec2& rhs)  { return ImVec2(lhs.x / rhs.x, lhs.y / rhs.y); }
+/// @brief operator-を処理する。
 inline ImVec2  operator-(const ImVec2& lhs)                     { return ImVec2(-lhs.x, -lhs.y); }
+/// @brief lhs.xを更新する。lhs.yを更新する。
 inline ImVec2& operator*=(ImVec2& lhs, const float rhs)         { lhs.x *= rhs; lhs.y *= rhs; return lhs; }
+/// @brief lhs.xを更新する。lhs.yを更新する。
 inline ImVec2& operator/=(ImVec2& lhs, const float rhs)         { lhs.x /= rhs; lhs.y /= rhs; return lhs; }
+/// @brief lhs.xを更新する。lhs.yを更新する。
 inline ImVec2& operator+=(ImVec2& lhs, const ImVec2& rhs)       { lhs.x += rhs.x; lhs.y += rhs.y; return lhs; }
+/// @brief lhs.xを更新する。lhs.yを更新する。
 inline ImVec2& operator-=(ImVec2& lhs, const ImVec2& rhs)       { lhs.x -= rhs.x; lhs.y -= rhs.y; return lhs; }
+/// @brief lhs.xを更新する。lhs.yを更新する。
 inline ImVec2& operator*=(ImVec2& lhs, const ImVec2& rhs)       { lhs.x *= rhs.x; lhs.y *= rhs.y; return lhs; }
+/// @brief lhs.xを更新する。lhs.yを更新する。
 inline ImVec2& operator/=(ImVec2& lhs, const ImVec2& rhs)       { lhs.x /= rhs.x; lhs.y /= rhs.y; return lhs; }
+/// @brief operator== の条件を判定して結果を返す。
 inline bool    operator==(const ImVec2& lhs, const ImVec2& rhs) { return lhs.x == rhs.x && lhs.y == rhs.y; }
+/// @brief operator!= の条件を判定して結果を返す。
 inline bool    operator!=(const ImVec2& lhs, const ImVec2& rhs) { return lhs.x != rhs.x || lhs.y != rhs.y; }
 // ImVec4 operators
+/// @brief operator*を処理する。
 inline ImVec4  operator*(const ImVec4& lhs, const float rhs)    { return ImVec4(lhs.x * rhs, lhs.y * rhs, lhs.z * rhs, lhs.w * rhs); }
+/// @brief operator/を処理する。
 inline ImVec4  operator/(const ImVec4& lhs, const float rhs)    { return ImVec4(lhs.x / rhs, lhs.y / rhs, lhs.z / rhs, lhs.w / rhs); }
+/// @brief operator+を処理する。
 inline ImVec4  operator+(const ImVec4& lhs, const ImVec4& rhs)  { return ImVec4(lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z, lhs.w + rhs.w); }
+/// @brief operator-を処理する。
 inline ImVec4  operator-(const ImVec4& lhs, const ImVec4& rhs)  { return ImVec4(lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z, lhs.w - rhs.w); }
+/// @brief operator*を処理する。
 inline ImVec4  operator*(const ImVec4& lhs, const ImVec4& rhs)  { return ImVec4(lhs.x * rhs.x, lhs.y * rhs.y, lhs.z * rhs.z, lhs.w * rhs.w); }
+/// @brief operator/を処理する。
 inline ImVec4  operator/(const ImVec4& lhs, const ImVec4& rhs)  { return ImVec4(lhs.x / rhs.x, lhs.y / rhs.y, lhs.z / rhs.z, lhs.w / rhs.w); }
+/// @brief operator-を処理する。
 inline ImVec4  operator-(const ImVec4& lhs)                     { return ImVec4(-lhs.x, -lhs.y, -lhs.z, -lhs.w); }
+/// @brief operator== の条件を判定して結果を返す。
 inline bool    operator==(const ImVec4& lhs, const ImVec4& rhs) { return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z && lhs.w == rhs.w; }
+/// @brief operator!= の条件を判定して結果を返す。
 inline bool    operator!=(const ImVec4& lhs, const ImVec4& rhs) { return lhs.x != rhs.x || lhs.y != rhs.y || lhs.z != rhs.z || lhs.w != rhs.w; }
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 #endif
@@ -3063,18 +3194,28 @@ IM_MSVC_RUNTIME_CHECKS_RESTORE
 // **None of the ImGui API are using ImColor directly but you can use it as a convenience to pass colors in either ImU32 or ImVec4 formats. Explicitly cast to ImU32 or ImVec4 if needed.
 struct ImColor
 {
+    /// Value は 値を保持し、処理結果として呼び出し元へ返す。
     ImVec4          Value;
 
+    /// @brief Im 色を処理する。
     constexpr ImColor()                                             { }
+    /// @brief Im 色を処理する。
     constexpr ImColor(float r, float g, float b, float a = 1.0f)    : Value(r, g, b, a) { }
+    /// @brief Im 色を処理する。
     constexpr ImColor(const ImVec4& col)                            : Value(col) {}
+    /// @brief Im 色を処理する。
     constexpr ImColor(int r, int g, int b, int a = 255)             : Value((float)r * (1.0f / 255.0f), (float)g * (1.0f / 255.0f), (float)b * (1.0f / 255.0f), (float)a* (1.0f / 255.0f)) {}
+    /// @brief Im 色を処理する。
     constexpr ImColor(ImU32 rgba)                                   : Value((float)((rgba >> IM_COL32_R_SHIFT) & 0xFF) * (1.0f / 255.0f), (float)((rgba >> IM_COL32_G_SHIFT) & 0xFF) * (1.0f / 255.0f), (float)((rgba >> IM_COL32_B_SHIFT) & 0xFF) * (1.0f / 255.0f), (float)((rgba >> IM_COL32_A_SHIFT) & 0xFF) * (1.0f / 255.0f)) {}
+    /// @brief () constを処理する。
     inline operator ImU32() const                                   { return ImGui::ColorConvertFloat4ToU32(Value); }
+    /// @brief () constを処理する。
     inline operator ImVec4() const                                  { return Value; }
 
     // FIXME-OBSOLETE: May need to obsolete/cleanup those helpers.
+    /// @brief HSVを設定する。
     inline void    SetHSV(float h, float s, float v, float a = 1.0f){ ImGui::ColorConvertHSVtoRGB(h, s, v, Value.x, Value.y, Value.z); Value.w = a; }
+    /// @brief 色 Convert HS Vto RGBを処理する。
     static ImColor HSV(float h, float s, float v, float a = 1.0f)   { float r, g, b; ImGui::ColorConvertHSVtoRGB(h, s, v, r, g, b); return ImColor(r, g, b, a); }
 };
 
@@ -3211,6 +3352,7 @@ struct ImGuiSelectionBasicStorage
     IMGUI_API void  Swap(ImGuiSelectionBasicStorage& r);        // Swap two selections
     IMGUI_API void  SetItemSelected(ImGuiID id, bool selected); // Add/remove an item from selection (generally done by ApplyRequests() function)
     IMGUI_API bool  GetNextSelectedItem(void** opaque_it, ImGuiID* out_id); // Iterate selection with 'void* it = NULL; ImGuiID id; while (selection.GetNextSelectedItem(&it, &id)) { ... }'
+    /// @brief Storage ID From インデックスを取得する。
     inline ImGuiID  GetStorageIdFromIndex(int idx)              { return AdapterIndexToStorageId(this, idx); }  // Convert index to item id based on provided adapter.
 };
 
@@ -3278,6 +3420,7 @@ struct ImDrawCmd
     int             UserCallbackDataSize;  // 4 // Size of callback user data when using storage, otherwise 0.
     int             UserCallbackDataOffset;// 4 // [Internal] Offset of callback user data when using storage, otherwise -1.
 
+    /// @brief memsetを処理する。
     ImDrawCmd()     { memset(this, 0, sizeof(*this)); } // Also ensure our padding fields are zeroed
 
     // Since 1.83: returns ImTextureID associated with this draw call. Warning: DO NOT assume this is always same as 'TextureId' (we will change this function for an upcoming feature)
@@ -3289,8 +3432,11 @@ struct ImDrawCmd
 #ifndef IMGUI_OVERRIDE_DRAWVERT_STRUCT_LAYOUT
 struct ImDrawVert
 {
+    /// pos は 位置を保持し、条件を満たすか判定するために使う。
     ImVec2  pos;
+    /// uv は uvを保持し、PrimWriteVtx に渡すときに使う。
     ImVec2  uv;
+    /// col は 列を保持し、AddConvexPolyFilled に渡すときに使う。
     ImU32   col;
 };
 #else
@@ -3305,14 +3451,18 @@ IMGUI_OVERRIDE_DRAWVERT_STRUCT_LAYOUT;
 struct ImDrawCmdHeader
 {
     ImVec4          ClipRect;
+    /// TexRef は TexRefを保持し、条件を満たすか判定するために使う。
     ImTextureRef    TexRef;
+    /// VtxOffset は Vtx オフセットを保持し、関連する処理で状態や値を参照するために使う。
     unsigned int    VtxOffset;
 };
 
 // [Internal] For use by ImDrawListSplitter
 struct ImDrawChannel
 {
+    /// _CmdBuffer は Cmd バッファを保持し、関連する処理で状態や値を参照するために使う。
     ImVector<ImDrawCmd>         _CmdBuffer;
+    /// _IdxBuffer は Idx バッファを保持し、関連する処理で状態や値を参照するために使う。
     ImVector<ImDrawIdx>         _IdxBuffer;
 };
 
@@ -3324,8 +3474,11 @@ struct ImDrawListSplitter
     int                         _Count;      // Number of active channels (1+)
     ImVector<ImDrawChannel>     _Channels;   // Draw channels (not resized down so _Count might be < Channels.Size)
 
+    /// @brief memsetを処理する。
     inline ImDrawListSplitter()  { memset(this, 0, sizeof(*this)); }
+    /// @brief ImDrawListSplitter が破棄されるときに保持している状態を終了する。
     inline ~ImDrawListSplitter() { ClearFreeMemory(); }
+    /// @brief 現在を更新する。件数を更新する。
     inline void                 Clear() { _Current = 0; _Count = 1; } // Do not clear Channels[] so our allocations are reused next frame
     IMGUI_API void              ClearFreeMemory();
     IMGUI_API void              Split(ImDrawList* draw_list, int count);
@@ -3405,7 +3558,9 @@ struct ImDrawList
     IMGUI_API void  PopClipRect();
     IMGUI_API void  PushTexture(ImTextureRef tex_ref);
     IMGUI_API void  PopTexture();
+    /// @brief Clip Rect 最小を取得する。
     inline ImVec2   GetClipRectMin() const { const ImVec4& cr = _ClipRectStack.back(); return ImVec2(cr.x, cr.y); }
+    /// @brief Clip Rect 最大を取得する。
     inline ImVec2   GetClipRectMax() const { const ImVec4& cr = _ClipRectStack.back(); return ImVec2(cr.z, cr.w); }
 
     // Primitives
@@ -3452,11 +3607,17 @@ struct ImDrawList
     // Stateful path API, add points then finish with PathFillConvex() or PathStroke()
     // - Important: filled shapes must always use clockwise winding order! The anti-aliasing fringe depends on it. Counter-clockwise shapes will have "inward" anti-aliasing.
     //   so e.g. 'PathArcTo(center, radius, PI * -0.5f, PI)' is ok, whereas 'PathArcTo(center, radius, PI, PI * -0.5f)' won't have correct anti-aliasing when followed by PathFillConvex().
+    /// @brief _Path.Sizeを更新する。
     inline    void  PathClear()                                                 { _Path.Size = 0; }
+    /// @brief push_backを処理する。
     inline    void  PathLineTo(const ImVec2& pos)                               { _Path.push_back(pos); }
+    /// @brief push_backを処理する。
     inline    void  PathLineToMergeDuplicate(const ImVec2& pos)                 { if (_Path.Size == 0 || memcmp(&_Path.Data[_Path.Size - 1], &pos, 8) != 0) _Path.push_back(pos); }
+    /// @brief Convex_Poly_Filledを加える。_Path.Sizeを更新する。
     inline    void  PathFillConvex(ImU32 col)                                   { AddConvexPolyFilled(_Path.Data, _Path.Size, col); _Path.Size = 0; }
+    /// @brief Concave_Poly_Filledを加える。_Path.Sizeを更新する。
     inline    void  PathFillConcave(ImU32 col)                                  { AddConcavePolyFilled(_Path.Data, _Path.Size, col); _Path.Size = 0; }
+    /// @brief Polylineを加える。_Path.Sizeを更新する。
     inline    void  PathStroke(ImU32 col, ImDrawFlags flags = 0, float thickness = 1.0f) { AddPolyline(_Path.Data, _Path.Size, col, flags, thickness); _Path.Size = 0; }
     IMGUI_API void  PathArcTo(const ImVec2& center, float radius, float a_min, float a_max, int num_segments = 0);
     IMGUI_API void  PathArcToFast(const ImVec2& center, float radius, int a_min_of_12, int a_max_of_12);                // Use precomputed angles for a 12 steps circle
@@ -3486,8 +3647,11 @@ struct ImDrawList
     // - This API shouldn't have been in ImDrawList in the first place!
     //   Prefer using your own persistent instance of ImDrawListSplitter as you can stack them.
     //   Using the ImDrawList::ChannelsXXXX you cannot stack a split over another.
+    /// @brief Splitを処理する。
     inline void     ChannelsSplit(int count)    { _Splitter.Split(this, count); }
+    /// @brief Mergeを処理する。
     inline void     ChannelsMerge()             { _Splitter.Merge(this); }
+    /// @brief 現在 Channelを設定する。
     inline void     ChannelsSetCurrent(int n)   { _Splitter.SetCurrentChannel(this, n); }
 
     // Advanced: Primitives allocations
@@ -3498,13 +3662,18 @@ struct ImDrawList
     IMGUI_API void  PrimRect(const ImVec2& a, const ImVec2& b, ImU32 col);      // Axis aligned rectangle (composed of two triangles)
     IMGUI_API void  PrimRectUV(const ImVec2& a, const ImVec2& b, const ImVec2& uv_a, const ImVec2& uv_b, ImU32 col);
     IMGUI_API void  PrimQuadUV(const ImVec2& a, const ImVec2& b, const ImVec2& c, const ImVec2& d, const ImVec2& uv_a, const ImVec2& uv_b, const ImVec2& uv_c, const ImVec2& uv_d, ImU32 col);
+    /// @brief _VtxWritePtr->posを更新する。_VtxWritePtr->uvを更新する。
     inline    void  PrimWriteVtx(const ImVec2& pos, const ImVec2& uv, ImU32 col)    { _VtxWritePtr->pos = pos; _VtxWritePtr->uv = uv; _VtxWritePtr->col = col; _VtxWritePtr++; _VtxCurrentIdx++; }
+    /// @brief *_IdxWritePtrを更新する。
     inline    void  PrimWriteIdx(ImDrawIdx idx)                                     { *_IdxWritePtr = idx; _IdxWritePtr++; }
+    /// @brief PrimWriteIdxを処理する。PrimWriteVtxを処理する。
     inline    void  PrimVtx(const ImVec2& pos, const ImVec2& uv, ImU32 col)         { PrimWriteIdx((ImDrawIdx)_VtxCurrentIdx); PrimWriteVtx(pos, uv, col); } // Write vertex with unique index
 
     // Obsolete names
 #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+    /// @brief テクスチャ IDを積む。
     inline    void  PushTextureID(ImTextureRef tex_ref) { PushTexture(tex_ref); }   // RENAMED in 1.92.0
+    /// @brief テクスチャ IDを取り出す。
     inline    void  PopTextureID()                      { PopTexture(); }           // RENAMED in 1.92.0
 #endif
     //inline  void  AddEllipse(const ImVec2& center, float radius_x, float radius_y, ImU32 col, float rot = 0.0f, int num_segments = 0, float thickness = 1.0f) { AddEllipse(center, ImVec2(radius_x, radius_y), col, rot, num_segments, thickness); } // OBSOLETED in 1.90.5 (Mar 2024)
@@ -3545,6 +3714,7 @@ struct ImDrawData
     ImVector<ImTextureData*>* Textures;     // List of textures to update. Most of the times the list is shared by all ImDrawData, has only 1 texture and it doesn't need any update. This almost always points to ImGui::GetPlatformIO().Textures[]. May be overridden or set to NULL if you want to manually update textures.
 
     // Functions
+    /// @brief Clearを処理する。
     ImDrawData()    { Clear(); }
     IMGUI_API void  Clear();
     IMGUI_API void  AddDrawList(ImDrawList* draw_list);     // Helper to add an external draw list into an existing ImDrawData.
@@ -3617,21 +3787,31 @@ struct ImTextureData
     bool                WantDestroyNextFrame;   // rw   -   // [Internal] Queued to set ImTextureStatus_WantDestroy next frame. May still be used in the current frame.
 
     // Functions
+    /// @brief memsetを処理する。状態を更新する。
     ImTextureData()     { memset(this, 0, sizeof(*this)); Status = ImTextureStatus_Destroyed; TexID = ImTextureID_Invalid; }
+    /// @brief ImTextureData が破棄されるときに保持している状態を終了する。
     ~ImTextureData()    { DestroyPixels(); }
     IMGUI_API void      Create(ImTextureFormat format, int w, int h);
     IMGUI_API void      DestroyPixels();
+    /// @brief Pixelsを取得する。
     void*               GetPixels()                 { IM_ASSERT(Pixels != NULL); return Pixels; }
+    /// @brief Pixels_Atを取得する。
     void*               GetPixelsAt(int x, int y)   { IM_ASSERT(Pixels != NULL); return Pixels + (x + y * Width) * BytesPerPixel; }
+    /// @brief サイズ In Bytesを取得する。
     int                 GetSizeInBytes() const      { return Width * Height * BytesPerPixel; }
+    /// @brief Pitchを取得する。
     int                 GetPitch() const            { return Width * BytesPerPixel; }
+    /// @brief Tex_Refを取得する。
     ImTextureRef        GetTexRef()                 { ImTextureRef tex_ref; tex_ref._TexData = this; tex_ref._TexID = ImTextureID_Invalid; return tex_ref; }
+    /// @brief Tex IDを取得する。
     ImTextureID         GetTexID() const            { return TexID; }
 
     // Called by Renderer backend
     // - Call SetTexID() and SetStatus() after honoring texture requests. Never modify TexID and Status directly!
     // - A backend may decide to destroy a texture that we did not request to destroy, which is fine (e.g. freeing resources), but we immediately set the texture back in _WantCreate mode.
+    /// @brief Tex IDを設定する。
     void    SetTexID(ImTextureID tex_id)            { TexID = tex_id; }
+    /// @brief 状態を設定する。
     void    SetStatus(ImTextureStatus status)       { Status = status; if (status == ImTextureStatus_Destroyed && !WantDestroyNextFrame) Status = ImTextureStatus_WantCreate; }
 };
 
@@ -3691,6 +3871,7 @@ struct ImFontGlyph
     float           U0, V0, U1, V1;     // Texture coordinates for the current value of ImFontAtlas->TexRef. Cached equivalent of calling GetCustomRect() with PackId.
     int             PackId;             // [Internal] ImFontAtlasRectId value (FIXME: Cold data, could be moved elsewhere?)
 
+    /// @brief memsetを処理する。Pack IDを更新する。
     ImFontGlyph()   { memset(this, 0, sizeof(*this)); PackId = -1; }
 };
 
@@ -3700,10 +3881,15 @@ struct ImFontGlyphRangesBuilder
 {
     ImVector<ImU32> UsedChars;            // Store 1-bit per Unicode code point (0=unused, 1=used)
 
+    /// @brief Clearを処理する。
     ImFontGlyphRangesBuilder()              { Clear(); }
+    /// @brief resizeを処理する。memsetを処理する。
     inline void     Clear()                 { int size_in_bytes = (IM_UNICODE_CODEPOINT_MAX + 1) / 8; UsedChars.resize(size_in_bytes / (int)sizeof(ImU32)); memset(UsedChars.Data, 0, (size_t)size_in_bytes); }
+    /// @brief Bitを取得する。
     inline bool     GetBit(size_t n) const  { int off = (int)(n >> 5); ImU32 mask = 1u << (n & 31); return (UsedChars[off] & mask) != 0; }  // Get bit n in the array
+    /// @brief Bitを設定する。
     inline void     SetBit(size_t n)        { int off = (int)(n >> 5); ImU32 mask = 1u << (n & 31); UsedChars[off] |= mask; }               // Set bit n in the array
+    /// @brief Charを加える。
     inline void     AddChar(ImWchar c)      { SetBit(c); }                      // Add character
     IMGUI_API void  AddText(const char* text, const char* text_end = NULL);     // Add string (each character of the UTF-8 string are added)
     IMGUI_API void  AddRanges(const ImWchar* ranges);                           // Add ranges, e.g. builder.AddRanges(ImFontAtlas::GetGlyphRangesDefault()) to force add all of ASCII/Latin+Ext
@@ -3724,6 +3910,7 @@ struct ImFontAtlasRect
     unsigned short  w, h;               // Size
     ImVec2          uv0, uv1;           // UV coordinates (in current texture)
 
+    /// @brief memsetを処理する。
     ImFontAtlasRect() { memset(this, 0, sizeof(*this)); }
 };
 
@@ -3788,8 +3975,11 @@ struct ImFontAtlas
     IMGUI_API bool  Build();                    // Build pixels data. This is called automatically for you by the GetTexData*** functions.
     IMGUI_API void  GetTexDataAsAlpha8(unsigned char** out_pixels, int* out_width, int* out_height, int* out_bytes_per_pixel = NULL); // 1 byte per-pixel
     IMGUI_API void  GetTexDataAsRGBA32(unsigned char** out_pixels, int* out_width, int* out_height, int* out_bytes_per_pixel = NULL); // 4 bytes-per-pixel
+    /// @brief Tex IDを設定する。
     void            SetTexID(ImTextureID id)    { IM_ASSERT(TexRef._TexID == ImTextureID_Invalid); TexRef._TexData->TexID = id; }                               // Called by legacy backends. May be called before texture creation.
+    /// @brief Tex IDを設定する。
     void            SetTexID(ImTextureRef id)   { IM_ASSERT(TexRef._TexID == ImTextureID_Invalid && id._TexData == NULL); TexRef._TexData->TexID = id._TexID; } // Called by legacy backends.
+    /// @brief Builtに該当するか判定する。
     bool            IsBuilt() const { return Fonts.Size > 0 && TexIsBuilt; } // Bit ambiguous: used to detect when user didn't build texture but effectively we should check TexID != 0 except that would be backend dependent..
 #endif
 
@@ -3889,8 +4079,11 @@ struct ImFontAtlas
 #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
     // Legacy: You can request your rectangles to be mapped as font glyph (given a font + Unicode point), so you can render e.g. custom colorful icons and use them as regular glyphs. --> Prefer using a custom ImFontLoader.
     ImFontAtlasRect             TempRect;           // For old GetCustomRectByIndex() API
+    /// @brief Custom_Rect_Regularを加える。
     inline ImFontAtlasRectId    AddCustomRectRegular(int w, int h)                                                          { return AddCustomRect(w, h); }                             // RENAMED in 1.92.0
+    /// @brief Custom Rect By インデックスを取得する。
     inline const ImFontAtlasRect* GetCustomRectByIndex(ImFontAtlasRectId id)                                                { return GetCustomRect(id, &TempRect) ? &TempRect : NULL; } // OBSOLETED in 1.92.0
+    /// @brief Custom_Rect_UVを算出する。
     inline void                 CalcCustomRectUV(const ImFontAtlasRect* r, ImVec2* out_uv_min, ImVec2* out_uv_max) const    { *out_uv_min = r->uv0; *out_uv_max = r->uv1; }             // OBSOLETED in 1.92.0
     IMGUI_API ImFontAtlasRectId AddCustomRectFontGlyph(ImFont* font, ImWchar codepoint, int w, int h, float advance_x, const ImVec2& offset = ImVec2(0, 0));                            // OBSOLETED in 1.92.0: Use custom ImFontLoader in ImFontConfig
     IMGUI_API ImFontAtlasRectId AddCustomRectFontGlyphForSize(ImFont* font, float font_size, ImWchar codepoint, int w, int h, float advance_x, const ImVec2& offset = ImVec2(0, 0));    // ADDED AND OBSOLETED in 1.92.0
@@ -3978,18 +4171,22 @@ struct ImFont
     IMGUI_API ImFont();
     IMGUI_API ~ImFont();
     IMGUI_API bool              IsGlyphInFont(ImWchar c);
+    /// @brief Loadedに該当するか判定する。
     bool                        IsLoaded() const                { return OwnerAtlas != NULL; }
+    /// @brief デバッグ Nameを取得する。
     const char*                 GetDebugName() const            { return Sources.Size ? Sources[0]->Name : "<unknown>"; } // Fill ImFontConfig::Name.
 
     // [Internal] Don't use!
     // 'max_width' stops rendering after a certain width (could be turned into a 2d size). FLT_MAX to disable.
     // 'wrap_width' enable automatic word-wrapping across multiple lines to fit into given width. 0.0f to disable.
     IMGUI_API ImFontBaked*      GetFontBaked(float font_size, float density = -1.0f);  // Get or create baked data for given size
+    /// ImVec2 は ImVec2を保持し、処理結果として呼び出し元へ返す。
     IMGUI_API ImVec2            CalcTextSizeA(float size, float max_width, float wrap_width, const char* text_begin, const char* text_end = NULL, const char** out_remaining = NULL);
     IMGUI_API const char*       CalcWordWrapPosition(float size, const char* text, const char* text_end, float wrap_width);
     IMGUI_API void              RenderChar(ImDrawList* draw_list, float size, const ImVec2& pos, ImU32 col, ImWchar c, const ImVec4* cpu_fine_clip = NULL);
     IMGUI_API void              RenderText(ImDrawList* draw_list, float size, const ImVec2& pos, ImU32 col, const ImVec4& clip_rect, const char* text_begin, const char* text_end, float wrap_width = 0.0f, ImDrawTextFlags flags = 0);
 #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+    /// @brief Word Wrap 位置 Aを算出する。
     inline const char*          CalcWordWrapPositionA(float scale, const char* text, const char* text_end, float wrap_width) { return CalcWordWrapPosition(LegacySize * scale, text, text_end, wrap_width); }
 #endif
 
@@ -4000,6 +4197,7 @@ struct ImFont
 };
 
 // This is provided for consistency (but we don't actually use this)
+/// @brief Tex IDを取得する。
 inline ImTextureID ImTextureRef::GetTexID() const
 {
     IM_ASSERT(!(_TexData != NULL && _TexID != ImTextureID_Invalid));
@@ -4007,6 +4205,7 @@ inline ImTextureID ImTextureRef::GetTexID() const
 }
 
 // Using an indirection to avoid patching ImDrawCmd after a SetTexID() call (but this could be an alternative solution too)
+/// @brief Tex IDを取得する。
 inline ImTextureID ImDrawCmd::GetTexID() const
 {
     // If you are getting this assert: A renderer backend with support for ImGuiBackendFlags_RendererHasTextures (1.92)
@@ -4078,11 +4277,15 @@ struct ImGuiViewport
     bool                PlatformRequestResize;  // Platform window requested resize (e.g. window was resized by the OS / host window manager, authoritative size will be OS window size)
     bool                PlatformRequestClose;   // Platform window requested closure (e.g. window was moved by the OS / host window manager, e.g. pressing ALT-F4)
 
+    /// @brief memsetを処理する。
     ImGuiViewport()     { memset(this, 0, sizeof(*this)); }
+    /// @brief ImGuiViewport が破棄されるときに保持している状態を終了する。
     ~ImGuiViewport()    { IM_ASSERT(PlatformUserData == NULL && RendererUserData == NULL); }
 
     // Helpers
+    /// @brief 中心を取得する。
     ImVec2              GetCenter() const       { return ImVec2(Pos.x + Size.x * 0.5f, Pos.y + Size.y * 0.5f); }
+    /// @brief Work 中心を取得する。
     ImVec2              GetWorkCenter() const   { return ImVec2(WorkPos.x + WorkSize.x * 0.5f, WorkPos.y + WorkSize.y * 0.5f); }
 };
 
@@ -4149,16 +4352,19 @@ struct ImGuiPlatformIO
     // (default to use native Win32 clipboard on Windows, otherwise uses a private clipboard. Override to access OS clipboard on other architectures)
     const char* (*Platform_GetClipboardTextFn)(ImGuiContext* ctx);
     void        (*Platform_SetClipboardTextFn)(ImGuiContext* ctx, const char* text);
+    /// Platform_ClipboardUserData は Platform Clipboard User データを保持し、関連する処理で状態や値を参照するために使う。
     void*       Platform_ClipboardUserData;
 
     // Optional: Open link/folder/file in OS Shell
     // (default to use ShellExecuteW() on Windows, system() on Linux/Mac. expected to return false on failure, but some platforms may always return true)
     bool        (*Platform_OpenInShellFn)(ImGuiContext* ctx, const char* path);
+    /// Platform_OpenInShellUserData は Platform 開く In Shell User データを保持し、関連する処理で状態や値を参照するために使う。
     void*       Platform_OpenInShellUserData;
 
     // Optional: Notify OS Input Method Editor of the screen position of your cursor for text input position (e.g. when using Japanese/Chinese IME on Windows)
     // (default to use native imm32 api on Windows)
     void        (*Platform_SetImeDataFn)(ImGuiContext* ctx, ImGuiViewport* viewport, ImGuiPlatformImeData* data);
+    /// Platform_ImeUserData は Platform Ime User データを保持し、関連する処理で状態や値を参照するために使う。
     void*       Platform_ImeUserData;
     //void      (*SetPlatformImeDataFn)(ImGuiViewport* viewport, ImGuiPlatformImeData* data); // [Renamed to platform_io.PlatformSetImeDataFn in 1.91.1]
 
@@ -4172,6 +4378,7 @@ struct ImGuiPlatformIO
 
     // Optional: Maximum texture size supported by renderer (used to adjust how we size textures). 0 if not known.
     int         Renderer_TextureMaxWidth;
+    /// Renderer_TextureMaxHeight は Renderer テクスチャ 最大 高さを保持し、関連する処理で状態や値を参照するために使う。
     int         Renderer_TextureMaxHeight;
 
     // Written by some backends during ImGui_ImplXXXX_RenderDrawData() call to point backend_specific ImGui_ImplXXXX_RenderState* structure.
@@ -4255,6 +4462,7 @@ struct ImGuiPlatformMonitor
     ImVec2  WorkPos, WorkSize;      // Coordinates without task bars / side bars / menu bars. Used to avoid positioning popups/tooltips inside this region. If you don't have this info, please copy the value for MainPos/MainSize.
     float   DpiScale;               // 1.0f = 96 DPI
     void*   PlatformHandle;         // Backend dependant data (e.g. HMONITOR, GLFWmonitor*, SDL Display Index, NSScreen*)
+    /// @brief MainPosを更新する。DpiScaleを更新する。
     ImGuiPlatformMonitor()          { MainPos = MainSize = WorkPos = WorkSize = ImVec2(0, 0); DpiScale = 1.0f; PlatformHandle = NULL; }
 };
 
@@ -4267,6 +4475,7 @@ struct ImGuiPlatformImeData
     float   InputLineHeight;        // Line height (for IME).
     ImGuiID ViewportId;             // ID of platform window/viewport.
 
+    /// @brief memsetを処理する。
     ImGuiPlatformImeData()          { memset(this, 0, sizeof(*this)); }
 };
 
@@ -4280,23 +4489,31 @@ struct ImGuiPlatformImeData
 namespace ImGui
 {
     // OBSOLETED in 1.92.0 (from June 2025)
+    /// @brief Fontを積む。
     inline void         PushFont(ImFont* font)                                  { PushFont(font, font ? font->LegacySize : 0.0f); }
     IMGUI_API void      SetWindowFontScale(float scale);                        // Set font scale factor for current window. Prefer using PushFont(NULL, style.FontSizeBase * factor) or use style.FontScaleMain to scale all windows.
     // OBSOLETED in 1.91.9 (from February 2025)
     IMGUI_API void      Image(ImTextureRef tex_ref, const ImVec2& image_size, const ImVec2& uv0, const ImVec2& uv1, const ImVec4& tint_col, const ImVec4& border_col); // <-- 'border_col' was removed in favor of ImGuiCol_ImageBorder. If you use 'tint_col', use ImageWithBg() instead.
     // OBSOLETED in 1.91.0 (from July 2024)
+    /// @brief ボタン Repeatを積む。
     inline void         PushButtonRepeat(bool repeat)                           { PushItemFlag(ImGuiItemFlags_ButtonRepeat, repeat); }
+    /// @brief ボタン Repeatを取り出す。
     inline void         PopButtonRepeat()                                       { PopItemFlag(); }
+    /// @brief タブ Stopを積む。
     inline void         PushTabStop(bool tab_stop)                              { PushItemFlag(ImGuiItemFlags_NoTabStop, !tab_stop); }
+    /// @brief タブ Stopを取り出す。
     inline void         PopTabStop()                                            { PopItemFlag(); }
     IMGUI_API ImVec2    GetContentRegionMax();                                  // Content boundaries max (e.g. window boundaries including scrolling, or current column boundaries). You should never need this. Always use GetCursorScreenPos() and GetContentRegionAvail()!
     IMGUI_API ImVec2    GetWindowContentRegionMin();                            // Content boundaries min for the window (roughly (0,0)-Scroll), in window-local coordinates. You should never need this. Always use GetCursorScreenPos() and GetContentRegionAvail()!
     IMGUI_API ImVec2    GetWindowContentRegionMax();                            // Content boundaries max for the window (roughly (0,0)+Size-Scroll), in window-local coordinates. You should never need this. Always use GetCursorScreenPos() and GetContentRegionAvail()!
     // OBSOLETED in 1.90.0 (from September 2023)
+    /// @brief Child フレームを開始する。
     inline bool         BeginChildFrame(ImGuiID id, const ImVec2& size, ImGuiWindowFlags window_flags = 0)  { return BeginChild(id, size, ImGuiChildFlags_FrameStyle, window_flags); }
+    /// @brief Child フレームを終える。
     inline void         EndChildFrame()                                                                     { EndChild(); }
     //inline bool       BeginChild(const char* str_id, const ImVec2& size_arg, bool borders, ImGuiWindowFlags window_flags){ return BeginChild(str_id, size_arg, borders ? ImGuiChildFlags_Borders : ImGuiChildFlags_None, window_flags); } // Unnecessary as true == ImGuiChildFlags_Borders
     //inline bool       BeginChild(ImGuiID id, const ImVec2& size_arg, bool borders, ImGuiWindowFlags window_flags)        { return BeginChild(id, size_arg, borders ? ImGuiChildFlags_Borders : ImGuiChildFlags_None, window_flags);     } // Unnecessary as true == ImGuiChildFlags_Borders
+    /// @brief Show ID Stack Tool ウィンドウを処理する。
     inline void         ShowStackToolWindow(bool* p_open = NULL)                { ShowIDStackToolWindow(p_open); }
     IMGUI_API bool      Combo(const char* label, int* current_item, bool (*old_callback)(void* user_data, int idx, const char** out_text), void* user_data, int items_count, int popup_max_height_in_items = -1);
     IMGUI_API bool      ListBox(const char* label, int* current_item, bool (*old_callback)(void* user_data, int idx, const char** out_text), void* user_data, int items_count, int height_in_items = -1);

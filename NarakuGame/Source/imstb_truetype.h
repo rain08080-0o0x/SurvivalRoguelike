@@ -1,4 +1,5 @@
-﻿// [DEAR IMGUI]
+﻿// Dear ImGui が内部で使用する stb の実装と宣言。
+// [DEAR IMGUI]
 // This is a slightly modified version of stb_truetype.h 1.26.
 // Mostly fixing for compiler and static analyzer warnings.
 // Grep for [DEAR IMGUI] to find the changes.
@@ -283,12 +284,16 @@
 #define STB_TRUETYPE_IMPLEMENTATION  // force following include to generate implementation
 #include "stb_truetype.h"
 
+// ttf_buffer は ttf バッファを保持し、fread に渡すときに使う。
 unsigned char ttf_buffer[1<<20];
+// temp_bitmap は temp_bitmapを保持し、stbtt_BakeFontBitmap に渡すときに使う。
 unsigned char temp_bitmap[512*512];
 
 stbtt_bakedchar cdata[96]; // ASCII 32..126 is 95 glyphs
+// ftex は ftexを保持し、glGenTextures に渡すときに使う。
 GLuint ftex;
 
+/// @brief freadを処理する。stbtt_BakeFontBitmapを処理する。
 void my_stbtt_initfont(void)
 {
    fread(ttf_buffer, 1, 1<<20, fopen("c:/windows/fonts/times.ttf", "rb"));
@@ -301,6 +306,7 @@ void my_stbtt_initfont(void)
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 }
 
+/// @brief glEnableを処理する。glBlendFuncを処理する。
 void my_stbtt_print(float x, float y, char *text)
 {
    // assume orthographic projection with units = screen pixels, origin at top left
@@ -309,8 +315,10 @@ void my_stbtt_print(float x, float y, char *text)
    glEnable(GL_TEXTURE_2D);
    glBindTexture(GL_TEXTURE_2D, ftex);
    glBegin(GL_QUADS);
+   // 条件 (*text) を満たす間繰り返す。各回で stbtt_GetBakedQuadを処理する。glTexCoord2fを処理する。
    while (*text) {
       if (*text >= 32 && *text < 128) {
+         // q は qを保持し、stbtt_GetBakedQuad に渡すときに使う。
          stbtt_aligned_quad q;
          stbtt_GetBakedQuad(cdata, 512,512, *text-32, &x,&y,&q,1);//1=opengl & d3d10+,0=d3d9
          glTexCoord2f(q.s0,q.t0); glVertex2f(q.x0,q.y0);
@@ -334,20 +342,29 @@ void my_stbtt_print(float x, float y, char *text)
 #define STB_TRUETYPE_IMPLEMENTATION  // force following include to generate implementation
 #include "stb_truetype.h"
 
+// ttf_buffer は ttf バッファを保持し、fread に渡すときに使う。
 char ttf_buffer[1<<25];
 
+/// @brief 実行時の引数を受け取りこのプログラムの処理を開始する。
 int main(int argc, char **argv)
 {
+   // font は fontを保持し、stbtt_InitFont に渡すときに使う。
    stbtt_fontinfo font;
+   // bitmap は bitmapを保持し、配列や一覧の参照位置を指定する。
    unsigned char *bitmap;
+   // w は wを保持し、配列や一覧の参照位置を指定する。 h は hを保持し、stbtt_GetCodepointBitmap に渡すときに使う。 i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、配列や一覧の参照位置を指定する。 c は cを保持し、stbtt_GetCodepointBitmap に渡すときに使う。 s は sを保持し、stbtt_ScaleForPixelHeight に渡すときに使う。
    int w,h,i,j,c = (argc > 1 ? atoi(argv[1]) : 'a'), s = (argc > 2 ? atoi(argv[2]) : 20);
 
+   // freadを処理する。
    fread(ttf_buffer, 1, 1<<25, fopen(argc > 3 ? argv[3] : "c:/windows/fonts/arialbd.ttf", "rb"));
 
+   // stbtt_InitFontを処理する。
    stbtt_InitFont(&font, ttf_buffer, stbtt_GetFontOffsetForIndex(ttf_buffer,0));
    bitmap = stbtt_GetCodepointBitmap(&font, 0,stbtt_ScaleForPixelHeight(&font, s), c, &w, &h, 0,0);
 
+   // jがh未満の範囲を順に処理する。各回で putcharを処理する。
    for (j=0; j < h; ++j) {
+      // iがw未満の範囲を順に処理する。各回で putcharを処理する。
       for (i=0; i < w; ++i)
          putchar(" .:ioVM@"[bitmap[j*w+i]>>5]);
       putchar('\n');
@@ -374,12 +391,17 @@ int main(int argc, char **argv)
 // Complete program: print "Hello World!" banner, with bugs
 //
 #if 0
+// buffer は バッファを保持し、fread に渡すときに使う。
 char buffer[24<<20];
+// screen は screenを保持し、配列や一覧の参照位置を指定する。
 unsigned char screen[20][79];
 
+/// @brief 実行時の引数を受け取りこのプログラムの処理を開始する。
 int main(int arg, char **argv)
 {
+   // font は fontを保持し、stbtt_InitFont に渡すときに使う。
    stbtt_fontinfo font;
+   // i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、配列や一覧の参照位置を指定する。 ascent は ascentを保持し、stbtt_GetFontVMetrics に渡すときに使う。 baseline は baselineを保持し、配列や一覧の参照位置を指定する。 ch は chを保持し、配列や一覧の参照位置を指定する。
    int i,j,ascent,baseline,ch=0;
    float scale, xpos=2; // leave a little padding in case the character extends left
    char *text = "Heljo World!"; // intentionally misspelled to show 'lj' brokenness
@@ -387,12 +409,16 @@ int main(int arg, char **argv)
    fread(buffer, 1, 1000000, fopen("c:/windows/fonts/arialbd.ttf", "rb"));
    stbtt_InitFont(&font, buffer, 0);
 
+   // scaleを更新する。
    scale = stbtt_ScaleForPixelHeight(&font, 15);
    stbtt_GetFontVMetrics(&font, &ascent,0,0);
    baseline = (int) (ascent*scale);
 
+   // 条件 (text[ch]) を満たす間繰り返す。各回で stbtt_GetCodepointHMetricsを処理する。stbtt Get Codepoint Bitmap ボックス Subpixelを処理する。
    while (text[ch]) {
+      // advance は advanceを保持し、stbtt_GetCodepointHMetrics に渡すときに使う。 lsb は lsbを保持し、stbtt_GetCodepointHMetrics に渡すときに使う。 x0 は x0を保持し、配列や一覧の参照位置を指定する。 y0 は y0を保持し、配列や一覧の参照位置を指定する。 x1 は x1を保持し、stbtt_GetCodepointBitmapBoxSubpixel に渡すときに使う。 y1 は y1を保持し、stbtt_GetCodepointBitmapBoxSubpixel に渡すときに使う。
       int advance,lsb,x0,y0,x1,y1;
+      // x_shift は X座標 shiftを保持し、stbtt_GetCodepointBitmapBoxSubpixel に渡すときに使う。
       float x_shift = xpos - (float) floor(xpos);
       stbtt_GetCodepointHMetrics(&font, text[ch], &advance, &lsb);
       stbtt_GetCodepointBitmapBoxSubpixel(&font, text[ch], scale,scale,x_shift,0, &x0,&y0,&x1,&y1);
@@ -407,12 +433,15 @@ int main(int arg, char **argv)
       ++ch;
    }
 
+   // jが20未満の範囲を順に処理する。各回で putcharを処理する。
    for (j=0; j < 20; ++j) {
+      // iが78未満の範囲を順に処理する。各回で putcharを処理する。
       for (i=0; i < 78; ++i)
          putchar(" .:ioVM@"[screen[j][i]>>5]);
       putchar('\n');
    }
 
+   // 0を返す。
    return 0;
 }
 #endif
@@ -517,8 +546,11 @@ extern "C" {
 // private structure
 typedef struct
 {
+   /// data は データを保持し、処理結果として呼び出し元へ返す。
    unsigned char *data;
+   /// cursor は cursorを保持し、配列や一覧の参照位置を指定する。
    int cursor;
+   /// size は サイズを保持し、処理結果として呼び出し元へ返す。
    int size;
 } stbtt__buf;
 
@@ -532,6 +564,7 @@ typedef struct
 typedef struct
 {
    unsigned short x0,y0,x1,y1; // coordinates of bbox in bitmap
+   /// xoff は xoffを保持し、処理結果として呼び出し元へ返す。 yoff は yoffを保持し、処理結果として呼び出し元へ返す。 xadvance は xadvanceを作業値として保持し、処理中に更新する。
    float xoff,yoff,xadvance;
 } stbtt_bakedchar;
 
@@ -580,7 +613,9 @@ STBTT_DEF void stbtt_GetScaledFontVMetrics(const unsigned char *fontdata, int in
 typedef struct
 {
    unsigned short x0,y0,x1,y1; // coordinates of bbox in bitmap
+   /// xoff は xoffを保持し、処理結果として呼び出し元へ返す。 yoff は yoffを保持し、処理結果として呼び出し元へ返す。 xadvance は xadvanceを作業値として保持し、処理中に更新する。
    float xoff,yoff,xadvance;
+   /// xoff2 は xoff2を作業値として保持し、処理中に更新する。 yoff2 は yoff2を作業値として保持し、処理中に更新する。
    float xoff2,yoff2;
 } stbtt_packedchar;
 
@@ -623,9 +658,11 @@ STBTT_DEF int  stbtt_PackFontRange(stbtt_pack_context *spc, const unsigned char 
 
 typedef struct
 {
+   /// font_size は font サイズを保持し、処理対象の数や範囲を決めるために使う。
    float font_size;
    int first_unicode_codepoint_in_range;  // if non-zero, then the chars are continuous, and this is the first codepoint
    int *array_of_unicode_codepoints;       // if non-zero, then this is an array of unicode codepoints
+   /// num_chars は 数 charsを保持し、処理結果として呼び出し元へ返す。
    int num_chars;
    stbtt_packedchar *chardata_for_range; // output
    unsigned char h_oversample, v_oversample; // don't set these, they're used internally
@@ -681,15 +718,25 @@ STBTT_DEF int  stbtt_PackFontRangesRenderIntoRects(stbtt_pack_context *spc, cons
 // this is an opaque structure that you shouldn't mess with which holds
 // all the context needed from PackBegin to PackEnd.
 struct stbtt_pack_context {
+   /// user_allocator_context は user allocator コンテキストを保持し、STBTT_free に渡すときに使う。
    void *user_allocator_context;
+   /// pack_info は pack_infoを保持し、STBTT_free に渡すときに使う。
    void *pack_info;
+   /// width は 幅を保持し、処理結果として呼び出し元へ返す。
    int   width;
+   /// height は 高さを保持し、処理結果として呼び出し元へ返す。
    int   height;
+   /// stride_in_bytes は stride_in_bytesを保持し、配列や一覧の参照位置を指定する。
    int   stride_in_bytes;
+   /// padding は paddingを保持し、処理結果として呼び出し元へ返す。
    int   padding;
+   /// skip_missing は skip_missingを保持し、条件を満たすか判定するために使う。
    int   skip_missing;
+   /// h_oversample は h_oversampleを保持し、条件を満たすか判定するために使う。 v_oversample は v_oversampleを保持し、条件を満たすか判定するために使う。
    unsigned int   h_oversample, v_oversample;
+   /// pixels は pixelsを保持し、処理結果として呼び出し元へ返す。
    unsigned char *pixels;
+   /// nodes は nodesを保持し、条件を満たすか判定するために使う。
    void  *nodes;
 };
 
@@ -717,6 +764,7 @@ STBTT_DEF int stbtt_GetFontOffsetForIndex(const unsigned char *data, int index);
 // the stack or as a global or etc, but you should treat it as opaque.
 struct stbtt_fontinfo
 {
+   /// userdata は userdataを保持し、STBTT_malloc に渡すときに使う。
    void           * userdata;
    unsigned char  * data;              // pointer to .ttf file
    int              fontstart;         // offset of start of font
@@ -809,7 +857,9 @@ STBTT_DEF int  stbtt_GetGlyphBox(const stbtt_fontinfo *info, int glyph_index, in
 typedef struct stbtt_kerningentry
 {
    int glyph1; // use stbtt_FindGlyphIndex
+   /// glyph2 は glyph2を保持し、stbtt__GetGlyphClass に渡すときに使う。
    int glyph2;
+   /// advance は advanceを保持し、stbtt_GetCodepointHMetrics に渡すときに使う。
    int advance;
 } stbtt_kerningentry;
 
@@ -839,7 +889,9 @@ STBTT_DEF int  stbtt_GetKerningTable(const stbtt_fontinfo *info, stbtt_kerningen
    #define stbtt_vertex_type short // can't use stbtt_int16 because that's not visible in the header file
    typedef struct
    {
+      /// x は X座標を保持し、配列や一覧の参照位置を指定する。 y は Y座標を保持し、配列や一覧の参照位置を指定する。 cx は cxを保持し、stbtt_setvertex に渡すときに使う。 cy は cyを保持し、stbtt_setvertex に渡すときに使う。 cx1 は cx1を保持し、stbtt__track_vertex に渡すときに使う。 cy1 は cy1を保持し、stbtt__track_vertex に渡すときに使う。
       stbtt_vertex_type x,y,cx,cy,cx1,cy1;
+      /// type は typeを保持し、条件を満たすか判定するために使う。 padding は paddingを保持し、処理結果として呼び出し元へ返す。
       unsigned char type,padding;
    } stbtt_vertex;
 #endif
@@ -928,7 +980,9 @@ STBTT_DEF void stbtt_GetGlyphBitmapBoxSubpixel(const stbtt_fontinfo *font, int g
 // @TODO: don't expose this structure
 typedef struct
 {
+   /// w は wを保持し、配列や一覧の参照位置を指定する。 h は hを保持し、条件を満たすか判定するために使う。 stride は strideを保持し、配列や一覧の参照位置を指定する。
    int w,h,stride;
+   /// pixels は pixelsを保持し、処理結果として呼び出し元へ返す。
    unsigned char *pixels;
 } stbtt__bitmap;
 
@@ -1135,6 +1189,7 @@ typedef int stbtt__test_oversample_pow2[(STBTT_MAX_OVERSAMPLE & (STBTT_MAX_OVERS
 // stbtt__buf helpers to parse data from file
 //
 
+/// @brief stbtt__buf_get8を処理する。
 static stbtt_uint8 stbtt__buf_get8(stbtt__buf *b)
 {
    if (b->cursor >= b->size)
@@ -1142,6 +1197,7 @@ static stbtt_uint8 stbtt__buf_get8(stbtt__buf *b)
    return b->data[b->cursor++];
 }
 
+/// @brief stbtt__buf_peek8を処理する。
 static stbtt_uint8 stbtt__buf_peek8(stbtt__buf *b)
 {
    if (b->cursor >= b->size)
@@ -1149,29 +1205,37 @@ static stbtt_uint8 stbtt__buf_peek8(stbtt__buf *b)
    return b->data[b->cursor];
 }
 
+/// @brief STBTT_assertを処理する。b->cursorを更新する。
 static void stbtt__buf_seek(stbtt__buf *b, int o)
 {
    STBTT_assert(!(o > b->size || o < 0));
    b->cursor = (o > b->size || o < 0) ? b->size : o;
 }
 
+/// @brief stbtt__buf_seekを処理する。
 static void stbtt__buf_skip(stbtt__buf *b, int o)
 {
    stbtt__buf_seek(b, b->cursor + o);
 }
 
+/// @brief STBTT_assertを処理する。vを更新する。
 static stbtt_uint32 stbtt__buf_get(stbtt__buf *b, int n)
 {
+   // v は vを保持し、処理結果として呼び出し元へ返す。
    stbtt_uint32 v = 0;
+   // i は iを作業値として保持し、処理中に更新する。
    int i;
    STBTT_assert(n >= 1 && n <= 4);
+   // iがn未満の範囲を順に処理する。各回で vを更新する。
    for (i = 0; i < n; i++)
       v = (v << 8) | stbtt__buf_get8(b);
    return v;
 }
 
+/// @brief STBTT_assertを処理する。r.dataを更新する。
 static stbtt__buf stbtt__new_buf(const void *p, size_t size)
 {
+   // r は rを保持し、処理結果として呼び出し元へ返す。
    stbtt__buf r;
    STBTT_assert(size < 0x40000000);
    r.data = (stbtt_uint8*) p;
@@ -1183,8 +1247,10 @@ static stbtt__buf stbtt__new_buf(const void *p, size_t size)
 #define stbtt__buf_get16(b)  stbtt__buf_get((b), 2)
 #define stbtt__buf_get32(b)  stbtt__buf_get((b), 4)
 
+/// @brief r.dataを更新する。r.sizeを更新する。
 static stbtt__buf stbtt__buf_range(const stbtt__buf *b, int o, int s)
 {
+   // r は stbtt__new_buf から取得した r。処理結果として呼び出し元に返す。
    stbtt__buf r = stbtt__new_buf(NULL, 0);
    if (o < 0 || s < 0 || o > b->size || s > b->size - o) return r;
    r.data = b->data + o;
@@ -1192,8 +1258,10 @@ static stbtt__buf stbtt__buf_range(const stbtt__buf *b, int o, int s)
    return r;
 }
 
+/// @brief 開始を更新する。件数を更新する。
 static stbtt__buf stbtt__cff_get_index(stbtt__buf *b)
 {
+   // count は 件数を保持し、条件を満たすか判定するために使う。 start は 開始を保持し、処理結果として呼び出し元へ返す。 offsize は offsizeを保持し、STBTT_assert に渡すときに使う。
    int count, start, offsize;
    start = b->cursor;
    count = stbtt__buf_get16(b);
@@ -1206,8 +1274,10 @@ static stbtt__buf stbtt__cff_get_index(stbtt__buf *b)
    return stbtt__buf_range(b, start, b->cursor - start);
 }
 
+/// @brief STBTT_assertを処理する。
 static stbtt_uint32 stbtt__cff_int(stbtt__buf *b)
 {
+   // b0 は stbtt__buf_get8 から取得した b0。処理結果として呼び出し元に返す。
    int b0 = stbtt__buf_get8(b);
    if (b0 >= 32 && b0 <= 246)       return b0 - 139;
    else if (b0 >= 247 && b0 <= 250) return (b0 - 247)*256 + stbtt__buf_get8(b) + 108;
@@ -1218,11 +1288,14 @@ static stbtt_uint32 stbtt__cff_int(stbtt__buf *b)
    return 0;
 }
 
+/// @brief STBTT_assertを処理する。stbtt__buf_skipを処理する。
 static void stbtt__cff_skip_operand(stbtt__buf *b) {
+   // v は vを保持し、条件を満たすか判定するために使う。 b0 は stbtt__buf_peek8 から取得した b0。後続処理を続けられるか判定するために使う。
    int v, b0 = stbtt__buf_peek8(b);
    STBTT_assert(b0 >= 28);
    if (b0 == 30) {
       stbtt__buf_skip(b, 1);
+      // 条件 (b->cursor < b->size) を満たす間繰り返す。各回で vを更新する。
       while (b->cursor < b->size) {
          v = stbtt__buf_get8(b);
          if ((v & 0xF) == 0xF || (v >> 4) == 0xF)
@@ -1233,11 +1306,15 @@ static void stbtt__cff_skip_operand(stbtt__buf *b) {
    }
 }
 
+/// @brief stbtt__buf_seekを処理する。stbtt__cff_skip_operandを処理する。
 static stbtt__buf stbtt__dict_get(stbtt__buf *b, int key)
 {
    stbtt__buf_seek(b, 0);
+   // 条件 (b->cursor < b->size) を満たす間繰り返す。各回で stbtt__cff_skip_operandを処理する。endを更新する。
    while (b->cursor < b->size) {
+      // start は 開始を保持し、処理結果として呼び出し元へ返す。 end は 終了を保持し、処理結果として呼び出し元へ返す。 op は opを保持し、条件を満たすか判定するために使う。
       int start = b->cursor, end, op;
+      // 条件 (stbtt__buf_peek8(b) >= 28) を満たす間繰り返す。各回で stbtt__cff_skip_operandを処理する。
       while (stbtt__buf_peek8(b) >= 28)
          stbtt__cff_skip_operand(b);
       end = b->cursor;
@@ -1248,22 +1325,29 @@ static stbtt__buf stbtt__dict_get(stbtt__buf *b, int key)
    return stbtt__buf_range(b, 0, 0);
 }
 
+/// @brief out[i]を更新する。
 static void stbtt__dict_get_ints(stbtt__buf *b, int key, int outcount, stbtt_uint32 *out)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。
    int i;
+   // operands は stbtt__dict_get から取得した operands。stbtt__cff_int に渡すときに使う。
    stbtt__buf operands = stbtt__dict_get(b, key);
+   // 継続条件 i < outcount && operands.cursor < operands.size を満たす間繰り返す。各回で out[i]を更新する。
    for (i = 0; i < outcount && operands.cursor < operands.size; i++)
       out[i] = stbtt__cff_int(&operands);
 }
 
+/// @brief stbtt__buf_seekを処理する。
 static int stbtt__cff_index_count(stbtt__buf *b)
 {
    stbtt__buf_seek(b, 0);
    return stbtt__buf_get16(b);
 }
 
+/// @brief stbtt__buf_seekを処理する。件数を更新する。
 static stbtt__buf stbtt__cff_index_get(stbtt__buf b, int i)
 {
+   // count は 件数を保持し、STBTT_assert に渡すときに使う。 offsize は offsizeを保持し、処理結果として呼び出し元へ返す。 start は 開始を保持し、処理結果として呼び出し元へ返す。 end は 終了を保持し、処理結果として呼び出し元へ返す。
    int count, offsize, start, end;
    stbtt__buf_seek(&b, 0);
    count = stbtt__buf_get16(&b);
@@ -1288,14 +1372,19 @@ static stbtt__buf stbtt__cff_index_get(stbtt__buf b, int i)
 #define ttCHAR(p)     (* (stbtt_int8 *) (p))
 #define ttFixed(p)    ttLONG(p)
 
+/// @brief ttUSHORTを処理する。
 static stbtt_uint16 ttUSHORT(stbtt_uint8 *p) { return p[0]*256 + p[1]; }
+/// @brief ttSHORTを処理する。
 static stbtt_int16 ttSHORT(stbtt_uint8 *p)   { return p[0]*256 + p[1]; }
+/// @brief ttULONGを処理する。
 static stbtt_uint32 ttULONG(stbtt_uint8 *p)  { return (p[0]<<24) + (p[1]<<16) + (p[2]<<8) + p[3]; }
+/// @brief ttLONGを処理する。
 static stbtt_int32 ttLONG(stbtt_uint8 *p)    { return (p[0]<<24) + (p[1]<<16) + (p[2]<<8) + p[3]; }
 
 #define stbtt_tag4(p,c0,c1,c2,c3) ((p)[0] == (c0) && (p)[1] == (c1) && (p)[2] == (c2) && (p)[3] == (c3))
 #define stbtt_tag(p,str)           stbtt_tag4(p,str[0],str[1],str[2],str[3])
 
+/// @brief stbtt__isfontを処理する。
 static int stbtt__isfont(stbtt_uint8 *font)
 {
    // check the version number
@@ -1308,12 +1397,17 @@ static int stbtt__isfont(stbtt_uint8 *font)
 }
 
 // @OPTIMIZE: binary search
+/// @brief stbtt__find_tableを処理する。
 static stbtt_uint32 stbtt__find_table(stbtt_uint8 *data, stbtt_uint32 fontstart, const char *tag)
 {
+   // num_tables は ttUSHORT から取得した 数 tables。後続の計算や参照に使う。
    stbtt_int32 num_tables = ttUSHORT(data+fontstart+4);
    stbtt_uint32 tabledir = fontstart + 12;
+   // i は iを作業値として保持し、処理中に更新する。
    stbtt_int32 i;
+   // iがnum_tables未満の範囲を順に処理する。
    for (i=0; i < num_tables; ++i) {
+      // loc は locを保持し、処理結果として呼び出し元へ返す。
       stbtt_uint32 loc = tabledir + 16*i;
       if (stbtt_tag(data+loc+0, tag))
          return ttULONG(data+loc+8);
@@ -1321,6 +1415,7 @@ static stbtt_uint32 stbtt__find_table(stbtt_uint8 *data, stbtt_uint32 fontstart,
    return 0;
 }
 
+/// @brief stbtt Get Font オフセット For インデックス internalを処理する。
 static int stbtt_GetFontOffsetForIndex_internal(unsigned char *font_collection, int index)
 {
    // if it's just a font, there's only one valid index
@@ -1331,6 +1426,7 @@ static int stbtt_GetFontOffsetForIndex_internal(unsigned char *font_collection, 
    if (stbtt_tag(font_collection, "ttcf")) {
       // version 1?
       if (ttULONG(font_collection+4) == 0x00010000 || ttULONG(font_collection+4) == 0x00020000) {
+         // n は ttLONG から取得した n。後続処理を続けられるか判定するために使う。
          stbtt_int32 n = ttLONG(font_collection+8);
          if (index >= n)
             return -1;
@@ -1340,6 +1436,7 @@ static int stbtt_GetFontOffsetForIndex_internal(unsigned char *font_collection, 
    return -1;
 }
 
+/// @brief stbtt_GetNumberOfFonts_internalを処理する。
 static int stbtt_GetNumberOfFonts_internal(unsigned char *font_collection)
 {
    // if it's just a font, there's only one valid font
@@ -1356,9 +1453,12 @@ static int stbtt_GetNumberOfFonts_internal(unsigned char *font_collection)
    return 0;
 }
 
+/// @brief stbtt__dict_get_intsを処理する。pdictを更新する。
 static stbtt__buf stbtt__get_subrs(stbtt__buf cff, stbtt__buf fontdict)
 {
+   // subrsoff は subrsoffを保持し、条件を満たすか判定するために使う。 private_loc は private_locを保持し、条件を満たすか判定するために使う。
    stbtt_uint32 subrsoff = 0, private_loc[2] = { 0, 0 };
+   // pdict は pdictを保持し、stbtt__dict_get_ints に渡すときに使う。
    stbtt__buf pdict;
    stbtt__dict_get_ints(&fontdict, 18, 2, private_loc);
    if (!private_loc[1] || !private_loc[0]) return stbtt__new_buf(NULL, 0);
@@ -1370,12 +1470,15 @@ static stbtt__buf stbtt__get_subrs(stbtt__buf cff, stbtt__buf fontdict)
 }
 
 // since most people won't use this, find this table the first time it's needed
+/// @brief tを更新する。info->svgを更新する。
 static int stbtt__get_svg(stbtt_fontinfo *info)
 {
+   // t は tを保持し、条件を満たすか判定するために使う。
    stbtt_uint32 t;
    if (info->svg < 0) {
       t = stbtt__find_table(info->data, info->fontstart, "SVG ");
       if (t) {
+         // offset は ttULONG から取得した オフセット。後続の計算や参照に使う。
          stbtt_uint32 offset = ttULONG(info->data + t + 2);
          info->svg = t + offset;
       } else {
@@ -1385,15 +1488,20 @@ static int stbtt__get_svg(stbtt_fontinfo *info)
    return info->svg;
 }
 
+/// @brief info->dataを更新する。info->fontstartを更新する。
 static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, int fontstart)
 {
+   // cmap は cmapを保持し、条件を満たすか判定するために使う。 t は tを保持し、条件を満たすか判定するために使う。
    stbtt_uint32 cmap, t;
+   // i は iを作業値として保持し、処理中に更新する。 numTables は 数 Tablesを作業値として保持し、処理中に更新する。
    stbtt_int32 i,numTables;
 
+   // info->dataを更新する。
    info->data = data;
    info->fontstart = fontstart;
    info->cff = stbtt__new_buf(NULL, 0);
 
+   // cmapを更新する。
    cmap = stbtt__find_table(data, fontstart, "cmap");       // required
    info->loca = stbtt__find_table(data, fontstart, "loca"); // required
    info->head = stbtt__find_table(data, fontstart, "head"); // required
@@ -1411,12 +1519,16 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
    } else {
       // initialization for CFF / Type2 fonts (OTF)
       stbtt__buf b, topdict, topdictidx;
+      // cstype は cstypeを保持し、条件を満たすか判定するために使う。 charstrings は charstringsを保持し、条件を満たすか判定するために使う。 fdarrayoff は fdarrayoffを保持し、条件を満たすか判定するために使う。 fdselectoff は fdselectoffを保持し、条件を満たすか判定するために使う。
       stbtt_uint32 cstype = 2, charstrings = 0, fdarrayoff = 0, fdselectoff = 0;
+      // cff は cffを保持し、条件を満たすか判定するために使う。
       stbtt_uint32 cff;
 
+      // cffを更新する。
       cff = stbtt__find_table(data, fontstart, "CFF ");
       if (!cff) return 0;
 
+      // info->fontdictsを更新する。
       info->fontdicts = stbtt__new_buf(NULL, 0);
       info->fdselect = stbtt__new_buf(NULL, 0);
 
@@ -1436,6 +1548,7 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
       stbtt__cff_get_index(&b);  // string INDEX
       info->gsubrs = stbtt__cff_get_index(&b);
 
+      // stbtt__dict_get_intsを処理する。
       stbtt__dict_get_ints(&topdict, 17, 1, &charstrings);
       stbtt__dict_get_ints(&topdict, 0x100 | 6, 1, &cstype);
       stbtt__dict_get_ints(&topdict, 0x100 | 36, 1, &fdarrayoff);
@@ -1446,6 +1559,7 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
       if (cstype != 2) return 0;
       if (charstrings == 0) return 0;
 
+      // 条件 (fdarrayoff) を確認する。
       if (fdarrayoff) {
          // looks like a CID font
          if (!fdselectoff) return 0;
@@ -1454,16 +1568,19 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
          info->fdselect = stbtt__buf_range(&b, fdselectoff, b.size-fdselectoff);
       }
 
+      // stbtt__buf_seekを処理する。
       stbtt__buf_seek(&b, charstrings);
       info->charstrings = stbtt__cff_get_index(&b);
    }
 
+   // tを更新する。
    t = stbtt__find_table(data, fontstart, "maxp");
    if (t)
       info->numGlyphs = ttUSHORT(data+t+4);
    else
       info->numGlyphs = 0xffff;
 
+   // info->svgを更新する。
    info->svg = -1;
 
    // find a cmap encoding table we understand *now* to avoid searching
@@ -1471,11 +1588,15 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
    // the same regardless of glyph.
    numTables = ttUSHORT(data + cmap + 2);
    info->index_map = 0;
+   // iがnumTables未満の範囲を順に処理する。各回で info->index_mapを更新する。
    for (i=0; i < numTables; ++i) {
+      // encoding_record は encoding_recordを保持し、条件を満たすか判定するために使う。
       stbtt_uint32 encoding_record = cmap + 4 + 8 * i;
       // find an encoding we understand:
+      // (ttUSHORT(data+encoding_record)) に応じて STBTT PLATFORM ID MICROSOFT と STBTT PLATFORM ID UNICODE などの処理を振り分ける。
       switch(ttUSHORT(data+encoding_record)) {
          case STBTT_PLATFORM_ID_MICROSOFT:
+            // (ttUSHORT(data+encoding_record+2)) に応じて STBTT_MS_EID_UNICODE_BMP と STBTT_MS_EID_UNICODE_FULL などの処理を振り分ける。
             switch (ttUSHORT(data+encoding_record+2)) {
                case STBTT_MS_EID_UNICODE_BMP:
                case STBTT_MS_EID_UNICODE_FULL:
@@ -1494,23 +1615,31 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
    if (info->index_map == 0)
       return 0;
 
+   // info->indexToLocFormatを更新する。
    info->indexToLocFormat = ttUSHORT(data+info->head + 50);
    return 1;
 }
 
+/// @brief STBTT_assertを処理する。探索を更新する。
 STBTT_DEF int stbtt_FindGlyphIndex(const stbtt_fontinfo *info, int unicode_codepoint)
 {
+   // data は データを保持し、処理結果として呼び出し元へ返す。
    stbtt_uint8 *data = info->data;
+   // index_map は インデックス マップを保持し、処理結果として呼び出し元へ返す。
    stbtt_uint32 index_map = info->index_map;
 
+   // 形式を用意する。
    stbtt_uint16 format = ttUSHORT(data + index_map + 0);
    if (format == 0) { // apple byte encoding
+      // bytes は ttUSHORT から取得した bytes。後続処理を続けられるか判定するために使う。
       stbtt_int32 bytes = ttUSHORT(data + index_map + 2);
       if (unicode_codepoint < bytes-6)
          return ttBYTE(data + index_map + 6 + unicode_codepoint);
       return 0;
    } else if (format == 6) {
+      // first は ttUSHORT から取得した 先頭。後続処理を続けられるか判定するために使う。
       stbtt_uint32 first = ttUSHORT(data + index_map + 6);
+      // count は ttUSHORT から取得した 件数。後続処理を続けられるか判定するために使う。
       stbtt_uint32 count = ttUSHORT(data + index_map + 8);
       if ((stbtt_uint32) unicode_codepoint >= first && (stbtt_uint32) unicode_codepoint < first+count)
          return ttUSHORT(data + index_map + 10 + (unicode_codepoint - first)*2);
@@ -1519,15 +1648,21 @@ STBTT_DEF int stbtt_FindGlyphIndex(const stbtt_fontinfo *info, int unicode_codep
       STBTT_assert(0); // @TODO: high-byte mapping for japanese/chinese/korean
       return 0;
    } else if (format == 4) { // standard mapping for windows fonts: binary search collection of ranges
+      // segcount は segcountを保持し、ttUSHORT に渡すときに使う。
       stbtt_uint16 segcount = ttUSHORT(data+index_map+6) >> 1;
+      // searchRange は search 範囲を保持し、ttUSHORT に渡すときに使う。
       stbtt_uint16 searchRange = ttUSHORT(data+index_map+8) >> 1;
+      // entrySelector は ttUSHORT から取得した entrySelector。後続処理を続けられるか判定するために使う。
       stbtt_uint16 entrySelector = ttUSHORT(data+index_map+10);
+      // rangeShift は 範囲 Shiftを保持し、条件を満たすか判定するために使う。
       stbtt_uint16 rangeShift = ttUSHORT(data+index_map+12) >> 1;
 
       // do a binary search of the segments
       stbtt_uint32 endCount = index_map + 14;
+      // search は searchを保持し、条件を満たすか判定するために使う。
       stbtt_uint32 search = endCount;
 
+      // 条件 (unicode_codepoint > 0xffff) を確認する。
       if (unicode_codepoint > 0xffff)
          return 0;
 
@@ -1538,7 +1673,9 @@ STBTT_DEF int stbtt_FindGlyphIndex(const stbtt_fontinfo *info, int unicode_codep
 
       // now decrement to bias correctly to find smallest
       search -= 2;
+      // 条件 (entrySelector) を満たす間繰り返す。各回で 探索 範囲を更新する。endを更新する。
       while (entrySelector) {
+         // end は 終了を保持し、条件を満たすか判定するために使う。
          stbtt_uint16 end;
          searchRange >>= 1;
          end = ttUSHORT(data + search + searchRange*2);
@@ -1549,34 +1686,45 @@ STBTT_DEF int stbtt_FindGlyphIndex(const stbtt_fontinfo *info, int unicode_codep
       search += 2;
 
       {
+         // offset は オフセットを保持し、条件を満たすか判定するために使う。 start は 開始を保持し、条件を満たすか判定するために使う。 last は 末尾を保持し、条件を満たすか判定するために使う。
          stbtt_uint16 offset, start, last;
+         // item は アイテムを保持し、処理結果として呼び出し元へ返す。
          stbtt_uint16 item = (stbtt_uint16) ((search - endCount) >> 1);
 
+         // 開始を更新する。
          start = ttUSHORT(data + index_map + 14 + segcount*2 + 2 + 2*item);
          last = ttUSHORT(data + endCount + 2*item);
          if (unicode_codepoint < start || unicode_codepoint > last)
             return 0;
 
+         // オフセットを更新する。
          offset = ttUSHORT(data + index_map + 14 + segcount*6 + 2 + 2*item);
          if (offset == 0)
             return (stbtt_uint16) (unicode_codepoint + ttSHORT(data + index_map + 14 + segcount*4 + 2 + 2*item));
 
+         // ttUSHORT(data + offset + (unicode_codepoint-start)*2 + index_map + 14 + segcount*6 などを返す。
          return ttUSHORT(data + offset + (unicode_codepoint-start)*2 + index_map + 14 + segcount*6 + 2 + 2*item);
       }
    } else if (format == 12 || format == 13) {
+      // ngroups は ttULONG から取得した ngroups。後続の計算や参照に使う。
       stbtt_uint32 ngroups = ttULONG(data+index_map+12);
+      // low は lowを保持し、条件を満たすか判定するために使う。 high は highを保持し、条件を満たすか判定するために使う。
       stbtt_int32 low,high;
       low = 0; high = (stbtt_int32)ngroups;
       // Binary search the right group.
+      // 条件 (low < high) を満たす間繰り返す。各回で highを更新する。lowを更新する。
       while (low < high) {
          stbtt_int32 mid = low + ((high-low) >> 1); // rounds down, so low <= mid < high
+         // start_char は ttULONG から取得した 開始 char。処理結果として呼び出し元に返す。
          stbtt_uint32 start_char = ttULONG(data+index_map+16+mid*12);
+         // end_char は ttULONG から取得した 終了 char。後続処理を続けられるか判定するために使う。
          stbtt_uint32 end_char = ttULONG(data+index_map+16+mid*12+4);
          if ((stbtt_uint32) unicode_codepoint < start_char)
             high = mid;
          else if ((stbtt_uint32) unicode_codepoint > end_char)
             low = mid+1;
          else {
+            // start_glyph は ttULONG から取得した 開始 glyph。処理結果として呼び出し元に返す。
             stbtt_uint32 start_glyph = ttULONG(data+index_map+16+mid*12+8);
             if (format == 12)
                return start_glyph + unicode_codepoint-start_char;
@@ -1591,11 +1739,13 @@ STBTT_DEF int stbtt_FindGlyphIndex(const stbtt_fontinfo *info, int unicode_codep
    return 0;
 }
 
+/// @brief stbtt_GetCodepointShapeを処理する。
 STBTT_DEF int stbtt_GetCodepointShape(const stbtt_fontinfo *info, int unicode_codepoint, stbtt_vertex **vertices)
 {
    return stbtt_GetGlyphShape(info, stbtt_FindGlyphIndex(info, unicode_codepoint), vertices);
 }
 
+/// @brief v->typeを更新する。v->xを更新する。
 static void stbtt_setvertex(stbtt_vertex *v, stbtt_uint8 type, stbtt_int32 x, stbtt_int32 y, stbtt_int32 cx, stbtt_int32 cy)
 {
    v->type = type;
@@ -1605,12 +1755,16 @@ static void stbtt_setvertex(stbtt_vertex *v, stbtt_uint8 type, stbtt_int32 x, st
    v->cy = (stbtt_int16) cy;
 }
 
+/// @brief STBTT_assertを処理する。g1を更新する。
 static int stbtt__GetGlyfOffset(const stbtt_fontinfo *info, int glyph_index)
 {
+   // g1 は g1を保持し、処理結果として呼び出し元へ返す。 g2 は g2を保持し、処理結果として呼び出し元へ返す。
    int g1,g2;
 
+   // STBTT_assertを処理する。
    STBTT_assert(!info->cff.size);
 
+   // 条件 (glyph_index >= info->numGlyphs) を確認する。
    if (glyph_index >= info->numGlyphs) return -1; // glyph index out of range
    if (info->indexToLocFormat >= 2)    return -1; // unknown index->glyph map format
 
@@ -1622,19 +1776,23 @@ static int stbtt__GetGlyfOffset(const stbtt_fontinfo *info, int glyph_index)
       g2 = info->glyf + ttULONG (info->data + info->loca + glyph_index * 4 + 4);
    }
 
+   // g1==g2 ? -1 : g1を返す。
    return g1==g2 ? -1 : g1; // if length is 0, return -1
 }
 
 static int stbtt__GetGlyphInfoT2(const stbtt_fontinfo *info, int glyph_index, int *x0, int *y0, int *x1, int *y1);
 
+/// @brief stbtt Get Glyph 情報 T2を処理する。*x0を更新する。
 STBTT_DEF int stbtt_GetGlyphBox(const stbtt_fontinfo *info, int glyph_index, int *x0, int *y0, int *x1, int *y1)
 {
    if (info->cff.size) {
       stbtt__GetGlyphInfoT2(info, glyph_index, x0, y0, x1, y1);
    } else {
+      // g は stbtt__GetGlyfOffset から取得した g。後続処理を続けられるか判定するために使う。
       int g = stbtt__GetGlyfOffset(info, glyph_index);
       if (g < 0) return 0;
 
+      // 条件 (x0) を確認する。
       if (x0) *x0 = ttSHORT(info->data + g + 2);
       if (y0) *y0 = ttSHORT(info->data + g + 4);
       if (x1) *x1 = ttSHORT(info->data + g + 6);
@@ -1643,14 +1801,18 @@ STBTT_DEF int stbtt_GetGlyphBox(const stbtt_fontinfo *info, int glyph_index, int
    return 1;
 }
 
+/// @brief stbtt Get Codepoint ボックスを処理する。
 STBTT_DEF int stbtt_GetCodepointBox(const stbtt_fontinfo *info, int codepoint, int *x0, int *y0, int *x1, int *y1)
 {
    return stbtt_GetGlyphBox(info, stbtt_FindGlyphIndex(info,codepoint), x0,y0,x1,y1);
 }
 
+/// @brief gを更新する。numberOfContoursを更新する。
 STBTT_DEF int stbtt_IsGlyphEmpty(const stbtt_fontinfo *info, int glyph_index)
 {
+   // numberOfContours は numberOfContoursを保持し、処理結果として呼び出し元へ返す。
    stbtt_int16 numberOfContours;
+   // g は gを保持し、条件を満たすか判定するために使う。
    int g;
    if (info->cff.size)
       return stbtt__GetGlyphInfoT2(info, glyph_index, NULL, NULL, NULL, NULL) == 0;
@@ -1660,6 +1822,7 @@ STBTT_DEF int stbtt_IsGlyphEmpty(const stbtt_fontinfo *info, int glyph_index)
    return numberOfContours == 0;
 }
 
+/// @brief stbtt_setvertexを処理する。
 static int stbtt__close_shape(stbtt_vertex *vertices, int num_vertices, int was_off, int start_off,
     stbtt_int32 sx, stbtt_int32 sy, stbtt_int32 scx, stbtt_int32 scy, stbtt_int32 cx, stbtt_int32 cy)
 {
@@ -1676,37 +1839,55 @@ static int stbtt__close_shape(stbtt_vertex *vertices, int num_vertices, int was_
    return num_vertices;
 }
 
+/// @brief *pverticesを更新する。numberOfContoursを更新する。
 static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, stbtt_vertex **pvertices)
 {
+   // numberOfContours は numberOfContoursを保持し、条件を満たすか判定するために使う。
    stbtt_int16 numberOfContours;
+   // endPtsOfContours は 終了 Pts Of Contoursを保持し、ttUSHORT に渡すときに使う。
    stbtt_uint8 *endPtsOfContours;
+   // data は データを保持し、ttSHORT に渡すときに使う。
    stbtt_uint8 *data = info->data;
+   // vertices は 頂点一覧を保持し、条件を満たすか判定するために使う。
    stbtt_vertex *vertices=0;
+   // num_vertices は 数 頂点一覧を保持し、配列や一覧の参照位置を指定する。
    int num_vertices=0;
+   // g は stbtt__GetGlyfOffset から取得した g。後続処理を続けられるか判定するために使う。
    int g = stbtt__GetGlyfOffset(info, glyph_index);
 
+   // *pverticesを更新する。
    *pvertices = NULL;
 
+   // 条件 (g < 0) を確認する。
    if (g < 0) return 0;
 
+   // numberOfContoursを更新する。
    numberOfContours = ttSHORT(data + g);
 
+   // 条件 (numberOfContours > 0) を確認する。
    if (numberOfContours > 0) {
+      // flags は フラグを保持し、条件を満たすか判定するために使う。 flagcount は flagcountを保持し、条件を満たすか判定するために使う。
       stbtt_uint8 flags=0,flagcount;
+      // ins は insを作業値として保持し、処理中に更新する。 i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、ttUSHORT に渡すときに使う。 m は mを保持し、STBTT_malloc に渡すときに使う。 n は nを作業値として保持し、処理中に更新する。 next_move は 次 移動を保持し、条件を満たすか判定するために使う。 was_off は was_offを保持し、条件を満たすか判定するために使う。 off は offを保持し、配列や一覧の参照位置を指定する。 start_off は 開始 offを保持し、条件を満たすか判定するために使う。
       stbtt_int32 ins, i,j=0,m,n, next_move, was_off=0, off, start_off=0;
+      // x は X座標を保持し、stbtt_setvertex に渡すときに使う。 y は Y座標を保持し、stbtt_setvertex に渡すときに使う。 cx は cxを保持し、stbtt__close_shape に渡すときに使う。 cy は cyを保持し、stbtt__close_shape に渡すときに使う。 sx は sxを保持し、stbtt__close_shape に渡すときに使う。 sy は syを保持し、stbtt__close_shape に渡すときに使う。 scx は scxを保持し、stbtt__close_shape に渡すときに使う。 scy は scyを保持し、stbtt__close_shape に渡すときに使う。
       stbtt_int32 x,y,cx,cy,sx,sy, scx,scy;
+      // points は 地点一覧を作業値として保持し、処理中に更新する。
       stbtt_uint8 *points;
       endPtsOfContours = (data + g + 10);
       ins = ttUSHORT(data + g + 10 + numberOfContours * 2);
       points = data + g + 10 + numberOfContours * 2 + 2 + ins;
 
+      // nを更新する。
       n = 1+ttUSHORT(endPtsOfContours + numberOfContours*2-2);
 
+      // mを更新する。
       m = n + 2*numberOfContours;  // a loose bound on how many vertices we might need
       vertices = (stbtt_vertex *) STBTT_malloc(m * sizeof(vertices[0]), info->userdata);
       if (vertices == 0)
          return 0;
 
+      // next_moveを更新する。
       next_move = 0;
       flagcount=0;
 
@@ -1718,6 +1899,7 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
 
       // first load flags
 
+      // iがn未満の範囲を順に処理する。各回で フラグを更新する。flagcountを更新する。
       for (i=0; i < n; ++i) {
          if (flagcount == 0) {
             flags = *points++;
@@ -1730,6 +1912,7 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
 
       // now load x coordinates
       x=0;
+      // iがn未満の範囲を順に処理する。各回で フラグを更新する。xを更新する。
       for (i=0; i < n; ++i) {
          flags = vertices[off+i].type;
          if (flags & 2) {
@@ -1746,6 +1929,7 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
 
       // now load y coordinates
       y=0;
+      // iがn未満の範囲を順に処理する。各回で フラグを更新する。yを更新する。
       for (i=0; i < n; ++i) {
          flags = vertices[off+i].type;
          if (flags & 4) {
@@ -1763,11 +1947,13 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
       // now convert them to our format
       num_vertices=0;
       sx = sy = cx = cy = scx = scy = 0;
+      // iがn未満の範囲を順に処理する。各回で フラグを更新する。xを更新する。
       for (i=0; i < n; ++i) {
          flags = vertices[off+i].type;
          x     = (stbtt_int16) vertices[off+i].x;
          y     = (stbtt_int16) vertices[off+i].y;
 
+         // 条件 (next_move == i) を確認する。
          if (next_move == i) {
             if (i != 0)
                num_vertices = stbtt__close_shape(vertices, num_vertices, was_off, start_off, sx,sy,scx,scy,cx,cy);
@@ -1817,18 +2003,26 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
    } else if (numberOfContours < 0) {
       // Compound shapes.
       int more = 1;
+      // comp は compを保持し、ttSHORT に渡すときに使う。
       stbtt_uint8 *comp = data + g + 10;
       num_vertices = 0;
       vertices = 0;
+      // 条件 (more) を満たす間繰り返す。各回で フラグを更新する。compを更新する。
       while (more) {
+         // flags は フラグを保持し、条件を満たすか判定するために使う。 gidx は gidxを保持し、stbtt_GetGlyphShape に渡すときに使う。
          stbtt_uint16 flags, gidx;
+         // comp_num_verts は comp 数 vertsを保持し、条件を満たすか判定するために使う。 i は iを保持し、配列や一覧の参照位置を指定する。
          int comp_num_verts = 0, i;
+         // comp_verts は comp_vertsを保持し、条件を満たすか判定するために使う。 tmp は tmpを保持し、条件を満たすか判定するために使う。
          stbtt_vertex *comp_verts = 0, *tmp = 0;
+         // mtx は mtxを保持し、STBTT_sqrt に渡すときに使う。 m は mを保持し、STBTT_malloc に渡すときに使う。 n は nを作業値として保持し、処理中に更新する。
          float mtx[6] = {1,0,0,1,0,0}, m, n;
 
+         // フラグを更新する。
          flags = ttSHORT(comp); comp+=2;
          gidx = ttSHORT(comp); comp+=2;
 
+         // 条件 (flags & 2) を確認する。
          if (flags & 2) { // XY values
             if (flags & 1) { // shorts
                mtx[4] = ttSHORT(comp); comp+=2;
@@ -1864,8 +2058,11 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
          comp_num_verts = stbtt_GetGlyphShape(info, gidx, &comp_verts);
          if (comp_num_verts > 0) {
             // Transform vertices.
+            // iがcomp_num_verts未満の範囲を順に処理する。各回で xを更新する。yを更新する。
             for (i = 0; i < comp_num_verts; ++i) {
+               // v は vを作業値として保持し、処理中に更新する。
                stbtt_vertex* v = &comp_verts[i];
+               // x は X座標を保持し、stbtt_setvertex に渡すときに使う。 y は Y座標を保持し、stbtt_setvertex に渡すときに使う。
                stbtt_vertex_type x,y;
                x=v->x; y=v->y;
                v->x = (stbtt_vertex_type)(m * (mtx[0]*x + mtx[2]*y + mtx[4]));
@@ -1895,24 +2092,33 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
       // numberOfCounters == 0, do nothing
    }
 
+   // *pverticesを更新する。
    *pvertices = vertices;
    return num_vertices;
 }
 
 typedef struct
 {
+   /// bounds は 境界を保持し、条件を満たすか判定するために使う。
    int bounds;
+   /// started は startedを保持し、条件を満たすか判定するために使う。
    int started;
+   /// first_x は 先頭 X座標を保持し、条件を満たすか判定するために使う。 first_y は 先頭 Y座標を保持し、条件を満たすか判定するために使う。
    float first_x, first_y;
+   /// x は X座標を保持し、配列や一覧の参照位置を指定する。 y は Y座標を保持し、配列や一覧の参照位置を指定する。
    float x, y;
+   /// min_x は 最小 X座標を保持し、条件を満たすか判定するために使う。 max_x は 最大 X座標を保持し、条件を満たすか判定するために使う。 min_y は 最小 Y座標を保持し、条件を満たすか判定するために使う。 max_y は 最大 Y座標を保持し、条件を満たすか判定するために使う。
    stbtt_int32 min_x, max_x, min_y, max_y;
 
+   /// pvertices は pverticesを保持し、処理結果として呼び出し元へ返す。
    stbtt_vertex *pvertices;
+   /// num_vertices は 数 頂点一覧を保持し、配列や一覧の参照位置を指定する。
    int num_vertices;
 } stbtt__csctx;
 
 #define STBTT__CSCTX_INIT(bounds) {bounds,0, 0,0, 0,0, 0,0,0,0, NULL, 0}
 
+/// @brief c->max_xを更新する。c->max_yを更新する。
 static void stbtt__track_vertex(stbtt__csctx *c, stbtt_int32 x, stbtt_int32 y)
 {
    if (x > c->max_x || !c->started) c->max_x = x;
@@ -1922,6 +2128,7 @@ static void stbtt__track_vertex(stbtt__csctx *c, stbtt_int32 x, stbtt_int32 y)
    c->started = 1;
 }
 
+/// @brief stbtt track 頂点を処理する。stbtt_setvertexを処理する。
 static void stbtt__csctx_v(stbtt__csctx *c, stbtt_uint8 type, stbtt_int32 x, stbtt_int32 y, stbtt_int32 cx, stbtt_int32 cy, stbtt_int32 cx1, stbtt_int32 cy1)
 {
    if (c->bounds) {
@@ -1938,12 +2145,14 @@ static void stbtt__csctx_v(stbtt__csctx *c, stbtt_uint8 type, stbtt_int32 x, stb
    c->num_vertices++;
 }
 
+/// @brief stbtt__csctx_vを処理する。
 static void stbtt__csctx_close_shape(stbtt__csctx *ctx)
 {
    if (ctx->first_x != ctx->x || ctx->first_y != ctx->y)
       stbtt__csctx_v(ctx, STBTT_vline, (int)ctx->first_x, (int)ctx->first_y, 0, 0, 0, 0);
 }
 
+/// @brief stbtt__csctx_close_shapeを処理する。ctx->first_xを更新する。
 static void stbtt__csctx_rmove_to(stbtt__csctx *ctx, float dx, float dy)
 {
    stbtt__csctx_close_shape(ctx);
@@ -1952,6 +2161,7 @@ static void stbtt__csctx_rmove_to(stbtt__csctx *ctx, float dx, float dy)
    stbtt__csctx_v(ctx, STBTT_vmove, (int)ctx->x, (int)ctx->y, 0, 0, 0, 0);
 }
 
+/// @brief ctx->xを更新する。ctx->yを更新する。
 static void stbtt__csctx_rline_to(stbtt__csctx *ctx, float dx, float dy)
 {
    ctx->x += dx;
@@ -1959,20 +2169,28 @@ static void stbtt__csctx_rline_to(stbtt__csctx *ctx, float dx, float dy)
    stbtt__csctx_v(ctx, STBTT_vline, (int)ctx->x, (int)ctx->y, 0, 0, 0, 0);
 }
 
+/// @brief ctx->xを更新する。ctx->yを更新する。
 static void stbtt__csctx_rccurve_to(stbtt__csctx *ctx, float dx1, float dy1, float dx2, float dy2, float dx3, float dy3)
 {
+   // cx1 は cx1を保持し、stbtt__csctx_v に渡すときに使う。
    float cx1 = ctx->x + dx1;
+   // cy1 は cy1を保持し、stbtt__csctx_v に渡すときに使う。
    float cy1 = ctx->y + dy1;
+   // cx2 は cx2を保持し、stbtt__csctx_v に渡すときに使う。
    float cx2 = cx1 + dx2;
+   // cy2 は cy2を保持し、stbtt__csctx_v に渡すときに使う。
    float cy2 = cy1 + dy2;
    ctx->x = cx2 + dx3;
    ctx->y = cy2 + dy3;
    stbtt__csctx_v(ctx, STBTT_vcubic, (int)ctx->x, (int)ctx->y, (int)cx1, (int)cy1, (int)cx2, (int)cy2);
 }
 
+/// @brief biasを更新する。nを更新する。
 static stbtt__buf stbtt__get_subr(stbtt__buf idx, int n)
 {
+   // count は stbtt__cff_index_count から取得した 件数。後続処理を続けられるか判定するために使う。
    int count = stbtt__cff_index_count(&idx);
+   // bias は biasを作業値として保持し、処理中に更新する。
    int bias = 107;
    if (count >= 33900)
       bias = 32768;
@@ -1984,11 +2202,15 @@ static stbtt__buf stbtt__get_subr(stbtt__buf idx, int n)
    return stbtt__cff_index_get(idx, n);
 }
 
+/// @brief stbtt__buf_seekを処理する。fmtを更新する。
 static stbtt__buf stbtt__cid_get_glyph_subrs(const stbtt_fontinfo *info, int glyph_index)
 {
+   // fdselect は fdselectを保持し、stbtt__buf_seek に渡すときに使う。
    stbtt__buf fdselect = info->fdselect;
+   // nranges は nrangesを作業値として保持し、処理中に更新する。 start は 開始を保持し、条件を満たすか判定するために使う。 end は 終了を保持し、条件を満たすか判定するために使う。 v は vを作業値として保持し、処理中に更新する。 fmt は fmtを保持し、条件を満たすか判定するために使う。 fdselector は fdselectorを保持し、処理結果として呼び出し元へ返す。 i は iを作業値として保持し、処理中に更新する。
    int nranges, start, end, v, fmt, fdselector = -1, i;
 
+   // stbtt__buf_seekを処理する。
    stbtt__buf_seek(&fdselect, 0);
    fmt = stbtt__buf_get8(&fdselect);
    if (fmt == 0) {
@@ -1998,6 +2220,7 @@ static stbtt__buf stbtt__cid_get_glyph_subrs(const stbtt_fontinfo *info, int gly
    } else if (fmt == 3) {
       nranges = stbtt__buf_get16(&fdselect);
       start = stbtt__buf_get16(&fdselect);
+      // iがnranges未満の範囲を順に処理する。各回で vを更新する。endを更新する。
       for (i = 0; i < nranges; i++) {
          v = stbtt__buf_get8(&fdselect);
          end = stbtt__buf_get16(&fdselect);
@@ -2012,22 +2235,30 @@ static stbtt__buf stbtt__cid_get_glyph_subrs(const stbtt_fontinfo *info, int gly
    return stbtt__get_subrs(info->cff, stbtt__cff_index_get(info->fontdicts, fdselector));
 }
 
+/// @brief bを更新する。iを更新する。
 static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, stbtt__csctx *c)
 {
+   // in_header は in_headerを保持し、条件を満たすか判定するために使う。 maskbits は maskbitsを保持し、stbtt__buf_skip に渡すときに使う。 subr_stack_height は subr stack 高さを保持し、配列や一覧の参照位置を指定する。 sp は spを保持し、配列や一覧の参照位置を指定する。 v は vを保持し、stbtt__get_subr に渡すときに使う。 i は iを保持し、配列や一覧の参照位置を指定する。 b0 は b0を保持し、条件を満たすか判定するために使う。
    int in_header = 1, maskbits = 0, subr_stack_height = 0, sp = 0, v, i, b0;
+   // has_subrs は has_subrsを保持し、条件を満たすか判定するために使う。 clear_stack は clear_stackを保持し、条件を満たすか判定するために使う。
    int has_subrs = 0, clear_stack;
+   // s は sを保持し、stbtt__csctx_rmove_to に渡すときに使う。
    float s[48];
+   // subr_stack は subr_stackを作業値として保持し、処理中に更新する。 subrs は subrsを保持し、stbtt__get_subr に渡すときに使う。 b は bを保持し、条件を満たすか判定するために使う。
    stbtt__buf subr_stack[10], subrs = info->subrs, b;
+   // f は fを保持し、stbtt__csctx_rccurve_to に渡すときに使う。
    float f;
 
 #define STBTT__CSERR(s) (0)
 
    // this currently ignores the initial width value, which isn't needed if we have hmtx
    b = stbtt__cff_index_get(info->charstrings, glyph_index);
+   // 条件 (b.cursor < b.size) を満たす間繰り返す。各回で iを更新する。clear_stackを更新する。
    while (b.cursor < b.size) {
       i = 0;
       clear_stack = 1;
       b0 = stbtt__buf_get8(&b);
+      // (b0) に応じて 0x13 と 0x14 と 0x01 と 0x03 と 0x12 などの処理を振り分ける。
       switch (b0) {
       // @TODO implement hinting
       case 0x13: // hintmask
@@ -2063,6 +2294,7 @@ static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, st
 
       case 0x05: // rlineto
          if (sp < 2) return STBTT__CSERR("rlineto stack");
+         // 継続条件 i + 1 < sp を満たす間繰り返す。各回で stbtt__csctx_rline_toを処理する。
          for (; i + 1 < sp; i += 2)
             stbtt__csctx_rline_to(c, s[i], s[i+1]);
          break;
@@ -2075,6 +2307,7 @@ static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, st
          goto vlineto;
       case 0x06: // hlineto
          if (sp < 1) return STBTT__CSERR("hlineto stack");
+         // 終了条件に達するまで繰り返す。各回で stbtt__csctx_rline_toを処理する。
          for (;;) {
             if (i >= sp) break;
             stbtt__csctx_rline_to(c, s[i], 0);
@@ -2091,6 +2324,7 @@ static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, st
          goto hvcurveto;
       case 0x1E: // vhcurveto
          if (sp < 4) return STBTT__CSERR("vhcurveto stack");
+         // 終了条件に達するまで繰り返す。各回で stbtt__csctx_rccurve_toを処理する。iを更新する。
          for (;;) {
             if (i + 3 >= sp) break;
             stbtt__csctx_rccurve_to(c, 0, s[i], s[i+1], s[i+2], s[i+3], (sp - i == 5) ? s[i + 4] : 0.0f);
@@ -2104,12 +2338,14 @@ static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, st
 
       case 0x08: // rrcurveto
          if (sp < 6) return STBTT__CSERR("rcurveline stack");
+         // 継続条件 i + 5 < sp を満たす間繰り返す。各回で stbtt__csctx_rccurve_toを処理する。
          for (; i + 5 < sp; i += 6)
             stbtt__csctx_rccurve_to(c, s[i], s[i+1], s[i+2], s[i+3], s[i+4], s[i+5]);
          break;
 
       case 0x18: // rcurveline
          if (sp < 8) return STBTT__CSERR("rcurveline stack");
+         // 継続条件 i + 5 < sp - 2 を満たす間繰り返す。各回で stbtt__csctx_rccurve_toを処理する。
          for (; i + 5 < sp - 2; i += 6)
             stbtt__csctx_rccurve_to(c, s[i], s[i+1], s[i+2], s[i+3], s[i+4], s[i+5]);
          if (i + 1 >= sp) return STBTT__CSERR("rcurveline stack");
@@ -2118,6 +2354,7 @@ static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, st
 
       case 0x19: // rlinecurve
          if (sp < 8) return STBTT__CSERR("rlinecurve stack");
+         // 継続条件 i + 1 < sp - 6 を満たす間繰り返す。各回で stbtt__csctx_rline_toを処理する。
          for (; i + 1 < sp - 6; i += 2)
             stbtt__csctx_rline_to(c, s[i], s[i+1]);
          if (i + 5 >= sp) return STBTT__CSERR("rlinecurve stack");
@@ -2129,6 +2366,7 @@ static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, st
          if (sp < 4) return STBTT__CSERR("(vv|hh)curveto stack");
          f = 0.0;
          if (sp & 1) { f = s[i]; i++; }
+         // 継続条件 i + 3 < sp を満たす間繰り返す。各回で stbtt__csctx_rccurve_toを処理する。fを更新する。
          for (; i + 3 < sp; i += 4) {
             if (b0 == 0x1B)
                stbtt__csctx_rccurve_to(c, s[i], f, s[i+1], s[i+2], s[i+3], 0.0);
@@ -2167,9 +2405,13 @@ static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, st
          return 1;
 
       case 0x0C: { // two-byte escape
+         // dx1 は dx1を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dx2 は dx2を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dx3 は dx3を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dx4 は dx4を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dx5 は dx5を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dx6 は dx6を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dy1 は dy1を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dy2 は dy2を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dy3 は dy3を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dy4 は dy4を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dy5 は dy5を保持し、stbtt__csctx_rccurve_to に渡すときに使う。 dy6 は dy6を保持し、stbtt__csctx_rccurve_to に渡すときに使う。
          float dx1, dx2, dx3, dx4, dx5, dx6, dy1, dy2, dy3, dy4, dy5, dy6;
+         // dx は dxを保持し、条件を満たすか判定するために使う。 dy は dyを保持し、条件を満たすか判定するために使う。
          float dx, dy;
+         // b1 は stbtt__buf_get8 から取得した b1。後続処理を続けられるか判定するために使う。
          int b1 = stbtt__buf_get8(&b);
+         // (b1) に応じて 0x22 と 0x23 と 0x24 と 0x25 と 既定値 などの処理を振り分ける。
          switch (b1) {
          // @TODO These "flex" implementations ignore the flex-depth and resolution,
          // and always draw beziers.
@@ -2271,10 +2513,12 @@ static int stbtt__run_charstring(const stbtt_fontinfo *info, int glyph_index, st
 #undef STBTT__CSERR
 }
 
+/// @brief *pverticesを更新する。output_ctx.pverticesを更新する。
 static int stbtt__GetGlyphShapeT2(const stbtt_fontinfo *info, int glyph_index, stbtt_vertex **pvertices)
 {
    // runs the charstring twice, once to count and once to output (to avoid realloc)
    stbtt__csctx count_ctx = STBTT__CSCTX_INIT(1);
+   // output_ctx は STBTT__CSCTX_INIT から取得した output_ctx。処理結果として呼び出し元に返す。
    stbtt__csctx output_ctx = STBTT__CSCTX_INIT(0);
    if (stbtt__run_charstring(info, glyph_index, &count_ctx)) {
       *pvertices = (stbtt_vertex*)STBTT_malloc(count_ctx.num_vertices*sizeof(stbtt_vertex), info->userdata);
@@ -2288,9 +2532,12 @@ static int stbtt__GetGlyphShapeT2(const stbtt_fontinfo *info, int glyph_index, s
    return 0;
 }
 
+/// @brief *x0を更新する。*y0を更新する。
 static int stbtt__GetGlyphInfoT2(const stbtt_fontinfo *info, int glyph_index, int *x0, int *y0, int *x1, int *y1)
 {
+   // c は STBTT__CSCTX_INIT から取得した c。処理結果として呼び出し元に返す。
    stbtt__csctx c = STBTT__CSCTX_INIT(1);
+   // r は stbtt__run_charstring から取得した r。処理結果として呼び出し元に返す。
    int r = stbtt__run_charstring(info, glyph_index, &c);
    if (x0)  *x0 = r ? c.min_x : 0;
    if (y0)  *y0 = r ? c.min_y : 0;
@@ -2299,6 +2546,7 @@ static int stbtt__GetGlyphInfoT2(const stbtt_fontinfo *info, int glyph_index, in
    return r ? c.num_vertices : 0;
 }
 
+/// @brief stbtt_GetGlyphShapeを処理する。
 STBTT_DEF int stbtt_GetGlyphShape(const stbtt_fontinfo *info, int glyph_index, stbtt_vertex **pvertices)
 {
    if (!info->cff.size)
@@ -2307,8 +2555,10 @@ STBTT_DEF int stbtt_GetGlyphShape(const stbtt_fontinfo *info, int glyph_index, s
       return stbtt__GetGlyphShapeT2(info, glyph_index, pvertices);
 }
 
+/// @brief *advanceWidthを更新する。*leftSideBearingを更新する。
 STBTT_DEF void stbtt_GetGlyphHMetrics(const stbtt_fontinfo *info, int glyph_index, int *advanceWidth, int *leftSideBearing)
 {
+   // numOfLongHorMetrics は ttUSHORT から取得した 数 Of Long Hor Metrics。後続処理を続けられるか判定するために使う。
    stbtt_uint16 numOfLongHorMetrics = ttUSHORT(info->data+info->hhea + 34);
    if (glyph_index < numOfLongHorMetrics) {
       if (advanceWidth)     *advanceWidth    = ttSHORT(info->data + info->hmtx + 4*glyph_index);
@@ -2319,8 +2569,10 @@ STBTT_DEF void stbtt_GetGlyphHMetrics(const stbtt_fontinfo *info, int glyph_inde
    }
 }
 
+/// @brief stbtt_GetKerningTableLengthを処理する。
 STBTT_DEF int  stbtt_GetKerningTableLength(const stbtt_fontinfo *info)
 {
+   // data は データを保持し、処理結果として呼び出し元へ返す。
    stbtt_uint8 *data = info->data + info->kern;
 
    // we only look at the first table. it must be 'horizontal' and format 0.
@@ -2331,12 +2583,16 @@ STBTT_DEF int  stbtt_GetKerningTableLength(const stbtt_fontinfo *info)
    if (ttUSHORT(data+8) != 1) // horizontal flag must be set in format
       return 0;
 
+   // ttUSHORT(data+10)を返す。
    return ttUSHORT(data+10);
 }
 
+/// @brief lengthを更新する。table[k].glyph1を更新する。
 STBTT_DEF int stbtt_GetKerningTable(const stbtt_fontinfo *info, stbtt_kerningentry* table, int table_length)
 {
+   // data は データを保持し、条件を満たすか判定するために使う。
    stbtt_uint8 *data = info->data + info->kern;
+   // k は kを保持し、配列や一覧の参照位置を指定する。 length は 長さを保持し、処理結果として呼び出し元へ返す。
    int k, length;
 
    // we only look at the first table. it must be 'horizontal' and format 0.
@@ -2347,10 +2603,12 @@ STBTT_DEF int stbtt_GetKerningTable(const stbtt_fontinfo *info, stbtt_kerningent
    if (ttUSHORT(data+8) != 1) // horizontal flag must be set in format
       return 0;
 
+   // lengthを更新する。
    length = ttUSHORT(data+10);
    if (table_length < length)
       length = table_length;
 
+   // kがlength未満の範囲を順に処理する。各回で table[k].glyph1を更新する。table[k].glyph2を更新する。
    for (k = 0; k < length; k++)
    {
       table[k].glyph1 = ttUSHORT(data+18+(k*6));
@@ -2358,13 +2616,18 @@ STBTT_DEF int stbtt_GetKerningTable(const stbtt_fontinfo *info, stbtt_kerningent
       table[k].advance = ttSHORT(data+22+(k*6));
    }
 
+   // lengthを返す。
    return length;
 }
 
+/// @brief lを更新する。rを更新する。
 static int stbtt__GetGlyphKernInfoAdvance(const stbtt_fontinfo *info, int glyph1, int glyph2)
 {
+   // data は データを保持し、処理結果として呼び出し元へ返す。
    stbtt_uint8 *data = info->data + info->kern;
+   // needle は needleを保持し、条件を満たすか判定するために使う。 straw は strawを保持し、条件を満たすか判定するために使う。
    stbtt_uint32 needle, straw;
+   // l は lを保持し、条件を満たすか判定するために使う。 r は rを保持し、条件を満たすか判定するために使う。 m は mを保持し、処理結果として呼び出し元へ返す。
    int l, r, m;
 
    // we only look at the first table. it must be 'horizontal' and format 0.
@@ -2375,9 +2638,11 @@ static int stbtt__GetGlyphKernInfoAdvance(const stbtt_fontinfo *info, int glyph1
    if (ttUSHORT(data+8) != 1) // horizontal flag must be set in format
       return 0;
 
+   // lを更新する。
    l = 0;
    r = ttUSHORT(data+10) - 1;
    needle = glyph1 << 16 | glyph2;
+   // 条件 (l <= r) を満たす間繰り返す。各回で mを更新する。strawを更新する。
    while (l <= r) {
       m = (l + r) >> 1;
       straw = ttULONG(data+18+(m*6)); // note: unaligned read
@@ -2391,18 +2656,26 @@ static int stbtt__GetGlyphKernInfoAdvance(const stbtt_fontinfo *info, int glyph1
    return 0;
 }
 
+/// @brief mを更新する。glyph IDを更新する。
 static stbtt_int32 stbtt__GetCoverageIndex(stbtt_uint8 *coverageTable, int glyph)
 {
+   // coverageFormat は ttUSHORT から取得した coverage 形式。後続処理を続けられるか判定するために使う。
    stbtt_uint16 coverageFormat = ttUSHORT(coverageTable);
+   // (coverageFormat) に応じて 1 と 2 と 既定値 などの処理を振り分ける。
    switch (coverageFormat) {
       case 1: {
+         // glyphCount は ttUSHORT から取得した glyph 件数。後続の計算や参照に使う。
          stbtt_uint16 glyphCount = ttUSHORT(coverageTable + 2);
 
          // Binary search.
          stbtt_int32 l=0, r=glyphCount-1, m;
+         // straw は strawを保持し、条件を満たすか判定するために使う。 needle は needleを保持し、条件を満たすか判定するために使う。
          int straw, needle=glyph;
+         // 条件 (l <= r) を満たす間繰り返す。各回で mを更新する。glyph IDを更新する。
          while (l <= r) {
+            // glyphArray は glyphArrayを保持し、ttUSHORT に渡すときに使う。
             stbtt_uint8 *glyphArray = coverageTable + 4;
+            // glyphID は glyph IDを作業値として保持し、処理中に更新する。
             stbtt_uint16 glyphID;
             m = (l + r) >> 1;
             glyphID = ttUSHORT(glyphArray + 2 * m);
@@ -2419,13 +2692,18 @@ static stbtt_int32 stbtt__GetCoverageIndex(stbtt_uint8 *coverageTable, int glyph
       }
 
       case 2: {
+         // rangeCount は ttUSHORT から取得した 範囲 件数。後続の計算や参照に使う。
          stbtt_uint16 rangeCount = ttUSHORT(coverageTable + 2);
+         // rangeArray は 範囲 Arrayを保持し、関連する処理で状態や値を参照するために使う。
          stbtt_uint8 *rangeArray = coverageTable + 4;
 
          // Binary search.
          stbtt_int32 l=0, r=rangeCount-1, m;
+         // strawStart は straw 開始を保持し、処理結果として呼び出し元へ返す。 strawEnd は straw 終了を保持し、条件を満たすか判定するために使う。 needle は needleを保持し、条件を満たすか判定するために使う。
          int strawStart, strawEnd, needle=glyph;
+         // 条件 (l <= r) を満たす間繰り返す。各回で mを更新する。範囲 記録を更新する。
          while (l <= r) {
+            // rangeRecord は 範囲 Recordを保持し、ttUSHORT に渡すときに使う。
             stbtt_uint8 *rangeRecord;
             m = (l + r) >> 1;
             rangeRecord = rangeArray + 6 * m;
@@ -2436,6 +2714,7 @@ static stbtt_int32 stbtt__GetCoverageIndex(stbtt_uint8 *coverageTable, int glyph
             else if (needle > strawEnd)
                l = m + 1;
             else {
+               // startCoverageIndex は 開始 Coverage インデックスを保持し、一覧から対象を特定するために使う。
                stbtt_uint16 startCoverageIndex = ttUSHORT(rangeRecord + 4);
                return startCoverageIndex + glyph - strawStart;
             }
@@ -2446,32 +2725,45 @@ static stbtt_int32 stbtt__GetCoverageIndex(stbtt_uint8 *coverageTable, int glyph
       default: return -1; // unsupported
    }
 
+   // -1を返す。
    return -1;
 }
 
+/// @brief mを更新する。class 範囲 記録を更新する。
 static stbtt_int32  stbtt__GetGlyphClass(stbtt_uint8 *classDefTable, int glyph)
 {
+   // classDefFormat は ttUSHORT から取得した class Def 形式。後続処理を続けられるか判定するために使う。
    stbtt_uint16 classDefFormat = ttUSHORT(classDefTable);
+   // (classDefFormat) に応じて 1 と 2 と 既定値 などの処理を振り分ける。
    switch (classDefFormat)
    {
       case 1: {
+         // startGlyphID は ttUSHORT から取得した 開始 Glyph ID。後続処理を続けられるか判定するために使う。
          stbtt_uint16 startGlyphID = ttUSHORT(classDefTable + 2);
+         // glyphCount は ttUSHORT から取得した glyph 件数。後続処理を続けられるか判定するために使う。
          stbtt_uint16 glyphCount = ttUSHORT(classDefTable + 4);
+         // classDef1ValueArray は class Def1 値 Arrayを保持し、処理結果として呼び出し元へ返す。
          stbtt_uint8 *classDef1ValueArray = classDefTable + 6;
 
+         // 条件 (glyph >= startGlyphID && glyph < startGlyphID + glyphCount) を確認する。
          if (glyph >= startGlyphID && glyph < startGlyphID + glyphCount)
             return (stbtt_int32)ttUSHORT(classDef1ValueArray + 2 * (glyph - startGlyphID));
          break;
       }
 
       case 2: {
+         // classRangeCount は ttUSHORT から取得した class 範囲 件数。後続の計算や参照に使う。
          stbtt_uint16 classRangeCount = ttUSHORT(classDefTable + 2);
+         // classRangeRecords は class 範囲 Recordsを保持し、関連する処理で状態や値を参照するために使う。
          stbtt_uint8 *classRangeRecords = classDefTable + 4;
 
          // Binary search.
          stbtt_int32 l=0, r=classRangeCount-1, m;
+         // strawStart は straw 開始を保持し、条件を満たすか判定するために使う。 strawEnd は straw 終了を保持し、条件を満たすか判定するために使う。 needle は needleを保持し、条件を満たすか判定するために使う。
          int strawStart, strawEnd, needle=glyph;
+         // 条件 (l <= r) を満たす間繰り返す。各回で mを更新する。class 範囲 記録を更新する。
          while (l <= r) {
+            // classRangeRecord は class 範囲 Recordを保持し、処理結果として呼び出し元へ返す。
             stbtt_uint8 *classRangeRecord;
             m = (l + r) >> 1;
             classRangeRecord = classRangeRecords + 6 * m;
@@ -2498,18 +2790,27 @@ static stbtt_int32  stbtt__GetGlyphClass(stbtt_uint8 *classDefTable, int glyph)
 // Define to STBTT_assert(x) if you want to break on unimplemented formats.
 #define STBTT_GPOS_TODO_assert(x)
 
+/// @brief データを更新する。lookup 一覧 オフセットを更新する。
 static stbtt_int32 stbtt__GetGlyphGPOSInfoAdvance(const stbtt_fontinfo *info, int glyph1, int glyph2)
 {
+   // lookupListOffset は lookup 一覧 オフセットを作業値として保持し、処理中に更新する。
    stbtt_uint16 lookupListOffset;
+   // lookupList は lookup 一覧を保持し、ttUSHORT に渡すときに使う。
    stbtt_uint8 *lookupList;
+   // lookupCount は lookup 件数を保持し、処理対象の数や範囲を決めるために使う。
    stbtt_uint16 lookupCount;
+   // data は データを保持し、条件を満たすか判定するために使う。
    stbtt_uint8 *data;
+   // i は iを保持し、ttUSHORT に渡すときに使う。 sti は stiを保持し、ttUSHORT に渡すときに使う。
    stbtt_int32 i, sti;
 
+   // 条件 (!info->gpos) を確認する。
    if (!info->gpos) return 0;
 
+   // データを更新する。
    data = info->data + info->gpos;
 
+   // 条件 (ttUSHORT(data+0) != 1) を確認する。
    if (ttUSHORT(data+0) != 1) return 0; // Major version 1
    if (ttUSHORT(data+2) != 0) return 0; // Minor version 0
 
@@ -2517,47 +2818,75 @@ static stbtt_int32 stbtt__GetGlyphGPOSInfoAdvance(const stbtt_fontinfo *info, in
    lookupList = data + lookupListOffset;
    lookupCount = ttUSHORT(lookupList);
 
+   // iがlookupCount未満の範囲を順に処理する。各回で needleを更新する。rを更新する。
    for (i=0; i<lookupCount; ++i) {
+      // lookupOffset は ttUSHORT から取得した lookup オフセット。後続の計算や参照に使う。
       stbtt_uint16 lookupOffset = ttUSHORT(lookupList + 2 + 2 * i);
+      // lookupTable は lookupTableを保持し、ttUSHORT に渡すときに使う。
       stbtt_uint8 *lookupTable = lookupList + lookupOffset;
 
+      // lookupTypeを用意する。
       stbtt_uint16 lookupType = ttUSHORT(lookupTable);
+      // subTableCount は ttUSHORT から取得した sub Table 件数。後続の計算や参照に使う。
       stbtt_uint16 subTableCount = ttUSHORT(lookupTable + 4);
+      // subTableOffsets は subTableOffsetsを保持し、ttUSHORT に渡すときに使う。
       stbtt_uint8 *subTableOffsets = lookupTable + 6;
       if (lookupType != 2) // Pair Adjustment Positioning Subtable
          continue;
 
+      // stiがsubTableCount未満の範囲を順に処理する。各回で needleを更新する。rを更新する。
       for (sti=0; sti<subTableCount; sti++) {
+         // subtableOffset は ttUSHORT から取得した subtable オフセット。後続の計算や参照に使う。
          stbtt_uint16 subtableOffset = ttUSHORT(subTableOffsets + 2 * sti);
+         // table は tableを保持し、ttUSHORT に渡すときに使う。
          stbtt_uint8 *table = lookupTable + subtableOffset;
+         // posFormat は ttUSHORT から取得した 位置 形式。後続処理を続けられるか判定するために使う。
          stbtt_uint16 posFormat = ttUSHORT(table);
+         // coverageOffset は ttUSHORT から取得した coverage オフセット。stbtt__GetCoverageIndex に渡すときに使う。
          stbtt_uint16 coverageOffset = ttUSHORT(table + 2);
+         // coverageIndex は coverage インデックスを保持し、一覧から対象を特定するために使う。
          stbtt_int32 coverageIndex = stbtt__GetCoverageIndex(table + coverageOffset, glyph1);
          if (coverageIndex == -1) continue;
 
+         // (posFormat) に応じて 1 と 2 と 既定値 などの処理を振り分ける。
          switch (posFormat) {
             case 1: {
+               // l は lを保持し、条件を満たすか判定するために使う。 r は rを保持し、条件を満たすか判定するために使う。 m は mを作業値として保持し、処理中に更新する。
                stbtt_int32 l, r, m;
+               // straw は strawを保持し、条件を満たすか判定するために使う。 needle は needleを保持し、条件を満たすか判定するために使う。
                int straw, needle;
+               // valueFormat1 は ttUSHORT から取得した 値 Format1。後続処理を続けられるか判定するために使う。
                stbtt_uint16 valueFormat1 = ttUSHORT(table + 4);
+               // valueFormat2 は ttUSHORT から取得した 値 Format2。後続処理を続けられるか判定するために使う。
                stbtt_uint16 valueFormat2 = ttUSHORT(table + 6);
                if (valueFormat1 == 4 && valueFormat2 == 0) { // Support more formats?
+                  // valueRecordPairSizeInBytes は 値 Record Pair サイズ In Bytesを保持し、処理対象の数や範囲を決めるために使う。
                   stbtt_int32 valueRecordPairSizeInBytes = 2;
+                  // pairSetCount は ttUSHORT から取得した pair Set 件数。後続処理を続けられるか判定するために使う。
                   stbtt_uint16 pairSetCount = ttUSHORT(table + 8);
+                  // pairPosOffset は ttUSHORT から取得した pair 位置 オフセット。後続の計算や参照に使う。
                   stbtt_uint16 pairPosOffset = ttUSHORT(table + 10 + 2 * coverageIndex);
+                  // pairValueTable は pair 値 Tableを保持し、ttUSHORT に渡すときに使う。
                   stbtt_uint8 *pairValueTable = table + pairPosOffset;
+                  // pairValueCount は ttUSHORT から取得した pair 値 件数。後続の計算や参照に使う。
                   stbtt_uint16 pairValueCount = ttUSHORT(pairValueTable);
+                  // pairValueArray は pair 値 Arrayを保持し、関連する処理で状態や値を参照するために使う。
                   stbtt_uint8 *pairValueArray = pairValueTable + 2;
 
+                  // 条件 (coverageIndex >= pairSetCount) を確認する。
                   if (coverageIndex >= pairSetCount) return 0;
 
+                  // needleを更新する。
                   needle=glyph2;
                   r=pairValueCount-1;
                   l=0;
 
                   // Binary search.
+                  // 条件 (l <= r) を満たす間繰り返す。各回で mを更新する。pair 値を更新する。
                   while (l <= r) {
+                     // secondGlyph は secondGlyphを作業値として保持し、処理中に更新する。
                      stbtt_uint16 secondGlyph;
+                     // pairValue は pair 値を保持し、ttUSHORT に渡すときに使う。
                      stbtt_uint8 *pairValue;
                      m = (l + r) >> 1;
                      pairValue = pairValueArray + (2 + valueRecordPairSizeInBytes) * m;
@@ -2568,6 +2897,7 @@ static stbtt_int32 stbtt__GetGlyphGPOSInfoAdvance(const stbtt_fontinfo *info, in
                      else if (needle > straw)
                         l = m + 1;
                      else {
+                        // xAdvance は ttSHORT から取得した X座標 Advance。処理結果として呼び出し元に返す。
                         stbtt_int16 xAdvance = ttSHORT(pairValue + 2);
                         return xAdvance;
                      }
@@ -2578,19 +2908,30 @@ static stbtt_int32 stbtt__GetGlyphGPOSInfoAdvance(const stbtt_fontinfo *info, in
             }
 
             case 2: {
+               // valueFormat1 は ttUSHORT から取得した 値 Format1。後続処理を続けられるか判定するために使う。
                stbtt_uint16 valueFormat1 = ttUSHORT(table + 4);
+               // valueFormat2 は ttUSHORT から取得した 値 Format2。後続処理を続けられるか判定するために使う。
                stbtt_uint16 valueFormat2 = ttUSHORT(table + 6);
                if (valueFormat1 == 4 && valueFormat2 == 0) { // Support more formats?
+                  // classDef1Offset は ttUSHORT から取得した class Def1 オフセット。stbtt__GetGlyphClass に渡すときに使う。
                   stbtt_uint16 classDef1Offset = ttUSHORT(table + 8);
+                  // classDef2Offset は ttUSHORT から取得した class Def2 オフセット。stbtt__GetGlyphClass に渡すときに使う。
                   stbtt_uint16 classDef2Offset = ttUSHORT(table + 10);
+                  // glyph1class は stbtt__GetGlyphClass から取得した glyph1class。後続処理を続けられるか判定するために使う。
                   int glyph1class = stbtt__GetGlyphClass(table + classDef1Offset, glyph1);
+                  // glyph2class は stbtt__GetGlyphClass から取得した glyph2class。後続処理を続けられるか判定するために使う。
                   int glyph2class = stbtt__GetGlyphClass(table + classDef2Offset, glyph2);
 
+                  // class1 件数を用意する。
                   stbtt_uint16 class1Count = ttUSHORT(table + 12);
+                  // class2Count は ttUSHORT から取得した class2 件数。後続処理を続けられるか判定するために使う。
                   stbtt_uint16 class2Count = ttUSHORT(table + 14);
+                  // class1Records は class1Recordsを作業値として保持し、処理中に更新する。 class2Records は class2Recordsを保持し、ttSHORT に渡すときに使う。
                   stbtt_uint8 *class1Records, *class2Records;
+                  // xAdvance は X座標 Advanceを保持し、処理結果として呼び出し元へ返す。
                   stbtt_int16 xAdvance;
 
+                  // 条件 (glyph1class < 0 || glyph1class >= class1Count) を確認する。
                   if (glyph1class < 0 || glyph1class >= class1Count) return 0; // malformed
                   if (glyph2class < 0 || glyph2class >= class2Count) return 0; // malformed
 
@@ -2609,21 +2950,27 @@ static stbtt_int32 stbtt__GetGlyphGPOSInfoAdvance(const stbtt_fontinfo *info, in
       }
    }
 
+   // 0を返す。
    return 0;
 }
 
+/// @brief xAdvanceを更新する。
 STBTT_DEF int  stbtt_GetGlyphKernAdvance(const stbtt_fontinfo *info, int g1, int g2)
 {
+   // xAdvance は X座標 Advanceを保持し、処理結果として呼び出し元へ返す。
    int xAdvance = 0;
 
+   // 条件 (info->gpos) を確認する。
    if (info->gpos)
       xAdvance += stbtt__GetGlyphGPOSInfoAdvance(info, g1, g2);
    else if (info->kern)
       xAdvance += stbtt__GetGlyphKernInfoAdvance(info, g1, g2);
 
+   // xAdvanceを返す。
    return xAdvance;
 }
 
+/// @brief stbtt_GetCodepointKernAdvanceを処理する。
 STBTT_DEF int  stbtt_GetCodepointKernAdvance(const stbtt_fontinfo *info, int ch1, int ch2)
 {
    if (!info->kern && !info->gpos) // if no kerning table, don't waste time looking up both codepoint->glyphs
@@ -2631,11 +2978,13 @@ STBTT_DEF int  stbtt_GetCodepointKernAdvance(const stbtt_fontinfo *info, int ch1
    return stbtt_GetGlyphKernAdvance(info, stbtt_FindGlyphIndex(info,ch1), stbtt_FindGlyphIndex(info,ch2));
 }
 
+/// @brief stbtt_GetGlyphHMetricsを処理する。
 STBTT_DEF void stbtt_GetCodepointHMetrics(const stbtt_fontinfo *info, int codepoint, int *advanceWidth, int *leftSideBearing)
 {
    stbtt_GetGlyphHMetrics(info, stbtt_FindGlyphIndex(info,codepoint), advanceWidth, leftSideBearing);
 }
 
+/// @brief *ascentを更新する。*descentを更新する。
 STBTT_DEF void stbtt_GetFontVMetrics(const stbtt_fontinfo *info, int *ascent, int *descent, int *lineGap)
 {
    if (ascent ) *ascent  = ttSHORT(info->data+info->hhea + 4);
@@ -2643,8 +2992,10 @@ STBTT_DEF void stbtt_GetFontVMetrics(const stbtt_fontinfo *info, int *ascent, in
    if (lineGap) *lineGap = ttSHORT(info->data+info->hhea + 8);
 }
 
+/// @brief *typoAscentを更新する。*typoDescentを更新する。
 STBTT_DEF int  stbtt_GetFontVMetricsOS2(const stbtt_fontinfo *info, int *typoAscent, int *typoDescent, int *typoLineGap)
 {
+   // tab は stbtt__find_table から取得した tab。後続処理を続けられるか判定するために使う。
    int tab = stbtt__find_table(info->data, info->fontstart, "OS/2");
    if (!tab)
       return 0;
@@ -2654,6 +3005,7 @@ STBTT_DEF int  stbtt_GetFontVMetricsOS2(const stbtt_fontinfo *info, int *typoAsc
    return 1;
 }
 
+/// @brief *x0を更新する。*y0を更新する。
 STBTT_DEF void stbtt_GetFontBoundingBox(const stbtt_fontinfo *info, int *x0, int *y0, int *x1, int *y1)
 {
    *x0 = ttSHORT(info->data + info->head + 36);
@@ -2662,33 +3014,45 @@ STBTT_DEF void stbtt_GetFontBoundingBox(const stbtt_fontinfo *info, int *x0, int
    *y1 = ttSHORT(info->data + info->head + 42);
 }
 
+/// @brief stbtt Scale For Pixel 高さを処理する。
 STBTT_DEF float stbtt_ScaleForPixelHeight(const stbtt_fontinfo *info, float height)
 {
+   // fheight は fheightを保持し、処理結果として呼び出し元へ返す。
    int fheight = ttSHORT(info->data + info->hhea + 4) - ttSHORT(info->data + info->hhea + 6);
    return (float) height / fheight;
 }
 
+/// @brief stbtt_ScaleForMappingEmToPixelsを処理する。
 STBTT_DEF float stbtt_ScaleForMappingEmToPixels(const stbtt_fontinfo *info, float pixels)
 {
+   // unitsPerEm は ttUSHORT から取得した unitsPerEm。処理結果として呼び出し元に返す。
    int unitsPerEm = ttUSHORT(info->data + info->head + 18);
    return pixels / unitsPerEm;
 }
 
+/// @brief STBTT_freeを処理する。
 STBTT_DEF void stbtt_FreeShape(const stbtt_fontinfo *info, stbtt_vertex *v)
 {
    STBTT_free(v, info->userdata);
 }
 
+/// @brief stbtt_uint8 *stbtt_FindSVGDoc(const stbtt_fontinfo *info, int gl)を処理する。
 STBTT_DEF stbtt_uint8 *stbtt_FindSVGDoc(const stbtt_fontinfo *info, int gl)
 {
+   // i は iを作業値として保持し、処理中に更新する。
    int i;
+   // data は データを保持し、関連する処理で状態や値を参照するために使う。
    stbtt_uint8 *data = info->data;
+   // svg_doc_list は svg doc 一覧を保持し、ttUSHORT に渡すときに使う。
    stbtt_uint8 *svg_doc_list = data + stbtt__get_svg((stbtt_fontinfo *) info);
 
+   // numEntriesを用意する。
    int numEntries = ttUSHORT(svg_doc_list);
    stbtt_uint8 *svg_docs = svg_doc_list + 2;
 
+   // iがnumEntries未満の範囲を順に処理する。
    for(i=0; i<numEntries; i++) {
+      // svg_doc は svg_docを保持し、処理結果として呼び出し元へ返す。
       stbtt_uint8 *svg_doc = svg_docs + (12 * i);
       if ((gl >= ttUSHORT(svg_doc)) && (gl <= ttUSHORT(svg_doc + 2)))
          return svg_doc;
@@ -2696,14 +3060,19 @@ STBTT_DEF stbtt_uint8 *stbtt_FindSVGDoc(const stbtt_fontinfo *info, int gl)
    return 0;
 }
 
+/// @brief svg_docを更新する。*svgを更新する。
 STBTT_DEF int stbtt_GetGlyphSVG(const stbtt_fontinfo *info, int gl, const char **svg)
 {
+   // data は データを保持し、関連する処理で状態や値を参照するために使う。
    stbtt_uint8 *data = info->data;
+   // svg_doc は svg_docを保持し、処理結果として呼び出し元へ返す。
    stbtt_uint8 *svg_doc;
 
+   // 条件 (info->svg == 0) を確認する。
    if (info->svg == 0)
       return 0;
 
+   // svg_docを更新する。
    svg_doc = stbtt_FindSVGDoc(info, gl);
    if (svg_doc != NULL) {
       *svg = (char *) data + info->svg + ttULONG(svg_doc + 4);
@@ -2713,6 +3082,7 @@ STBTT_DEF int stbtt_GetGlyphSVG(const stbtt_fontinfo *info, int gl, const char *
    }
 }
 
+/// @brief stbtt_GetCodepointSVGを処理する。
 STBTT_DEF int stbtt_GetCodepointSVG(const stbtt_fontinfo *info, int unicode_codepoint, const char **svg)
 {
    return stbtt_GetGlyphSVG(info, stbtt_FindGlyphIndex(info, unicode_codepoint), svg);
@@ -2723,6 +3093,7 @@ STBTT_DEF int stbtt_GetCodepointSVG(const stbtt_fontinfo *info, int unicode_code
 // antialiasing software rasterizer
 //
 
+/// @brief *ix0を更新する。*iy0を更新する。
 STBTT_DEF void stbtt_GetGlyphBitmapBoxSubpixel(const stbtt_fontinfo *font, int glyph, float scale_x, float scale_y,float shift_x, float shift_y, int *ix0, int *iy0, int *ix1, int *iy1)
 {
    int x0=0,y0=0,x1,y1; // =0 suppresses compiler warning
@@ -2741,16 +3112,19 @@ STBTT_DEF void stbtt_GetGlyphBitmapBoxSubpixel(const stbtt_fontinfo *font, int g
    }
 }
 
+/// @brief stbtt Get Glyph Bitmap ボックス Subpixelを処理する。
 STBTT_DEF void stbtt_GetGlyphBitmapBox(const stbtt_fontinfo *font, int glyph, float scale_x, float scale_y, int *ix0, int *iy0, int *ix1, int *iy1)
 {
    stbtt_GetGlyphBitmapBoxSubpixel(font, glyph, scale_x, scale_y,0.0f,0.0f, ix0, iy0, ix1, iy1);
 }
 
+/// @brief stbtt Get Glyph Bitmap ボックス Subpixelを処理する。
 STBTT_DEF void stbtt_GetCodepointBitmapBoxSubpixel(const stbtt_fontinfo *font, int codepoint, float scale_x, float scale_y, float shift_x, float shift_y, int *ix0, int *iy0, int *ix1, int *iy1)
 {
    stbtt_GetGlyphBitmapBoxSubpixel(font, stbtt_FindGlyphIndex(font,codepoint), scale_x, scale_y,shift_x,shift_y, ix0,iy0,ix1,iy1);
 }
 
+/// @brief stbtt Get Codepoint Bitmap ボックス Subpixelを処理する。
 STBTT_DEF void stbtt_GetCodepointBitmapBox(const stbtt_fontinfo *font, int codepoint, float scale_x, float scale_y, int *ix0, int *iy0, int *ix1, int *iy1)
 {
    stbtt_GetCodepointBitmapBoxSubpixel(font, codepoint, scale_x, scale_y,0.0f,0.0f, ix0,iy0,ix1,iy1);
@@ -2762,25 +3136,33 @@ STBTT_DEF void stbtt_GetCodepointBitmapBox(const stbtt_fontinfo *font, int codep
 
 typedef struct stbtt__hheap_chunk
 {
+   /// next は 次を保持し、条件を満たすか判定するために使う。
    struct stbtt__hheap_chunk *next;
 } stbtt__hheap_chunk;
 
 typedef struct stbtt__hheap
 {
+   /// head は headを保持し、処理結果として呼び出し元へ返す。
    struct stbtt__hheap_chunk *head;
+   /// first_free は 先頭 freeを保持し、条件を満たすか判定するために使う。
    void   *first_free;
+   /// num_remaining_in_head_chunk は 数 remaining in head chunkを保持し、処理結果として呼び出し元へ返す。
    int    num_remaining_in_head_chunk;
 } stbtt__hheap;
 
+/// @brief hh->first_freeを更新する。c->nextを更新する。
 static void *stbtt__hheap_alloc(stbtt__hheap *hh, size_t size, void *userdata)
 {
    if (hh->first_free) {
+      // p は pを保持し、処理結果として呼び出し元へ返す。
       void *p = hh->first_free;
       hh->first_free = * (void **) p;
       return p;
    } else {
       if (hh->num_remaining_in_head_chunk == 0) {
+         // count は 件数を保持し、STBTT_malloc に渡すときに使う。
          int count = (size < 32 ? 2000 : size < 128 ? 800 : 100);
+         // c は cを保持し、条件を満たすか判定するために使う。
          stbtt__hheap_chunk *c = (stbtt__hheap_chunk *) STBTT_malloc(sizeof(stbtt__hheap_chunk) + size * count, userdata);
          if (c == NULL)
             return NULL;
@@ -2793,15 +3175,19 @@ static void *stbtt__hheap_alloc(stbtt__hheap *hh, size_t size, void *userdata)
    }
 }
 
+/// @brief *(void **) pを更新する。hh->first_freeを更新する。
 static void stbtt__hheap_free(stbtt__hheap *hh, void *p)
 {
    *(void **) p = hh->first_free;
    hh->first_free = p;
 }
 
+/// @brief STBTT_freeを処理する。cを更新する。
 static void stbtt__hheap_cleanup(stbtt__hheap *hh, void *userdata)
 {
+   // c は cを保持し、条件を満たすか判定するために使う。
    stbtt__hheap_chunk *c = hh->head;
+   // 条件 (c) を満たす間繰り返す。各回で STBTT_freeを処理する。cを更新する。
    while (c) {
       stbtt__hheap_chunk *n = c->next;
       STBTT_free(c, userdata);
@@ -2810,22 +3196,32 @@ static void stbtt__hheap_cleanup(stbtt__hheap *hh, void *userdata)
 }
 
 typedef struct stbtt__edge {
+   /// x0 は x0を保持し、配列や一覧の参照位置を指定する。 y0 は y0を保持し、配列や一覧の参照位置を指定する。 x1 は x1を保持し、配列や一覧の参照位置を指定する。 y1 は y1を保持し、処理結果として呼び出し元へ返す。
    float x0,y0, x1,y1;
+   /// invert は invertを保持し、条件を満たすか判定するために使う。
    int invert;
 } stbtt__edge;
 
 
 typedef struct stbtt__active_edge
 {
+   /// next は 次を保持し、条件を満たすか判定するために使う。
    struct stbtt__active_edge *next;
    #if STBTT_RASTERIZER_VERSION==1
+   /// x は X座標を保持し、配列や一覧の参照位置を指定する。 dx は dxを保持し、条件を満たすか判定するために使う。
    int x,dx;
+   /// ey は eyを保持し、条件を満たすか判定するために使う。
    float ey;
+   /// direction は 方向を保持し、STBTT_assert に渡すときに使う。
    int direction;
    #elif STBTT_RASTERIZER_VERSION==2
+   /// fx は fxを作業値として保持し、処理中に更新する。 fdx は fdxを保持し、条件を満たすか判定するために使う。 fdy は fdyを作業値として保持し、処理中に更新する。
    float fx,fdx,fdy;
+   /// direction は 方向を保持し、STBTT_assert に渡すときに使う。
    float direction;
+   /// sy は syを保持し、条件を満たすか判定するために使う。
    float sy;
+   /// ey は eyを保持し、条件を満たすか判定するために使う。
    float ey;
    #else
    #error "Unrecognized value of STBTT_RASTERIZER_VERSION"
@@ -2837,9 +3233,12 @@ typedef struct stbtt__active_edge
 #define STBTT_FIX        (1 << STBTT_FIXSHIFT)
 #define STBTT_FIXMASK    (STBTT_FIX-1)
 
+/// @brief STBTT_assertを処理する。z->dxを更新する。
 static stbtt__active_edge *stbtt__new_active(stbtt__hheap *hh, stbtt__edge *e, int off_x, float start_point, void *userdata)
 {
+   // z は Z座標を保持し、処理結果として呼び出し元へ返す。
    stbtt__active_edge *z = (stbtt__active_edge *) stbtt__hheap_alloc(hh, sizeof(*z), userdata);
+   // dxdy は dxdyを保持し、条件を満たすか判定するために使う。
    float dxdy = (e->x1 - e->x0) / (e->y1 - e->y0);
    STBTT_assert(z != NULL);
    if (!z) return z;
@@ -2850,17 +3249,21 @@ static stbtt__active_edge *stbtt__new_active(stbtt__hheap *hh, stbtt__edge *e, i
    else
       z->dx = STBTT_ifloor(STBTT_FIX * dxdy);
 
+   // z->xを更新する。
    z->x = STBTT_ifloor(STBTT_FIX * e->x0 + z->dx * (start_point - e->y0)); // use z->dx so when we offset later it's by the same amount
    z->x -= off_x * STBTT_FIX;
 
+   // z->eyを更新する。
    z->ey = e->y1;
    z->next = 0;
    z->direction = e->invert ? 1 : -1;
    return z;
 }
 #elif STBTT_RASTERIZER_VERSION == 2
+/// @brief STBTT_assertを処理する。z->fdxを更新する。
 static stbtt__active_edge *stbtt__new_active(stbtt__hheap *hh, stbtt__edge *e, int off_x, float start_point, void *userdata)
 {
+   // z は Z座標を保持し、処理結果として呼び出し元へ返す。
    stbtt__active_edge *z = (stbtt__active_edge *) stbtt__hheap_alloc(hh, sizeof(*z), userdata);
    float dxdy = (e->x1 - e->x0) / (e->y1 - e->y0);
    STBTT_assert(z != NULL);
@@ -2884,11 +3287,13 @@ static stbtt__active_edge *stbtt__new_active(stbtt__hheap *hh, stbtt__edge *e, i
 // note: this routine clips fills that extend off the edges... ideally this
 // wouldn't happen, but it could happen if the truetype glyph bounding boxes
 // are wrong, or if the user supplies a too-small bitmap
+/// @brief x0を更新する。wを更新する。
 static void stbtt__fill_active_edges(unsigned char *scanline, int len, stbtt__active_edge *e, int max_weight)
 {
    // non-zero winding fill
    int x0=0, w=0;
 
+   // 条件 (e) を満たす間繰り返す。各回で x0を更新する。wを更新する。
    while (e) {
       if (w == 0) {
          // if we're currently at zero, we need to record the edge start point
@@ -2897,9 +3302,12 @@ static void stbtt__fill_active_edges(unsigned char *scanline, int len, stbtt__ac
          int x1 = e->x; w += e->direction;
          // if we went to zero, we need to draw
          if (w == 0) {
+            // i は iを保持し、配列や一覧の参照位置を指定する。
             int i = x0 >> STBTT_FIXSHIFT;
+            // j は jを保持し、配列や一覧の参照位置を指定する。
             int j = x1 >> STBTT_FIXSHIFT;
 
+            // 条件 (i < len && j >= 0) を確認する。
             if (i < len && j >= 0) {
                if (i == j) {
                   // x0,x1 are the same pixel, so compute combined coverage
@@ -2915,6 +3323,7 @@ static void stbtt__fill_active_edges(unsigned char *scanline, int len, stbtt__ac
                   else
                      j = len; // clip
 
+                  // iがj未満の範囲を順に処理する。各回で scanline[i]を更新する。
                   for (++i; i < j; ++i) // fill pixels between x0 and x1
                      scanline[i] = scanline[i] + (stbtt_uint8) max_weight;
                }
@@ -2922,37 +3331,50 @@ static void stbtt__fill_active_edges(unsigned char *scanline, int len, stbtt__ac
          }
       }
 
+      // eを更新する。
       e = e->next;
    }
 }
 
+/// @brief scanlineを更新する。yを更新する。
 static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e, int n, int vsubsample, int off_x, int off_y, void *userdata)
 {
+   // hh は hhを保持し、stbtt__hheap_free に渡すときに使う。
    stbtt__hheap hh = { 0, 0, 0 };
+   // active は 有効を保持し、条件を満たすか判定するために使う。
    stbtt__active_edge *active = NULL;
+   // y は Y座標を作業値として保持し、処理中に更新する。 j は jを保持し、条件を満たすか判定するために使う。
    int y,j=0;
    int max_weight = (255 / vsubsample);  // weight per vertical scanline
    int s; // vertical subsample index
+   // scanline_data は scanline データを保持し、条件を満たすか判定するために使う。 scanline は scanlineを保持し、条件を満たすか判定するために使う。
    unsigned char scanline_data[512], *scanline;
 
+   // 条件 (result->w > 512) を確認する。
    if (result->w > 512)
       scanline = (unsigned char *) STBTT_malloc(result->w, userdata);
    else
       scanline = scanline_data;
 
+   // yを更新する。
    y = off_y * vsubsample;
    e[n].y0 = (off_y + result->h) * (float) vsubsample + 1;
 
+   // 条件 (j < result->h) を満たす間繰り返す。各回で STBTT_memsetを処理する。*stepを更新する。
    while (j < result->h) {
       STBTT_memset(scanline, 0, result->w);
+      // sがvsubsample未満の範囲を順に処理する。各回で *stepを更新する。STBTT_assertを処理する。
       for (s=0; s < vsubsample; ++s) {
          // find center of pixel for this scanline
          float scan_y = y + 0.5f;
+         // step は ステップを保持し、条件を満たすか判定するために使う。
          stbtt__active_edge **step = &active;
 
          // update all active edges;
          // remove all active edges that terminate before the center of this scanline
+         // 条件 (*step) を満たす間繰り返す。各回で *stepを更新する。STBTT_assertを処理する。
          while (*step) {
+            // z は Z座標を保持し、条件を満たすか判定するために使う。
             stbtt__active_edge * z = *step;
             if (z->ey <= scan_y) {
                *step = z->next; // delete from list
@@ -2966,14 +3388,20 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
          }
 
          // resort the list if needed
+         // 終了条件に達するまで繰り返す。各回で ステップを更新する。t->nextを更新する。
          for(;;) {
+            // changed は changedを保持し、条件を満たすか判定するために使う。
             int changed=0;
             step = &active;
+            // 条件 (*step && (*step)->next) を満たす間繰り返す。各回で t->nextを更新する。q->nextを更新する。
             while (*step && (*step)->next) {
                if ((*step)->x > (*step)->next->x) {
+                  // t は tを作業値として保持し、処理中に更新する。
                   stbtt__active_edge *t = *step;
+                  // q は qを作業値として保持し、処理中に更新する。
                   stbtt__active_edge *q = t->next;
 
+                  // t->nextを更新する。
                   t->next = q->next;
                   q->next = t;
                   *step = q;
@@ -2985,8 +3413,10 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
          }
 
          // insert all edges that start before the center of this scanline -- omit ones that also end on this scanline
+         // 条件 (e->y0 <= scan_y) を満たす間繰り返す。各回で 有効を更新する。z->nextを更新する。
          while (e->y0 <= scan_y) {
             if (e->y1 > scan_y) {
+               // z は stbtt__new_active から取得した Z座標。後続処理を続けられるか判定するために使う。
                stbtt__active_edge *z = stbtt__new_active(&hh, e, off_x, scan_y, userdata);
                if (z != NULL) {
                   // find insertion point
@@ -2999,6 +3429,7 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
                   } else {
                      // find thing to insert AFTER
                      stbtt__active_edge *p = active;
+                     // 条件 (p->next && p->next->x < z->x) を満たす間繰り返す。各回で pを更新する。
                      while (p->next && p->next->x < z->x)
                         p = p->next;
                      // at this point, p->next->x is NOT < z->x
@@ -3020,8 +3451,10 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
       ++j;
    }
 
+   // stbtt__hheap_cleanupを処理する。
    stbtt__hheap_cleanup(&hh, userdata);
 
+   // 条件 (scanline != scanline_data) を確認する。
    if (scanline != scanline_data)
       STBTT_free(scanline, userdata);
 }
@@ -3030,6 +3463,7 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
 
 // the edge passed in here does not cross the vertical line at x or the vertical line at x+1
 // (i.e. it has already been clipped to those)
+/// @brief STBTT_assertを処理する。x0を更新する。
 static void stbtt__handle_clipped_edge(float *scanline, int x, stbtt__active_edge *e, float x0, float y0, float x1, float y1)
 {
    if (y0 == y1) return;
@@ -3046,6 +3480,7 @@ static void stbtt__handle_clipped_edge(float *scanline, int x, stbtt__active_edg
       y1 = e->ey;
    }
 
+   // 条件 (x0 == x) を確認する。
    if (x0 == x)
       STBTT_assert(x1 <= x+1);
    else if (x0 == x+1)
@@ -3057,6 +3492,7 @@ static void stbtt__handle_clipped_edge(float *scanline, int x, stbtt__active_edg
    else
       STBTT_assert(x1 >= x && x1 <= x+1);
 
+   // 条件 (x0 <= x && x1 <= x) を確認する。
    if (x0 <= x && x1 <= x)
       scanline[x] += e->direction * (y1-y0);
    else if (x0 >= x+1 && x1 >= x+1)
@@ -3067,6 +3503,7 @@ static void stbtt__handle_clipped_edge(float *scanline, int x, stbtt__active_edg
    }
 }
 
+/// @brief STBTT_assertを処理する。
 static float stbtt__sized_trapezoid_area(float height, float top_width, float bottom_width)
 {
    STBTT_assert(top_width >= 0);
@@ -3074,27 +3511,34 @@ static float stbtt__sized_trapezoid_area(float height, float top_width, float bo
    return (top_width + bottom_width) / 2.0f * height;
 }
 
+/// @brief stbtt 位置 trapezoid エリアを処理する。
 static float stbtt__position_trapezoid_area(float height, float tx0, float tx1, float bx0, float bx1)
 {
    return stbtt__sized_trapezoid_area(height, tx1 - tx0, bx1 - bx0);
 }
 
+/// @brief stbtt sized 三角形 エリアを処理する。
 static float stbtt__sized_triangle_area(float height, float width)
 {
    return height * width / 2;
 }
 
+/// @brief STBTT_assertを処理する。stbtt__handle_clipped_edgeを処理する。
 static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, int len, stbtt__active_edge *e, float y_top)
 {
+   // y_bottom は Y座標 bottomを保持し、条件を満たすか判定するために使う。
    float y_bottom = y_top+1;
 
+   // 条件 (e) を満たす間繰り返す。各回で STBTT_assertを処理する。stbtt__handle_clipped_edgeを処理する。
    while (e) {
       // brute force every pixel
 
       // compute intersection points with top & bottom
       STBTT_assert(e->ey >= y_top);
 
+      // 条件 (e->fdx == 0) を確認する。
       if (e->fdx == 0) {
+         // x0 は x0を保持し、条件を満たすか判定するために使う。
          float x0 = e->fx;
          if (x0 < len) {
             if (x0 >= 0) {
@@ -3105,11 +3549,17 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
             }
          }
       } else {
+         // x0 は x0を保持し、条件を満たすか判定するために使う。
          float x0 = e->fx;
+         // dx は dxを保持し、STBTT_assert に渡すときに使う。
          float dx = e->fdx;
+         // xb は xbを作業値として保持し、処理中に更新する。
          float xb = x0 + dx;
+         // x_top は X座標 topを保持し、条件を満たすか判定するために使う。 x_bottom は X座標 bottomを保持し、条件を満たすか判定するために使う。
          float x_top, x_bottom;
+         // sy0 は sy0を作業値として保持し、処理中に更新する。 sy1 は sy1を保持し、STBTT_assert に渡すときに使う。
          float sy0,sy1;
+         // dy は dyを保持し、STBTT_assert に渡すときに使う。
          float dy = e->fdy;
          STBTT_assert(e->sy <= y_bottom && e->ey >= y_top);
 
@@ -3131,10 +3581,12 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
             sy1 = y_bottom;
          }
 
+         // 条件 (x_top >= 0 && x_bottom >= 0 && x_top < len && x_bottom < len) を確認する。
          if (x_top >= 0 && x_bottom >= 0 && x_top < len && x_bottom < len) {
             // from here on, we don't have to range check x values
 
             if ((int) x_top == (int) x_bottom) {
+               // height は 高さを保持し、stbtt__position_trapezoid_area に渡すときに使う。
                float height;
                // simple case, only spans one pixel
                int x = (int) x_top;
@@ -3143,7 +3595,9 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
                scanline[x]      += stbtt__position_trapezoid_area(height, x_top, x+1.0f, x_bottom, x+1.0f);
                scanline_fill[x] += height; // everything right of this pixel is filled
             } else {
+               // x は X座標を保持し、配列や一覧の参照位置を指定する。 x1 は x1を保持し、配列や一覧の参照位置を指定する。 x2 は x2を保持し、配列や一覧の参照位置を指定する。
                int x,x1,x2;
+               // y_crossing は Y座標 crossingを保持し、条件を満たすか判定するために使う。 y_final は Y座標 finalを保持し、条件を満たすか判定するために使う。 step は ステップを作業値として保持し、処理中に更新する。 sign は signを作業値として保持し、処理中に更新する。 area は エリアを保持し、stbtt__sized_triangle_area に渡すときに使う。
                float y_crossing, y_final, step, sign, area;
                // covers 2+ pixels
                if (x_top > x_bottom) {
@@ -3160,6 +3614,7 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
                STBTT_assert(dy >= 0);
                STBTT_assert(dx >= 0);
 
+               // x1を更新する。
                x1 = (int) x_top;
                x2 = (int) x_bottom;
                // compute intersection with y axis at x1+1
@@ -3190,6 +3645,7 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
                if (y_crossing > y_bottom)
                   y_crossing = y_bottom;
 
+               // signを更新する。
                sign = e->direction;
 
                // area of the rectangle covered from sy0..y_crossing
@@ -3200,6 +3656,7 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
 
                // check if final y_crossing is blown up; no test case for this
                if (y_final > y_bottom) {
+                  // denom は denomを保持し、条件を満たすか判定するために使う。
                   int denom = (x2 - (x1+1));
                   y_final = y_bottom;
                   if (denom != 0) { // [DEAR IMGUI] Avoid div by zero (https://github.com/nothings/stb/issues/1316)
@@ -3221,6 +3678,7 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
                // which multiplied by 1-pixel-width is how much pixel area changes for each step in x
                // so the area advances by 'step' every time
 
+               // xがx2未満の範囲を順に処理する。各回で scanline[x]を更新する。エリアを更新する。
                for (x = x1+1; x < x2; ++x) {
                   scanline[x] += area + step/2; // area of trapezoid is 1*step/2
                   area += step;
@@ -3244,6 +3702,7 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
             // x_top and x_bottom can be extrapolated at the top & bottom of
             // the shape and actually lie outside the bounding box
             int x;
+            // xがlen未満の範囲を順に処理する。各回で stbtt__handle_clipped_edgeを処理する。
             for (x=0; x < len; ++x) {
                // cases:
                //
@@ -3260,17 +3719,23 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
 
                // rename variables to clearly-defined pairs
                float y0 = y_top;
+               // x1 は x1を保持し、配列や一覧の参照位置を指定する。
                float x1 = (float) (x);
+               // x2 は x2を保持し、配列や一覧の参照位置を指定する。
                float x2 = (float) (x+1);
+               // x3 は x3を保持し、条件を満たすか判定するために使う。
                float x3 = xb;
+               // y3 は y3を保持し、stbtt__handle_clipped_edge に渡すときに使う。
                float y3 = y_bottom;
 
                // x = e->x + e->dx * (y-y_top)
                // (y-y_top) = (x - e->x) / e->dx
                // y = (x - e->x) / e->dx + y_top
                float y1 = (x - x0) / dx + y_top;
+               // y2 は y2を保持し、stbtt__handle_clipped_edge に渡すときに使う。
                float y2 = (x+1 - x0) / dx + y_top;
 
+               // 条件 (x0 < x1 && x3 > x2) を確認する。
                if (x0 < x1 && x3 > x2) {         // three segments descending down-right
                   stbtt__handle_clipped_edge(scanline,x,e, x0,y0, x1,y1);
                   stbtt__handle_clipped_edge(scanline,x,e, x1,y1, x2,y2);
@@ -3302,37 +3767,52 @@ static void stbtt__fill_active_edges_new(float *scanline, float *scanline_fill, 
 }
 
 // directly AA rasterize edges w/o supersampling
+/// @brief STBTT__NOTUSEDを処理する。scanlineを更新する。
 static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e, int n, int vsubsample, int off_x, int off_y, void *userdata)
 {
+   // hh は hhを保持し、stbtt__hheap_free に渡すときに使う。
    stbtt__hheap hh = { 0, 0, 0 };
+   // active は 有効を保持し、条件を満たすか判定するために使う。
    stbtt__active_edge *active = NULL;
+   // y は Y座標を作業値として保持し、処理中に更新する。 j は jを保持し、配列や一覧の参照位置を指定する。 i は iを保持し、配列や一覧の参照位置を指定する。
    int y,j=0, i;
+   // scanline_data は scanline データを保持し、条件を満たすか判定するために使う。 scanline は scanlineを保持し、条件を満たすか判定するために使う。 scanline2 は scanline2を保持し、STBTT_memset に渡すときに使う。
    float scanline_data[129], *scanline, *scanline2;
 
+   // STBTT__NOTUSEDを処理する。
    STBTT__NOTUSED(vsubsample);
 
+   // 条件 (result->w > 64) を確認する。
    if (result->w > 64)
       scanline = (float *) STBTT_malloc((result->w*2+1) * sizeof(float), userdata);
    else
       scanline = scanline_data;
 
+   // scanline2を更新する。
    scanline2 = scanline + result->w;
 
+   // yを更新する。
    y = off_y;
    e[n].y0 = (float) (off_y + result->h) + 1;
 
+   // 条件 (j < result->h) を満たす間繰り返す。各回で STBTT_memsetを処理する。*stepを更新する。
    while (j < result->h) {
       // find center of pixel for this scanline
       float scan_y_top    = y + 0.0f;
+      // scan_y_bottom は scan Y座標 bottomを保持し、条件を満たすか判定するために使う。
       float scan_y_bottom = y + 1.0f;
+      // step は ステップを保持し、条件を満たすか判定するために使う。
       stbtt__active_edge **step = &active;
 
+      // STBTT_memsetを処理する。
       STBTT_memset(scanline , 0, result->w*sizeof(scanline[0]));
       STBTT_memset(scanline2, 0, (result->w+1)*sizeof(scanline[0]));
 
       // update all active edges;
       // remove all active edges that terminate before the top of this scanline
+      // 条件 (*step) を満たす間繰り返す。各回で *stepを更新する。STBTT_assertを処理する。
       while (*step) {
+         // z は Z座標を保持し、条件を満たすか判定するために使う。
          stbtt__active_edge * z = *step;
          if (z->ey <= scan_y_top) {
             *step = z->next; // delete from list
@@ -3345,8 +3825,10 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
       }
 
       // insert all edges that start before the bottom of this scanline
+      // 条件 (e->y0 <= scan_y_bottom) を満たす間繰り返す。各回で z->eyを更新する。STBTT_assertを処理する。
       while (e->y0 <= scan_y_bottom) {
          if (e->y0 != e->y1) {
+            // z は stbtt__new_active から取得した Z座標。後続処理を続けられるか判定するために使う。
             stbtt__active_edge *z = stbtt__new_active(&hh, e, off_x, scan_y_top, userdata);
             if (z != NULL) {
                if (j == 0 && off_y != 0) {
@@ -3369,9 +3851,13 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
          stbtt__fill_active_edges_new(scanline, scanline2+1, result->w, active, scan_y_top);
 
       {
+         // sum は sumを作業値として保持し、処理中に更新する。
          float sum = 0;
+         // iがresult->w未満の範囲を順に処理する。各回で sumを更新する。kを更新する。
          for (i=0; i < result->w; ++i) {
+            // k は kを保持し、STBTT_fabs に渡すときに使う。
             float k;
+            // m は mを保持し、条件を満たすか判定するために使う。
             int m;
             sum += scanline2[i];
             k = scanline[i] + sum;
@@ -3383,7 +3869,9 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
       }
       // advance all the edges
       step = &active;
+      // 条件 (*step) を満たす間繰り返す。各回で z->fxを更新する。ステップを更新する。
       while (*step) {
+         // z は Z座標を保持し、条件を満たすか判定するために使う。
          stbtt__active_edge *z = *step;
          z->fx += z->fdx; // advance to position for current scanline
          step = &((*step)->next); // advance through list
@@ -3393,8 +3881,10 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
       ++j;
    }
 
+   // stbtt__hheap_cleanupを処理する。
    stbtt__hheap_cleanup(&hh, userdata);
 
+   // 条件 (scanline != scanline_data) を確認する。
    if (scanline != scanline_data)
       STBTT_free(scanline, userdata);
 }
@@ -3404,14 +3894,21 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
 
 #define STBTT__COMPARE(a,b)  ((a)->y0 < (b)->y0)
 
+/// @brief jを更新する。p[j]を更新する。
 static void stbtt__sort_edges_ins_sort(stbtt__edge *p, int n)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、配列や一覧の参照位置を指定する。
    int i,j;
+   // iがn未満の範囲を順に処理する。各回で jを更新する。p[j]を更新する。
    for (i=1; i < n; ++i) {
+      // a は aを保持し、STBTT__COMPARE に渡すときに使う。
       stbtt__edge t = p[i], *a = &t;
       j = i;
+      // 条件 (j > 0) を満たす間繰り返す。各回で p[j]を更新する。
       while (j > 0) {
+         // b は bを保持し、STBTT__COMPARE に渡すときに使う。
          stbtt__edge *b = &p[j-1];
+         // c は STBTT__COMPARE から取得した c。後続処理を続けられるか判定するために使う。
          int c = STBTT__COMPARE(a,b);
          if (!c) break;
          p[j] = p[j-1];
@@ -3422,11 +3919,15 @@ static void stbtt__sort_edges_ins_sort(stbtt__edge *p, int n)
    }
 }
 
+/// @brief mを更新する。c01を更新する。
 static void stbtt__sort_edges_quicksort(stbtt__edge *p, int n)
 {
    /* threshold for transitioning to insertion sort */
+   // 条件 (n > 12) を満たす間繰り返す。各回で mを更新する。c01を更新する。
    while (n > 12) {
+      // t は tを作業値として保持し、処理中に更新する。
       stbtt__edge t;
+      // c01 は c01を保持し、条件を満たすか判定するために使う。 c12 は c12を保持し、条件を満たすか判定するために使う。 c は cを作業値として保持し、処理中に更新する。 m は mを保持し、配列や一覧の参照位置を指定する。 i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、配列や一覧の参照位置を指定する。
       int c01,c12,c,m,i,j;
 
       /* compute median of three */
@@ -3454,12 +3955,15 @@ static void stbtt__sort_edges_quicksort(stbtt__edge *p, int n)
       /* partition loop */
       i=1;
       j=n-1;
+      // 終了条件に達するまで繰り返す。各回で tを更新する。p[i]を更新する。
       for(;;) {
          /* handling of equality is crucial here */
          /* for sentinels & efficiency with duplicates */
+         // 終了条件に達するまで繰り返す。
          for (;;++i) {
             if (!STBTT__COMPARE(&p[i], &p[0])) break;
          }
+         // 終了条件に達するまで繰り返す。
          for (;;--j) {
             if (!STBTT__COMPARE(&p[0], &p[j])) break;
          }
@@ -3484,6 +3988,7 @@ static void stbtt__sort_edges_quicksort(stbtt__edge *p, int n)
    }
 }
 
+/// @brief stbtt__sort_edges_quicksortを処理する。stbtt__sort_edges_ins_sortを処理する。
 static void stbtt__sort_edges(stbtt__edge *p, int n)
 {
    stbtt__sort_edges_quicksort(p, n);
@@ -3492,17 +3997,24 @@ static void stbtt__sort_edges(stbtt__edge *p, int n)
 
 typedef struct
 {
+   /// x は X座標を保持し、配列や一覧の参照位置を指定する。 y は Y座標を保持し、配列や一覧の参照位置を指定する。
    float x,y;
 } stbtt__point;
 
+/// @brief nを更新する。eを更新する。
 static void stbtt__rasterize(stbtt__bitmap *result, stbtt__point *pts, int *wcount, int windings, float scale_x, float scale_y, float shift_x, float shift_y, int off_x, int off_y, int invert, void *userdata)
 {
+   // y_scale_inv は Y座標 倍率 invを保持し、関連する処理で状態や値を参照するために使う。
    float y_scale_inv = invert ? -scale_y : scale_y;
+   // e は eを保持し、条件を満たすか判定するために使う。
    stbtt__edge *e;
+   // n は nを保持し、配列や一覧の参照位置を指定する。 i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、配列や一覧の参照位置を指定する。 k は kを保持し、配列や一覧の参照位置を指定する。 m は mを作業値として保持し、処理中に更新する。
    int n,i,j,k,m;
 #if STBTT_RASTERIZER_VERSION == 1
+   // vsubsample は vsubsampleを保持し、stbtt__rasterize_sorted_edges に渡すときに使う。
    int vsubsample = result->h < 8 ? 15 : 5;
 #elif STBTT_RASTERIZER_VERSION == 2
+   // vsubsample は vsubsampleを保持し、stbtt__rasterize_sorted_edges に渡すときに使う。
    int vsubsample = 1;
 #else
    #error "Unrecognized value of STBTT_RASTERIZER_VERSION"
@@ -3511,19 +4023,26 @@ static void stbtt__rasterize(stbtt__bitmap *result, stbtt__point *pts, int *wcou
 
    // now we have to blow out the windings into explicit edge lists
    n = 0;
+   // iがwindings未満の範囲を順に処理する。各回で nを更新する。
    for (i=0; i < windings; ++i)
       n += wcount[i];
 
+   // eを更新する。
    e = (stbtt__edge *) STBTT_malloc(sizeof(*e) * (n+1), userdata); // add an extra one as a sentinel
    if (e == 0) return;
    n = 0;
 
+   // mを更新する。
    m=0;
+   // iがwindings未満の範囲を順に処理する。各回で mを更新する。jを更新する。
    for (i=0; i < windings; ++i) {
+      // p は pを保持し、条件を満たすか判定するために使う。
       stbtt__point *p = pts + m;
       m += wcount[i];
       j = wcount[i]-1;
+      // kがwcount[i]未満の範囲を順に処理する。各回で e[n].invertを更新する。e[n].x0を更新する。
       for (k=0; k < wcount[i]; j=k++) {
+         // a は aを保持し、配列や一覧の参照位置を指定する。 b は bを保持し、配列や一覧の参照位置を指定する。
          int a=k,b=j;
          // skip the edge if horizontal
          if (p[j].y == p[k].y)
@@ -3549,9 +4068,11 @@ static void stbtt__rasterize(stbtt__bitmap *result, stbtt__point *pts, int *wcou
    // now, traverse the scanlines and find the intersections on each scanline, use xor winding rule
    stbtt__rasterize_sorted_edges(result, e, n, vsubsample, off_x, off_y, userdata);
 
+   // STBTT_freeを処理する。
    STBTT_free(e, userdata);
 }
 
+/// @brief points[n].xを更新する。points[n].yを更新する。
 static void stbtt__add_point(stbtt__point *points, int n, float x, float y)
 {
    if (!points) return; // during first pass, it's unallocated
@@ -3560,13 +4081,16 @@ static void stbtt__add_point(stbtt__point *points, int n, float x, float y)
 }
 
 // tessellate until threshold p is happy... @TODO warped to compensate for non-linear stretching
+/// @brief stbtt__tesselate_curveを処理する。stbtt add 地点を処理する。
 static int stbtt__tesselate_curve(stbtt__point *points, int *num_points, float x0, float y0, float x1, float y1, float x2, float y2, float objspace_flatness_squared, int n)
 {
    // midpoint
    float mx = (x0 + 2*x1 + x2)/4;
+   // my は myを保持し、stbtt__tesselate_curve に渡すときに使う。
    float my = (y0 + 2*y1 + y2)/4;
    // versus directly drawn line
    float dx = (x0+x2)/2 - mx;
+   // dy は dyを保持し、条件を満たすか判定するために使う。
    float dy = (y0+y2)/2 - my;
    if (n > 16) // 65536 segments on one curve better be enough!
       return 1;
@@ -3580,40 +4104,62 @@ static int stbtt__tesselate_curve(stbtt__point *points, int *num_points, float x
    return 1;
 }
 
+/// @brief stbtt__tesselate_cubicを処理する。stbtt add 地点を処理する。
 static void stbtt__tesselate_cubic(stbtt__point *points, int *num_points, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, float objspace_flatness_squared, int n)
 {
    // @TODO this "flatness" calculation is just made-up nonsense that seems to work well enough
    float dx0 = x1-x0;
+   // dy0 は dy0を保持し、STBTT_sqrt に渡すときに使う。
    float dy0 = y1-y0;
+   // dx1 は dx1を保持し、STBTT_sqrt に渡すときに使う。
    float dx1 = x2-x1;
+   // dy1 は dy1を保持し、STBTT_sqrt に渡すときに使う。
    float dy1 = y2-y1;
+   // dx2 は dx2を保持し、STBTT_sqrt に渡すときに使う。
    float dx2 = x3-x2;
+   // dy2 は dy2を保持し、STBTT_sqrt に渡すときに使う。
    float dy2 = y3-y2;
+   // dx は dxを保持し、STBTT_sqrt に渡すときに使う。
    float dx = x3-x0;
+   // dy は dyを保持し、STBTT_sqrt に渡すときに使う。
    float dy = y3-y0;
    float longlen = (float) (STBTT_sqrt(dx0*dx0+dy0*dy0)+STBTT_sqrt(dx1*dx1+dy1*dy1)+STBTT_sqrt(dx2*dx2+dy2*dy2));
    float shortlen = (float) STBTT_sqrt(dx*dx+dy*dy);
+   // flatness_squared は flatness_squaredを保持し、条件を満たすか判定するために使う。
    float flatness_squared = longlen*longlen-shortlen*shortlen;
 
+   // 条件 (n > 16) を確認する。
    if (n > 16) // 65536 segments on one curve better be enough!
       return;
 
+   // 条件 (flatness_squared > objspace_flatness_squared) を確認する。
    if (flatness_squared > objspace_flatness_squared) {
+      // x01 は x01を保持し、stbtt__tesselate_cubic に渡すときに使う。
       float x01 = (x0+x1)/2;
+      // y01 は y01を保持し、stbtt__tesselate_cubic に渡すときに使う。
       float y01 = (y0+y1)/2;
       float x12 = (x1+x2)/2;
       float y12 = (y1+y2)/2;
+      // x23 は x23を保持し、stbtt__tesselate_cubic に渡すときに使う。
       float x23 = (x2+x3)/2;
+      // y23 は y23を保持し、stbtt__tesselate_cubic に渡すときに使う。
       float y23 = (y2+y3)/2;
 
+      // xaを用意する。
       float xa = (x01+x12)/2;
+      // ya は yaを保持し、stbtt__tesselate_cubic に渡すときに使う。
       float ya = (y01+y12)/2;
+      // xb は xbを保持し、stbtt__tesselate_cubic に渡すときに使う。
       float xb = (x12+x23)/2;
+      // yb は ybを保持し、stbtt__tesselate_cubic に渡すときに使う。
       float yb = (y12+y23)/2;
 
+      // mxを用意する。
       float mx = (xa+xb)/2;
+      // my は myを保持し、stbtt__tesselate_cubic に渡すときに使う。
       float my = (ya+yb)/2;
 
+      // stbtt__tesselate_cubicを処理する。
       stbtt__tesselate_cubic(points, num_points, x0,y0, x01,y01, xa,ya, mx,my, objspace_flatness_squared,n+1);
       stbtt__tesselate_cubic(points, num_points, mx,my, xb,yb, x23,y23, x3,y3, objspace_flatness_squared,n+1);
    } else {
@@ -3623,31 +4169,42 @@ static void stbtt__tesselate_cubic(stbtt__point *points, int *num_points, float 
 }
 
 // returns number of contours
+/// @brief *num_contoursを更新する。*contour_lengthsを更新する。
 static stbtt__point *stbtt_FlattenCurves(stbtt_vertex *vertices, int num_verts, float objspace_flatness, int **contour_lengths, int *num_contours, void *userdata)
 {
+   // points は 地点一覧を保持し、処理結果として呼び出し元へ返す。
    stbtt__point *points=0;
+   // num_points は 数 地点一覧を保持し、STBTT_malloc に渡すときに使う。
    int num_points=0;
 
+   // objspace_flatness_squaredを用意する。
    float objspace_flatness_squared = objspace_flatness * objspace_flatness;
+   // i は iを保持し、配列や一覧の参照位置を指定する。 n は nを保持し、配列や一覧の参照位置を指定する。 start は 開始を作業値として保持し、処理中に更新する。 pass は passを保持し、条件を満たすか判定するために使う。
    int i,n=0,start=0, pass;
 
    // count how many "moves" there are to get the contour count
+   // iがnum_verts未満の範囲を順に処理する。
    for (i=0; i < num_verts; ++i)
       if (vertices[i].type == STBTT_vmove)
          ++n;
 
+   // *num_contoursを更新する。
    *num_contours = n;
    if (n == 0) return 0;
 
+   // *contour_lengthsを更新する。
    *contour_lengths = (int *) STBTT_malloc(sizeof(**contour_lengths) * n, userdata);
 
+   // 条件 (*contour_lengths == 0) を確認する。
    if (*contour_lengths == 0) {
       *num_contours = 0;
       return 0;
    }
 
    // make two passes through the points so we don't need to realloc
+   // passが2未満の範囲を順に処理する。各回で pointsを更新する。num_pointsを更新する。
    for (pass=0; pass < 2; ++pass) {
+      // x は X座標を保持し、stbtt__add_point に渡すときに使う。 y は Y座標を保持し、stbtt__add_point に渡すときに使う。
       float x=0,y=0;
       if (pass == 1) {
          points = (stbtt__point *) STBTT_malloc(num_points * sizeof(points[0]), userdata);
@@ -3655,7 +4212,9 @@ static stbtt__point *stbtt_FlattenCurves(stbtt_vertex *vertices, int num_verts, 
       }
       num_points = 0;
       n= -1;
+      // iがnum_verts未満の範囲を順に処理する。各回で (*contour_lengths)[n]を更新する。開始を更新する。
       for (i=0; i < num_verts; ++i) {
+         // (vertices[i].type) に応じて STBTT_vmove と STBTT_vline と STBTT_vcurve と STBTT_vcubic などの処理を振り分ける。
          switch (vertices[i].type) {
             case STBTT_vmove:
                // start the next contour
@@ -3691,6 +4250,7 @@ static stbtt__point *stbtt_FlattenCurves(stbtt_vertex *vertices, int num_verts, 
       (*contour_lengths)[n] = num_points - start;
    }
 
+   // pointsを返す。
    return points;
 error:
    STBTT_free(points, userdata);
@@ -3700,11 +4260,16 @@ error:
    return NULL;
 }
 
+/// @brief stbtt__rasterizeを処理する。STBTT_freeを処理する。
 STBTT_DEF void stbtt_Rasterize(stbtt__bitmap *result, float flatness_in_pixels, stbtt_vertex *vertices, int num_verts, float scale_x, float scale_y, float shift_x, float shift_y, int x_off, int y_off, int invert, void *userdata)
 {
+   // scale は 倍率を保持し、stbtt_FlattenCurves に渡すときに使う。
    float scale            = scale_x > scale_y ? scale_y : scale_x;
+   // winding_count は winding 件数を保持し、stbtt_FlattenCurves に渡すときに使う。
    int winding_count      = 0;
+   // winding_lengths は winding_lengthsを保持し、stbtt_FlattenCurves に渡すときに使う。
    int *winding_lengths   = NULL;
+   // windings は stbtt_FlattenCurves から取得した windings。後続処理を続けられるか判定するために使う。
    stbtt__point *windings = stbtt_FlattenCurves(vertices, num_verts, flatness_in_pixels / scale, &winding_lengths, &winding_count, userdata);
    if (windings) {
       stbtt__rasterize(result, windings, winding_lengths, winding_count, scale_x, scale_y, shift_x, shift_y, x_off, y_off, invert, userdata);
@@ -3713,18 +4278,25 @@ STBTT_DEF void stbtt_Rasterize(stbtt__bitmap *result, float flatness_in_pixels, 
    }
 }
 
+/// @brief STBTT_freeを処理する。
 STBTT_DEF void stbtt_FreeBitmap(unsigned char *bitmap, void *userdata)
 {
    STBTT_free(bitmap, userdata);
 }
 
+/// @brief scale_xを更新する。STBTT_freeを処理する。
 STBTT_DEF unsigned char *stbtt_GetGlyphBitmapSubpixel(const stbtt_fontinfo *info, float scale_x, float scale_y, float shift_x, float shift_y, int glyph, int *width, int *height, int *xoff, int *yoff)
 {
+   // ix0 は ix0を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。 iy0 は iy0を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。 ix1 は ix1を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。 iy1 は iy1を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。
    int ix0,iy0,ix1,iy1;
+   // gbm は gbmを保持し、処理結果として呼び出し元へ返す。
    stbtt__bitmap gbm;
+   // vertices は 頂点一覧を保持し、stbtt_GetGlyphShape に渡すときに使う。
    stbtt_vertex *vertices;
+   // num_verts は stbtt_GetGlyphShape から取得した 数 verts。stbtt_Rasterize に渡すときに使う。
    int num_verts = stbtt_GetGlyphShape(info, glyph, &vertices);
 
+   // 条件 (scale_x == 0) を確認する。
    if (scale_x == 0) scale_x = scale_y;
    if (scale_y == 0) {
       if (scale_x == 0) {
@@ -3734,6 +4306,7 @@ STBTT_DEF unsigned char *stbtt_GetGlyphBitmapSubpixel(const stbtt_fontinfo *info
       scale_y = scale_x;
    }
 
+   // stbtt Get Glyph Bitmap ボックス Subpixelを処理する。
    stbtt_GetGlyphBitmapBoxSubpixel(info, glyph, scale_x, scale_y, shift_x, shift_y, &ix0,&iy0,&ix1,&iy1);
 
    // now we get the size
@@ -3746,11 +4319,13 @@ STBTT_DEF unsigned char *stbtt_GetGlyphBitmapSubpixel(const stbtt_fontinfo *info
    if (xoff  ) *xoff   = ix0;
    if (yoff  ) *yoff   = iy0;
 
+   // 条件 (gbm.w && gbm.h) を確認する。
    if (gbm.w && gbm.h) {
       gbm.pixels = (unsigned char *) STBTT_malloc(gbm.w * gbm.h, info->userdata);
       if (gbm.pixels) {
          gbm.stride = gbm.w;
 
+         // stbtt_Rasterizeを処理する。
          stbtt_Rasterize(&gbm, 0.35f, vertices, num_verts, scale_x, scale_y, shift_x, shift_y, ix0, iy0, 1, info->userdata);
       }
    }
@@ -3758,55 +4333,70 @@ STBTT_DEF unsigned char *stbtt_GetGlyphBitmapSubpixel(const stbtt_fontinfo *info
    return gbm.pixels;
 }
 
+/// @brief stbtt_GetGlyphBitmapを処理する。
 STBTT_DEF unsigned char *stbtt_GetGlyphBitmap(const stbtt_fontinfo *info, float scale_x, float scale_y, int glyph, int *width, int *height, int *xoff, int *yoff)
 {
    return stbtt_GetGlyphBitmapSubpixel(info, scale_x, scale_y, 0.0f, 0.0f, glyph, width, height, xoff, yoff);
 }
 
+/// @brief stbtt Get Glyph Bitmap ボックス Subpixelを処理する。gbm.pixelsを更新する。
 STBTT_DEF void stbtt_MakeGlyphBitmapSubpixel(const stbtt_fontinfo *info, unsigned char *output, int out_w, int out_h, int out_stride, float scale_x, float scale_y, float shift_x, float shift_y, int glyph)
 {
+   // ix0 は ix0を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。 iy0 は iy0を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。
    int ix0,iy0;
+   // vertices は 頂点一覧を保持し、stbtt_GetGlyphShape に渡すときに使う。
    stbtt_vertex *vertices;
+   // num_verts は stbtt_GetGlyphShape から取得した 数 verts。stbtt_Rasterize に渡すときに使う。
    int num_verts = stbtt_GetGlyphShape(info, glyph, &vertices);
+   // gbm は gbmを保持し、条件を満たすか判定するために使う。
    stbtt__bitmap gbm;
 
+   // stbtt Get Glyph Bitmap ボックス Subpixelを処理する。
    stbtt_GetGlyphBitmapBoxSubpixel(info, glyph, scale_x, scale_y, shift_x, shift_y, &ix0,&iy0,0,0);
    gbm.pixels = output;
    gbm.w = out_w;
    gbm.h = out_h;
    gbm.stride = out_stride;
 
+   // 条件 (gbm.w && gbm.h) を確認する。
    if (gbm.w && gbm.h)
       stbtt_Rasterize(&gbm, 0.35f, vertices, num_verts, scale_x, scale_y, shift_x, shift_y, ix0,iy0, 1, info->userdata);
 
+   // STBTT_freeを処理する。
    STBTT_free(vertices, info->userdata);
 }
 
+/// @brief stbtt_MakeGlyphBitmapSubpixelを処理する。
 STBTT_DEF void stbtt_MakeGlyphBitmap(const stbtt_fontinfo *info, unsigned char *output, int out_w, int out_h, int out_stride, float scale_x, float scale_y, int glyph)
 {
    stbtt_MakeGlyphBitmapSubpixel(info, output, out_w, out_h, out_stride, scale_x, scale_y, 0.0f,0.0f, glyph);
 }
 
+/// @brief stbtt_GetCodepointBitmapSubpixelを処理する。
 STBTT_DEF unsigned char *stbtt_GetCodepointBitmapSubpixel(const stbtt_fontinfo *info, float scale_x, float scale_y, float shift_x, float shift_y, int codepoint, int *width, int *height, int *xoff, int *yoff)
 {
    return stbtt_GetGlyphBitmapSubpixel(info, scale_x, scale_y,shift_x,shift_y, stbtt_FindGlyphIndex(info,codepoint), width,height,xoff,yoff);
 }
 
+/// @brief stbtt_MakeGlyphBitmapSubpixelPrefilterを処理する。
 STBTT_DEF void stbtt_MakeCodepointBitmapSubpixelPrefilter(const stbtt_fontinfo *info, unsigned char *output, int out_w, int out_h, int out_stride, float scale_x, float scale_y, float shift_x, float shift_y, int oversample_x, int oversample_y, float *sub_x, float *sub_y, int codepoint)
 {
    stbtt_MakeGlyphBitmapSubpixelPrefilter(info, output, out_w, out_h, out_stride, scale_x, scale_y, shift_x, shift_y, oversample_x, oversample_y, sub_x, sub_y, stbtt_FindGlyphIndex(info,codepoint));
 }
 
+/// @brief stbtt_MakeGlyphBitmapSubpixelを処理する。
 STBTT_DEF void stbtt_MakeCodepointBitmapSubpixel(const stbtt_fontinfo *info, unsigned char *output, int out_w, int out_h, int out_stride, float scale_x, float scale_y, float shift_x, float shift_y, int codepoint)
 {
    stbtt_MakeGlyphBitmapSubpixel(info, output, out_w, out_h, out_stride, scale_x, scale_y, shift_x, shift_y, stbtt_FindGlyphIndex(info,codepoint));
 }
 
+/// @brief stbtt_GetCodepointBitmapを処理する。
 STBTT_DEF unsigned char *stbtt_GetCodepointBitmap(const stbtt_fontinfo *info, float scale_x, float scale_y, int codepoint, int *width, int *height, int *xoff, int *yoff)
 {
    return stbtt_GetCodepointBitmapSubpixel(info, scale_x, scale_y, 0.0f,0.0f, codepoint, width,height,xoff,yoff);
 }
 
+/// @brief stbtt_MakeCodepointBitmapSubpixelを処理する。
 STBTT_DEF void stbtt_MakeCodepointBitmap(const stbtt_fontinfo *info, unsigned char *output, int out_w, int out_h, int out_stride, float scale_x, float scale_y, int codepoint)
 {
    stbtt_MakeCodepointBitmapSubpixel(info, output, out_w, out_h, out_stride, scale_x, scale_y, 0.0f,0.0f, codepoint);
@@ -3818,14 +4408,18 @@ STBTT_DEF void stbtt_MakeCodepointBitmap(const stbtt_fontinfo *info, unsigned ch
 //
 // This is SUPER-CRAPPY packing to keep source code small
 
+/// @brief f.userdataを更新する。STBTT_memsetを処理する。
 static int stbtt_BakeFontBitmap_internal(unsigned char *data, int offset,  // font location (use offset=0 for plain .ttf)
                                 float pixel_height,                     // height of font in pixels
                                 unsigned char *pixels, int pw, int ph,  // bitmap to be filled in
                                 int first_char, int num_chars,          // characters to bake
                                 stbtt_bakedchar *chardata)
 {
+   // scale は 倍率を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。
    float scale;
+   // x は X座標を保持し、条件を満たすか判定するために使う。 y は Y座標を保持し、条件を満たすか判定するために使う。 bottom_y は bottom Y座標を保持し、処理結果として呼び出し元へ返す。 i は iを保持し、配列や一覧の参照位置を指定する。
    int x,y,bottom_y, i;
+   // f は fを保持し、条件を満たすか判定するために使う。
    stbtt_fontinfo f;
    f.userdata = NULL;
    if (!stbtt_InitFont(&f, data, offset))
@@ -3834,10 +4428,14 @@ static int stbtt_BakeFontBitmap_internal(unsigned char *data, int offset,  // fo
    x=y=1;
    bottom_y = 1;
 
+   // scaleを更新する。
    scale = stbtt_ScaleForPixelHeight(&f, pixel_height);
 
+   // iがnum_chars未満の範囲を順に処理する。各回で stbtt_GetGlyphHMetricsを処理する。stbtt Get Glyph Bitmap ボックスを処理する。
    for (i=0; i < num_chars; ++i) {
+      // advance は advanceを保持し、stbtt_GetGlyphHMetrics に渡すときに使う。 lsb は lsbを保持し、stbtt_GetGlyphHMetrics に渡すときに使う。 x0 は x0を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。 y0 は y0を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。 x1 は x1を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。 y1 は y1を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。 gw は gwを保持し、条件を満たすか判定するために使う。 gh は ghを保持し、条件を満たすか判定するために使う。
       int advance, lsb, x0,y0,x1,y1,gw,gh;
+      // g は stbtt_FindGlyphIndex から取得した g。stbtt_GetGlyphHMetrics に渡すときに使う。
       int g = stbtt_FindGlyphIndex(&f, first_char + i);
       stbtt_GetGlyphHMetrics(&f, g, &advance, &lsb);
       stbtt_GetGlyphBitmapBox(&f, g, scale,scale, &x0,&y0,&x1,&y1);
@@ -3864,24 +4462,31 @@ static int stbtt_BakeFontBitmap_internal(unsigned char *data, int offset,  // fo
    return bottom_y;
 }
 
+/// @brief q->x0を更新する。q->y0を更新する。
 STBTT_DEF void stbtt_GetBakedQuad(const stbtt_bakedchar *chardata, int pw, int ph, int char_index, float *xpos, float *ypos, stbtt_aligned_quad *q, int opengl_fillrule)
 {
    float d3d_bias = opengl_fillrule ? 0 : -0.5f;
    float ipw = 1.0f / pw, iph = 1.0f / ph;
+   // b は bを保持し、STBTT_ifloor に渡すときに使う。
    const stbtt_bakedchar *b = chardata + char_index;
+   // round_x は STBTT_ifloor から取得した round X座標。後続の計算や参照に使う。
    int round_x = STBTT_ifloor((*xpos + b->xoff) + 0.5f);
+   // round_y は STBTT_ifloor から取得した round Y座標。後続の計算や参照に使う。
    int round_y = STBTT_ifloor((*ypos + b->yoff) + 0.5f);
 
+   // q->x0を更新する。
    q->x0 = round_x + d3d_bias;
    q->y0 = round_y + d3d_bias;
    q->x1 = round_x + b->x1 - b->x0 + d3d_bias;
    q->y1 = round_y + b->y1 - b->y0 + d3d_bias;
 
+   // q->s0を更新する。
    q->s0 = b->x0 * ipw;
    q->t0 = b->y0 * iph;
    q->s1 = b->x1 * ipw;
    q->t1 = b->y1 * iph;
 
+   // *xposを更新する。
    *xpos += b->xadvance;
 }
 
@@ -3907,21 +4512,27 @@ typedef int stbrp_coord;
 
 typedef struct
 {
+   /// width は 幅を保持し、処理結果として呼び出し元へ返す。 height は 高さを保持し、処理結果として呼び出し元へ返す。
    int width,height;
+   /// x は X座標を保持し、配列や一覧の参照位置を指定する。 y は Y座標を保持し、配列や一覧の参照位置を指定する。 bottom_y は bottom Y座標を保持し、処理結果として呼び出し元へ返す。
    int x,y,bottom_y;
 } stbrp_context;
 
 typedef struct
 {
+   /// x は X座標を保持し、配列や一覧の参照位置を指定する。
    unsigned char x;
 } stbrp_node;
 
 struct stbrp_rect
 {
+   /// x は X座標を保持し、配列や一覧の参照位置を指定する。 y は Y座標を保持し、配列や一覧の参照位置を指定する。
    stbrp_coord x,y;
+   /// id は IDを保持し、条件を満たすか判定するために使う。 w は wを保持し、配列や一覧の参照位置を指定する。 h は hを保持し、条件を満たすか判定するために使う。 was_packed は was_packedを保持し、条件を満たすか判定するために使う。
    int id,w,h,was_packed;
 };
 
+/// @brief con->widthを更新する。con->heightを更新する。
 static void stbrp_init_target(stbrp_context *con, int pw, int ph, stbrp_node *nodes, int num_nodes)
 {
    con->width  = pw;
@@ -3933,9 +4544,12 @@ static void stbrp_init_target(stbrp_context *con, int pw, int ph, stbrp_node *no
    STBTT__NOTUSED(num_nodes);
 }
 
+/// @brief con->xを更新する。con->yを更新する。
 static void stbrp_pack_rects(stbrp_context *con, stbrp_rect *rects, int num_rects)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。
    int i;
+   // iがnum_rects未満の範囲を順に処理する。各回で con->xを更新する。con->yを更新する。
    for (i=0; i < num_rects; ++i) {
       if (con->x + rects[i].w > con->width) {
          con->x = 0;
@@ -3950,6 +4564,7 @@ static void stbrp_pack_rects(stbrp_context *con, stbrp_rect *rects, int num_rect
       if (con->y + rects[i].h > con->bottom_y)
          con->bottom_y = con->y + rects[i].h;
    }
+   // iがnum_rects未満の範囲を順に処理する。各回で rects[i].was_packedを更新する。
    for (   ; i < num_rects; ++i)
       rects[i].was_packed = 0;
 }
@@ -3962,18 +4577,24 @@ static void stbrp_pack_rects(stbrp_context *con, stbrp_rect *rects, int num_rect
 // This is SUPER-AWESOME (tm Ryan Gordon) packing using stb_rect_pack.h. If
 // stb_rect_pack.h isn't available, it uses the BakeFontBitmap strategy.
 
+/// @brief STBTT_freeを処理する。spc->user_allocator_contextを更新する。
 STBTT_DEF int stbtt_PackBegin(stbtt_pack_context *spc, unsigned char *pixels, int pw, int ph, int stride_in_bytes, int padding, void *alloc_context)
 {
+   // context は コンテキストを保持し、条件を満たすか判定するために使う。
    stbrp_context *context = (stbrp_context *) STBTT_malloc(sizeof(*context)            ,alloc_context);
+   // num_nodes は 数 nodesを保持し、STBTT_malloc に渡すときに使う。
    int            num_nodes = pw - padding;
+   // nodes は nodesを保持し、条件を満たすか判定するために使う。
    stbrp_node    *nodes   = (stbrp_node    *) STBTT_malloc(sizeof(*nodes  ) * num_nodes,alloc_context);
 
+   // 条件 (context == NULL || nodes == NULL) を確認する。
    if (context == NULL || nodes == NULL) {
       if (context != NULL) STBTT_free(context, alloc_context);
       if (nodes   != NULL) STBTT_free(nodes  , alloc_context);
       return 0;
    }
 
+   // spc->user_allocator_contextを更新する。
    spc->user_allocator_context = alloc_context;
    spc->width = pw;
    spc->height = ph;
@@ -3986,20 +4607,24 @@ STBTT_DEF int stbtt_PackBegin(stbtt_pack_context *spc, unsigned char *pixels, in
    spc->v_oversample = 1;
    spc->skip_missing = 0;
 
+   // stbrp init 対象を処理する。
    stbrp_init_target(context, pw-padding, ph-padding, nodes, num_nodes);
 
+   // 条件 (pixels) を確認する。
    if (pixels)
       STBTT_memset(pixels, 0, pw*ph); // background of 0 around pixels
 
    return 1;
 }
 
+/// @brief STBTT_freeを処理する。
 STBTT_DEF void stbtt_PackEnd  (stbtt_pack_context *spc)
 {
    STBTT_free(spc->nodes    , spc->user_allocator_context);
    STBTT_free(spc->pack_info, spc->user_allocator_context);
 }
 
+/// @brief STBTT_assertを処理する。spc->h_oversampleを更新する。
 STBTT_DEF void stbtt_PackSetOversampling(stbtt_pack_context *spc, unsigned int h_oversample, unsigned int v_oversample)
 {
    STBTT_assert(h_oversample <= STBTT_MAX_OVERSAMPLE);
@@ -4010,6 +4635,7 @@ STBTT_DEF void stbtt_PackSetOversampling(stbtt_pack_context *spc, unsigned int h
       spc->v_oversample = v_oversample;
 }
 
+/// @brief spc->skip_missingを更新する。
 STBTT_DEF void stbtt_PackSetSkipMissingCodepoints(stbtt_pack_context *spc, int skip)
 {
    spc->skip_missing = skip;
@@ -4017,22 +4643,31 @@ STBTT_DEF void stbtt_PackSetSkipMissingCodepoints(stbtt_pack_context *spc, int s
 
 #define STBTT__OVER_MASK  (STBTT_MAX_OVERSAMPLE-1)
 
+/// @brief STBTT_memsetを処理する。totalを更新する。
 static void stbtt__h_prefilter(unsigned char *pixels, int w, int h, int stride_in_bytes, unsigned int kernel_width)
 {
+   // buffer は バッファを保持し、STBTT_memset に渡すときに使う。
    unsigned char buffer[STBTT_MAX_OVERSAMPLE];
    int safe_w = w - kernel_width;
+   // j は jを作業値として保持し、処理中に更新する。
    int j;
    STBTT_memset(buffer, 0, STBTT_MAX_OVERSAMPLE); // suppress bogus warning from VS2013 -analyze
+   // jがh未満の範囲を順に処理する。各回で STBTT_memsetを処理する。totalを更新する。
    for (j=0; j < h; ++j) {
+      // i は iを保持し、配列や一覧の参照位置を指定する。
       int i;
+      // total は totalを作業値として保持し、処理中に更新する。
       unsigned int total;
       STBTT_memset(buffer, 0, kernel_width);
 
+      // totalを更新する。
       total = 0;
 
       // make kernel_width a constant in common cases so compiler can optimize out the divide
+      // (kernel_width) に応じて 2 と 3 と 4 と 5 と 既定値 などの処理を振り分ける。
       switch (kernel_width) {
          case 2:
+            // iがsafe_w以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_w; ++i) {
                total += pixels[i] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i];
@@ -4040,6 +4675,7 @@ static void stbtt__h_prefilter(unsigned char *pixels, int w, int h, int stride_i
             }
             break;
          case 3:
+            // iがsafe_w以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_w; ++i) {
                total += pixels[i] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i];
@@ -4047,6 +4683,7 @@ static void stbtt__h_prefilter(unsigned char *pixels, int w, int h, int stride_i
             }
             break;
          case 4:
+            // iがsafe_w以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_w; ++i) {
                total += pixels[i] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i];
@@ -4054,6 +4691,7 @@ static void stbtt__h_prefilter(unsigned char *pixels, int w, int h, int stride_i
             }
             break;
          case 5:
+            // iがsafe_w以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_w; ++i) {
                total += pixels[i] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i];
@@ -4061,6 +4699,7 @@ static void stbtt__h_prefilter(unsigned char *pixels, int w, int h, int stride_i
             }
             break;
          default:
+            // iがsafe_w以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_w; ++i) {
                total += pixels[i] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i];
@@ -4069,32 +4708,43 @@ static void stbtt__h_prefilter(unsigned char *pixels, int w, int h, int stride_i
             break;
       }
 
+      // iがw未満の範囲を順に処理する。各回で STBTT_assertを処理する。totalを更新する。
       for (; i < w; ++i) {
          STBTT_assert(pixels[i] == 0);
          total -= buffer[i & STBTT__OVER_MASK];
          pixels[i] = (unsigned char) (total / kernel_width);
       }
 
+      // pixelsを更新する。
       pixels += stride_in_bytes;
    }
 }
 
+/// @brief STBTT_memsetを処理する。totalを更新する。
 static void stbtt__v_prefilter(unsigned char *pixels, int w, int h, int stride_in_bytes, unsigned int kernel_width)
 {
+   // buffer は バッファを保持し、STBTT_memset に渡すときに使う。
    unsigned char buffer[STBTT_MAX_OVERSAMPLE];
    int safe_h = h - kernel_width;
+   // j は jを作業値として保持し、処理中に更新する。
    int j;
    STBTT_memset(buffer, 0, STBTT_MAX_OVERSAMPLE); // suppress bogus warning from VS2013 -analyze
+   // jがw未満の範囲を順に処理する。各回で STBTT_memsetを処理する。totalを更新する。
    for (j=0; j < w; ++j) {
+      // i は iを保持し、配列や一覧の参照位置を指定する。
       int i;
+      // total は totalを作業値として保持し、処理中に更新する。
       unsigned int total;
       STBTT_memset(buffer, 0, kernel_width);
 
+      // totalを更新する。
       total = 0;
 
       // make kernel_width a constant in common cases so compiler can optimize out the divide
+      // (kernel_width) に応じて 2 と 3 と 4 と 5 と 既定値 などの処理を振り分ける。
       switch (kernel_width) {
          case 2:
+            // iがsafe_h以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_h; ++i) {
                total += pixels[i*stride_in_bytes] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i*stride_in_bytes];
@@ -4102,6 +4752,7 @@ static void stbtt__v_prefilter(unsigned char *pixels, int w, int h, int stride_i
             }
             break;
          case 3:
+            // iがsafe_h以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_h; ++i) {
                total += pixels[i*stride_in_bytes] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i*stride_in_bytes];
@@ -4109,6 +4760,7 @@ static void stbtt__v_prefilter(unsigned char *pixels, int w, int h, int stride_i
             }
             break;
          case 4:
+            // iがsafe_h以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_h; ++i) {
                total += pixels[i*stride_in_bytes] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i*stride_in_bytes];
@@ -4116,6 +4768,7 @@ static void stbtt__v_prefilter(unsigned char *pixels, int w, int h, int stride_i
             }
             break;
          case 5:
+            // iがsafe_h以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_h; ++i) {
                total += pixels[i*stride_in_bytes] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i*stride_in_bytes];
@@ -4123,6 +4776,7 @@ static void stbtt__v_prefilter(unsigned char *pixels, int w, int h, int stride_i
             }
             break;
          default:
+            // iがsafe_h以下の範囲を順に処理する。各回で totalを更新する。buffer[(i+kernel_width) & STBTT__OVER_MASK]を更新する。
             for (i=0; i <= safe_h; ++i) {
                total += pixels[i*stride_in_bytes] - buffer[i & STBTT__OVER_MASK];
                buffer[(i+kernel_width) & STBTT__OVER_MASK] = pixels[i*stride_in_bytes];
@@ -4131,16 +4785,19 @@ static void stbtt__v_prefilter(unsigned char *pixels, int w, int h, int stride_i
             break;
       }
 
+      // iがh未満の範囲を順に処理する。各回で STBTT_assertを処理する。totalを更新する。
       for (; i < h; ++i) {
          STBTT_assert(pixels[i*stride_in_bytes] == 0);
          total -= buffer[i & STBTT__OVER_MASK];
          pixels[i*stride_in_bytes] = (unsigned char) (total / kernel_width);
       }
 
+      // pixelsを更新する。
       pixels += 1;
    }
 }
 
+/// @brief stbtt__oversample_shiftを処理する。
 static float stbtt__oversample_shift(int oversample)
 {
    if (!oversample)
@@ -4154,20 +4811,31 @@ static float stbtt__oversample_shift(int oversample)
 }
 
 // rects array must be big enough to accommodate all characters in the given ranges
+/// @brief kを更新する。ranges[i].h_oversampleを更新する。
 STBTT_DEF int stbtt_PackFontRangesGatherRects(stbtt_pack_context *spc, const stbtt_fontinfo *info, stbtt_pack_range *ranges, int num_ranges, stbrp_rect *rects)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、配列や一覧の参照位置を指定する。 k は kを保持し、配列や一覧の参照位置を指定する。
    int i,j,k;
+   // missing_glyph_added は missing_glyph_addedを保持し、条件を満たすか判定するために使う。
    int missing_glyph_added = 0;
 
+   // kを更新する。
    k=0;
+   // iがnum_ranges未満の範囲を順に処理する。各回で ranges[i].h_oversampleを更新する。ranges[i].v_oversampleを更新する。
    for (i=0; i < num_ranges; ++i) {
+      // fh は fhを保持し、stbtt_ScaleForPixelHeight に渡すときに使う。
       float fh = ranges[i].font_size;
+      // scale は 倍率を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。
       float scale = fh > 0 ? stbtt_ScaleForPixelHeight(info, fh) : stbtt_ScaleForMappingEmToPixels(info, -fh);
       ranges[i].h_oversample = (unsigned char) spc->h_oversample;
       ranges[i].v_oversample = (unsigned char) spc->v_oversample;
+      // jがranges[i].num_chars未満の範囲を順に処理する。各回で rects[k].wを更新する。stbtt Get Glyph Bitmap ボックス Subpixelを処理する。
       for (j=0; j < ranges[i].num_chars; ++j) {
+         // x0 は x0を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。 y0 は y0を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。 x1 は x1を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。 y1 は y1を保持し、stbtt_GetGlyphBitmapBoxSubpixel に渡すときに使う。
          int x0,y0,x1,y1;
+         // codepoint は codepointを保持し、stbtt_FindGlyphIndex に渡すときに使う。
          int codepoint = ranges[i].array_of_unicode_codepoints == NULL ? ranges[i].first_unicode_codepoint_in_range + j : ranges[i].array_of_unicode_codepoints[j];
+         // glyph は stbtt_FindGlyphIndex から取得した glyph。後続処理を続けられるか判定するために使う。
          int glyph = stbtt_FindGlyphIndex(info, codepoint);
          if (glyph == 0 && (spc->skip_missing || missing_glyph_added)) {
             rects[k].w = rects[k].h = 0;
@@ -4186,9 +4854,11 @@ STBTT_DEF int stbtt_PackFontRangesGatherRects(stbtt_pack_context *spc, const stb
       }
    }
 
+   // kを返す。
    return k;
 }
 
+/// @brief stbtt_MakeGlyphBitmapSubpixelを処理する。stbtt__h_prefilterを処理する。
 STBTT_DEF void stbtt_MakeGlyphBitmapSubpixelPrefilter(const stbtt_fontinfo *info, unsigned char *output, int out_w, int out_h, int out_stride, float scale_x, float scale_y, float shift_x, float shift_y, int prefilter_x, int prefilter_y, float *sub_x, float *sub_y, int glyph)
 {
    stbtt_MakeGlyphBitmapSubpixel(info,
@@ -4202,29 +4872,39 @@ STBTT_DEF void stbtt_MakeGlyphBitmapSubpixelPrefilter(const stbtt_fontinfo *info
                                  shift_y,
                                  glyph);
 
+   // 条件 (prefilter_x > 1) を確認する。
    if (prefilter_x > 1)
       stbtt__h_prefilter(output, out_w, out_h, out_stride, prefilter_x);
 
+   // 条件 (prefilter_y > 1) を確認する。
    if (prefilter_y > 1)
       stbtt__v_prefilter(output, out_w, out_h, out_stride, prefilter_y);
 
+   // *sub_xを更新する。
    *sub_x = stbtt__oversample_shift(prefilter_x);
    *sub_y = stbtt__oversample_shift(prefilter_y);
 }
 
 // rects array must be big enough to accommodate all characters in the given ranges
+/// @brief kを更新する。spc->h_oversampleを更新する。
 STBTT_DEF int stbtt_PackFontRangesRenderIntoRects(stbtt_pack_context *spc, const stbtt_fontinfo *info, stbtt_pack_range *ranges, int num_ranges, stbrp_rect *rects)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、配列や一覧の参照位置を指定する。 k は kを保持し、配列や一覧の参照位置を指定する。 missing_glyph は missing_glyphを保持し、配列や一覧の参照位置を指定する。 return_value は return 値を保持し、処理結果として呼び出し元へ返す。
    int i,j,k, missing_glyph = -1, return_value = 1;
 
    // save current values
    int old_h_over = spc->h_oversample;
    int old_v_over = spc->v_oversample;
 
+   // kを更新する。
    k = 0;
+   // iがnum_ranges未満の範囲を順に処理する。各回で spc->h_oversampleを更新する。spc->v_oversampleを更新する。
    for (i=0; i < num_ranges; ++i) {
+      // fh は fhを保持し、stbtt_ScaleForPixelHeight に渡すときに使う。
       float fh = ranges[i].font_size;
+      // scale は 倍率を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。
       float scale = fh > 0 ? stbtt_ScaleForPixelHeight(info, fh) : stbtt_ScaleForMappingEmToPixels(info, -fh);
+      // recip_h は recip_hを作業値として保持し、処理中に更新する。 recip_v は recip_vを作業値として保持し、処理中に更新する。 sub_x は sub X座標を作業値として保持し、処理中に更新する。 sub_y は sub Y座標を作業値として保持し、処理中に更新する。
       float recip_h,recip_v,sub_x,sub_y;
       spc->h_oversample = ranges[i].h_oversample;
       spc->v_oversample = ranges[i].v_oversample;
@@ -4232,12 +4912,18 @@ STBTT_DEF int stbtt_PackFontRangesRenderIntoRects(stbtt_pack_context *spc, const
       recip_v = 1.0f / spc->v_oversample;
       sub_x = stbtt__oversample_shift(spc->h_oversample);
       sub_y = stbtt__oversample_shift(spc->v_oversample);
+      // jがranges[i].num_chars未満の範囲を順に処理する。各回で r->xを更新する。r->yを更新する。
       for (j=0; j < ranges[i].num_chars; ++j) {
+         // r は rを保持し、条件を満たすか判定するために使う。
          stbrp_rect *r = &rects[k];
          if (r->was_packed && r->w != 0 && r->h != 0) {
+            // bc は bcを作業値として保持し、処理中に更新する。
             stbtt_packedchar *bc = &ranges[i].chardata_for_range[j];
+            // advance は advanceを保持し、stbtt_GetGlyphHMetrics に渡すときに使う。 lsb は lsbを保持し、stbtt_GetGlyphHMetrics に渡すときに使う。 x0 は x0を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。 y0 は y0を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。 x1 は x1を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。 y1 は y1を保持し、stbtt_GetGlyphBitmapBox に渡すときに使う。
             int advance, lsb, x0,y0,x1,y1;
+            // codepoint は codepointを保持し、stbtt_FindGlyphIndex に渡すときに使う。
             int codepoint = ranges[i].array_of_unicode_codepoints == NULL ? ranges[i].first_unicode_codepoint_in_range + j : ranges[i].array_of_unicode_codepoints[j];
+            // glyph は stbtt_FindGlyphIndex から取得した glyph。後続処理を続けられるか判定するために使う。
             int glyph = stbtt_FindGlyphIndex(info, codepoint);
             stbrp_coord pad = (stbrp_coord) spc->padding;
 
@@ -4261,16 +4947,19 @@ STBTT_DEF int stbtt_PackFontRangesRenderIntoRects(stbtt_pack_context *spc, const
                                           0,0,
                                           glyph);
 
+            // 条件 (spc->h_oversample > 1) を確認する。
             if (spc->h_oversample > 1)
                stbtt__h_prefilter(spc->pixels + r->x + r->y*spc->stride_in_bytes,
                                   r->w, r->h, spc->stride_in_bytes,
                                   spc->h_oversample);
 
+            // 条件 (spc->v_oversample > 1) を確認する。
             if (spc->v_oversample > 1)
                stbtt__v_prefilter(spc->pixels + r->x + r->y*spc->stride_in_bytes,
                                   r->w, r->h, spc->stride_in_bytes,
                                   spc->v_oversample);
 
+            // bc->x0を更新する。
             bc->x0       = (stbtt_int16)  r->x;
             bc->y0       = (stbtt_int16)  r->y;
             bc->x1       = (stbtt_int16) (r->x + r->w);
@@ -4281,6 +4970,7 @@ STBTT_DEF int stbtt_PackFontRangesRenderIntoRects(stbtt_pack_context *spc, const
             bc->xoff2    =                (x0 + r->w) * recip_h + sub_x;
             bc->yoff2    =                (y0 + r->h) * recip_v + sub_y;
 
+            // 条件 (glyph == 0) を確認する。
             if (glyph == 0)
                missing_glyph = j;
          } else if (spc->skip_missing) {
@@ -4299,53 +4989,69 @@ STBTT_DEF int stbtt_PackFontRangesRenderIntoRects(stbtt_pack_context *spc, const
    spc->h_oversample = old_h_over;
    spc->v_oversample = old_v_over;
 
+   // 帰還 値を返す。
    return return_value;
 }
 
+/// @brief stbrp_pack_rectsを処理する。
 STBTT_DEF void stbtt_PackFontRangesPackRects(stbtt_pack_context *spc, stbrp_rect *rects, int num_rects)
 {
    stbrp_pack_rects((stbrp_context *) spc->pack_info, rects, num_rects);
 }
 
+/// @brief ranges[i].chardata_for_range[j].x0を更新する。nを更新する。
 STBTT_DEF int stbtt_PackFontRanges(stbtt_pack_context *spc, const unsigned char *fontdata, int font_index, stbtt_pack_range *ranges, int num_ranges)
 {
+   // info は infoを保持し、stbtt_InitFont に渡すときに使う。
    stbtt_fontinfo info;
    int i, j, n, return_value; // [DEAR IMGUI] removed = 1;
    //stbrp_context *context = (stbrp_context *) spc->pack_info;
    stbrp_rect    *rects;
 
    // flag all characters as NOT packed
+   // iがnum_ranges未満の範囲を順に処理する。各回で ranges[i].chardata_for_range[j].x0を更新する。
    for (i=0; i < num_ranges; ++i)
+      // jがranges[i].num_chars未満の範囲を順に処理する。各回で ranges[i].chardata_for_range[j].x0を更新する。
       for (j=0; j < ranges[i].num_chars; ++j)
          ranges[i].chardata_for_range[j].x0 =
          ranges[i].chardata_for_range[j].y0 =
          ranges[i].chardata_for_range[j].x1 =
          ranges[i].chardata_for_range[j].y1 = 0;
 
+   // nを更新する。
    n = 0;
+   // iがnum_ranges未満の範囲を順に処理する。各回で nを更新する。
    for (i=0; i < num_ranges; ++i)
       n += ranges[i].num_chars;
 
+   // rectsを更新する。
    rects = (stbrp_rect *) STBTT_malloc(sizeof(*rects) * n, spc->user_allocator_context);
    if (rects == NULL)
       return 0;
 
+   // info.userdataを更新する。
    info.userdata = spc->user_allocator_context;
    stbtt_InitFont(&info, fontdata, stbtt_GetFontOffsetForIndex(fontdata,font_index));
 
+   // nを更新する。
    n = stbtt_PackFontRangesGatherRects(spc, &info, ranges, num_ranges, rects);
 
+   // stbtt_PackFontRangesPackRectsを処理する。
    stbtt_PackFontRangesPackRects(spc, rects, n);
 
+   // 帰還 値を更新する。
    return_value = stbtt_PackFontRangesRenderIntoRects(spc, &info, ranges, num_ranges, rects);
 
+   // STBTT_freeを処理する。
    STBTT_free(rects, spc->user_allocator_context);
    return return_value;
 }
 
+/// @brief range.first_unicode_codepoint_in_rangeを更新する。range.array_of_unicode_codepointsを更新する。
 STBTT_DEF int stbtt_PackFontRange(stbtt_pack_context *spc, const unsigned char *fontdata, int font_index, float font_size,
             int first_unicode_codepoint_in_range, int num_chars_in_range, stbtt_packedchar *chardata_for_range)
 {
+   // range は 範囲を保持し、処理結果として呼び出し元へ返す。
    stbtt_pack_range range;
    range.first_unicode_codepoint_in_range = first_unicode_codepoint_in_range;
    range.array_of_unicode_codepoints = NULL;
@@ -4355,10 +5061,14 @@ STBTT_DEF int stbtt_PackFontRange(stbtt_pack_context *spc, const unsigned char *
    return stbtt_PackFontRanges(spc, fontdata, font_index, &range, 1);
 }
 
+/// @brief stbtt_InitFontを処理する。scaleを更新する。
 STBTT_DEF void stbtt_GetScaledFontVMetrics(const unsigned char *fontdata, int index, float size, float *ascent, float *descent, float *lineGap)
 {
+   // i_ascent は i_ascentを保持し、stbtt_GetFontVMetrics に渡すときに使う。 i_descent は i_descentを保持し、stbtt_GetFontVMetrics に渡すときに使う。 i_lineGap は i_lineGapを保持し、stbtt_GetFontVMetrics に渡すときに使う。
    int i_ascent, i_descent, i_lineGap;
+   // scale は 倍率を作業値として保持し、処理中に更新する。
    float scale;
+   // info は infoを保持し、stbtt_InitFont に渡すときに使う。
    stbtt_fontinfo info;
    stbtt_InitFont(&info, fontdata, stbtt_GetFontOffsetForIndex(fontdata, index));
    scale = size > 0 ? stbtt_ScaleForPixelHeight(&info, size) : stbtt_ScaleForMappingEmToPixels(&info, -size);
@@ -4368,13 +5078,18 @@ STBTT_DEF void stbtt_GetScaledFontVMetrics(const unsigned char *fontdata, int in
    *lineGap = (float) i_lineGap * scale;
 }
 
+/// @brief q->x0を更新する。q->y0を更新する。
 STBTT_DEF void stbtt_GetPackedQuad(const stbtt_packedchar *chardata, int pw, int ph, int char_index, float *xpos, float *ypos, stbtt_aligned_quad *q, int align_to_integer)
 {
    float ipw = 1.0f / pw, iph = 1.0f / ph;
+   // b は bを保持し、STBTT_ifloor に渡すときに使う。
    const stbtt_packedchar *b = chardata + char_index;
 
+   // 条件 (align_to_integer) を確認する。
    if (align_to_integer) {
+      // x は X座標を保持し、関連する処理で状態や値を参照するために使う。
       float x = (float) STBTT_ifloor((*xpos + b->xoff) + 0.5f);
+      // y は Y座標を保持し、関連する処理で状態や値を参照するために使う。
       float y = (float) STBTT_ifloor((*ypos + b->yoff) + 0.5f);
       q->x0 = x;
       q->y0 = y;
@@ -4387,11 +5102,13 @@ STBTT_DEF void stbtt_GetPackedQuad(const stbtt_packedchar *chardata, int pw, int
       q->y1 = *ypos + b->yoff2;
    }
 
+   // q->s0を更新する。
    q->s0 = b->x0 * ipw;
    q->t0 = b->y0 * iph;
    q->s1 = b->x1 * ipw;
    q->t1 = b->y1 * iph;
 
+   // *xposを更新する。
    *xpos += b->xadvance;
 }
 
@@ -4403,6 +5120,7 @@ STBTT_DEF void stbtt_GetPackedQuad(const stbtt_packedchar *chardata, int pw, int
 #define STBTT_min(a,b)  ((a) < (b) ? (a) : (b))
 #define STBTT_max(a,b)  ((a) < (b) ? (b) : (a))
 
+/// @brief s0を更新する。s1を更新する。
 static int stbtt__ray_intersect_bezier(float orig[2], float ray[2], float q0[2], float q1[2], float q2[2], float hits[2][2])
 {
    float q0perp = q0[1]*ray[0] - q0[0]*ray[1];
@@ -4410,17 +5128,23 @@ static int stbtt__ray_intersect_bezier(float orig[2], float ray[2], float q0[2],
    float q2perp = q2[1]*ray[0] - q2[0]*ray[1];
    float roperp = orig[1]*ray[0] - orig[0]*ray[1];
 
+   // aを用意する。
    float a = q0perp - 2*q1perp + q2perp;
    float b = q1perp - q0perp;
    float c = q0perp - roperp;
 
+   // s0を用意する。
    float s0 = 0., s1 = 0.;
+   // num_s は 数 sを保持し、条件を満たすか判定するために使う。
    int num_s = 0;
 
+   // 条件 (a != 0.0) を確認する。
    if (a != 0.0) {
+      // discr は discrを保持し、条件を満たすか判定するために使う。
       float discr = b*b - a*c;
       if (discr > 0.0) {
          float rcpna = -1 / a;
+         // d は dを保持し、条件を満たすか判定するために使う。
          float d = (float) STBTT_sqrt(discr);
          s0 = (b+d) * rcpna;
          s1 = (b-d) * rcpna;
@@ -4439,24 +5163,30 @@ static int stbtt__ray_intersect_bezier(float orig[2], float ray[2], float q0[2],
          num_s = 1;
    }
 
+   // 条件 (num_s == 0) を確認する。
    if (num_s == 0)
       return 0;
    else {
       float rcp_len2 = 1 / (ray[0]*ray[0] + ray[1]*ray[1]);
+      // rayn_x は rayn X座標を保持し、関連する処理で状態や値を参照するために使う。 rayn_y は rayn Y座標を保持し、関連する処理で状態や値を参照するために使う。
       float rayn_x = ray[0] * rcp_len2, rayn_y = ray[1] * rcp_len2;
 
+      // q0dを用意する。
       float q0d =   q0[0]*rayn_x +   q0[1]*rayn_y;
       float q1d =   q1[0]*rayn_x +   q1[1]*rayn_y;
       float q2d =   q2[0]*rayn_x +   q2[1]*rayn_y;
       float rod = orig[0]*rayn_x + orig[1]*rayn_y;
 
+      // q10dを用意する。
       float q10d = q1d - q0d;
       float q20d = q2d - q0d;
       float q0rd = q0d - rod;
 
+      // hits[0][0]を更新する。
       hits[0][0] = q0rd + s0*(2.0f - 2.0f*s0)*q10d + s0*s0*q20d;
       hits[0][1] = a*s0+b;
 
+      // 条件 (num_s > 1) を確認する。
       if (num_s > 1) {
          hits[1][0] = q0rd + s1*(2.0f - 2.0f*s1)*q10d + s1*s1*q20d;
          hits[1][1] = a*s1+b;
@@ -4467,16 +5197,22 @@ static int stbtt__ray_intersect_bezier(float orig[2], float ray[2], float q0[2],
    }
 }
 
+/// @brief equalを処理する。
 static int equal(float *a, float *b)
 {
    return (a[0] == b[0] && a[1] == b[1]);
 }
 
+/// @brief y_fracを更新する。yを更新する。
 static int stbtt__compute_crossings_x(float x, float y, int nverts, stbtt_vertex *verts)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。
    int i;
+   // orig は origを保持し、stbtt__ray_intersect_bezier に渡すときに使う。 ray は rayを保持し、stbtt__ray_intersect_bezier に渡すときに使う。
    float orig[2], ray[2] = { 1, 0 };
+   // y_frac は Y座標 fracを保持し、条件を満たすか判定するために使う。
    float y_frac;
+   // winding は windingを保持し、処理結果として呼び出し元へ返す。
    int winding = 0;
 
    // make sure y never passes through a vertex of the shape
@@ -4486,28 +5222,40 @@ static int stbtt__compute_crossings_x(float x, float y, int nverts, stbtt_vertex
    else if (y_frac > 0.99f)
       y -= 0.01f;
 
+   // orig[0]を更新する。
    orig[0] = x;
    orig[1] = y;
 
    // test a ray from (-infinity,y) to (x,y)
+   // iがnverts未満の範囲を順に処理する。各回で windingを更新する。q0[0]を更新する。
    for (i=0; i < nverts; ++i) {
       if (verts[i].type == STBTT_vline) {
+         // x0 は x0を保持し、条件を満たすか判定するために使う。 y0 は y0を保持し、条件を満たすか判定するために使う。
          int x0 = (int) verts[i-1].x, y0 = (int) verts[i-1].y;
+         // x1 は x1を保持し、条件を満たすか判定するために使う。 y1 は y1を保持し、条件を満たすか判定するために使う。
          int x1 = (int) verts[i  ].x, y1 = (int) verts[i  ].y;
          if (y > STBTT_min(y0,y1) && y < STBTT_max(y0,y1) && x > STBTT_min(x0,x1)) {
+            // x_inter は X座標 interを保持し、条件を満たすか判定するために使う。
             float x_inter = (y - y0) / (y1 - y0) * (x1-x0) + x0;
             if (x_inter < x)
                winding += (y0 < y1) ? 1 : -1;
          }
       }
       if (verts[i].type == STBTT_vcurve) {
+         // x0 は x0を保持し、条件を満たすか判定するために使う。 y0 は y0を保持し、条件を満たすか判定するために使う。
          int x0 = (int) verts[i-1].x , y0 = (int) verts[i-1].y ;
+         // x1 は x1を保持し、条件を満たすか判定するために使う。 y1 は y1を保持し、条件を満たすか判定するために使う。
          int x1 = (int) verts[i  ].cx, y1 = (int) verts[i  ].cy;
+         // x2 は x2を保持し、STBTT_min に渡すときに使う。 y2 は y2を保持し、STBTT_min に渡すときに使う。
          int x2 = (int) verts[i  ].x , y2 = (int) verts[i  ].y ;
+         // ax は STBTT_min から取得した ax。後続処理を続けられるか判定するために使う。 ay は STBTT_min から取得した ay。後続処理を続けられるか判定するために使う。
          int ax = STBTT_min(x0,STBTT_min(x1,x2)), ay = STBTT_min(y0,STBTT_min(y1,y2));
+         // by は STBTT_max から取得した by。後続処理を続けられるか判定するために使う。
          int by = STBTT_max(y0,STBTT_max(y1,y2));
          if (y > ay && y < by && x > ax) {
+            // q0 は q0を保持し、条件を満たすか判定するために使う。 q1 は q1を保持し、条件を満たすか判定するために使う。 q2 は q2を保持し、条件を満たすか判定するために使う。
             float q0[2],q1[2],q2[2];
+            // hits は hitsを保持し、条件を満たすか判定するために使う。
             float hits[2][2];
             q0[0] = (float)x0;
             q0[1] = (float)y0;
@@ -4521,11 +5269,13 @@ static int stbtt__compute_crossings_x(float x, float y, int nverts, stbtt_vertex
                x1 = (int)verts[i  ].x;
                y1 = (int)verts[i  ].y;
                if (y > STBTT_min(y0,y1) && y < STBTT_max(y0,y1) && x > STBTT_min(x0,x1)) {
+                  // x_inter は X座標 interを保持し、条件を満たすか判定するために使う。
                   float x_inter = (y - y0) / (y1 - y0) * (x1-x0) + x0;
                   if (x_inter < x)
                      winding += (y0 < y1) ? 1 : -1;
                }
             } else {
+               // num_hits は stbtt__ray_intersect_bezier から取得した 数 hits。後続処理を続けられるか判定するために使う。
                int num_hits = stbtt__ray_intersect_bezier(orig, ray, q0, q1, q2, hits);
                if (num_hits >= 1)
                   if (hits[0][0] < 0)
@@ -4540,6 +5290,7 @@ static int stbtt__compute_crossings_x(float x, float y, int nverts, stbtt_vertex
    return winding;
 }
 
+/// @brief stbtt__cuberootを処理する。
 static float stbtt__cuberoot( float x )
 {
    if (x<0)
@@ -4549,22 +5300,31 @@ static float stbtt__cuberoot( float x )
 }
 
 // x^3 + a*x^2 + b*x + c = 0
+/// @brief uを更新する。vを更新する。
 static int stbtt__solve_cubic(float a, float b, float c, float* r)
 {
    float s = -a / 3;
+   // p は pを保持し、STBTT_sqrt に渡すときに使う。
    float p = b - a*a / 3;
+   // q は qを保持し、STBTT_acos に渡すときに使う。
    float q = a * (2*a*a - 9*b) / 27 + c;
+   // p3 は p3を保持し、STBTT_sqrt に渡すときに使う。
    float p3 = p*p*p;
+   // d は dを保持し、条件を満たすか判定するために使う。
    float d = q*q + 4*p3 / 27;
    if (d >= 0) {
+      // z は Z座標を保持し、関連する処理で状態や値を参照するために使う。
       float z = (float) STBTT_sqrt(d);
+      // u は uを保持し、stbtt__cuberoot に渡すときに使う。
       float u = (-q + z) / 2;
+      // v は vを保持し、stbtt__cuberoot に渡すときに使う。
       float v = (-q - z) / 2;
       u = stbtt__cuberoot(u);
       v = stbtt__cuberoot(v);
       r[0] = s + u + v;
       return 1;
    } else {
+      // u は uを保持し、stbtt__cuberoot に渡すときに使う。
       float u = (float) STBTT_sqrt(-p/3);
       float v = (float) STBTT_acos(-STBTT_sqrt(-27/p3) * q / 2) / 3; // p3 must be negative, since d is negative
       float m = (float) STBTT_cos(v);
@@ -4580,29 +5340,39 @@ static int stbtt__solve_cubic(float a, float b, float c, float* r)
    }
 }
 
+/// @brief stbtt Get Glyph Bitmap ボックス Subpixelを処理する。ix0を更新する。
 STBTT_DEF unsigned char * stbtt_GetGlyphSDF(const stbtt_fontinfo *info, float scale, int glyph, int padding, unsigned char onedge_value, float pixel_dist_scale, int *width, int *height, int *xoff, int *yoff)
 {
+   // scale_x は 倍率 X座標を保持し、関連する処理で状態や値を参照するために使う。 scale_y は 倍率 Y座標を作業値として保持し、処理中に更新する。
    float scale_x = scale, scale_y = scale;
+   // ix0 は ix0を保持し、配列や一覧の参照位置を指定する。 iy0 は iy0を保持し、配列や一覧の参照位置を指定する。 ix1 は ix1を保持し、条件を満たすか判定するために使う。 iy1 は iy1を保持し、条件を満たすか判定するために使う。
    int ix0,iy0,ix1,iy1;
+   // w は wを保持し、配列や一覧の参照位置を指定する。 h は hを保持し、STBTT_malloc に渡すときに使う。
    int w,h;
+   // data は データを保持し、処理結果として呼び出し元へ返す。
    unsigned char *data;
 
+   // 条件 (scale == 0) を確認する。
    if (scale == 0) return NULL;
 
+   // stbtt Get Glyph Bitmap ボックス Subpixelを処理する。
    stbtt_GetGlyphBitmapBoxSubpixel(info, glyph, scale, scale, 0.0f,0.0f, &ix0,&iy0,&ix1,&iy1);
 
    // if empty, return NULL
    if (ix0 == ix1 || iy0 == iy1)
       return NULL;
 
+   // ix0を更新する。
    ix0 -= padding;
    iy0 -= padding;
    ix1 += padding;
    iy1 += padding;
 
+   // wを更新する。
    w = (ix1 - ix0);
    h = (iy1 - iy0);
 
+   // 条件 (width ) を確認する。
    if (width ) *width  = w;
    if (height) *height = h;
    if (xoff  ) *xoff   = ix0;
@@ -4612,24 +5382,36 @@ STBTT_DEF unsigned char * stbtt_GetGlyphSDF(const stbtt_fontinfo *info, float sc
    scale_y = -scale_y;
 
    {
+      // x は X座標を保持し、配列や一覧の参照位置を指定する。 y は Y座標を保持し、配列や一覧の参照位置を指定する。 i は iを保持し、配列や一覧の参照位置を指定する。 j は jを保持し、配列や一覧の参照位置を指定する。
       int x,y,i,j;
+      // precompute は precomputeを保持し、条件を満たすか判定するために使う。
       float *precompute;
+      // verts は vertsを保持し、条件を満たすか判定するために使う。
       stbtt_vertex *verts;
+      // num_verts は stbtt_GetGlyphShape から取得した 数 verts。STBTT_malloc に渡すときに使う。
       int num_verts = stbtt_GetGlyphShape(info, glyph, &verts);
       data = (unsigned char *) STBTT_malloc(w * h, info->userdata);
       precompute = (float *) STBTT_malloc(num_verts * sizeof(float), info->userdata);
 
+      // iがnum_verts未満の範囲を順に処理する。各回で precompute[i]を更新する。
       for (i=0,j=num_verts-1; i < num_verts; j=i++) {
          if (verts[i].type == STBTT_vline) {
+            // x0 は x0を保持し、STBTT_sqrt に渡すときに使う。 y0 は y0を保持し、STBTT_sqrt に渡すときに使う。
             float x0 = verts[i].x*scale_x, y0 = verts[i].y*scale_y;
+            // x1 は x1を保持し、STBTT_sqrt に渡すときに使う。 y1 は y1を保持し、STBTT_sqrt に渡すときに使う。
             float x1 = verts[j].x*scale_x, y1 = verts[j].y*scale_y;
+            // dist は distを保持し、条件を満たすか判定するために使う。
             float dist = (float) STBTT_sqrt((x1-x0)*(x1-x0) + (y1-y0)*(y1-y0));
             precompute[i] = (dist == 0) ? 0.0f : 1.0f / dist;
          } else if (verts[i].type == STBTT_vcurve) {
+            // x2 は x2を保持し、STBTT_min に渡すときに使う。 y2 は y2を保持し、STBTT_min に渡すときに使う。
             float x2 = verts[j].x *scale_x, y2 = verts[j].y *scale_y;
+            // x1 は x1を保持し、STBTT_sqrt に渡すときに使う。 y1 は y1を保持し、STBTT_sqrt に渡すときに使う。
             float x1 = verts[i].cx*scale_x, y1 = verts[i].cy*scale_y;
+            // x0 は x0を保持し、STBTT_sqrt に渡すときに使う。 y0 は y0を保持し、STBTT_sqrt に渡すときに使う。
             float x0 = verts[i].x *scale_x, y0 = verts[i].y *scale_y;
             float bx = x0 - 2*x1 + x2, by = y0 - 2*y1 + y2;
+            // len2 は len2を保持し、条件を満たすか判定するために使う。
             float len2 = bx*bx + by*by;
             if (len2 != 0.0f)
                precompute[i] = 1.0f / (bx*bx + by*by);
@@ -4639,23 +5421,37 @@ STBTT_DEF unsigned char * stbtt_GetGlyphSDF(const stbtt_fontinfo *info, float sc
             precompute[i] = 0.0f;
       }
 
+      // yがiy1未満の範囲を順に処理する。各回で 最小 distを更新する。distを更新する。
       for (y=iy0; y < iy1; ++y) {
+         // xがix1未満の範囲を順に処理する。各回で 最小 distを更新する。distを更新する。
          for (x=ix0; x < ix1; ++x) {
+            // val は valを保持し、条件を満たすか判定するために使う。
             float val;
+            // min_dist は 最小 distを保持し、条件を満たすか判定するために使う。
             float min_dist = 999999.0f;
+            // sx は sxを保持し、条件を満たすか判定するために使う。
             float sx = (float) x + 0.5f;
+            // sy は syを保持し、条件を満たすか判定するために使う。
             float sy = (float) y + 0.5f;
+            // x_gspace は X座標 gspaceを保持し、stbtt__compute_crossings_x に渡すときに使う。
             float x_gspace = (sx / scale_x);
+            // y_gspace は Y座標 gspaceを保持し、stbtt__compute_crossings_x に渡すときに使う。
             float y_gspace = (sy / scale_y);
 
+            // windingを用意する。
             int winding = stbtt__compute_crossings_x(x_gspace, y_gspace, num_verts, verts); // @OPTIMIZE: this could just be a rasterization, but needs to be line vs. non-tesselated curves so a new path
 
+            // iがnum_verts未満の範囲を順に処理する。各回で 最小 distを更新する。distを更新する。
             for (i=0; i < num_verts; ++i) {
+               // x0 は x0を保持し、STBTT_sqrt に渡すときに使う。 y0 は y0を保持し、STBTT_sqrt に渡すときに使う。
                float x0 = verts[i].x*scale_x, y0 = verts[i].y*scale_y;
 
+               // 条件 (verts[i].type == STBTT_vline && precompute[i] != 0.0f) を確認する。
                if (verts[i].type == STBTT_vline && precompute[i] != 0.0f) {
+                  // x1 は x1を保持し、STBTT_sqrt に渡すときに使う。 y1 は y1を保持し、STBTT_sqrt に渡すときに使う。
                   float x1 = verts[i-1].x*scale_x, y1 = verts[i-1].y*scale_y;
 
+                  // distを用意する。
                   float dist,dist2 = (x0-sx)*(x0-sx) + (y0-sy)*(y0-sy);
                   if (dist2 < min_dist*min_dist)
                      min_dist = (float) STBTT_sqrt(dist2);
@@ -4670,6 +5466,7 @@ STBTT_DEF unsigned char * stbtt_GetGlyphSDF(const stbtt_fontinfo *info, float sc
                      // x' = x0 + t*(x1-x0), y' = y0 + t*(y1-y0)
                      // minimize (x'-sx)*(x'-sx)+(y'-sy)*(y'-sy)
                      float dx = x1-x0, dy = y1-y0;
+                     // px は pxを作業値として保持し、処理中に更新する。 py は pyを作業値として保持し、処理中に更新する。
                      float px = x0-sx, py = y0-sy;
                      // minimize (px+t*dx)^2 + (py+t*dy)^2 = px*px + 2*px*dx*t + t^2*dx*dx + py*py + 2*py*dy*t + t^2*dy*dy
                      // derivative: 2*px*dx + 2*py*dy + (2*dx*dx+2*dy*dy)*t, set to 0 and solve
@@ -4678,30 +5475,44 @@ STBTT_DEF unsigned char * stbtt_GetGlyphSDF(const stbtt_fontinfo *info, float sc
                         min_dist = dist;
                   }
                } else if (verts[i].type == STBTT_vcurve) {
+                  // x2 は x2を保持し、STBTT_min に渡すときに使う。 y2 は y2を保持し、STBTT_min に渡すときに使う。
                   float x2 = verts[i-1].x *scale_x, y2 = verts[i-1].y *scale_y;
+                  // x1 は x1を保持し、STBTT_sqrt に渡すときに使う。 y1 は y1を保持し、STBTT_sqrt に渡すときに使う。
                   float x1 = verts[i  ].cx*scale_x, y1 = verts[i  ].cy*scale_y;
+                  // box_x0 は STBTT_min から取得した box_x0。後続処理を続けられるか判定するために使う。
                   float box_x0 = STBTT_min(STBTT_min(x0,x1),x2);
+                  // box_y0 は STBTT_min から取得した box_y0。後続処理を続けられるか判定するために使う。
                   float box_y0 = STBTT_min(STBTT_min(y0,y1),y2);
+                  // box_x1 は STBTT_max から取得した box_x1。後続処理を続けられるか判定するために使う。
                   float box_x1 = STBTT_max(STBTT_max(x0,x1),x2);
+                  // box_y1 は STBTT_max から取得した box_y1。後続処理を続けられるか判定するために使う。
                   float box_y1 = STBTT_max(STBTT_max(y0,y1),y2);
                   // coarse culling against bbox to avoid computing cubic unnecessarily
                   if (sx > box_x0-min_dist && sx < box_x1+min_dist && sy > box_y0-min_dist && sy < box_y1+min_dist) {
+                     // num は 数を保持し、配列や一覧の参照位置を指定する。
                      int num=0;
                      float ax = x1-x0, ay = y1-y0;
                      float bx = x0 - 2*x1 + x2, by = y0 - 2*y1 + y2;
                      float mx = x0 - sx, my = y0 - sy;
+                     // res は resを保持し、条件を満たすか判定するために使う。
                      float res[3] = {0.f,0.f,0.f};
+                     // px は pxを作業値として保持し、処理中に更新する。 py は pyを作業値として保持し、処理中に更新する。 t は tを保持し、条件を満たすか判定するために使う。 it は itを作業値として保持し、処理中に更新する。 dist2 は dist2を保持し、条件を満たすか判定するために使う。
                      float px,py,t,it,dist2;
+                     // a_inv は a_invを保持し、条件を満たすか判定するために使う。
                      float a_inv = precompute[i];
                      if (a_inv == 0.0) { // if a_inv is 0, it's 2nd degree so use quadratic formula
+                        // a は aを保持し、条件を満たすか判定するために使う。
                         float a = 3*(ax*bx + ay*by);
+                        // b は bを保持し、条件を満たすか判定するために使う。
                         float b = 2*(ax*ax + ay*ay) + (mx*bx+my*by);
+                        // c は cを保持し、stbtt__solve_cubic に渡すときに使う。
                         float c = mx*ax+my*ay;
                         if (a == 0.0) { // if a is 0, it's linear
                            if (b != 0.0) {
                               res[num++] = -c/b;
                            }
                         } else {
+                           // discriminant は discriminantを保持し、条件を満たすか判定するために使う。
                            float discriminant = b*b - 4*a*c;
                            if (discriminant < 0)
                               num = 0;
@@ -4714,7 +5525,9 @@ STBTT_DEF unsigned char * stbtt_GetGlyphSDF(const stbtt_fontinfo *info, float sc
                         }
                      } else {
                         float b = 3*(ax*bx + ay*by) * a_inv; // could precompute this as it doesn't depend on sample point
+                        // c は cを保持し、stbtt__solve_cubic に渡すときに使う。
                         float c = (2*(ax*ax + ay*ay) + (mx*bx+my*by)) * a_inv;
+                        // d は dを保持し、stbtt__solve_cubic に渡すときに使う。
                         float d = (mx*ax+my*ay) * a_inv;
                         num = stbtt__solve_cubic(b, c, d, res);
                      }
@@ -4722,6 +5535,7 @@ STBTT_DEF unsigned char * stbtt_GetGlyphSDF(const stbtt_fontinfo *info, float sc
                      if (dist2 < min_dist*min_dist)
                         min_dist = (float) STBTT_sqrt(dist2);
 
+                     // 条件 (num >= 1 && res[0] >= 0.0f && res[0] <= 1.0f) を確認する。
                      if (num >= 1 && res[0] >= 0.0f && res[0] <= 1.0f) {
                         t = res[0], it = 1.0f - t;
                         px = it*it*x0 + 2*t*it*x1 + t*t*x2;
@@ -4765,11 +5579,13 @@ STBTT_DEF unsigned char * stbtt_GetGlyphSDF(const stbtt_fontinfo *info, float sc
    return data;
 }
 
+/// @brief stbtt_GetCodepointSDFを処理する。
 STBTT_DEF unsigned char * stbtt_GetCodepointSDF(const stbtt_fontinfo *info, float scale, int codepoint, int padding, unsigned char onedge_value, float pixel_dist_scale, int *width, int *height, int *xoff, int *yoff)
 {
    return stbtt_GetGlyphSDF(info, scale, stbtt_FindGlyphIndex(info, codepoint), padding, onedge_value, pixel_dist_scale, width, height, xoff, yoff);
 }
 
+/// @brief STBTT_freeを処理する。
 STBTT_DEF void stbtt_FreeSDF(unsigned char *bitmap, void *userdata)
 {
    STBTT_free(bitmap, userdata);
@@ -4781,12 +5597,16 @@ STBTT_DEF void stbtt_FreeSDF(unsigned char *bitmap, void *userdata)
 //
 
 // check if a utf8 string contains a prefix which is the utf16 string; if so return length of matching utf8 string
+/// @brief cを更新する。s2を更新する。
 static stbtt_int32 stbtt__CompareUTF8toUTF16_bigendian_prefix(stbtt_uint8 *s1, stbtt_int32 len1, stbtt_uint8 *s2, stbtt_int32 len2)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。
    stbtt_int32 i=0;
 
    // convert utf16 to utf8 and compare the results while converting
+   // 条件 (len2) を満たす間繰り返す。各回で cを更新する。s2を更新する。
    while (len2) {
+      // ch は chを保持し、条件を満たすか判定するために使う。
       stbtt_uint16 ch = s2[0]*256 + s2[1];
       if (ch < 0x80) {
          if (i >= len1) return -1;
@@ -4796,6 +5616,7 @@ static stbtt_int32 stbtt__CompareUTF8toUTF16_bigendian_prefix(stbtt_uint8 *s1, s
          if (s1[i++] != 0xc0 + (ch >> 6)) return -1;
          if (s1[i++] != 0x80 + (ch & 0x3f)) return -1;
       } else if (ch >= 0xd800 && ch < 0xdc00) {
+         // c は cを保持し、条件を満たすか判定するために使う。
          stbtt_uint32 c;
          stbtt_uint16 ch2 = s2[2]*256 + s2[3];
          if (i+3 >= len1) return -1;
@@ -4820,6 +5641,7 @@ static stbtt_int32 stbtt__CompareUTF8toUTF16_bigendian_prefix(stbtt_uint8 *s1, s
    return i;
 }
 
+/// @brief stbtt_CompareUTF8toUTF16_bigendian_internalを処理する。
 static int stbtt_CompareUTF8toUTF16_bigendian_internal(char *s1, int len1, char *s2, int len2)
 {
    return len1 == stbtt__CompareUTF8toUTF16_bigendian_prefix((stbtt_uint8*) s1, len1, (stbtt_uint8*) s2, len2);
@@ -4827,17 +5649,25 @@ static int stbtt_CompareUTF8toUTF16_bigendian_internal(char *s1, int len1, char 
 
 // returns results in whatever encoding you request... but note that 2-byte encodings
 // will be BIG-ENDIAN... use stbtt_CompareUTF8toUTF16_bigendian() to compare
+/// @brief 件数を更新する。string オフセットを更新する。
 STBTT_DEF const char *stbtt_GetFontNameString(const stbtt_fontinfo *font, int *length, int platformID, int encodingID, int languageID, int nameID)
 {
+   // i は iを作業値として保持し、処理中に更新する。 count は 件数を作業値として保持し、処理中に更新する。 stringOffset は string オフセットを保持し、処理結果として呼び出し元へ返す。
    stbtt_int32 i,count,stringOffset;
+   // fc は fcを保持し、処理結果として呼び出し元へ返す。
    stbtt_uint8 *fc = font->data;
+   // offset は オフセットを保持し、stbtt__find_table に渡すときに使う。
    stbtt_uint32 offset = font->fontstart;
+   // nm は stbtt__find_table から取得した nm。後続処理を続けられるか判定するために使う。
    stbtt_uint32 nm = stbtt__find_table(fc, offset, "name");
    if (!nm) return NULL;
 
+   // 件数を更新する。
    count = ttUSHORT(fc+nm+2);
    stringOffset = nm + ttUSHORT(fc+nm+4);
+   // iがcount未満の範囲を順に処理する。各回で *lengthを更新する。
    for (i=0; i < count; ++i) {
+      // loc は locを保持し、ttUSHORT に渡すときに使う。
       stbtt_uint32 loc = nm + 6 + 12 * i;
       if (platformID == ttUSHORT(fc+loc+0) && encodingID == ttUSHORT(fc+loc+2)
           && languageID == ttUSHORT(fc+loc+4) && nameID == ttUSHORT(fc+loc+6)) {
@@ -4848,14 +5678,21 @@ STBTT_DEF const char *stbtt_GetFontNameString(const stbtt_fontinfo *font, int *l
    return NULL;
 }
 
+/// @brief slenを更新する。offを更新する。
 static int stbtt__matchpair(stbtt_uint8 *fc, stbtt_uint32 nm, stbtt_uint8 *name, stbtt_int32 nlen, stbtt_int32 target_id, stbtt_int32 next_id)
 {
+   // i は iを作業値として保持し、処理中に更新する。
    stbtt_int32 i;
+   // count は ttUSHORT から取得した 件数。後続処理を続けられるか判定するために使う。
    stbtt_int32 count = ttUSHORT(fc+nm+2);
+   // stringOffset は string オフセットを保持し、stbtt__CompareUTF8toUTF16_bigendian_prefix に渡すときに使う。
    stbtt_int32 stringOffset = nm + ttUSHORT(fc+nm+4);
 
+   // iがcount未満の範囲を順に処理する。各回で slenを更新する。offを更新する。
    for (i=0; i < count; ++i) {
+      // loc は locを保持し、ttUSHORT に渡すときに使う。
       stbtt_uint32 loc = nm + 6 + 12 * i;
+      // id は ttUSHORT から取得した ID。後続処理を続けられるか判定するために使う。
       stbtt_int32 id = ttUSHORT(fc+loc+6);
       if (id == target_id) {
          // find the encoding
@@ -4863,7 +5700,9 @@ static int stbtt__matchpair(stbtt_uint8 *fc, stbtt_uint32 nm, stbtt_uint8 *name,
 
          // is this a Unicode encoding?
          if (platform == 0 || (platform == 3 && encoding == 1) || (platform == 3 && encoding == 10)) {
+            // slen は ttUSHORT から取得した slen。後続処理を続けられるか判定するために使う。
             stbtt_int32 slen = ttUSHORT(fc+loc+8);
+            // off は ttUSHORT から取得した off。後続処理を続けられるか判定するために使う。
             stbtt_int32 off = ttUSHORT(fc+loc+10);
 
             // check if there's a prefix match
@@ -4895,9 +5734,12 @@ static int stbtt__matchpair(stbtt_uint8 *fc, stbtt_uint32 nm, stbtt_uint8 *name,
    return 0;
 }
 
+/// @brief hdを更新する。nmを更新する。
 static int stbtt__matches(stbtt_uint8 *fc, stbtt_uint32 offset, stbtt_uint8 *name, stbtt_int32 flags)
 {
+   // nlen は nlenを保持し、条件を満たすか判定するために使う。
    stbtt_int32 nlen = (stbtt_int32) STBTT_strlen((char *) name);
+   // nm は nmを保持し、条件を満たすか判定するために使う。 hd は hdを保持し、ttUSHORT に渡すときに使う。
    stbtt_uint32 nm,hd;
    if (!stbtt__isfont(fc+offset)) return 0;
 
@@ -4907,9 +5749,11 @@ static int stbtt__matches(stbtt_uint8 *fc, stbtt_uint32 offset, stbtt_uint8 *nam
       if ((ttUSHORT(fc+hd+44) & 7) != (flags & 7)) return 0;
    }
 
+   // nmを更新する。
    nm = stbtt__find_table(fc, offset, "name");
    if (!nm) return 0;
 
+   // 条件 (flags) を確認する。
    if (flags) {
       // if we checked the macStyle flags, then just check the family and ignore the subfamily
       if (stbtt__matchpair(fc, nm, name, nlen, 16, -1))  return 1;
@@ -4921,13 +5765,18 @@ static int stbtt__matches(stbtt_uint8 *fc, stbtt_uint32 offset, stbtt_uint8 *nam
       if (stbtt__matchpair(fc, nm, name, nlen,  3, -1))  return 1;
    }
 
+   // 0を返す。
    return 0;
 }
 
+/// @brief stbtt_FindMatchingFont_internalを処理する。
 static int stbtt_FindMatchingFont_internal(unsigned char *font_collection, char *name_utf8, stbtt_int32 flags)
 {
+   // i は iを保持し、stbtt_GetFontOffsetForIndex に渡すときに使う。
    stbtt_int32 i;
+   // 終了条件に達するまで繰り返す。
    for (i=0;;++i) {
+      // off は stbtt_GetFontOffsetForIndex から取得した off。処理結果として呼び出し元に返す。
       stbtt_int32 off = stbtt_GetFontOffsetForIndex(font_collection, i);
       if (off < 0) return off;
       if (stbtt__matches((stbtt_uint8 *) font_collection, off, (stbtt_uint8*) name_utf8, flags))
@@ -4940,6 +5789,7 @@ static int stbtt_FindMatchingFont_internal(unsigned char *font_collection, char 
 #pragma GCC diagnostic ignored "-Wcast-qual"
 #endif
 
+/// @brief stbtt_BakeFontBitmapを処理する。
 STBTT_DEF int stbtt_BakeFontBitmap(const unsigned char *data, int offset,
                                 float pixel_height, unsigned char *pixels, int pw, int ph,
                                 int first_char, int num_chars, stbtt_bakedchar *chardata)
@@ -4947,26 +5797,31 @@ STBTT_DEF int stbtt_BakeFontBitmap(const unsigned char *data, int offset,
    return stbtt_BakeFontBitmap_internal((unsigned char *) data, offset, pixel_height, pixels, pw, ph, first_char, num_chars, chardata);
 }
 
+/// @brief stbtt Get Font オフセット For インデックスを処理する。
 STBTT_DEF int stbtt_GetFontOffsetForIndex(const unsigned char *data, int index)
 {
    return stbtt_GetFontOffsetForIndex_internal((unsigned char *) data, index);
 }
 
+/// @brief stbtt_GetNumberOfFontsを処理する。
 STBTT_DEF int stbtt_GetNumberOfFonts(const unsigned char *data)
 {
    return stbtt_GetNumberOfFonts_internal((unsigned char *) data);
 }
 
+/// @brief stbtt_InitFontを処理する。
 STBTT_DEF int stbtt_InitFont(stbtt_fontinfo *info, const unsigned char *data, int offset)
 {
    return stbtt_InitFont_internal(info, (unsigned char *) data, offset);
 }
 
+/// @brief stbtt_FindMatchingFontを処理する。
 STBTT_DEF int stbtt_FindMatchingFont(const unsigned char *fontdata, const char *name, int flags)
 {
    return stbtt_FindMatchingFont_internal((unsigned char *) fontdata, (char *) name, flags);
 }
 
+/// @brief stbtt_CompareUTF8toUTF16_bigendianを処理する。
 STBTT_DEF int stbtt_CompareUTF8toUTF16_bigendian(const char *s1, int len1, const char *s2, int len2)
 {
    return stbtt_CompareUTF8toUTF16_bigendian_internal((char *) s1, len1, (char *) s2, len2);

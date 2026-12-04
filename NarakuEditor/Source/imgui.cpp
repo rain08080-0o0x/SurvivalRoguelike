@@ -1,3 +1,4 @@
+// Dear ImGui のUI状態と描画や入力を扱う共通コード。
 // dear imgui, v1.92.5 WIP
 // (main code and documentation)
 
@@ -1407,6 +1408,7 @@ static void             UpdateViewportPlatformMonitor(ImGuiViewportP* viewport);
 //   - If you need a finite number of contexts, you may compile and use multiple instances of the ImGui code from a different namespace.
 // - DLL users: read comments above.
 #ifndef GImGui
+// GImGui は GImGuiを保持し、処理結果として呼び出し元へ返す。
 ImGuiContext*   GImGui = NULL;
 #endif
 
@@ -1414,20 +1416,28 @@ ImGuiContext*   GImGui = NULL;
 // - You probably don't want to modify that mid-program, and if you use global/static e.g. ImVector<> instances you may need to keep them accessible during program destruction.
 // - DLL users: read comments above.
 #ifndef IMGUI_DISABLE_DEFAULT_ALLOCATORS
+// IM_UNUSEDを処理する。
 static void*   MallocWrapper(size_t size, void* user_data)    { IM_UNUSED(user_data); return malloc(size); }
+// IM_UNUSEDを処理する。freeを処理する。
 static void    FreeWrapper(void* ptr, void* user_data)        { IM_UNUSED(user_data); free(ptr); }
 #else
+// IM_UNUSEDを処理する。IM_ASSERTを処理する。
 static void*   MallocWrapper(size_t size, void* user_data)    { IM_UNUSED(user_data); IM_UNUSED(size); IM_ASSERT(0); return NULL; }
+// IM_UNUSEDを処理する。IM_ASSERTを処理する。
 static void    FreeWrapper(void* ptr, void* user_data)        { IM_UNUSED(user_data); IM_UNUSED(ptr); IM_ASSERT(0); }
 #endif
+// GImAllocatorAllocFunc は GImAllocatorAllocFuncを作業値として保持し、処理中に更新する。
 static ImGuiMemAllocFunc    GImAllocatorAllocFunc = MallocWrapper;
+// GImAllocatorFreeFunc は GImAllocatorFreeFuncを保持し、処理結果として呼び出し元へ返す。
 static ImGuiMemFreeFunc     GImAllocatorFreeFunc = FreeWrapper;
+// GImAllocatorUserData は G Im Allocator User データを保持し、処理結果として呼び出し元へ返す。
 static void*                GImAllocatorUserData = NULL;
 
 //-----------------------------------------------------------------------------
 // [SECTION] USER FACING STRUCTURES (ImGuiStyle, ImGuiIO, ImGuiPlatformIO)
 //-----------------------------------------------------------------------------
 
+// ImGuiStyle のインスタンスを初期化する。
 ImGuiStyle::ImGuiStyle()
 {
     FontSizeBase                = 0.0f;             // Will default to io.Fonts->Fonts[0] on first frame.
@@ -1514,6 +1524,7 @@ ImGuiStyle::ImGuiStyle()
 
 // Scale all spacing/padding/thickness values. Do not scale fonts.
 // Important: This operation is lossy because we round all sizes to integer. If you need to change your scale multiples, call this over a freshly initialized ImGuiStyle structure rather than scaling multiple times.
+// _MainScaleを更新する。ウィンドウ Paddingを更新する。
 void ImGuiStyle::ScaleAllSizes(float scale_factor)
 {
     _MainScale *= scale_factor;
@@ -1555,6 +1566,7 @@ void ImGuiStyle::ScaleAllSizes(float scale_factor)
     MouseCursorScale = ImTrunc(MouseCursorScale * scale_factor);
 }
 
+// ImGuiIO のインスタンスを初期化する。
 ImGuiIO::ImGuiIO()
 {
     // Most fields are initialized with zero
@@ -1571,6 +1583,7 @@ ImGuiIO::ImGuiIO()
     LogFilename = "imgui_log.txt";
     UserData = NULL;
 
+    // Fontsを更新する。
     Fonts = NULL;
     FontDefault = NULL;
     FontAllowUserScaling = false;
@@ -1623,6 +1636,7 @@ ImGuiIO::ImGuiIO()
     ConfigDebugBeginReturnValueOnce = false;
     ConfigDebugBeginReturnValueLoop = false;
 
+    // 設定 Error Recoveryを更新する。
     ConfigErrorRecovery = true;
     ConfigErrorRecoveryEnableAssert = true;
     ConfigErrorRecoveryEnableDebugLog = true;
@@ -1644,7 +1658,9 @@ ImGuiIO::ImGuiIO()
     MousePos = ImVec2(-FLT_MAX, -FLT_MAX);
     MousePosPrev = ImVec2(-FLT_MAX, -FLT_MAX);
     MouseSource = ImGuiMouseSource_Mouse;
+    // iがIM_ARRAYSIZE(MouseDownDuration)未満の範囲を順に処理する。各回で MouseDownDuration[i]を更新する。
     for (int i = 0; i < IM_ARRAYSIZE(MouseDownDuration); i++) MouseDownDuration[i] = MouseDownDurationPrev[i] = -1.0f;
+    // iがIM_ARRAYSIZE(KeysData)未満の範囲を順に処理する。各回で KeysData[i].DownDurationを更新する。
     for (int i = 0; i < IM_ARRAYSIZE(KeysData); i++) { KeysData[i].DownDuration = KeysData[i].DownDurationPrev = -1.0f; }
     AppAcceptingEvents = true;
 }
@@ -1653,6 +1669,7 @@ ImGuiIO::ImGuiIO()
 // - with glfw you can get those from the callback set in glfwSetCharCallback()
 // - on Windows you can get those using ToAscii+keyboard state, or via the WM_CHAR message
 // FIXME: Should in theory be called "AddCharacterEvent()" to be consistent with new API
+// 入力 Characterを加える。
 void ImGuiIO::AddInputCharacter(unsigned int c)
 {
     IM_ASSERT(Ctx != NULL);
@@ -1660,6 +1677,7 @@ void ImGuiIO::AddInputCharacter(unsigned int c)
     if (c == 0 || !AppAcceptingEvents)
         return;
 
+    // eを用意する。
     ImGuiInputEvent e;
     e.Type = ImGuiInputEventType_Text;
     e.Source = ImGuiInputSource_Keyboard;
@@ -1670,11 +1688,13 @@ void ImGuiIO::AddInputCharacter(unsigned int c)
 
 // UTF16 strings use surrogate pairs to encode codepoints >= 0x10000, so
 // we should save the high surrogate.
+// 入力 Character UTF16を加える。
 void ImGuiIO::AddInputCharacterUTF16(ImWchar16 c)
 {
     if ((c == 0 && InputQueueSurrogate == 0) || !AppAcceptingEvents)
         return;
 
+    // 条件 ((c & 0xFC00) == 0xD800) を確認する。
     if ((c & 0xFC00) == 0xD800) // High surrogate, must save
     {
         if (InputQueueSurrogate != 0)
@@ -1683,6 +1703,7 @@ void ImGuiIO::AddInputCharacterUTF16(ImWchar16 c)
         return;
     }
 
+    // cpを用意する。
     ImWchar cp = c;
     if (InputQueueSurrogate != 0)
     {
@@ -1699,18 +1720,23 @@ void ImGuiIO::AddInputCharacterUTF16(ImWchar16 c)
 #endif
         }
 
+        // 入力 Queue Surrogateを更新する。
         InputQueueSurrogate = 0;
     }
     AddInputCharacter((unsigned)cp);
 }
 
+// 入力 Characters UTF8を加える。
 void ImGuiIO::AddInputCharactersUTF8(const char* str)
 {
     if (!AppAcceptingEvents)
         return;
+    // str_end は str 終了を保持し、ImTextCharFromUtf8 に渡すときに使う。
     const char* str_end = str + strlen(str);
+    // 条件 (*str != 0) を満たす間繰り返す。各回で strを更新する。入力 Characterを加える。
     while (*str != 0)
     {
+        // c は cを保持し、ImTextCharFromUtf8 に渡すときに使う。
         unsigned int c = 0;
         str += ImTextCharFromUtf8(&c, str, str_end);
         AddInputCharacter(c);
@@ -1718,6 +1744,7 @@ void ImGuiIO::AddInputCharactersUTF8(const char* str)
 }
 
 // Clear all incoming events.
+// Events_Queueを空にする。
 void ImGuiIO::ClearEventsQueue()
 {
     IM_ASSERT(Ctx != NULL);
@@ -1726,13 +1753,16 @@ void ImGuiIO::ClearEventsQueue()
 }
 
 // Clear current keyboard/gamepad state + current frame text input buffer. Equivalent to releasing all keys/buttons.
+// 入力 Keysを空にする。
 void ImGuiIO::ClearInputKeys()
 {
     ImGuiContext& g = *Ctx;
+    // keyがImGuiKey_NamedKey_END未満の範囲を順に処理する。各回で key_data->Downを更新する。key_data->DownDurationを更新する。
     for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; key++)
     {
         if (ImGui::IsMouseKey((ImGuiKey)key))
             continue;
+        // key_data は キー データを作業値として保持し、処理中に更新する。
         ImGuiKeyData* key_data = &g.IO.KeysData[key - ImGuiKey_NamedKey_BEGIN];
         key_data->Down = false;
         key_data->DownDuration = -1.0f;
@@ -1743,16 +1773,20 @@ void ImGuiIO::ClearInputKeys()
     InputQueueCharacters.resize(0); // Behavior of old ClearInputCharacters().
 }
 
+// 入力 Mouseを空にする。
 void ImGuiIO::ClearInputMouse()
 {
+    // keyがImGuiKey_Mouse_END未満の範囲を順に処理する。各回で key_data->Downを更新する。key_data->DownDurationを更新する。
     for (ImGuiKey key = ImGuiKey_Mouse_BEGIN; key < ImGuiKey_Mouse_END; key = (ImGuiKey)(key + 1))
     {
+        // key_data は キー データを作業値として保持し、処理中に更新する。
         ImGuiKeyData* key_data = &KeysData[key - ImGuiKey_NamedKey_BEGIN];
         key_data->Down = false;
         key_data->DownDuration = -1.0f;
         key_data->DownDurationPrev = -1.0f;
     }
     MousePos = ImVec2(-FLT_MAX, -FLT_MAX);
+    // nがIM_ARRAYSIZE(MouseDown)未満の範囲を順に処理する。各回で MouseDown[n]を更新する。MouseDownDuration[n]を更新する。
     for (int n = 0; n < IM_ARRAYSIZE(MouseDown); n++)
     {
         MouseDown[n] = false;
@@ -1761,11 +1795,14 @@ void ImGuiIO::ClearInputMouse()
     MouseWheel = MouseWheelH = 0.0f;
 }
 
+// Latest 入力 Eventを検索する。
 static ImGuiInputEvent* FindLatestInputEvent(ImGuiContext* ctx, ImGuiInputEventType type, int arg = -1)
 {
     ImGuiContext& g = *ctx;
+    // 継続条件 n >= 0 を満たす間繰り返す。
     for (int n = g.InputEventsQueue.Size - 1; n >= 0; n--)
     {
+        // e は eを保持し、処理結果として呼び出し元へ返す。
         ImGuiInputEvent* e = &g.InputEventsQueue[n];
         if (e->Type != type)
             continue;
@@ -1784,6 +1821,7 @@ static ImGuiInputEvent* FindLatestInputEvent(ImGuiContext* ctx, ImGuiInputEventT
 // - float analog_value: 0.0f..1.0f
 // IMPORTANT: THIS FUNCTION AND OTHER "ADD" GRABS THE CONTEXT FROM OUR INSTANCE.
 // WE NEED TO ENSURE THAT ALL FUNCTION CALLS ARE FULFILLING THIS, WHICH IS WHY GetKeyData() HAS AN EXPLICIT CONTEXT.
+// キー Analog Eventを加える。
 void ImGuiIO::AddKeyAnalogEvent(ImGuiKey key, bool down, float analog_value)
 {
     //if (e->Down) { IMGUI_DEBUG_LOG_IO("AddKeyEvent() Key='%s' %d, NativeKeycode = %d, NativeScancode = %d\n", ImGui::GetKeyName(e->Key), e->Down, e->NativeKeycode, e->NativeScancode); }
@@ -1807,8 +1845,11 @@ void ImGuiIO::AddKeyAnalogEvent(ImGuiKey key, bool down, float analog_value)
 
     // Filter duplicate (in particular: key mods and gamepad analog values are commonly spammed)
     const ImGuiInputEvent* latest_event = FindLatestInputEvent(&g, ImGuiInputEventType_Key, (int)key);
+    // key_data は GetKeyData から取得した キー データ。後続の計算や参照に使う。
     const ImGuiKeyData* key_data = ImGui::GetKeyData(&g, key);
+    // latest_key_down は 最新 キー downのフラグ。条件分岐の切り替えに使う。
     const bool latest_key_down = latest_event ? latest_event->Key.Down : key_data->Down;
+    // latest_key_analog は 最新 キー analogを保持し、条件を満たすか判定するために使う。
     const float latest_key_analog = latest_event ? latest_event->Key.AnalogValue : key_data->AnalogValue;
     if (latest_key_down == down && latest_key_analog == analog_value)
         return;
@@ -1824,6 +1865,7 @@ void ImGuiIO::AddKeyAnalogEvent(ImGuiKey key, bool down, float analog_value)
     g.InputEventsQueue.push_back(e);
 }
 
+// キー Eventを加える。
 void ImGuiIO::AddKeyEvent(ImGuiKey key, bool down)
 {
     if (!AppAcceptingEvents)
@@ -1834,6 +1876,7 @@ void ImGuiIO::AddKeyEvent(ImGuiKey key, bool down)
 // [Optional] Call after AddKeyEvent().
 // Specify native keycode, scancode + Specify index for legacy <1.87 IsKeyXXX() functions with native indices.
 // If you are writing a backend in 2022 or don't use IsKeyXXX() with native values that are not ImGuiKey values, you can avoid calling this.
+// キー Event Native データを設定する。
 void ImGuiIO::SetKeyEventNativeData(ImGuiKey key, int native_keycode, int native_scancode, int native_legacy_index)
 {
     if (key == ImGuiKey_None)
@@ -1847,12 +1890,14 @@ void ImGuiIO::SetKeyEventNativeData(ImGuiKey key, int native_keycode, int native
 }
 
 // Set master flag for accepting key/mouse/text events (default to true). Useful if you have native dialog boxes that are interrupting your application loop/refresh, and you want to disable events being queued while your app is frozen.
+// App_Accepting_Eventsを設定する。
 void ImGuiIO::SetAppAcceptingEvents(bool accepting_events)
 {
     AppAcceptingEvents = accepting_events;
 }
 
 // Queue a mouse move event
+// Mouse_Pos_Eventを加える。
 void ImGuiIO::AddMousePosEvent(float x, float y)
 {
     IM_ASSERT(Ctx != NULL);
@@ -1865,10 +1910,12 @@ void ImGuiIO::AddMousePosEvent(float x, float y)
 
     // Filter duplicate
     const ImGuiInputEvent* latest_event = FindLatestInputEvent(&g, ImGuiInputEventType_MousePos);
+    // latest_pos は 最新 位置を保持し、条件を満たすか判定するために使う。
     const ImVec2 latest_pos = latest_event ? ImVec2(latest_event->MousePos.PosX, latest_event->MousePos.PosY) : g.IO.MousePos;
     if (latest_pos.x == pos.x && latest_pos.y == pos.y)
         return;
 
+    // eを用意する。
     ImGuiInputEvent e;
     e.Type = ImGuiInputEventType_MousePos;
     e.Source = ImGuiInputSource_Mouse;
@@ -1879,6 +1926,7 @@ void ImGuiIO::AddMousePosEvent(float x, float y)
     g.InputEventsQueue.push_back(e);
 }
 
+// Mouse ボタン Eventを加える。
 void ImGuiIO::AddMouseButtonEvent(int mouse_button, bool down)
 {
     IM_ASSERT(Ctx != NULL);
@@ -1898,6 +1946,7 @@ void ImGuiIO::AddMouseButtonEvent(int mouse_button, bool down)
 
     // Filter duplicate
     const ImGuiInputEvent* latest_event = FindLatestInputEvent(&g, ImGuiInputEventType_MouseButton, (int)mouse_button);
+    // latest_button_down は 最新 ボタン downのフラグ。条件分岐の切り替えに使う。
     const bool latest_button_down = latest_event ? latest_event->MouseButton.Down : g.IO.MouseDown[mouse_button];
     if (latest_button_down == down)
         return;
@@ -1907,6 +1956,7 @@ void ImGuiIO::AddMouseButtonEvent(int mouse_button, bool down)
     // - At this point we want from !down to down, so this is handling the initial press.
     if (ConfigMacOSXBehaviors && mouse_button == 0 && down)
     {
+        // latest_super_event は FindLatestInputEvent から取得した 最新 super event。後続処理を続けられるか判定するために使う。
         const ImGuiInputEvent* latest_super_event = FindLatestInputEvent(&g, ImGuiInputEventType_Key, (int)ImGuiMod_Super);
         if (latest_super_event ? latest_super_event->Key.Down : g.IO.KeySuper)
         {
@@ -1917,6 +1967,7 @@ void ImGuiIO::AddMouseButtonEvent(int mouse_button, bool down)
         }
     }
 
+    // eを用意する。
     ImGuiInputEvent e;
     e.Type = ImGuiInputEventType_MouseButton;
     e.Source = ImGuiInputSource_Mouse;
@@ -1928,6 +1979,7 @@ void ImGuiIO::AddMouseButtonEvent(int mouse_button, bool down)
 }
 
 // Queue a mouse wheel event (some mouse/API may only have a Y component)
+// Mouse_Wheel_Eventを加える。
 void ImGuiIO::AddMouseWheelEvent(float wheel_x, float wheel_y)
 {
     IM_ASSERT(Ctx != NULL);
@@ -1937,6 +1989,7 @@ void ImGuiIO::AddMouseWheelEvent(float wheel_x, float wheel_y)
     if (!AppAcceptingEvents || (wheel_x == 0.0f && wheel_y == 0.0f))
         return;
 
+    // eを用意する。
     ImGuiInputEvent e;
     e.Type = ImGuiInputEventType_MouseWheel;
     e.Source = ImGuiInputSource_Mouse;
@@ -1949,6 +2002,7 @@ void ImGuiIO::AddMouseWheelEvent(float wheel_x, float wheel_y)
 
 // This is not a real event, the data is latched in order to be stored in actual Mouse events.
 // This is so that duplicate events (e.g. Windows sending extraneous WM_MOUSEMOVE) gets filtered and are not leading to actual source changes.
+// Mouse 元 Eventを加える。
 void ImGuiIO::AddMouseSourceEvent(ImGuiMouseSource source)
 {
     IM_ASSERT(Ctx != NULL);
@@ -1956,6 +2010,7 @@ void ImGuiIO::AddMouseSourceEvent(ImGuiMouseSource source)
     g.InputEventsNextMouseSource = source;
 }
 
+// Mouse_Viewport_Eventを加える。
 void ImGuiIO::AddMouseViewportEvent(ImGuiID viewport_id)
 {
     IM_ASSERT(Ctx != NULL);
@@ -1966,10 +2021,12 @@ void ImGuiIO::AddMouseViewportEvent(ImGuiID viewport_id)
 
     // Filter duplicate
     const ImGuiInputEvent* latest_event = FindLatestInputEvent(&g, ImGuiInputEventType_MouseViewport);
+    // latest_viewport_id は 最新 viewport IDを保持し、条件を満たすか判定するために使う。
     const ImGuiID latest_viewport_id = latest_event ? latest_event->MouseViewport.HoveredViewportID : g.IO.MouseHoveredViewport;
     if (latest_viewport_id == viewport_id)
         return;
 
+    // eを用意する。
     ImGuiInputEvent e;
     e.Type = ImGuiInputEventType_MouseViewport;
     e.Source = ImGuiInputSource_Mouse;
@@ -1977,6 +2034,7 @@ void ImGuiIO::AddMouseViewportEvent(ImGuiID viewport_id)
     g.InputEventsQueue.push_back(e);
 }
 
+// Focus_Eventを加える。
 void ImGuiIO::AddFocusEvent(bool focused)
 {
     IM_ASSERT(Ctx != NULL);
@@ -1984,10 +2042,12 @@ void ImGuiIO::AddFocusEvent(bool focused)
 
     // Filter duplicate
     const ImGuiInputEvent* latest_event = FindLatestInputEvent(&g, ImGuiInputEventType_Focus);
+    // latest_focused は 最新 focusedのフラグ。条件分岐の切り替えに使う。
     const bool latest_focused = latest_event ? latest_event->AppFocused.Focused : !g.IO.AppFocusLost;
     if (latest_focused == focused || (ConfigDebugIgnoreFocusLoss && !focused))
         return;
 
+    // eを用意する。
     ImGuiInputEvent e;
     e.Type = ImGuiInputEventType_Focus;
     e.EventId = g.InputEventsNextEventId++;
@@ -1995,6 +2055,7 @@ void ImGuiIO::AddFocusEvent(bool focused)
     g.InputEventsQueue.push_back(e);
 }
 
+// ImGuiPlatformIO のインスタンスを初期化する。
 ImGuiPlatformIO::ImGuiPlatformIO()
 {
     // Most fields are initialized with zero
@@ -2006,17 +2067,26 @@ ImGuiPlatformIO::ImGuiPlatformIO()
 // [SECTION] MISC HELPERS/UTILITIES (Geometry functions)
 //-----------------------------------------------------------------------------
 
+// IM_ASSERTを処理する。p_closestを更新する。
 ImVec2 ImBezierCubicClosestPoint(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, const ImVec2& p, int num_segments)
 {
     IM_ASSERT(num_segments > 0); // Use ImBezierCubicClosestPointCasteljau()
+    // p_last は 末尾を保持し、ImLineClosestPoint に渡すときに使う。
     ImVec2 p_last = p1;
+    // p_closest は p_closestを保持し、処理結果として呼び出し元へ返す。
     ImVec2 p_closest;
+    // p_closest_dist2 は p_closest_dist2を保持し、条件を満たすか判定するために使う。
     float p_closest_dist2 = FLT_MAX;
+    // t_step は t ステップを保持し、ImBezierCubicCalc に渡すときに使う。
     float t_step = 1.0f / (float)num_segments;
+    // i_stepがnum_segments以下の範囲を順に処理する。各回で p_closestを更新する。p_closest_dist2を更新する。
     for (int i_step = 1; i_step <= num_segments; i_step++)
     {
+        // p_current は ImBezierCubicCalc から取得した 現在。ImLineClosestPoint に渡すときに使う。
         ImVec2 p_current = ImBezierCubicCalc(p1, p2, p3, p4, t_step * i_step);
+        // p_line は ImLineClosestPoint から取得した p_line。ImLengthSqr に渡すときに使う。
         ImVec2 p_line = ImLineClosestPoint(p_last, p_current, p);
+        // dist2 は ImLengthSqr から取得した dist2。後続処理を続けられるか判定するために使う。
         float dist2 = ImLengthSqr(p - p_line);
         if (dist2 < p_closest_dist2)
         {
@@ -2029,18 +2099,25 @@ ImVec2 ImBezierCubicClosestPoint(const ImVec2& p1, const ImVec2& p2, const ImVec
 }
 
 // Closely mimics PathBezierToCasteljau() in imgui_draw.cpp
+// d2を更新する。d3を更新する。
 static void ImBezierCubicClosestPointCasteljauStep(const ImVec2& p, ImVec2& p_closest, ImVec2& p_last, float& p_closest_dist2, float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, float tess_tol, int level)
 {
+    // dx は dxを保持し、条件を満たすか判定するために使う。
     float dx = x4 - x1;
+    // dy は dyを保持し、条件を満たすか判定するために使う。
     float dy = y4 - y1;
+    // d2 は d2を保持し、条件を満たすか判定するために使う。
     float d2 = ((x2 - x4) * dy - (y2 - y4) * dx);
+    // d3 は d3を保持し、条件を満たすか判定するために使う。
     float d3 = ((x3 - x4) * dy - (y3 - y4) * dx);
     d2 = (d2 >= 0) ? d2 : -d2;
     d3 = (d3 >= 0) ? d3 : -d3;
     if ((d2 + d3) * (d2 + d3) < tess_tol * (dx * dx + dy * dy))
     {
         ImVec2 p_current(x4, y4);
+        // p_line は ImLineClosestPoint から取得した p_line。ImLengthSqr に渡すときに使う。
         ImVec2 p_line = ImLineClosestPoint(p_last, p_current, p);
+        // dist2 は ImLengthSqr から取得した dist2。後続処理を続けられるか判定するために使う。
         float dist2 = ImLengthSqr(p - p_line);
         if (dist2 < p_closest_dist2)
         {
@@ -2051,11 +2128,16 @@ static void ImBezierCubicClosestPointCasteljauStep(const ImVec2& p, ImVec2& p_cl
     }
     else if (level < 10)
     {
+        // x12 は x12を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。 y12 は y12を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。
         float x12 = (x1 + x2)*0.5f,       y12 = (y1 + y2)*0.5f;
         float x23 = (x2 + x3)*0.5f,       y23 = (y2 + y3)*0.5f;
+        // x34 は x34を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。 y34 は y34を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。
         float x34 = (x3 + x4)*0.5f,       y34 = (y3 + y4)*0.5f;
+        // x123 は x123を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。 y123 は y123を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。
         float x123 = (x12 + x23)*0.5f,    y123 = (y12 + y23)*0.5f;
+        // x234 は x234を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。 y234 は y234を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。
         float x234 = (x23 + x34)*0.5f,    y234 = (y23 + y34)*0.5f;
+        // x1234 は x1234を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。 y1234 は y1234を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。
         float x1234 = (x123 + x234)*0.5f, y1234 = (y123 + y234)*0.5f;
         ImBezierCubicClosestPointCasteljauStep(p, p_closest, p_last, p_closest_dist2, x1, y1, x12, y12, x123, y123, x1234, y1234, tess_tol, level + 1);
         ImBezierCubicClosestPointCasteljauStep(p, p_closest, p_last, p_closest_dist2, x1234, y1234, x234, y234, x34, y34, x4, y4, tess_tol, level + 1);
@@ -2064,37 +2146,50 @@ static void ImBezierCubicClosestPointCasteljauStep(const ImVec2& p, ImVec2& p_cl
 
 // tess_tol is generally the same value you would find in ImGui::GetStyle().CurveTessellationTol
 // Because those ImXXX functions are lower-level than ImGui:: we cannot access this value automatically.
+// IM_ASSERTを処理する。Im Bezier Cubic Closest 地点 Casteljau ステップを処理する。
 ImVec2 ImBezierCubicClosestPointCasteljau(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, const ImVec2& p, float tess_tol)
 {
     IM_ASSERT(tess_tol > 0.0f);
+    // p_last は 末尾を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。
     ImVec2 p_last = p1;
+    // p_closest は p_closestを保持し、処理結果として呼び出し元へ返す。
     ImVec2 p_closest;
+    // p_closest_dist2 は p_closest_dist2を保持し、ImBezierCubicClosestPointCasteljauStep に渡すときに使う。
     float p_closest_dist2 = FLT_MAX;
     ImBezierCubicClosestPointCasteljauStep(p, p_closest, p_last, p_closest_dist2, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y, p4.x, p4.y, tess_tol, 0);
     return p_closest;
 }
 
+// Im 線 Closest 地点を処理する。
 ImVec2 ImLineClosestPoint(const ImVec2& a, const ImVec2& b, const ImVec2& p)
 {
     ImVec2 ap = p - a;
+    // ab_dir は ab_dirを保持し、処理結果として呼び出し元へ返す。
     ImVec2 ab_dir = b - a;
+    // dot は dotを保持し、処理結果として呼び出し元へ返す。
     float dot = ap.x * ab_dir.x + ap.y * ab_dir.y;
     if (dot < 0.0f)
         return a;
+    // ab_len_sqr は ab_len_sqrを保持し、処理結果として呼び出し元へ返す。
     float ab_len_sqr = ab_dir.x * ab_dir.x + ab_dir.y * ab_dir.y;
     if (dot > ab_len_sqr)
         return b;
     return a + ab_dir * dot / ab_len_sqr;
 }
 
+// ImTriangleContainsPoint の条件を判定して結果を返す。
 bool ImTriangleContainsPoint(const ImVec2& a, const ImVec2& b, const ImVec2& c, const ImVec2& p)
 {
+    // b1 は b1のフラグ。判定結果として呼び出し元に返す。
     bool b1 = ((p.x - b.x) * (a.y - b.y) - (p.y - b.y) * (a.x - b.x)) < 0.0f;
+    // b2 は b2のフラグ。判定結果として呼び出し元に返す。
     bool b2 = ((p.x - c.x) * (b.y - c.y) - (p.y - c.y) * (b.x - c.x)) < 0.0f;
+    // b3 は b3のフラグ。判定結果として呼び出し元に返す。
     bool b3 = ((p.x - a.x) * (c.y - a.y) - (p.y - a.y) * (c.x - a.x)) < 0.0f;
     return ((b1 == b2) && (b2 == b3));
 }
 
+// out_vを更新する。out_wを更新する。
 void ImTriangleBarycentricCoords(const ImVec2& a, const ImVec2& b, const ImVec2& c, const ImVec2& p, float& out_u, float& out_v, float& out_w)
 {
     ImVec2 v0 = b - a;
@@ -2106,14 +2201,22 @@ void ImTriangleBarycentricCoords(const ImVec2& a, const ImVec2& b, const ImVec2&
     out_u = 1.0f - out_v - out_w;
 }
 
+// Im 三角形 Closest 地点を処理する。
 ImVec2 ImTriangleClosestPoint(const ImVec2& a, const ImVec2& b, const ImVec2& c, const ImVec2& p)
 {
+    // proj_ab は ImLineClosestPoint から取得した proj_ab。処理結果として呼び出し元に返す。
     ImVec2 proj_ab = ImLineClosestPoint(a, b, p);
+    // proj_bc は ImLineClosestPoint から取得した proj_bc。処理結果として呼び出し元に返す。
     ImVec2 proj_bc = ImLineClosestPoint(b, c, p);
+    // proj_ca は ImLineClosestPoint から取得した proj_ca。処理結果として呼び出し元に返す。
     ImVec2 proj_ca = ImLineClosestPoint(c, a, p);
+    // dist2_ab は ImLengthSqr から取得した dist2_ab。後続処理を続けられるか判定するために使う。
     float dist2_ab = ImLengthSqr(p - proj_ab);
+    // dist2_bc は ImLengthSqr から取得した dist2_bc。後続処理を続けられるか判定するために使う。
     float dist2_bc = ImLengthSqr(p - proj_bc);
+    // dist2_ca は ImLengthSqr から取得した dist2_ca。ImMin に渡すときに使う。
     float dist2_ca = ImLengthSqr(p - proj_ca);
+    // m は ImMin から取得した m。後続処理を続けられるか判定するために使う。
     float m = ImMin(dist2_ab, ImMin(dist2_bc, dist2_ca));
     if (m == dist2_ab)
         return proj_ab;
@@ -2127,20 +2230,27 @@ ImVec2 ImTriangleClosestPoint(const ImVec2& a, const ImVec2& b, const ImVec2& c,
 //-----------------------------------------------------------------------------
 
 // Consider using _stricmp/_strnicmp under Windows or strcasecmp/strncasecmp. We don't actually use either ImStricmp/ImStrnicmp in the codebase any more.
+// ImStricmpを処理する。
 int ImStricmp(const char* str1, const char* str2)
 {
+    // d は dを保持し、処理結果として呼び出し元へ返す。
     int d;
+    // 条件 ((d = ImToUpper(*str2) - ImToUpper(*str1)) == 0 && *str1) を満たす間繰り返す。
     while ((d = ImToUpper(*str2) - ImToUpper(*str1)) == 0 && *str1) { str1++; str2++; }
     return d;
 }
 
+// ImStrnicmpを処理する。
 int ImStrnicmp(const char* str1, const char* str2, size_t count)
 {
+    // d は dを保持し、処理結果として呼び出し元へ返す。
     int d = 0;
+    // 条件 (count > 0 && (d = ImToUpper(*str2) - ImToUpper(*str1)) == 0 && *str1) を満たす間繰り返す。
     while (count > 0 && (d = ImToUpper(*str2) - ImToUpper(*str1)) == 0 && *str1) { str1++; str2++; count--; }
     return d;
 }
 
+// strncpyを処理する。dst[count - 1]を更新する。
 void ImStrncpy(char* dst, const char* src, size_t count)
 {
     if (count < 1)
@@ -2150,22 +2260,30 @@ void ImStrncpy(char* dst, const char* src, size_t count)
     dst[count - 1] = 0;
 }
 
+// ImStrdupを処理する。
 char* ImStrdup(const char* str)
 {
+    // len は ImStrlen から取得した len。処理結果として呼び出し元に返す。
     size_t len = ImStrlen(str);
+    // buf は IM_ALLOC から取得した buf。処理結果として呼び出し元に返す。
     void* buf = IM_ALLOC(len + 1);
     return (char*)memcpy(buf, (const void*)str, len + 1);
 }
 
+// ImMemdupを処理する。
 void* ImMemdup(const void* src, size_t size)
 {
+    // dst は IM_ALLOC から取得した dst。処理結果として呼び出し元に返す。
     void* dst = IM_ALLOC(size);
     return memcpy(dst, src, size);
 }
 
+// IM_FREEを処理する。dstを更新する。
 char* ImStrdupcpy(char* dst, size_t* p_dst_size, const char* src)
 {
+    // dst_buf_size は dst buf サイズを保持し、条件を満たすか判定するために使う。
     size_t dst_buf_size = p_dst_size ? *p_dst_size : ImStrlen(dst) + 1;
+    // src_size は src サイズを保持し、処理結果として呼び出し元へ返す。
     size_t src_size = ImStrlen(src) + 1;
     if (dst_buf_size < src_size)
     {
@@ -2177,46 +2295,59 @@ char* ImStrdupcpy(char* dst, size_t* p_dst_size, const char* src)
     return (char*)memcpy(dst, (const void*)src, src_size);
 }
 
+// Im Strchr 範囲を処理する。
 const char* ImStrchrRange(const char* str, const char* str_end, char c)
 {
+    // p は pを保持し、処理結果として呼び出し元へ返す。
     const char* p = (const char*)ImMemchr(str, (int)c, str_end - str);
     return p;
 }
 
+// ImStrlenWを処理する。
 int ImStrlenW(const ImWchar* str)
 {
     //return (int)wcslen((const wchar_t*)str);  // FIXME-OPT: Could use this when wchar_t are 16-bit
     int n = 0;
+    // 条件 (*str++) を満たす間繰り返す。
     while (*str++) n++;
     return n;
 }
 
 // Find end-of-line. Return pointer will point to either first \n, either str_end.
+// Im Streol 範囲を処理する。
 const char* ImStreolRange(const char* str, const char* str_end)
 {
+    // p は pを保持し、処理結果として呼び出し元へ返す。
     const char* p = (const char*)ImMemchr(str, '\n', str_end - str);
     return p ? p : str_end;
 }
 
+// IM_ASSERT_PARANOIDを処理する。
 const char* ImStrbol(const char* buf_mid_line, const char* buf_begin) // find beginning-of-line
 {
     IM_ASSERT_PARANOID(buf_mid_line >= buf_begin && buf_mid_line <= buf_begin + ImStrlen(buf_begin));
+    // 条件 (buf_mid_line > buf_begin && buf_mid_line[-1] != '\n') を満たす間繰り返す。
     while (buf_mid_line > buf_begin && buf_mid_line[-1] != '\n')
         buf_mid_line--;
     return buf_mid_line;
 }
 
+// needle_endを更新する。
 const char* ImStristr(const char* haystack, const char* haystack_end, const char* needle, const char* needle_end)
 {
     if (!needle_end)
         needle_end = needle + ImStrlen(needle);
 
+    // un0を用意する。
     const char un0 = (char)ImToUpper(*needle);
+    // 条件 ((!haystack_end && *haystack) || (haystack_end && haystack < haystack_end)) を満たす間繰り返す。
     while ((!haystack_end && *haystack) || (haystack_end && haystack < haystack_end))
     {
         if (ImToUpper(*haystack) == un0)
         {
+            // b は bを保持し、条件を満たすか判定するために使う。
             const char* b = needle + 1;
+            // bがneedle_end未満の範囲を順に処理する。
             for (const char* a = haystack + 1; b < needle_end; a++, b++)
                 if (ImToUpper(*a) != ImToUpper(*b))
                     break;
@@ -2229,14 +2360,20 @@ const char* ImStristr(const char* haystack, const char* haystack_end, const char
 }
 
 // Trim str by offsetting contents when there's leading data + writing a \0 at the trailing position. We use this in situation where the cost is negligible.
+// memmoveを処理する。buf[p - p_start]を更新する。
 void ImStrTrimBlanks(char* buf)
 {
+    // p は pを保持し、配列や一覧の参照位置を指定する。
     char* p = buf;
+    // 条件 (p[0] == ' ' || p[0] == '\t') を満たす間繰り返す。
     while (p[0] == ' ' || p[0] == '\t')     // Leading blanks
         p++;
+    // p_start は 開始を保持し、配列や一覧の参照位置を指定する。
     char* p_start = p;
+    // 条件 (*p != 0) を満たす間繰り返す。
     while (*p != 0)                         // Find end of string
         p++;
+    // 条件 (p > p_start && (p[-1] == ' ' || p[-1] == '\t')) を満たす間繰り返す。
     while (p > p_start && (p[-1] == ' ' || p[-1] == '\t'))  // Trailing blanks
         p--;
     if (p_start != buf)                     // Copy memory if we had leading blanks
@@ -2244,8 +2381,10 @@ void ImStrTrimBlanks(char* buf)
     buf[p - p_start] = 0;                   // Zero terminate
 }
 
+// ImStrSkipBlankを処理する。
 const char* ImStrSkipBlank(const char* str)
 {
+    // 条件 (str[0] == ' ' || str[0] == '\t') を満たす間繰り返す。
     while (str[0] == ' ' || str[0] == '\t')
         str++;
     return str;
@@ -2275,13 +2414,17 @@ const char* ImStrSkipBlank(const char* str)
 #define vsnprintf _vsnprintf
 #endif
 
+// va 開始を処理する。va_endを処理する。
 int ImFormatString(char* buf, size_t buf_size, const char* fmt, ...)
 {
+    // args は argsを保持し、va_start に渡すときに使う。
     va_list args;
     va_start(args, fmt);
 #ifdef IMGUI_USE_STB_SPRINTF
+    // w は wを保持し、配列や一覧の参照位置を指定する。
     int w = stbsp_vsnprintf(buf, (int)buf_size, fmt, args);
 #else
+    // w は wを保持し、配列や一覧の参照位置を指定する。
     int w = vsnprintf(buf, buf_size, fmt, args);
 #endif
     va_end(args);
@@ -2293,11 +2436,14 @@ int ImFormatString(char* buf, size_t buf_size, const char* fmt, ...)
     return w;
 }
 
+// wを更新する。buf[w]を更新する。
 int ImFormatStringV(char* buf, size_t buf_size, const char* fmt, va_list args)
 {
 #ifdef IMGUI_USE_STB_SPRINTF
+    // w は wを保持し、配列や一覧の参照位置を指定する。
     int w = stbsp_vsnprintf(buf, (int)buf_size, fmt, args);
 #else
+    // w は wを保持し、配列や一覧の参照位置を指定する。
     int w = vsnprintf(buf, buf_size, fmt, args);
 #endif
     if (buf == NULL)
@@ -2309,8 +2455,10 @@ int ImFormatStringV(char* buf, size_t buf_size, const char* fmt, va_list args)
 }
 #endif // #ifdef IMGUI_DISABLE_DEFAULT_FORMAT_FUNCTIONS
 
+// va 開始を処理する。Im 形式 String To Temp バッファ Vを処理する。
 void ImFormatStringToTempBuffer(const char** out_buf, const char** out_buf_end, const char* fmt, ...)
 {
+    // args は argsを保持し、va_start に渡すときに使う。
     va_list args;
     va_start(args, fmt);
     ImFormatStringToTempBufferV(out_buf, out_buf_end, fmt, args);
@@ -2321,6 +2469,7 @@ void ImFormatStringToTempBuffer(const char** out_buf, const char** out_buf_end, 
 // by making the caller acquire a temp buffer token, with either explicit or destructor release, e.g.
 //  ImGuiTempBufferToken token;
 //  ImFormatStringToTempBuffer(token, ...);
+// bufを更新する。*out_bufを更新する。
 void ImFormatStringToTempBufferV(const char** out_buf, const char** out_buf_end, const char* fmt, va_list args)
 {
     ImGuiContext& g = *GImGui;
@@ -2335,6 +2484,7 @@ void ImFormatStringToTempBufferV(const char** out_buf, const char** out_buf_end,
     else if (fmt[0] == '%' && fmt[1] == '.' && fmt[2] == '*' && fmt[3] == 's' && fmt[4] == 0)
     {
         int buf_len = va_arg(args, int); // Skip formatting when using "%.*s"
+        // buf は va_arg から取得した buf。後続処理を続けられるか判定するために使う。
         const char* buf = va_arg(args, const char*);
         if (buf == NULL)
         {
@@ -2346,6 +2496,7 @@ void ImFormatStringToTempBufferV(const char** out_buf, const char** out_buf_end,
     }
     else
     {
+        // buf_len は ImFormatStringV から取得した buf_len。ImMin に渡すときに使う。
         int buf_len = ImFormatStringV(g.TempBuffer.Data, g.TempBuffer.Size, fmt, args);
         *out_buf = g.TempBuffer.Data;
         if (out_buf_end) { *out_buf_end = g.TempBuffer.Data + buf_len; }
@@ -2401,22 +2552,29 @@ static const ImU32 GCrc32LookupTable[256] =
 // Known size hash
 // It is ok to call ImHashData on a string with known length but the ### operator won't be supported.
 // FIXME-OPT: Replace with e.g. FNV1a hash? CRC32 pretty much randomly access 1KB. Need to do proper measurements.
+// crcを更新する。データを更新する。
 ImGuiID ImHashData(const void* data_p, size_t data_size, ImGuiID seed)
 {
+    // crc は crcを保持し、配列や一覧の参照位置を指定する。
     ImU32 crc = ~seed;
+    // data は データを保持し、配列や一覧の参照位置を指定する。
     const unsigned char* data = (const unsigned char*)data_p;
+    // data_end は データ 終了を保持し、条件を満たすか判定するために使う。
     const unsigned char *data_end = (const unsigned char*)data_p + data_size;
 #ifndef IMGUI_ENABLE_SSE4_2_CRC
     const ImU32* crc32_lut = GCrc32LookupTable;
+    // 条件 (data < data_end) を満たす間繰り返す。各回で crcを更新する。
     while (data < data_end)
         crc = (crc >> 8) ^ crc32_lut[(crc & 0xFF) ^ *data++];
     return ~crc;
 #else
+    // 条件 (data + 4 <= data_end) を満たす間繰り返す。各回で crcを更新する。データを更新する。
     while (data + 4 <= data_end)
     {
         crc = _mm_crc32_u32(crc, *(ImU32*)data);
         data += 4;
     }
+    // 条件 (data < data_end) を満たす間繰り返す。各回で crcを更新する。
     while (data < data_end)
         crc = _mm_crc32_u8(crc, *data++);
     return ~crc;
@@ -2429,18 +2587,23 @@ ImGuiID ImHashData(const void* data_p, size_t data_size, ImGuiID seed)
 // - If we reach ### in the string we discard the hash so far and reset to the seed.
 // - We don't do 'current += 2; continue;' after handling ### to keep the code smaller/faster (measured ~10% diff in Debug build)
 // FIXME-OPT: Replace with e.g. FNV1a hash? CRC32 pretty much randomly access 1KB. Need to do proper measurements.
+// seedを更新する。crcを更新する。
 ImGuiID ImHashStr(const char* data_p, size_t data_size, ImGuiID seed)
 {
     seed = ~seed;
+    // crc は crcを保持し、配列や一覧の参照位置を指定する。
     ImU32 crc = seed;
+    // data は データを保持し、条件を満たすか判定するために使う。
     const unsigned char* data = (const unsigned char*)data_p;
 #ifndef IMGUI_ENABLE_SSE4_2_CRC
     const ImU32* crc32_lut = GCrc32LookupTable;
 #endif
     if (data_size != 0)
     {
+        // 条件 (data_size-- != 0) を満たす間繰り返す。各回で crcを更新する。
         while (data_size-- != 0)
         {
+            // c は cを保持し、配列や一覧の参照位置を指定する。
             unsigned char c = *data++;
             if (c == '#' && data_size >= 2 && data[0] == '#' && data[1] == '#')
                 crc = seed;
@@ -2453,6 +2616,7 @@ ImGuiID ImHashStr(const char* data_p, size_t data_size, ImGuiID seed)
     }
     else
     {
+        // 条件 (unsigned char c = *data++) を満たす間繰り返す。各回で crcを更新する。
         while (unsigned char c = *data++)
         {
             if (c == '#' && data[0] == '#' && data[1] == '#')
@@ -2469,9 +2633,12 @@ ImGuiID ImHashStr(const char* data_p, size_t data_size, ImGuiID seed)
 
 // Skip to the "###" marker if any. We don't skip past to match the behavior of GetID()
 // FIXME-OPT: This is not designed to be optimal. Use with care.
+// 結果を更新する。
 const char* ImHashSkipUncontributingPrefix(const char* label)
 {
+    // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
     const char* result = label;
+    // 条件 (unsigned char c = *label++) を満たす間繰り返す。各回で 結果を更新する。
     while (unsigned char c = *label++)
         if (c == '#' && label[0] == '#' && label[1] == '#')
             result = label - 1;
@@ -2485,12 +2652,14 @@ const char* ImHashSkipUncontributingPrefix(const char* label)
 // Default file functions
 #ifndef IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS
 
+// resizeを処理する。MultiByteToWideCharを処理する。
 ImFileHandle ImFileOpen(const char* filename, const char* mode)
 {
 #if defined(_WIN32) && !defined(IMGUI_DISABLE_WIN32_FUNCTIONS) && (defined(__MINGW32__) || (!defined(__CYGWIN__) && !defined(__GNUC__)))
     // We need a fopen() wrapper because MSVC/Windows fopen doesn't handle UTF-8 filenames.
     // Previously we used ImTextCountCharsFromUtf8/ImTextStrFromUtf8 here but we now need to support ImWchar16 and ImWchar32!
     const int filename_wsize = ::MultiByteToWideChar(CP_UTF8, 0, filename, -1, NULL, 0);
+    // mode_wsize は MultiByteToWideChar から取得した モード wsize。後続処理を続けられるか判定するために使う。
     const int mode_wsize = ::MultiByteToWideChar(CP_UTF8, 0, mode, -1, NULL, 0);
 
     // Use stack buffer if possible, otherwise heap buffer. Sizes include zero terminator.
@@ -2499,7 +2668,9 @@ ImFileHandle ImFileOpen(const char* filename, const char* mode)
     ImVector<wchar_t> local_temp_heap;
     if (filename_wsize + mode_wsize > IM_ARRAYSIZE(local_temp_stack))
         local_temp_heap.resize(filename_wsize + mode_wsize);
+    // filename_wbuf は filename_wbufを保持し、処理結果として呼び出し元へ返す。
     wchar_t* filename_wbuf = local_temp_heap.Data ? local_temp_heap.Data : local_temp_stack;
+    // mode_wbuf は モード wbufを保持し、処理結果として呼び出し元へ返す。
     wchar_t* mode_wbuf = filename_wbuf + filename_wsize;
     ::MultiByteToWideChar(CP_UTF8, 0, filename, -1, filename_wbuf, filename_wsize);
     ::MultiByteToWideChar(CP_UTF8, 0, mode, -1, mode_wbuf, mode_wsize);
@@ -2510,25 +2681,32 @@ ImFileHandle ImFileOpen(const char* filename, const char* mode)
 }
 
 // We should in theory be using fseeko()/ftello() with off_t and _fseeki64()/_ftelli64() with __int64, waiting for the PR that does that in a very portable pre-C++11 zero-warnings way.
+// ImFileClose の条件を判定して結果を返す。
 bool    ImFileClose(ImFileHandle f)     { return fclose(f) == 0; }
+// Im ファイル Get サイズを処理する。
 ImU64   ImFileGetSize(ImFileHandle f)   { long off = 0, sz = 0; return ((off = ftell(f)) != -1 && !fseek(f, 0, SEEK_END) && (sz = ftell(f)) != -1 && !fseek(f, off, SEEK_SET)) ? (ImU64)sz : (ImU64)-1; }
+// Im ファイル Readを処理する。
 ImU64   ImFileRead(void* data, ImU64 sz, ImU64 count, ImFileHandle f)           { return fread(data, (size_t)sz, (size_t)count, f); }
+// Im ファイル Writeを処理する。
 ImU64   ImFileWrite(const void* data, ImU64 sz, ImU64 count, ImFileHandle f)    { return fwrite(data, (size_t)sz, (size_t)count, f); }
 #endif // #ifndef IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS
 
 // Helper: Load file content into memory
 // Memory allocated with IM_ALLOC(), must be freed by user using IM_FREE() == ImGui::MemFree()
 // This can't really be used with "rt" because fseek size won't match read size.
+// IM_ASSERTを処理する。*out_file_sizeを更新する。
 void*   ImFileLoadToMemory(const char* filename, const char* mode, size_t* out_file_size, int padding_bytes)
 {
     IM_ASSERT(filename && mode);
     if (out_file_size)
         *out_file_size = 0;
 
+    // fを用意する。
     ImFileHandle f;
     if ((f = ImFileOpen(filename, mode)) == NULL)
         return NULL;
 
+    // ファイル サイズを用意する。
     size_t file_size = (size_t)ImFileGetSize(f);
     if (file_size == (size_t)-1)
     {
@@ -2536,6 +2714,7 @@ void*   ImFileLoadToMemory(const char* filename, const char* mode, size_t* out_f
         return NULL;
     }
 
+    // * file_dataを用意する。
     void* file_data = IM_ALLOC(file_size + padding_bytes);
     if (file_data == NULL)
     {
@@ -2551,10 +2730,12 @@ void*   ImFileLoadToMemory(const char* filename, const char* mode, size_t* out_f
     if (padding_bytes > 0)
         memset((void*)(((char*)file_data) + file_size), 0, (size_t)padding_bytes);
 
+    // Im ファイル Closeを処理する。
     ImFileClose(f);
     if (out_file_size)
         *out_file_size = file_size;
 
+    // ファイル データを返す。
     return file_data;
 }
 
@@ -2562,6 +2743,7 @@ void*   ImFileLoadToMemory(const char* filename, const char* mode, size_t* out_f
 // [SECTION] MISC HELPERS/UTILITIES (ImText* functions)
 //-----------------------------------------------------------------------------
 
+// in_text_endを更新する。s[0]を更新する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 
 // Convert UTF-8 to 32-bit character, process single character input.
@@ -2574,7 +2756,9 @@ int ImTextCharFromUtf8(unsigned int* out_char, const char* in_text, const char* 
     static const uint32_t mins[] = { 0x400000, 0, 0x80, 0x800, 0x10000 };
     static const int shiftc[] = { 0, 18, 12, 6, 0 };
     static const int shifte[] = { 0, 6, 4, 2, 0 };
+    // len は lenを保持し、配列や一覧の参照位置を指定する。
     int len = lengths[*(const unsigned char*)in_text >> 3];
+    // wanted は wantedを保持し、処理結果として呼び出し元へ返す。
     int wanted = len + (len ? 0 : 1);
 
     // IMPORTANT: if in_text_end == NULL it assume we have enough space!
@@ -2607,6 +2791,7 @@ int ImTextCharFromUtf8(unsigned int* out_char, const char* in_text, const char* 
     e ^= 0x2a; // top two bits of each tail byte correct?
     e >>= shifte[len];
 
+    // 条件 (e) を確認する。
     if (e)
     {
         // No bytes are consumed when *in_text == 0 || in_text == in_text_end.
@@ -2617,15 +2802,21 @@ int ImTextCharFromUtf8(unsigned int* out_char, const char* in_text, const char* 
         *out_char = IM_UNICODE_CODEPOINT_INVALID;
     }
 
+    // wantedを返す。
     return wanted;
 }
 
+// in_textを更新する。*buf_out++を更新する。
 int ImTextStrFromUtf8(ImWchar* buf, int buf_size, const char* in_text, const char* in_text_end, const char** in_text_remaining)
 {
+    // buf_out は buf_outを保持し、処理結果として呼び出し元へ返す。
     ImWchar* buf_out = buf;
+    // buf_end は buf 終了を保持し、条件を満たすか判定するために使う。
     ImWchar* buf_end = buf + buf_size;
+    // 条件 (buf_out < buf_end - 1 && (!in_text_end || in_text < in_text_end) && *in_text) を満たす間繰り返す。各回で in_textを更新する。*buf_out++を更新する。
     while (buf_out < buf_end - 1 && (!in_text_end || in_text < in_text_end) && *in_text)
     {
+        // c は cを保持し、ImTextCharFromUtf8 に渡すときに使う。
         unsigned int c;
         in_text += ImTextCharFromUtf8(&c, in_text, in_text_end);
         *buf_out++ = (ImWchar)c;
@@ -2636,11 +2827,15 @@ int ImTextStrFromUtf8(ImWchar* buf, int buf_size, const char* in_text, const cha
     return (int)(buf_out - buf);
 }
 
+// in_textを更新する。
 int ImTextCountCharsFromUtf8(const char* in_text, const char* in_text_end)
 {
+    // char_count は char 件数を保持し、処理結果として呼び出し元へ返す。
     int char_count = 0;
+    // 条件 ((!in_text_end || in_text < in_text_end) && *in_text) を満たす間繰り返す。各回で in_textを更新する。
     while ((!in_text_end || in_text < in_text_end) && *in_text)
     {
+        // c は cを保持し、ImTextCharFromUtf8 に渡すときに使う。
         unsigned int c;
         in_text += ImTextCharFromUtf8(&c, in_text, in_text_end);
         char_count++;
@@ -2649,6 +2844,7 @@ int ImTextCountCharsFromUtf8(const char* in_text, const char* in_text_end)
 }
 
 // Based on stb_to_utf8() from github.com/nothings/stb/
+// buf[0]を更新する。buf[1]を更新する。
 static inline int ImTextCharToUtf8_inline(char* buf, int buf_size, unsigned int c)
 {
     if (c < 0x80)
@@ -2684,20 +2880,25 @@ static inline int ImTextCharToUtf8_inline(char* buf, int buf_size, unsigned int 
     return 0;
 }
 
+// out_buf[count]を更新する。
 int ImTextCharToUtf8(char out_buf[5], unsigned int c)
 {
+    // count は 件数を保持し、配列や一覧の参照位置を指定する。
     int count = ImTextCharToUtf8_inline(out_buf, 5, c);
     out_buf[count] = 0;
     return count;
 }
 
 // Not optimal but we very rarely use this function.
+// Im Text 件数 Utf8 Bytes From Charを処理する。
 int ImTextCountUtf8BytesFromChar(const char* in_text, const char* in_text_end)
 {
+    // unused は unusedを保持し、処理結果として呼び出し元へ返す。
     unsigned int unused = 0;
     return ImTextCharFromUtf8(&unused, in_text, in_text_end);
 }
 
+// Im Text 件数 Utf8 Bytes From Charを処理する。
 static inline int ImTextCountUtf8BytesFromChar(unsigned int c)
 {
     if (c < 0x80) return 1;
@@ -2707,12 +2908,17 @@ static inline int ImTextCountUtf8BytesFromChar(unsigned int c)
     return 3;
 }
 
+// *buf_p++を更新する。buf_pを更新する。
 int ImTextStrToUtf8(char* out_buf, int out_buf_size, const ImWchar* in_text, const ImWchar* in_text_end)
 {
+    // buf_p は buf_pを保持し、処理結果として呼び出し元へ返す。
     char* buf_p = out_buf;
+    // buf_end は buf 終了を保持し、条件を満たすか判定するために使う。
     const char* buf_end = out_buf + out_buf_size;
+    // 条件 (buf_p < buf_end - 1 && (!in_text_end || in_text < in_text_end) && *in_text) を満たす間繰り返す。各回で *buf_p++を更新する。buf_pを更新する。
     while (buf_p < buf_end - 1 && (!in_text_end || in_text < in_text_end) && *in_text)
     {
+        // c は cを保持し、条件を満たすか判定するために使う。
         unsigned int c = (unsigned int)(*in_text++);
         if (c < 0x80)
             *buf_p++ = (char)c;
@@ -2723,11 +2929,15 @@ int ImTextStrToUtf8(char* out_buf, int out_buf_size, const ImWchar* in_text, con
     return (int)(buf_p - out_buf);
 }
 
+// bytes 件数を更新する。
 int ImTextCountUtf8BytesFromStr(const ImWchar* in_text, const ImWchar* in_text_end)
 {
+    // bytes_count は bytes 件数を保持し、処理結果として呼び出し元へ返す。
     int bytes_count = 0;
+    // 条件 ((!in_text_end || in_text < in_text_end) && *in_text) を満たす間繰り返す。各回で bytes 件数を更新する。
     while ((!in_text_end || in_text < in_text_end) && *in_text)
     {
+        // c は cを保持し、条件を満たすか判定するために使う。
         unsigned int c = (unsigned int)(*in_text++);
         if (c < 0x80)
             bytes_count++;
@@ -2737,8 +2947,10 @@ int ImTextCountUtf8BytesFromStr(const ImWchar* in_text, const ImWchar* in_text_e
     return bytes_count;
 }
 
+// ImTextFindPreviousUtf8Codepointを処理する。
 const char* ImTextFindPreviousUtf8Codepoint(const char* in_text_start, const char* in_p)
 {
+    // 条件 (in_p > in_text_start) を満たす間繰り返す。
     while (in_p > in_text_start)
     {
         in_p--;
@@ -2748,25 +2960,33 @@ const char* ImTextFindPreviousUtf8Codepoint(const char* in_text_start, const cha
     return in_text_start;
 }
 
+// ImTextFindValidUtf8CodepointEndを処理する。
 const char* ImTextFindValidUtf8CodepointEnd(const char* in_text_start, const char* in_text_end, const char* in_p)
 {
     if (in_text_start == in_p)
         return in_text_start;
+    // prev は ImTextFindPreviousUtf8Codepoint から取得した prev。処理結果として呼び出し元に返す。
     const char* prev = ImTextFindPreviousUtf8Codepoint(in_text_start, in_p);
+    // prev_c は prev_cを保持し、条件を満たすか判定するために使う。
     unsigned int prev_c;
+    // prev_c_len は ImTextCharFromUtf8 から取得した prev_c_len。後続処理を続けられるか判定するために使う。
     int prev_c_len = ImTextCharFromUtf8(&prev_c, prev, in_text_end);
     if (prev_c != IM_UNICODE_CODEPOINT_INVALID && prev_c_len <= (int)(in_p - prev))
         return in_p;
     return prev;
 }
 
+// in_text_endを更新する。in_textを更新する。
 int ImTextCountLines(const char* in_text, const char* in_text_end)
 {
     if (in_text_end == NULL)
         in_text_end = in_text + ImStrlen(in_text); // FIXME-OPT: Not optimal approach, discourage use for now.
+    // count は 件数を保持し、処理結果として呼び出し元へ返す。
     int count = 0;
+    // 条件 (in_text < in_text_end) を満たす間繰り返す。各回で in_textを更新する。
     while (in_text < in_text_end)
     {
+        // line_end は line 終了を保持し、関連する処理で状態や値を参照するために使う。
         const char* line_end = (const char*)ImMemchr(in_text, '\n', in_text_end - in_text);
         in_text = line_end ? line_end + 1 : in_text_end;
         count++;
@@ -2774,6 +2994,7 @@ int ImTextCountLines(const char* in_text, const char* in_text_end)
     return count;
 }
 
+// ImAlphaBlendColorsを処理する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 //-----------------------------------------------------------------------------
@@ -2783,15 +3004,21 @@ IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 IMGUI_API ImU32 ImAlphaBlendColors(ImU32 col_a, ImU32 col_b)
 {
+    // t は tを保持し、ImLerp に渡すときに使う。
     float t = ((col_b >> IM_COL32_A_SHIFT) & 0xFF) / 255.f;
+    // r は ImLerp から取得した r。処理結果として呼び出し元に返す。
     int r = ImLerp((int)(col_a >> IM_COL32_R_SHIFT) & 0xFF, (int)(col_b >> IM_COL32_R_SHIFT) & 0xFF, t);
+    // g は ImLerp から取得した g。処理結果として呼び出し元に返す。
     int g = ImLerp((int)(col_a >> IM_COL32_G_SHIFT) & 0xFF, (int)(col_b >> IM_COL32_G_SHIFT) & 0xFF, t);
+    // b は ImLerp から取得した b。処理結果として呼び出し元に返す。
     int b = ImLerp((int)(col_a >> IM_COL32_B_SHIFT) & 0xFF, (int)(col_b >> IM_COL32_B_SHIFT) & 0xFF, t);
     return IM_COL32(r, g, b, 0xFF);
 }
 
+// 色 Convert U32 To Float4を処理する。
 ImVec4 ImGui::ColorConvertU32ToFloat4(ImU32 in)
 {
+    // s は sを保持し、処理結果として呼び出し元へ返す。
     float s = 1.0f / 255.0f;
     return ImVec4(
         ((in >> IM_COL32_R_SHIFT) & 0xFF) * s,
@@ -2800,8 +3027,10 @@ ImVec4 ImGui::ColorConvertU32ToFloat4(ImU32 in)
         ((in >> IM_COL32_A_SHIFT) & 0xFF) * s);
 }
 
+// outを更新する。
 ImU32 ImGui::ColorConvertFloat4ToU32(const ImVec4& in)
 {
+    // out は outを保持し、処理結果として呼び出し元へ返す。
     ImU32 out;
     out  = ((ImU32)IM_F32_TO_INT8_SAT(in.x)) << IM_COL32_R_SHIFT;
     out |= ((ImU32)IM_F32_TO_INT8_SAT(in.y)) << IM_COL32_G_SHIFT;
@@ -2812,8 +3041,10 @@ ImU32 ImGui::ColorConvertFloat4ToU32(const ImVec4& in)
 
 // Convert rgb floats ([0-1],[0-1],[0-1]) to hsv floats ([0-1],[0-1],[0-1]), from Foley & van Dam p592
 // Optimized http://lolengine.net/blog/2013/01/13/fast-rgb-to-hsv
+// ImSwapを処理する。Kを更新する。
 void ImGui::ColorConvertRGBtoHSV(float r, float g, float b, float& out_h, float& out_s, float& out_v)
 {
+    // K は Kを保持し、ImFabs に渡すときに使う。
     float K = 0.f;
     if (g < b)
     {
@@ -2826,6 +3057,7 @@ void ImGui::ColorConvertRGBtoHSV(float r, float g, float b, float& out_h, float&
         K = -2.f / 6.f - K;
     }
 
+    // chromaを用意する。
     const float chroma = r - (g < b ? g : b);
     out_h = ImFabs(K + (g - b) / (6.f * chroma + 1e-20f));
     out_s = chroma / (r + 1e-20f);
@@ -2834,6 +3066,7 @@ void ImGui::ColorConvertRGBtoHSV(float r, float g, float b, float& out_h, float&
 
 // Convert hsv floats ([0-1],[0-1],[0-1]) to rgb floats ([0-1],[0-1],[0-1]), from Foley & van Dam p593
 // also http://en.wikipedia.org/wiki/HSL_and_HSV
+// out_rを更新する。hを更新する。
 void ImGui::ColorConvertHSVtoRGB(float h, float s, float v, float& out_r, float& out_g, float& out_b)
 {
     if (s == 0.0f)
@@ -2843,13 +3076,16 @@ void ImGui::ColorConvertHSVtoRGB(float h, float s, float v, float& out_r, float&
         return;
     }
 
+    // hを更新する。
     h = ImFmod(h, 1.0f) / (60.0f / 360.0f);
+    // i は iを保持し、条件を満たすか判定するために使う。
     int   i = (int)h;
     float f = h - (float)i;
     float p = v * (1.0f - s);
     float q = v * (1.0f - s * f);
     float t = v * (1.0f - s * (1.0f - f));
 
+    // (i) に応じて 0 と 1 と 2 と 3 と 4 などの処理を振り分ける。
     switch (i)
     {
     case 0: out_r = v; out_g = t; out_b = p; break;
@@ -2867,12 +3103,16 @@ void ImGui::ColorConvertHSVtoRGB(float h, float s, float v, float& out_r, float&
 //-----------------------------------------------------------------------------
 
 // std::lower_bound but without the bullshit
+// in_pを更新する。件数を更新する。
 ImGuiStoragePair* ImLowerBound(ImGuiStoragePair* in_begin, ImGuiStoragePair* in_end, ImGuiID key)
 {
+    // in_p は in_pを保持し、処理結果として呼び出し元へ返す。
     ImGuiStoragePair* in_p = in_begin;
+    // 継続条件 count > 0 を満たす間繰り返す。各回で in_pを更新する。件数を更新する。
     for (size_t count = (size_t)(in_end - in_p); count > 0; )
     {
         size_t count2 = count >> 1;
+        // mid は midを保持し、条件を満たすか判定するために使う。
         ImGuiStoragePair* mid = in_p + count2;
         if (mid->key < key)
         {
@@ -2887,44 +3127,54 @@ ImGuiStoragePair* ImLowerBound(ImGuiStoragePair* in_begin, ImGuiStoragePair* in_
     return in_p;
 }
 
+// Pair Comparer By IDを処理する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 static int IMGUI_CDECL PairComparerByID(const void* lhs, const void* rhs)
 {
     // We can't just do a subtraction because qsort uses signed integers and subtracting our ID doesn't play well with that.
     ImGuiID lhs_v = ((const ImGuiStoragePair*)lhs)->key;
+    // rhs_v は rhs_vを保持し、処理結果として呼び出し元へ返す。
     ImGuiID rhs_v = ((const ImGuiStoragePair*)rhs)->key;
     return (lhs_v > rhs_v ? +1 : lhs_v < rhs_v ? -1 : 0);
 }
 
 // For quicker full rebuild of a storage (instead of an incremental one), you may add all your contents and then sort once.
+// Sort By キーを組み立てる。
 void ImGuiStorage::BuildSortByKey()
 {
     ImQsort(Data.Data, (size_t)Data.Size, sizeof(ImGuiStoragePair), PairComparerByID);
 }
 
+// Intを取得する。
 int ImGuiStorage::GetInt(ImGuiID key, int default_val) const
 {
+    // it は ImLowerBound から取得した it。処理結果として呼び出し元に返す。
     ImGuiStoragePair* it = ImLowerBound(const_cast<ImGuiStoragePair*>(Data.Data), const_cast<ImGuiStoragePair*>(Data.Data + Data.Size), key);
     if (it == Data.Data + Data.Size || it->key != key)
         return default_val;
     return it->val_i;
 }
 
+// Boolを取得する。
 bool ImGuiStorage::GetBool(ImGuiID key, bool default_val) const
 {
     return GetInt(key, default_val ? 1 : 0) != 0;
 }
 
+// Floatを取得する。
 float ImGuiStorage::GetFloat(ImGuiID key, float default_val) const
 {
+    // it は ImLowerBound から取得した it。処理結果として呼び出し元に返す。
     ImGuiStoragePair* it = ImLowerBound(const_cast<ImGuiStoragePair*>(Data.Data), const_cast<ImGuiStoragePair*>(Data.Data + Data.Size), key);
     if (it == Data.Data + Data.Size || it->key != key)
         return default_val;
     return it->val_f;
 }
 
+// Void_Ptrを取得する。
 void* ImGuiStorage::GetVoidPtr(ImGuiID key) const
 {
+    // it は ImLowerBound から取得した it。処理結果として呼び出し元に返す。
     ImGuiStoragePair* it = ImLowerBound(const_cast<ImGuiStoragePair*>(Data.Data), const_cast<ImGuiStoragePair*>(Data.Data + Data.Size), key);
     if (it == Data.Data + Data.Size || it->key != key)
         return NULL;
@@ -2932,29 +3182,36 @@ void* ImGuiStorage::GetVoidPtr(ImGuiID key) const
 }
 
 // References are only valid until a new value is added to the storage. Calling a Set***() function or a Get***Ref() function invalidates the pointer.
+// Int_Refを取得する。
 int* ImGuiStorage::GetIntRef(ImGuiID key, int default_val)
 {
+    // it は ImLowerBound から取得した it。処理結果として呼び出し元に返す。
     ImGuiStoragePair* it = ImLowerBound(Data.Data, Data.Data + Data.Size, key);
     if (it == Data.Data + Data.Size || it->key != key)
         it = Data.insert(it, ImGuiStoragePair(key, default_val));
     return &it->val_i;
 }
 
+// Bool_Refを取得する。
 bool* ImGuiStorage::GetBoolRef(ImGuiID key, bool default_val)
 {
     return (bool*)GetIntRef(key, default_val ? 1 : 0);
 }
 
+// Float_Refを取得する。
 float* ImGuiStorage::GetFloatRef(ImGuiID key, float default_val)
 {
+    // it は ImLowerBound から取得した it。処理結果として呼び出し元に返す。
     ImGuiStoragePair* it = ImLowerBound(Data.Data, Data.Data + Data.Size, key);
     if (it == Data.Data + Data.Size || it->key != key)
         it = Data.insert(it, ImGuiStoragePair(key, default_val));
     return &it->val_f;
 }
 
+// Void_Ptr_Refを取得する。
 void** ImGuiStorage::GetVoidPtrRef(ImGuiID key, void* default_val)
 {
+    // it は ImLowerBound から取得した it。処理結果として呼び出し元に返す。
     ImGuiStoragePair* it = ImLowerBound(Data.Data, Data.Data + Data.Size, key);
     if (it == Data.Data + Data.Size || it->key != key)
         it = Data.insert(it, ImGuiStoragePair(key, default_val));
@@ -2962,8 +3219,10 @@ void** ImGuiStorage::GetVoidPtrRef(ImGuiID key, void* default_val)
 }
 
 // FIXME-OPT: Need a way to reuse the result of lower_bound when doing GetInt()/SetInt() - not too bad because it only happens on explicit interaction (maximum one a frame)
+// Intを設定する。
 void ImGuiStorage::SetInt(ImGuiID key, int val)
 {
+    // it は ImLowerBound から取得した it。後続処理を続けられるか判定するために使う。
     ImGuiStoragePair* it = ImLowerBound(Data.Data, Data.Data + Data.Size, key);
     if (it == Data.Data + Data.Size || it->key != key)
         Data.insert(it, ImGuiStoragePair(key, val));
@@ -2971,13 +3230,16 @@ void ImGuiStorage::SetInt(ImGuiID key, int val)
         it->val_i = val;
 }
 
+// Boolを設定する。
 void ImGuiStorage::SetBool(ImGuiID key, bool val)
 {
     SetInt(key, val ? 1 : 0);
 }
 
+// Floatを設定する。
 void ImGuiStorage::SetFloat(ImGuiID key, float val)
 {
+    // it は ImLowerBound から取得した it。後続処理を続けられるか判定するために使う。
     ImGuiStoragePair* it = ImLowerBound(Data.Data, Data.Data + Data.Size, key);
     if (it == Data.Data + Data.Size || it->key != key)
         Data.insert(it, ImGuiStoragePair(key, val));
@@ -2985,8 +3247,10 @@ void ImGuiStorage::SetFloat(ImGuiID key, float val)
         it->val_f = val;
 }
 
+// Void_Ptrを設定する。
 void ImGuiStorage::SetVoidPtr(ImGuiID key, void* val)
 {
+    // it は ImLowerBound から取得した it。後続処理を続けられるか判定するために使う。
     ImGuiStoragePair* it = ImLowerBound(Data.Data, Data.Data + Data.Size, key);
     if (it == Data.Data + Data.Size || it->key != key)
         Data.insert(it, ImGuiStoragePair(key, val));
@@ -2994,11 +3258,14 @@ void ImGuiStorage::SetVoidPtr(ImGuiID key, void* val)
         it->val_p = val;
 }
 
+// All_Intを設定する。
 void ImGuiStorage::SetAllInt(int v)
 {
+    // iがData.Size未満の範囲を順に処理する。各回で Data[i].val_iを更新する。
     for (int i = 0; i < Data.Size; i++)
         Data[i].val_i = v;
 }
+// InputBuf[0]を更新する。件数 Grepを更新する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 //-----------------------------------------------------------------------------
@@ -3017,21 +3284,27 @@ ImGuiTextFilter::ImGuiTextFilter(const char* default_filter) //-V1077
     }
 }
 
+// Draw の条件を判定して結果を返す。
 bool ImGuiTextFilter::Draw(const char* label, float width)
 {
     if (width != 0.0f)
         ImGui::SetNextItemWidth(width);
+    // value_changed は 値 changedのフラグ。条件分岐の切り替えに使う。
     bool value_changed = ImGui::InputText(label, InputBuf, IM_ARRAYSIZE(InputBuf));
     if (value_changed)
         Build();
     return value_changed;
 }
 
+// resizeを処理する。push_backを処理する。
 void ImGuiTextFilter::ImGuiTextRange::split(char separator, ImVector<ImGuiTextRange>* out) const
 {
     out->resize(0);
+    // wb は wbを保持し、条件を満たすか判定するために使う。
     const char* wb = b;
+    // we は weを保持し、条件を満たすか判定するために使う。
     const char* we = wb;
+    // 条件 (we < e) を満たす間繰り返す。各回で push_backを処理する。wbを更新する。
     while (we < e)
     {
         if (*we == separator)
@@ -3045,17 +3318,23 @@ void ImGuiTextFilter::ImGuiTextRange::split(char separator, ImVector<ImGuiTextRa
         out->push_back(ImGuiTextRange(wb, we));
 }
 
+// resizeを処理する。splitを処理する。
 void ImGuiTextFilter::Build()
 {
     Filters.resize(0);
+    // input_range は 入力 範囲を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTextRange input_range(InputBuf, InputBuf + ImStrlen(InputBuf));
     input_range.split(',', &Filters);
 
+    // 件数 Grepを更新する。
     CountGrep = 0;
+    // Filtersの要素数分を順に処理する。各回で 件数 Grepを更新する。
     for (ImGuiTextRange& f : Filters)
     {
+        // 条件 (f.b < f.e && ImCharIsBlankA(f.b[0])) を満たす間繰り返す。
         while (f.b < f.e && ImCharIsBlankA(f.b[0]))
             f.b++;
+        // 条件 (f.e > f.b && ImCharIsBlankA(f.e[-1])) を満たす間繰り返す。
         while (f.e > f.b && ImCharIsBlankA(f.e[-1]))
             f.e--;
         if (f.empty())
@@ -3065,14 +3344,17 @@ void ImGuiTextFilter::Build()
     }
 }
 
+// PassFilter の条件を判定して結果を返す。
 bool ImGuiTextFilter::PassFilter(const char* text, const char* text_end) const
 {
     if (Filters.Size == 0)
         return true;
 
+    // 条件 (text == NULL) を確認する。
     if (text == NULL)
         text = text_end = "";
 
+    // Filtersの要素数分を順に処理する。
     for (const ImGuiTextRange& f : Filters)
     {
         if (f.b == f.e)
@@ -3095,6 +3377,7 @@ bool ImGuiTextFilter::PassFilter(const char* text, const char* text_end) const
     if (CountGrep == 0)
         return true;
 
+    // falseを返す。
     return false;
 }
 
@@ -3114,26 +3397,33 @@ bool ImGuiTextFilter::PassFilter(const char* text, const char* text_end) const
 
 char ImGuiTextBuffer::EmptyString[1] = { 0 };
 
+// reserveを処理する。resizeを処理する。
 void ImGuiTextBuffer::append(const char* str, const char* str_end)
 {
+    // len は lenを保持し、配列や一覧の参照位置を指定する。
     int len = str_end ? (int)(str_end - str) : (int)ImStrlen(str);
 
     // Add zero-terminator the first time
     const int write_off = (Buf.Size != 0) ? Buf.Size : 1;
+    // needed_sz は needed_szを保持し、reserve に渡すときに使う。
     const int needed_sz = write_off + len;
     if (write_off + len >= Buf.Capacity)
     {
+        // new_capacity は new_capacityを保持し、reserve に渡すときに使う。
         int new_capacity = Buf.Capacity * 2;
         Buf.reserve(needed_sz > new_capacity ? needed_sz : new_capacity);
     }
 
+    // resizeを処理する。
     Buf.resize(needed_sz);
     memcpy(&Buf[write_off - 1], str, (size_t)len);
     Buf[write_off - 1 + len] = 0;
 }
 
+// va 開始を処理する。appendfvを処理する。
 void ImGuiTextBuffer::appendf(const char* fmt, ...)
 {
+    // args は argsを保持し、va_start に渡すときに使う。
     va_list args;
     va_start(args, fmt);
     appendfv(fmt, args);
@@ -3141,11 +3431,14 @@ void ImGuiTextBuffer::appendf(const char* fmt, ...)
 }
 
 // Helper: Text buffer for logging/accumulating text
+// va_copyを処理する。va_endを処理する。
 void ImGuiTextBuffer::appendfv(const char* fmt, va_list args)
 {
+    // args_copy は args_copyを保持し、va_copy に渡すときに使う。
     va_list args_copy;
     va_copy(args_copy, args);
 
+    // lenを用意する。
     int len = ImFormatStringV(NULL, 0, fmt, args);         // FIXME-OPT: could do a first pass write attempt, likely successful on first pass.
     if (len <= 0)
     {
@@ -3155,18 +3448,22 @@ void ImGuiTextBuffer::appendfv(const char* fmt, va_list args)
 
     // Add zero-terminator the first time
     const int write_off = (Buf.Size != 0) ? Buf.Size : 1;
+    // needed_sz は needed_szを保持し、reserve に渡すときに使う。
     const int needed_sz = write_off + len;
     if (write_off + len >= Buf.Capacity)
     {
+        // new_capacity は new_capacityを保持し、reserve に渡すときに使う。
         int new_capacity = Buf.Capacity * 2;
         Buf.reserve(needed_sz > new_capacity ? needed_sz : new_capacity);
     }
 
+    // resizeを処理する。
     Buf.resize(needed_sz);
     ImFormatStringV(&Buf[write_off - 1], (size_t)len + 1, fmt, args_copy);
     va_end(args_copy);
 }
 
+// IM_ASSERTを処理する。push_backを処理する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 void ImGuiTextIndex::append(const char* base, int old_size, int new_size)
 {
@@ -3175,12 +3472,15 @@ void ImGuiTextIndex::append(const char* base, int old_size, int new_size)
         return;
     if (EndOffset == 0 || base[EndOffset - 1] == '\n')
         Offsets.push_back(EndOffset);
+    // base_end は base 終了を保持し、条件を満たすか判定するために使う。
     const char* base_end = base + new_size;
+    // 継続条件 (p = (const char*)ImMemchr(p, '\n', base_end - p)) != 0 を満たす間繰り返す。各回で push_backを処理する。
     for (const char* p = base + old_size; (p = (const char*)ImMemchr(p, '\n', base_end - p)) != 0; )
         if (++p < base_end) // Don't push a trailing offset on last \n
             Offsets.push_back((int)(intptr_t)(p - base));
     EndOffset = ImMax(EndOffset, new_size);
 }
+// Skip アイテム For 一覧 Clippingを取得する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 //-----------------------------------------------------------------------------
@@ -3195,18 +3495,22 @@ static bool GetSkipItemForListClipping()
     return (g.CurrentTable ? g.CurrentTable->HostSkipItems : g.CurrentWindow->SkipItems);
 }
 
+// ImSwapを処理する。IM_ASSERTを処理する。
 static void ImGuiListClipper_SortAndFuseRanges(ImVector<ImGuiListClipperRange>& ranges, int offset = 0)
 {
     if (ranges.Size - offset <= 1)
         return;
 
     // Helper to order ranges and fuse them together if possible (bubble sort is fine as we are only sorting 2-3 entries)
+    // 継続条件 sort_end > 0 を満たす間繰り返す。各回で ImSwapを処理する。
     for (int sort_end = ranges.Size - offset - 1; sort_end > 0; --sort_end)
+        // iがsort_end + offset未満の範囲を順に処理する。各回で ImSwapを処理する。
         for (int i = offset; i < sort_end + offset; ++i)
             if (ranges[i].Min > ranges[i + 1].Min)
                 ImSwap(ranges[i], ranges[i + 1]);
 
     // Now fuse ranges together as much as possible.
+    // iがranges.Size未満の範囲を順に処理する。各回で IM_ASSERTを処理する。ranges[i - 1].Minを更新する。
     for (int i = 1 + offset; i < ranges.Size; i++)
     {
         IM_ASSERT(!ranges[i].PosToIndexConvert && !ranges[i - 1].PosToIndexConvert);
@@ -3219,13 +3523,16 @@ static void ImGuiListClipper_SortAndFuseRanges(ImVector<ImGuiListClipperRange>& 
     }
 }
 
+// window->DC.CursorPos.yを更新する。window->DC.CursorMaxPos.yを更新する。
 static void ImGuiListClipper_SeekCursorAndSetupPrevLine(ImGuiListClipper* clipper, float pos_y, float line_height)
 {
     // Set cursor position and a few other things so that SetScrollHereY() and Columns() can work when seeking cursor.
     // FIXME: It is problematic that we have to do that here, because custom/equivalent end-user code would stumble on the same issue.
     // The clipper should probably have a final step to display the last item in a regular manner, maybe with an opt-out flag for data sets which may have costly seek?
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // off_y は off Y座標を保持し、関連する処理で状態や値を参照するために使う。
     float off_y = pos_y - window->DC.CursorPos.y;
     window->DC.CursorPos.y = pos_y;
     window->DC.CursorMaxPos.y = ImMax(window->DC.CursorMaxPos.y, pos_y - g.Style.ItemSpacing.y);
@@ -3237,6 +3544,7 @@ static void ImGuiListClipper_SeekCursorAndSetupPrevLine(ImGuiListClipper* clippe
     {
         if (table->IsInsideRow)
             ImGui::TableEndRow(table);
+        // row_increase は 行 increaseを保持し、条件を満たすか判定するために使う。
         const int row_increase = (int)((off_y / line_height) + 0.5f);
         if (row_increase > 0 && (clipper->Flags & ImGuiListClipperFlags_NoSetTableRowCounters) == 0) // If your clipper item height is != from actual table row height, consider using ImGuiListClipperFlags_NoSetTableRowCounters. See #8886.
         {
@@ -3247,29 +3555,36 @@ static void ImGuiListClipper_SeekCursorAndSetupPrevLine(ImGuiListClipper* clippe
     }
 }
 
+// ImGuiListClipper のインスタンスを初期化する。
 ImGuiListClipper::ImGuiListClipper()
 {
     memset(this, 0, sizeof(*this));
 }
 
+// ImGuiListClipper が破棄されるときに保持している状態を終了する。
 ImGuiListClipper::~ImGuiListClipper()
 {
     End();
 }
 
+// Ctxを更新する。IMGUI デバッグ LOG CLIPPERを処理する。
 void ImGuiListClipper::Begin(int items_count, float items_height)
 {
     if (Ctx == NULL)
         Ctx = ImGui::GetCurrentContext();
 
+    // & gを用意する。
     ImGuiContext& g = *Ctx;
+    // window は ウィンドウを保持し、IMGUI_DEBUG_LOG_CLIPPER に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
     IMGUI_DEBUG_LOG_CLIPPER("Clipper: Begin(%d,%.2f) in '%s'\n", items_count, items_height, window->Name);
 
+    // 条件 (ImGuiTable* table = g.CurrentTable) を確認する。
     if (ImGuiTable* table = g.CurrentTable)
         if (table->IsInsideRow)
             ImGui::TableEndRow(table);
 
+    // 開始 Pos Yを更新する。
     StartPosY = window->DC.CursorPos.y;
     ItemsHeight = items_height;
     ItemsCount = items_count;
@@ -3279,6 +3594,7 @@ void ImGuiListClipper::Begin(int items_count, float items_height)
     // Acquire temporary buffer
     if (++g.ClipperTempDataStacked > g.ClipperTempData.Size)
         g.ClipperTempData.resize(g.ClipperTempDataStacked, ImGuiListClipperData());
+    // data は データを作業値として保持し、処理中に更新する。
     ImGuiListClipperData* data = &g.ClipperTempData[g.ClipperTempDataStacked - 1];
     data->Reset(this);
     data->LossynessOffset = window->DC.CursorStartPosLossyness.y;
@@ -3286,6 +3602,7 @@ void ImGuiListClipper::Begin(int items_count, float items_height)
     StartSeekOffsetY = data->LossynessOffset;
 }
 
+// IMGUI デバッグ LOG CLIPPERを処理する。Seek Cursor For アイテムを処理する。
 void ImGuiListClipper::End()
 {
     if (ImGuiListClipperData* data = (ImGuiListClipperData*)TempData)
@@ -3309,8 +3626,10 @@ void ImGuiListClipper::End()
     ItemsCount = -1;
 }
 
+// IM_ASSERTを処理する。push_backを処理する。
 void ImGuiListClipper::IncludeItemsByIndex(int item_begin, int item_end)
 {
+    // data は データを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiListClipperData* data = (ImGuiListClipperData*)TempData;
     IM_ASSERT(DisplayStart < 0); // Only allowed after Begin() and if there has not been a specified range yet.
     IM_ASSERT(item_begin <= item_end);
@@ -3320,6 +3639,7 @@ void ImGuiListClipper::IncludeItemsByIndex(int item_begin, int item_end)
 
 // This is already called while stepping.
 // The ONLY reason you may want to call this is if you passed INT_MAX to ImGuiListClipper::Begin() because you couldn't step item count beforehand.
+// Im Gui 一覧 Clipper Seek Cursor And Setup Prev 線を処理する。
 void ImGuiListClipper::SeekCursorForItem(int item_n)
 {
     // - Perform the add and multiply with double to allow seeking through larger ranges.
@@ -3329,13 +3649,17 @@ void ImGuiListClipper::SeekCursorForItem(int item_n)
     ImGuiListClipper_SeekCursorAndSetupPrevLine(this, pos_y, ItemsHeight);
 }
 
+// ImGuiListClipper_StepInternal の条件を判定して結果を返す。
 static bool ImGuiListClipper_StepInternal(ImGuiListClipper* clipper)
 {
     ImGuiContext& g = *clipper->Ctx;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // data は データを保持し、配列や一覧の参照位置を指定する。
     ImGuiListClipperData* data = (ImGuiListClipperData*)clipper->TempData;
     IM_ASSERT(data != NULL && "Called ImGuiListClipper::Step() too many times, or before ImGuiListClipper::Begin() ?");
 
+    // * tableを用意する。
     ImGuiTable* table = g.CurrentTable;
     if (table && table->IsInsideRow)
         ImGui::TableEndRow(table);
@@ -3379,6 +3703,7 @@ static bool ImGuiListClipper_StepInternal(ImGuiListClipper* clipper)
         if (table)
             IM_ASSERT(table->RowPosY1 == clipper->StartPosY && table->RowPosY2 == window->DC.CursorPos.y);
 
+        // affected by floating 地点 precisionを用意する。
         bool affected_by_floating_point_precision = ImIsFloatAboveGuaranteedIntegerPrecision((float)clipper->StartPosY) || ImIsFloatAboveGuaranteedIntegerPrecision(window->DC.CursorPos.y);
         if (affected_by_floating_point_precision)
         {
@@ -3403,6 +3728,7 @@ static bool ImGuiListClipper_StepInternal(ImGuiListClipper* clipper)
         // Record seek offset, this is so ImGuiListClipper::Seek() can be called after ImGuiListClipperData is done
         clipper->StartSeekOffsetY = (double)data->LossynessOffset - data->ItemsFrozen * (double)clipper->ItemsHeight;
 
+        // 条件 (g.LogEnabled) を確認する。
         if (g.LogEnabled)
         {
             // If logging is active, do not perform any clipping
@@ -3425,7 +3751,9 @@ static bool ImGuiListClipper_StepInternal(ImGuiListClipper* clipper)
             if (g.NavId != 0 && window->NavLastIds[0] == g.NavId)
                 data->Ranges.push_back(ImGuiListClipperRange::FromPositions(nav_rect_abs.Min.y, nav_rect_abs.Max.y, 0, 0));
 
+            // 最小 yを用意する。
             float min_y = window->ClipRect.Min.y;
+            // max_y は 最大 Y座標を保持し、FromPositions に渡すときに使う。
             float max_y = window->ClipRect.Max.y;
 
             // Add box selection range
@@ -3445,6 +3773,7 @@ static bool ImGuiListClipper_StepInternal(ImGuiListClipper* clipper)
 
             // Add main visible range
             const int off_min = (is_nav_request && g.NavMoveClipDir == ImGuiDir_Up) ? -1 : 0;
+            // off_max は off 最大を保持し、FromPositions に渡すときに使う。
             const int off_max = (is_nav_request && g.NavMoveClipDir == ImGuiDir_Down) ? 1 : 0;
             data->Ranges.push_back(ImGuiListClipperRange::FromPositions(min_y, max_y, off_min, off_max));
         }
@@ -3453,10 +3782,13 @@ static bool ImGuiListClipper_StepInternal(ImGuiListClipper* clipper)
         // - Very important: when a starting position is after our maximum item, we set Min to (ItemsCount - 1). This allows us to handle most forms of wrapping.
         // - Due to how Selectable extra padding they tend to be "unaligned" with exact unit in the item list,
         //   which with the flooring/ceiling tend to lead to 2 items instead of one being submitted.
+        // data->Rangesの要素数分を順に処理する。各回で range.Minを更新する。range.Maxを更新する。
         for (ImGuiListClipperRange& range : data->Ranges)
             if (range.PosToIndexConvert)
             {
+                // m1 は m1を保持し、ImClamp に渡すときに使う。
                 int m1 = (int)(((double)range.Min - window->DC.CursorPos.y - data->LossynessOffset) / clipper->ItemsHeight);
+                // m2 は m2を保持し、ImClamp に渡すときに使う。
                 int m2 = (int)((((double)range.Max - window->DC.CursorPos.y - data->LossynessOffset) / clipper->ItemsHeight) + 0.999999f);
                 range.Min = ImClamp(already_submitted + m1 + range.PosToIndexOffsetMin, already_submitted, clipper->ItemsCount - 1);
                 range.Max = ImClamp(already_submitted + m2 + range.PosToIndexOffsetMax, range.Min + 1, clipper->ItemsCount);
@@ -3466,6 +3798,7 @@ static bool ImGuiListClipper_StepInternal(ImGuiListClipper* clipper)
     }
 
     // Step 0+ (if item height is given in advance) or 1+: Display the next range in line.
+    // 条件 (data->StepNo < data->Ranges.Size) を満たす間繰り返す。各回で clipper->DisplayStartを更新する。clipper->DisplayEndを更新する。
     while (data->StepNo < data->Ranges.Size)
     {
         clipper->DisplayStart = ImMax(data->Ranges[data->StepNo].Min, already_submitted);
@@ -3483,13 +3816,17 @@ static bool ImGuiListClipper_StepInternal(ImGuiListClipper* clipper)
     if (clipper->ItemsCount < INT_MAX)
         clipper->SeekCursorForItem(clipper->ItemsCount);
 
+    // falseを返す。
     return false;
 }
 
+// 移動と重力を小刻みに適用し壁での押し戻しと天井および床への衝突を処理する。
 bool ImGuiListClipper::Step()
 {
     ImGuiContext& g = *Ctx;
+    // need_items_height は need items 高さのフラグ。条件分岐の切り替えに使う。
     bool need_items_height = (ItemsHeight <= 0.0f);
+    // ret は retのフラグ。条件分岐の切り替えに使う。
     bool ret = ImGuiListClipper_StepInternal(this);
     if (ret && (DisplayStart >= DisplayEnd))
         ret = false;
@@ -3510,6 +3847,7 @@ bool ImGuiListClipper::Step()
 }
 
 // Generic helper, equivalent to old ImGui::CalcListClipping() but statelesss
+// Clip Rect 可視 Items Yを算出する。
 void ImGui::CalcClipRectVisibleItemsY(const ImRect& clip_rect, const ImVec2& pos, float items_height, int* out_visible_start, int* out_visible_end)
 {
     *out_visible_start = ImMax((int)((clip_rect.Min.y - pos.y) / items_height), 0);
@@ -3520,49 +3858,59 @@ void ImGui::CalcClipRectVisibleItemsY(const ImRect& clip_rect, const ImVec2& pos
 // [SECTION] STYLING
 //-----------------------------------------------------------------------------
 
+// Style()を取得する。
 ImGuiStyle& ImGui::GetStyle()
 {
     IM_ASSERT(GImGui != NULL && "No current context. Did you call ImGui::CreateContext() and ImGui::SetCurrentContext() ?");
     return GImGui->Style;
 }
 
+// 色 U32を取得する。
 ImU32 ImGui::GetColorU32(ImGuiCol idx, float alpha_mul)
 {
     ImGuiStyle& style = GImGui->Style;
+    // c は cを保持し、処理結果として呼び出し元へ返す。
     ImVec4 c = style.Colors[idx];
     c.w *= style.Alpha * alpha_mul;
     return ColorConvertFloat4ToU32(c);
 }
 
+// 色 U32を取得する。
 ImU32 ImGui::GetColorU32(const ImVec4& col)
 {
     ImGuiStyle& style = GImGui->Style;
+    // c は cを保持し、処理結果として呼び出し元へ返す。
     ImVec4 c = col;
     c.w *= style.Alpha;
     return ColorConvertFloat4ToU32(c);
 }
 
+// Style 色 Vec4(Im Gui Col idx)を取得する。
 const ImVec4& ImGui::GetStyleColorVec4(ImGuiCol idx)
 {
     ImGuiStyle& style = GImGui->Style;
     return style.Colors[idx];
 }
 
+// 色 U32を取得する。
 ImU32 ImGui::GetColorU32(ImU32 col, float alpha_mul)
 {
     ImGuiStyle& style = GImGui->Style;
     alpha_mul *= style.Alpha;
     if (alpha_mul >= 1.0f)
         return col;
+    // a は aを保持し、処理結果として呼び出し元へ返す。
     ImU32 a = (col & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT;
     a = (ImU32)(a * alpha_mul); // We don't need to clamp 0..255 because alpha is in 0..1 range.
     return (col & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
 }
 
 // FIXME: This may incur a round-trip (if the end user got their data from a float4) but eventually we aim to store the in-flight colors as ImU32
+// Style 色を積む。
 void ImGui::PushStyleColor(ImGuiCol idx, ImU32 col)
 {
     ImGuiContext& g = *GImGui;
+    // backup は backupを作業値として保持し、処理中に更新する。
     ImGuiColorMod backup;
     backup.Col = idx;
     backup.BackupValue = g.Style.Colors[idx];
@@ -3571,9 +3919,11 @@ void ImGui::PushStyleColor(ImGuiCol idx, ImU32 col)
         g.Style.Colors[idx] = ColorConvertU32ToFloat4(col);
 }
 
+// Style 色を積む。
 void ImGui::PushStyleColor(ImGuiCol idx, const ImVec4& col)
 {
     ImGuiContext& g = *GImGui;
+    // backup は backupを作業値として保持し、処理中に更新する。
     ImGuiColorMod backup;
     backup.Col = idx;
     backup.BackupValue = g.Style.Colors[idx];
@@ -3582,6 +3932,7 @@ void ImGui::PushStyleColor(ImGuiCol idx, const ImVec4& col)
         g.Style.Colors[idx] = col;
 }
 
+// Style 色を取り出す。
 void ImGui::PopStyleColor(int count)
 {
     ImGuiContext& g = *GImGui;
@@ -3590,6 +3941,7 @@ void ImGui::PopStyleColor(int count)
         IM_ASSERT_USER_ERROR(0, "Calling PopStyleColor() too many times!");
         count = g.ColorStack.Size;
     }
+    // 条件 (count > 0) を満たす間繰り返す。各回で g.Style.Colors[backup.Col]を更新する。pop_backを処理する。
     while (count > 0)
     {
         ImGuiColorMod& backup = g.ColorStack.back();
@@ -3599,11 +3951,13 @@ void ImGui::PopStyleColor(int count)
     }
 }
 
+// GWindowDockStyleColors は G ウィンドウ Dock Style Colorsを保持し、配列や一覧の参照位置を指定する。
 static const ImGuiCol GWindowDockStyleColors[ImGuiWindowDockStyleCol_COUNT] =
 {
     ImGuiCol_Text, ImGuiCol_TabHovered, ImGuiCol_Tab, ImGuiCol_TabSelected, ImGuiCol_TabSelectedOverline, ImGuiCol_TabDimmed, ImGuiCol_TabDimmedSelected, ImGuiCol_TabDimmedSelectedOverline, ImGuiCol_UnsavedMarker,
 };
 
+// GStyleVarsInfo は GStyleVarsInfoを保持し、処理結果として呼び出し元へ返す。
 static const ImGuiStyleVarInfo GStyleVarsInfo[] =
 {
     { 1, ImGuiDataType_Float, (ImU32)offsetof(ImGuiStyle, Alpha) },                     // ImGuiStyleVar_Alpha
@@ -3648,6 +4002,7 @@ static const ImGuiStyleVarInfo GStyleVarsInfo[] =
     { 1, ImGuiDataType_Float, (ImU32)offsetof(ImGuiStyle, DockingSeparatorSize) },      // ImGuiStyleVar_DockingSeparatorSize
 };
 
+// Style Var 情報を取得する。
 const ImGuiStyleVarInfo* ImGui::GetStyleVarInfo(ImGuiStyleVar idx)
 {
     IM_ASSERT(idx >= 0 && idx < ImGuiStyleVar_COUNT);
@@ -3655,62 +4010,75 @@ const ImGuiStyleVarInfo* ImGui::GetStyleVarInfo(ImGuiStyleVar idx)
     return &GStyleVarsInfo[idx];
 }
 
+// Style_Varを積む。
 void ImGui::PushStyleVar(ImGuiStyleVar idx, float val)
 {
     ImGuiContext& g = *GImGui;
+    // var_info は GetStyleVarInfo から取得した var_info。後続処理を続けられるか判定するために使う。
     const ImGuiStyleVarInfo* var_info = GetStyleVarInfo(idx);
     if (var_info->DataType != ImGuiDataType_Float || var_info->Count != 1)
     {
         IM_ASSERT_USER_ERROR(0, "Calling PushStyleVar() variant with wrong type!");
         return;
     }
+    // pvar は pvarを保持し、ImGuiStyleMod に渡すときに使う。
     float* pvar = (float*)var_info->GetVarPtr(&g.Style);
     g.StyleVarStack.push_back(ImGuiStyleMod(idx, *pvar));
     *pvar = val;
 }
 
+// Style_Var_Xを積む。
 void ImGui::PushStyleVarX(ImGuiStyleVar idx, float val_x)
 {
     ImGuiContext& g = *GImGui;
+    // var_info は GetStyleVarInfo から取得した var_info。後続処理を続けられるか判定するために使う。
     const ImGuiStyleVarInfo* var_info = GetStyleVarInfo(idx);
     if (var_info->DataType != ImGuiDataType_Float || var_info->Count != 2)
     {
         IM_ASSERT_USER_ERROR(0, "Calling PushStyleVar() variant with wrong type!");
         return;
     }
+    // pvar は pvarを保持し、ImGuiStyleMod に渡すときに使う。
     ImVec2* pvar = (ImVec2*)var_info->GetVarPtr(&g.Style);
     g.StyleVarStack.push_back(ImGuiStyleMod(idx, *pvar));
     pvar->x = val_x;
 }
 
+// Style_Var_Yを積む。
 void ImGui::PushStyleVarY(ImGuiStyleVar idx, float val_y)
 {
     ImGuiContext& g = *GImGui;
+    // var_info は GetStyleVarInfo から取得した var_info。後続処理を続けられるか判定するために使う。
     const ImGuiStyleVarInfo* var_info = GetStyleVarInfo(idx);
     if (var_info->DataType != ImGuiDataType_Float || var_info->Count != 2)
     {
         IM_ASSERT_USER_ERROR(0, "Calling PushStyleVar() variant with wrong type!");
         return;
     }
+    // pvar は pvarを保持し、ImGuiStyleMod に渡すときに使う。
     ImVec2* pvar = (ImVec2*)var_info->GetVarPtr(&g.Style);
     g.StyleVarStack.push_back(ImGuiStyleMod(idx, *pvar));
     pvar->y = val_y;
 }
 
+// Style_Varを積む。
 void ImGui::PushStyleVar(ImGuiStyleVar idx, const ImVec2& val)
 {
     ImGuiContext& g = *GImGui;
+    // var_info は GetStyleVarInfo から取得した var_info。後続処理を続けられるか判定するために使う。
     const ImGuiStyleVarInfo* var_info = GetStyleVarInfo(idx);
     if (var_info->DataType != ImGuiDataType_Float || var_info->Count != 2)
     {
         IM_ASSERT_USER_ERROR(0, "Calling PushStyleVar() variant with wrong type!");
         return;
     }
+    // pvar は pvarを保持し、ImGuiStyleMod に渡すときに使う。
     ImVec2* pvar = (ImVec2*)var_info->GetVarPtr(&g.Style);
     g.StyleVarStack.push_back(ImGuiStyleMod(idx, *pvar));
     *pvar = val;
 }
 
+// Style_Varを取り出す。
 void ImGui::PopStyleVar(int count)
 {
     ImGuiContext& g = *GImGui;
@@ -3719,11 +4087,14 @@ void ImGui::PopStyleVar(int count)
         IM_ASSERT_USER_ERROR(0, "Calling PopStyleVar() too many times!");
         count = g.StyleVarStack.Size;
     }
+    // 条件 (count > 0) を満たす間繰り返す。各回で ((float*)data)[0]を更新する。((float*)data)[1]を更新する。
     while (count > 0)
     {
         // We avoid a generic memcpy(data, &backup.Backup.., GDataTypeSize[info->Type] * info->Count), the overhead in Debug is not worth it.
         ImGuiStyleMod& backup = g.StyleVarStack.back();
+        // var_info は GetStyleVarInfo から取得した var_info。後続処理を続けられるか判定するために使う。
         const ImGuiStyleVarInfo* var_info = GetStyleVarInfo(backup.VarIdx);
+        // data は GetVarPtr から取得した データ。処理に合わせて更新する。
         void* data = var_info->GetVarPtr(&g.Style);
         if (var_info->DataType == ImGuiDataType_Float && var_info->Count == 1)      { ((float*)data)[0] = backup.BackupFloat[0]; }
         else if (var_info->DataType == ImGuiDataType_Float && var_info->Count == 2) { ((float*)data)[0] = backup.BackupFloat[0]; ((float*)data)[1] = backup.BackupFloat[1]; }
@@ -3732,9 +4103,11 @@ void ImGui::PopStyleVar(int count)
     }
 }
 
+// Style 色 Nameを取得する。
 const char* ImGui::GetStyleColorName(ImGuiCol idx)
 {
     // Create switch-case from enum with regexp: ImGuiCol_{.*}, --> case ImGuiCol_\1: return "\1";
+    // (idx) に応じて ImGuiCol_Text と ImGuiCol_TextDisabled と Im Gui Col ウィンドウ Bg と ImGuiCol_ChildBg と ImGuiCol_PopupBg などの処理を振り分ける。
     switch (idx)
     {
     case ImGuiCol_Text: return "Text";
@@ -3811,12 +4184,15 @@ const char* ImGui::GetStyleColorName(ImGuiCol idx)
 // Also see imgui_draw.cpp for some more which have been reworked to not rely on ImGui:: context.
 //-----------------------------------------------------------------------------
 
+// Rendered_Text_Endを検索する。
 const char* ImGui::FindRenderedTextEnd(const char* text, const char* text_end)
 {
+    // text_display_end は テキスト display 終了を保持し、処理結果として呼び出し元へ返す。
     const char* text_display_end = text;
     if (!text_end)
         text_end = (const char*)-1;
 
+    // 条件 (text_display_end < text_end && *text_display_end != '\0' && (text_display_end[0]  など を満たす間繰り返す。
     while (text_display_end < text_end && *text_display_end != '\0' && (text_display_end[0] != '#' || text_display_end[1] != '#'))
         text_display_end++;
     return text_display_end;
@@ -3824,9 +4200,11 @@ const char* ImGui::FindRenderedTextEnd(const char* text, const char* text_end)
 
 // Internal ImGui functions to render text
 // RenderText***() functions calls ImDrawList::AddText() calls ImBitmapFont::RenderText()
+// Textを描画する。
 void ImGui::RenderText(ImVec2 pos, const char* text, const char* text_end, bool hide_text_after_hash)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
     // Hide anything after a '##' string
@@ -3842,6 +4220,7 @@ void ImGui::RenderText(ImVec2 pos, const char* text, const char* text_end, bool 
         text_display_end = text_end;
     }
 
+    // 条件 (text != text_display_end) を確認する。
     if (text != text_display_end)
     {
         window->DrawList->AddText(g.Font, g.FontSize, pos, GetColorU32(ImGuiCol_Text), text, text_display_end);
@@ -3850,11 +4229,14 @@ void ImGui::RenderText(ImVec2 pos, const char* text, const char* text_end, bool 
     }
 }
 
+// Text_Wrappedを描画する。
 void ImGui::RenderTextWrapped(ImVec2 pos, const char* text, const char* text_end, float wrap_width)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
+    // 条件 (!text_end) を確認する。
     if (!text_end)
         text_end = text + ImStrlen(text); // FIXME-OPT
 
@@ -3871,14 +4253,19 @@ void ImGui::RenderTextWrapped(ImVec2 pos, const char* text, const char* text_end
 // FIXME-OPT: Since we have or calculate text_size we could coarse clip whole block immediately, especially for text above draw_list->DrawList.
 // Effectively as this is called from widget doing their own coarse clipping it's not very valuable presently. Next time function will take
 // better advantage of the render function taking size into account for coarse clipping.
+// Text_Clipped_Exを描画する。
 void ImGui::RenderTextClippedEx(ImDrawList* draw_list, const ImVec2& pos_min, const ImVec2& pos_max, const char* text, const char* text_display_end, const ImVec2* text_size_if_known, const ImVec2& align, const ImRect* clip_rect)
 {
     // Perform CPU side clipping for single clipped element to avoid using scissor state
     ImVec2 pos = pos_min;
+    // text_size は テキスト サイズを保持し、処理対象の数や範囲を決めるために使う。
     const ImVec2 text_size = text_size_if_known ? *text_size_if_known : CalcTextSize(text, text_display_end, false, 0.0f);
 
+    // * clip_minを用意する。
     const ImVec2* clip_min = clip_rect ? &clip_rect->Min : &pos_min;
+    // clip_max は clip 最大を保持し、関連する処理で状態や値を参照するために使う。
     const ImVec2* clip_max = clip_rect ? &clip_rect->Max : &pos_max;
+    // need_clipping は need_clippingのフラグ。条件分岐の切り替えに使う。
     bool need_clipping = (pos.x + text_size.x >= clip_max->x) || (pos.y + text_size.y >= clip_max->y);
     if (clip_rect) // If we had no explicit clipping rectangle then pos==clip_min
         need_clipping |= (pos.x < clip_min->x) || (pos.y < clip_min->y);
@@ -3890,6 +4277,7 @@ void ImGui::RenderTextClippedEx(ImDrawList* draw_list, const ImVec2& pos_min, co
     // Render
     if (need_clipping)
     {
+        // fine_clip_rect は fine_clip_rectを保持し、AddText に渡すときに使う。
         ImVec4 fine_clip_rect(clip_min->x, clip_min->y, clip_max->x, clip_max->y);
         draw_list->AddText(NULL, 0.0f, pos, GetColorU32(ImGuiCol_Text), text, text_display_end, 0.0f, &fine_clip_rect);
     }
@@ -3899,15 +4287,19 @@ void ImGui::RenderTextClippedEx(ImDrawList* draw_list, const ImVec2& pos_min, co
     }
 }
 
+// Text_Clippedを描画する。
 void ImGui::RenderTextClipped(const ImVec2& pos_min, const ImVec2& pos_max, const char* text, const char* text_end, const ImVec2* text_size_if_known, const ImVec2& align, const ImRect* clip_rect)
 {
     // Hide anything after a '##' string
     const char* text_display_end = FindRenderedTextEnd(text, text_end);
+    // text_len は テキスト lenを保持し、条件を満たすか判定するために使う。
     const int text_len = (int)(text_display_end - text);
     if (text_len == 0)
         return;
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、RenderTextClippedEx に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
     RenderTextClippedEx(window->DrawList, pos_min, pos_max, text, text_display_end, text_size_if_known, align, clip_rect);
     if (g.LogEnabled)
@@ -3918,11 +4310,13 @@ void ImGui::RenderTextClipped(const ImVec2& pos_min, const ImVec2& pos_max, cons
 // This is made more complex because we have dissociated the layout rectangle (pos_min..pos_max) from 'ellipsis_max_x' which may be beyond it.
 // This is because in the context of tabs we selectively hide part of the text when the Close Button appears, but we don't want the ellipsis to move.
 // (BREAKING) On 2025/04/16 we removed the 'float clip_max_x' parameters which was preceding 'float ellipsis_max' and was the same value for 99% of users.
+// Text_Ellipsisを描画する。
 void ImGui::RenderTextEllipsis(ImDrawList* draw_list, const ImVec2& pos_min, const ImVec2& pos_max, float ellipsis_max_x, const char* text, const char* text_end_full, const ImVec2* text_size_if_known)
 {
     ImGuiContext& g = *GImGui;
     if (text_end_full == NULL)
         text_end_full = FindRenderedTextEnd(text);
+    // text_size は テキスト サイズを保持し、条件を満たすか判定するために使う。
     const ImVec2 text_size = text_size_if_known ? *text_size_if_known : CalcTextSize(text, text_end_full, false, 0.0f);
 
     //draw_list->AddLine(ImVec2(pos_max.x, pos_min.y - 4), ImVec2(pos_max.x, pos_max.y + 6), IM_COL32(0, 0, 255, 255));
@@ -3936,16 +4330,24 @@ void ImGui::RenderTextEllipsis(ImDrawList* draw_list, const ImVec2& pos_min, con
         // min   max   ellipsis_max
         //          <-> this is generally some padding value
 
+        // font は fontを保持し、GetCharAdvance に渡すときに使う。
         ImFont* font = draw_list->_Data->Font;
+        // font_size は font サイズを保持し、GetFontBaked に渡すときに使う。
         const float font_size = draw_list->_Data->FontSize;
+        // font_scale は font 倍率を保持し、関連する処理で状態や値を参照するために使う。
         const float font_scale = draw_list->_Data->FontScale;
+        // text_end_ellipsis は テキスト 終了 ellipsisを保持し、条件を満たすか判定するために使う。
         const char* text_end_ellipsis = NULL;
+        // baked は GetFontBaked から取得した baked。後続の計算や参照に使う。
         ImFontBaked* baked = font->GetFontBaked(font_size);
+        // ellipsis_width は ellipsis 幅を保持し、ImMax に渡すときに使う。
         const float ellipsis_width = baked->GetCharAdvance(font->EllipsisChar) * font_scale;
 
         // We can now claim the space between pos_max.x and ellipsis_max.x
         const float text_avail_width = ImMax((ImMax(pos_max.x, ellipsis_max_x) - ellipsis_width) - pos_min.x, 1.0f);
+        // text_size_clipped_x は テキスト サイズ clipped X座標を保持し、ImVec2 に渡すときに使う。
         float text_size_clipped_x = font->CalcTextSizeA(font_size, text_avail_width, 0.0f, text, text_end_full, &text_end_ellipsis).x;
+        // 条件 (text_end_ellipsis > text && ImCharIsBlankA(text_end_ellipsis[-1])) を満たす間繰り返す。各回で text サイズ clipped xを更新する。
         while (text_end_ellipsis > text && ImCharIsBlankA(text_end_ellipsis[-1]))
         {
             // Trim trailing space before ellipsis (FIXME: Supporting non-ascii blanks would be nice, for this we need a function to backtrack in UTF-8 text)
@@ -3955,7 +4357,9 @@ void ImGui::RenderTextEllipsis(ImDrawList* draw_list, const ImVec2& pos_min, con
 
         // Render text, render ellipsis
         RenderTextClippedEx(draw_list, pos_min, pos_max, text, text_end_ellipsis, &text_size, ImVec2(0.0f, 0.0f));
+        // cpu_fine_clip_rect は cpu_fine_clip_rectを保持し、RenderChar に渡すときに使う。
         ImVec4 cpu_fine_clip_rect(pos_min.x, pos_min.y, pos_max.x, pos_max.y);
+        // ellipsis_pos は ImTrunc から取得した ellipsis 位置。RenderChar に渡すときに使う。
         ImVec2 ellipsis_pos = ImTrunc(ImVec2(pos_min.x + text_size_clipped_x, pos_min.y));
         font->RenderChar(draw_list, font_size, ellipsis_pos, GetColorU32(ImGuiCol_Text), font->EllipsisChar, &cpu_fine_clip_rect);
     }
@@ -3964,16 +4368,20 @@ void ImGui::RenderTextEllipsis(ImDrawList* draw_list, const ImVec2& pos_min, con
         RenderTextClippedEx(draw_list, pos_min, pos_max, text, text_end_full, &text_size, ImVec2(0.0f, 0.0f));
     }
 
+    // 条件 (g.LogEnabled) を確認する。
     if (g.LogEnabled)
         LogRenderedText(&pos_min, text, text_end_full);
 }
 
 // Render a rectangle shaped with optional rounding and borders
+// フレームを描画する。
 void ImGui::RenderFrame(ImVec2 p_min, ImVec2 p_max, ImU32 fill_col, bool borders, float rounding)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     window->DrawList->AddRectFilled(p_min, p_max, fill_col, rounding);
+    // border_size は border サイズを保持し、条件を満たすか判定するために使う。
     const float border_size = g.Style.FrameBorderSize;
     if (borders && border_size > 0.0f)
     {
@@ -3982,10 +4390,13 @@ void ImGui::RenderFrame(ImVec2 p_min, ImVec2 p_max, ImU32 fill_col, bool borders
     }
 }
 
+// フレーム Borderを描画する。
 void ImGui::RenderFrameBorder(ImVec2 p_min, ImVec2 p_max, float rounding)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // border_size は border サイズを保持し、条件を満たすか判定するために使う。
     const float border_size = g.Style.FrameBorderSize;
     if (border_size > 0.0f)
     {
@@ -3994,6 +4405,7 @@ void ImGui::RenderFrameBorder(ImVec2 p_min, ImVec2 p_max, float rounding)
     }
 }
 
+// Nav_Cursorを描画する。
 void ImGui::RenderNavCursor(const ImRect& bb, ImGuiID id, ImGuiNavRenderCursorFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -4003,13 +4415,17 @@ void ImGui::RenderNavCursor(const ImRect& bb, ImGuiID id, ImGuiNavRenderCursorFl
         return;
     if (id == g.LastItemData.ID && (g.LastItemData.ItemFlags & ImGuiItemFlags_NoNav))
         return;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (window->DC.NavHideHighlightOneFrame)
         return;
 
+    // roundingを用意する。
     float rounding = (flags & ImGuiNavRenderCursorFlags_NoRounding) ? 0.0f : g.Style.FrameRounding;
+    // display_rect は display_rectを保持し、AddRect に渡すときに使う。
     ImRect display_rect = bb;
     display_rect.ClipWith(window->ClipRect);
+    // thickness は thicknessを保持し、AddRect に渡すときに使う。
     const float thickness = 2.0f;
     if (flags & ImGuiNavRenderCursorFlags_Compact)
     {
@@ -4017,8 +4433,10 @@ void ImGui::RenderNavCursor(const ImRect& bb, ImGuiID id, ImGuiNavRenderCursorFl
     }
     else
     {
+        // distance は 距離を保持し、ImVec2 に渡すときに使う。
         const float distance = 3.0f + thickness * 0.5f;
         display_rect.Expand(ImVec2(distance, distance));
+        // fully_visible は fully 表示のフラグ。条件分岐の切り替えに使う。
         bool fully_visible = window->ClipRect.Contains(display_rect);
         if (!fully_visible)
             window->DrawList->PushClipRect(display_rect.Min, display_rect.Max);
@@ -4028,23 +4446,30 @@ void ImGui::RenderNavCursor(const ImRect& bb, ImGuiID id, ImGuiNavRenderCursorFl
     }
 }
 
+// Mouse_Cursorを描画する。
 void ImGui::RenderMouseCursor(ImVec2 base_pos, float base_scale, ImGuiMouseCursor mouse_cursor, ImU32 col_fill, ImU32 col_border, ImU32 col_shadow)
 {
     ImGuiContext& g = *GImGui;
     if (mouse_cursor <= ImGuiMouseCursor_None || mouse_cursor >= ImGuiMouseCursor_COUNT) // We intentionally accept out of bound values.
         mouse_cursor = ImGuiMouseCursor_Arrow;
+    // font_atlas は font_atlasを保持し、条件を満たすか判定するために使う。
     ImFontAtlas* font_atlas = g.DrawListSharedData.FontAtlas;
+    // g.Viewportsの要素数分を順に処理する。各回で テクスチャを積む。Imageを加える。
     for (ImGuiViewportP* viewport : g.Viewports)
     {
         // We scale cursor with current viewport/monitor, however Windows 10 for its own hardware cursor seems to be using a different scale factor.
         ImVec2 offset, size, uv[4];
         if (!ImFontAtlasGetMouseCursorTexData(font_atlas, mouse_cursor, &offset, &size, &uv[0], &uv[2]))
             continue;
+        // pos は 位置を保持し、条件を満たすか判定するために使う。
         const ImVec2 pos = base_pos - offset;
+        // scale は 倍率を保持し、ImRect に渡すときに使う。
         const float scale = base_scale * viewport->DpiScale;
         if (!viewport->GetMainRect().Overlaps(ImRect(pos, pos + ImVec2(size.x + 2, size.y + 2) * scale)))
             continue;
+        // draw_list は GetForegroundDrawList から取得した draw 一覧。後続の計算や参照に使う。
         ImDrawList* draw_list = GetForegroundDrawList(viewport);
+        // tex_ref は tex_refを保持し、PushTexture に渡すときに使う。
         ImTextureRef tex_ref = font_atlas->TexRef;
         draw_list->PushTexture(tex_ref);
         draw_list->AddImage(tex_ref, pos + ImVec2(1, 0) * scale, pos + (ImVec2(1, 0) + size) * scale, uv[2], uv[3], col_shadow);
@@ -4053,7 +4478,9 @@ void ImGui::RenderMouseCursor(ImVec2 base_pos, float base_scale, ImGuiMouseCurso
         draw_list->AddImage(tex_ref, pos,                        pos + size * scale,                  uv[0], uv[1], col_fill);
         if (mouse_cursor == ImGuiMouseCursor_Wait || mouse_cursor == ImGuiMouseCursor_Progress)
         {
+            // a_min は ImFmod から取得した a 最小。PathArcTo に渡すときに使う。
             float a_min = ImFmod((float)g.Time * 5.0f, 2.0f * IM_PI);
+            // a_max は a 最大を保持し、PathArcTo に渡すときに使う。
             float a_max = a_min + IM_PI * 1.65f;
             draw_list->PathArcTo(pos + ImVec2(14, -1) * scale, 6.0f * scale, a_min, a_max);
             draw_list->PathStroke(col_fill, ImDrawFlags_None, 3.0f * scale);
@@ -4068,11 +4495,13 @@ void ImGui::RenderMouseCursor(ImVec2 base_pos, float base_scale, ImGuiMouseCurso
 
 // Internal state access - if you want to share Dear ImGui state between modules (e.g. DLL) or allocate it yourself
 // Note that we still point to some static data and members (such as GFontAtlas), so the state instance you end up using will point to the static data within its module
+// 現在 コンテキストを取得する。
 ImGuiContext* ImGui::GetCurrentContext()
 {
     return GImGui;
 }
 
+// 現在 コンテキストを設定する。
 void ImGui::SetCurrentContext(ImGuiContext* ctx)
 {
 #ifdef IMGUI_SET_CURRENT_CONTEXT_FUNC
@@ -4082,6 +4511,7 @@ void ImGui::SetCurrentContext(ImGuiContext* ctx)
 #endif
 }
 
+// Allocator_Functionsを設定する。
 void ImGui::SetAllocatorFunctions(ImGuiMemAllocFunc alloc_func, ImGuiMemFreeFunc free_func, void* user_data)
 {
     GImAllocatorAllocFunc = alloc_func;
@@ -4090,6 +4520,7 @@ void ImGui::SetAllocatorFunctions(ImGuiMemAllocFunc alloc_func, ImGuiMemFreeFunc
 }
 
 // This is provided to facilitate copying allocators from one static/DLL boundary to another (e.g. retrieve default allocator of your executable address space)
+// Allocator_Functionsを取得する。
 void ImGui::GetAllocatorFunctions(ImGuiMemAllocFunc* p_alloc_func, ImGuiMemFreeFunc* p_free_func, void** p_user_data)
 {
     *p_alloc_func = GImAllocatorAllocFunc;
@@ -4097,9 +4528,12 @@ void ImGui::GetAllocatorFunctions(ImGuiMemAllocFunc* p_alloc_func, ImGuiMemFreeF
     *p_user_data = GImAllocatorUserData;
 }
 
+// コンテキストを作成する。
 ImGuiContext* ImGui::CreateContext(ImFontAtlas* shared_font_atlas)
 {
+    // prev_ctx は GetCurrentContext から取得した prev_ctx。後続処理を続けられるか判定するために使う。
     ImGuiContext* prev_ctx = GetCurrentContext();
+    // ctx は ctxを保持し、処理結果として呼び出し元へ返す。
     ImGuiContext* ctx = IM_NEW(ImGuiContext)(shared_font_atlas);
     SetCurrentContext(ctx);
     Initialize();
@@ -4108,8 +4542,10 @@ ImGuiContext* ImGui::CreateContext(ImFontAtlas* shared_font_atlas)
     return ctx;
 }
 
+// ctxを更新する。現在 コンテキストを設定する。
 void ImGui::DestroyContext(ImGuiContext* ctx)
 {
+    // prev_ctx は GetCurrentContext から取得した prev_ctx。SetCurrentContext に渡すときに使う。
     ImGuiContext* prev_ctx = GetCurrentContext();
     if (ctx == NULL) //-V1051
         ctx = prev_ctx;
@@ -4137,11 +4573,13 @@ static const ImGuiLocEntry GLocalizationEntriesEnUS[] =
     { ImGuiLocKey_DockingDragToUndockOrMoveNode,"Click and drag to move or undock whole node."    },
 };
 
+// ImGuiContext のインスタンスを初期化する。
 ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
 {
     IO.Ctx = this;
     InputTextState.Ctx = this;
 
+    // Initializedを更新する。
     Initialized = false;
     WithinFrameScope = WithinFrameScopeWithImplicitWindow = false;
     TestEngineHookItems = false;
@@ -4151,6 +4589,7 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     memset(ContextName, 0, sizeof(ContextName));
     ConfigFlagsCurrFrame = ConfigFlagsLastFrame = ImGuiConfigFlags_None;
 
+    // Fontを更新する。
     Font = NULL;
     FontBaked = NULL;
     FontSize = FontSizeBase = FontBakedScale = CurrentDpiScale = 0.0f;
@@ -4161,9 +4600,11 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     WithinEndChildID = 0;
     TestEngine = NULL;
 
+    // 入力 Events Next Mouse 元を更新する。
     InputEventsNextMouseSource = ImGuiMouseSource_Mouse;
     InputEventsNextEventId = 1;
 
+    // Windows 有効 件数を更新する。
     WindowsActiveCount = 0;
     WindowsBorderHoverPadding = 0.0f;
     CurrentWindow = NULL;
@@ -4175,6 +4616,7 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     WheelingWindowStartFrame = WheelingWindowScrolledFrame = -1;
     WheelingWindowReleaseTimer = 0.0f;
 
+    // デバッグ 描画 ID Conflicts IDを更新する。
     DebugDrawIdConflictsId = 0;
     DebugHookIdInfoId = 0;
     HoveredId = HoveredIdPreviousFrame = 0;
@@ -4204,22 +4646,27 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     LastActiveId = 0;
     LastActiveIdTimer = 0.0f;
 
+    // Last Keyboard キー Press 時間を更新する。
     LastKeyboardKeyPressTime = LastKeyModsChangeTime = LastKeyModsChangeFromNoneTime = -1.0;
 
+    // 有効 ID Using Nav Dir Maskを更新する。
     ActiveIdUsingNavDirMask = 0x00;
     ActiveIdUsingAllKeyboardKeys = false;
 
+    // 現在 Focus Scope IDを更新する。
     CurrentFocusScopeId = 0;
     CurrentItemFlags = ImGuiItemFlags_None;
     DebugShowGroupRects = false;
     GcCompactAll = false;
 
+    // 現在 Viewportを更新する。
     CurrentViewport = NULL;
     MouseViewport = MouseLastHoveredViewport = NULL;
     PlatformLastFocusedViewportId = 0;
     ViewportCreatedCount = PlatformWindowsCreatedCount = 0;
     ViewportFocusedStampCount = 0;
 
+    // Nav Cursor 可視を更新する。
     NavCursorVisible = false;
     NavHighlightItemUnderNav = false;
     NavMousePosDirty = false;
@@ -4236,6 +4683,7 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     NavLastValidSelectionUserData = ImGuiSelectionUserData_Invalid;
     NavCursorHideFrames = 0;
 
+    // NavAnyRequestを更新する。
     NavAnyRequest = false;
     NavInitRequest = false;
     NavInitRequestFromMove = false;
@@ -4250,6 +4698,7 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     NavTabbingDir = 0;
     NavTabbingCounter = 0;
 
+    // Nav Just Moved From Focus Scope IDを更新する。
     NavJustMovedFromFocusScopeId = NavJustMovedToId = NavJustMovedToFocusScopeId = 0;
     NavJustMovedToKeyMods = ImGuiMod_None;
     NavJustMovedToIsTabbing = false;
@@ -4266,8 +4715,10 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     NavWindowingToggleLayer = false;
     NavWindowingToggleKey = ImGuiKey_None;
 
+    // DimBgRatioを更新する。
     DimBgRatio = 0.0f;
 
+    // Drag Drop 有効を更新する。
     DragDropActive = DragDropWithinSource = DragDropWithinTarget = false;
     DragDropSourceFlags = ImGuiDragDropFlags_None;
     DragDropSourceFrameCount = -1;
@@ -4281,20 +4732,25 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     DragDropHoldJustPressedId = 0;
     memset(DragDropPayloadBufLocal, 0, sizeof(DragDropPayloadBufLocal));
 
+    // Clipper Temp データ Stackedを更新する。
     ClipperTempDataStacked = 0;
 
+    // 現在 Tableを更新する。
     CurrentTable = NULL;
     TablesTempDataStacked = 0;
     CurrentTabBar = NULL;
     CurrentMultiSelect = NULL;
     MultiSelectTempDataStacked = 0;
 
+    // Hover アイテム Delay IDを更新する。
     HoverItemDelayId = HoverItemDelayIdPreviousFrame = HoverItemUnlockedStationaryId = HoverWindowUnlockedStationaryId = 0;
     HoverItemDelayTimer = HoverItemDelayClearTimer = 0.0f;
 
+    // MouseCursorを更新する。
     MouseCursor = ImGuiMouseCursor_Arrow;
     MouseStationaryTimer = 0.0f;
 
+    // 入力 Text Password Font Backup フラグを更新する。
     InputTextPasswordFontBackupFlags = ImFontFlags_None;
     TempInputId = 0;
     memset(&DataTypeZeroValue, 0, sizeof(DataTypeZeroValue));
@@ -4317,17 +4773,21 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     TooltipOverrideCount = 0;
     TooltipPreviousWindow = NULL;
 
+    // PlatformImeData.InputPosを更新する。
     PlatformImeData.InputPos = ImVec2(0.0f, 0.0f);
     PlatformImeDataPrev.InputPos = ImVec2(-1.0f, -1.0f); // Different to ensure initial submission
 
     DockNodeWindowMenuHandler = NULL;
 
+    // 設定 Loadedを更新する。
     SettingsLoaded = false;
     SettingsDirtyTimer = 0.0f;
     HookIdNext = 0;
 
+    // memsetを処理する。
     memset(LocalizationTable, 0, sizeof(LocalizationTable));
 
+    // LogEnabledを更新する。
     LogEnabled = false;
     LogLineFirstItem = false;
     LogFlags = ImGuiLogFlags_None;
@@ -4338,12 +4798,14 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     LogDepthRef = 0;
     LogDepthToExpand = LogDepthToExpandDefault = 2;
 
+    // ErrorCallbackを更新する。
     ErrorCallback = NULL;
     ErrorCallbackUserData = NULL;
     ErrorFirst = true;
     ErrorCountCurrentFrame = 0;
     StackSizesInBeginForCurrentWindow = NULL;
 
+    // デバッグ 描画 ID Conflicts 件数を更新する。
     DebugDrawIdConflictsCount = 0;
     DebugLogFlags = ImGuiDebugLogFlags_EventError | ImGuiDebugLogFlags_OutputToTTY;
     DebugLocateId = 0;
@@ -4366,6 +4828,7 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     DebugBreakKeyChord = ImGuiKey_Pause;
     DebugBreakInShortcutRouting = ImGuiKey_None;
 
+    // memsetを処理する。
     memset(FramerateSecPerFrame, 0, sizeof(FramerateSecPerFrame));
     FramerateSecPerFrameIdx = FramerateSecPerFrameCount = 0;
     FramerateSecPerFrameAccum = 0.0f;
@@ -4373,11 +4836,13 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     memset(TempKeychordName, 0, sizeof(TempKeychordName));
 }
 
+// ImGuiContext が破棄されるときに保持している状態を終了する。
 ImGuiContext::~ImGuiContext()
 {
     IM_ASSERT(Initialized == false && "Forgot to call DestroyContext()?");
 }
 
+// IM_ASSERTを処理する。ini_handler.TypeNameを更新する。
 void ImGui::Initialize()
 {
     ImGuiContext& g = *GImGui;
@@ -4385,6 +4850,7 @@ void ImGui::Initialize()
 
     // Add .ini handle for ImGuiWindow and ImGuiTable types
     {
+        // ini_handler は ini_handlerを保持し、AddSettingsHandler に渡すときに使う。
         ImGuiSettingsHandler ini_handler;
         ini_handler.TypeName = "Window";
         ini_handler.TypeHash = ImHashStr("Window");
@@ -4418,6 +4884,7 @@ void ImGui::Initialize()
     g.PlatformIO.Viewports.push_back(g.Viewports[0]);
 
     // Build KeysMayBeCharInput[] lookup table (1 bool per named key)
+    // keyがImGuiKey_NamedKey_END未満の範囲を順に処理する。各回で Bitを設定する。
     for (ImGuiKey key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; key = (ImGuiKey)(key + 1))
         if ((key >= ImGuiKey_0 && key <= ImGuiKey_9) || (key >= ImGuiKey_A && key <= ImGuiKey_Z) || (key >= ImGuiKey_Keypad0 && key <= ImGuiKey_Keypad9)
             || key == ImGuiKey_Tab || key == ImGuiKey_Space || key == ImGuiKey_Apostrophe || key == ImGuiKey_Comma || key == ImGuiKey_Minus || key == ImGuiKey_Period
@@ -4442,15 +4909,18 @@ void ImGui::Initialize()
     g.DrawListSharedData.Context = &g;
     RegisterFontAtlas(atlas);
 
+    // g.Initializedを更新する。
     g.Initialized = true;
 }
 
 // This function is merely here to free heap allocations.
+// IM_ASSERT_USER_ERRORを処理する。IM_UNUSEDを処理する。
 void ImGui::Shutdown()
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT_USER_ERROR(g.IO.BackendPlatformUserData == NULL, "Forgot to shutdown Platform backend?");
     IM_ASSERT_USER_ERROR(g.IO.BackendRendererUserData == NULL, "Forgot to shutdown Renderer backend?");
+    // g.Viewportsの要素数分を順に処理する。各回で IM_UNUSEDを処理する。IM_ASSERT_USER_ERRORを処理する。
     for (ImGuiViewportP* viewport : g.Viewports)
     {
         IM_UNUSED(viewport);
@@ -4458,6 +4928,7 @@ void ImGui::Shutdown()
     }
 
     // The fonts atlas can be used prior to calling NewFrame(), so we clear it even if g.Initialized is FALSE (which would happen if we never called NewFrame)
+    // g.FontAtlasesの要素数分を順に処理する。各回で UnregisterFontAtlasを処理する。atlas->Lockedを更新する。
     for (ImFontAtlas* atlas : g.FontAtlases)
     {
         UnregisterFontAtlas(atlas);
@@ -4480,6 +4951,7 @@ void ImGui::Shutdown()
     // Shutdown extensions
     DockContextShutdown(&g);
 
+    // Call コンテキスト Hooksを処理する。
     CallContextHooks(&g, ImGuiContextHookType_Shutdown);
 
     // Clear everything else
@@ -4494,8 +4966,10 @@ void ImGui::Shutdown()
     g.ActiveIdWindow = NULL;
     g.MovingWindow = NULL;
 
+    // Clearを処理する。
     g.KeysRoutingTable.Clear();
 
+    // clearを処理する。
     g.ColorStack.clear();
     g.StyleVarStack.clear();
     g.FontStack.clear();
@@ -4503,31 +4977,39 @@ void ImGui::Shutdown()
     g.BeginPopupStack.clear();
     g.TreeNodeStack.clear();
 
+    // g.CurrentViewportを更新する。
     g.CurrentViewport = g.MouseViewport = g.MouseLastHoveredViewport = NULL;
     g.Viewports.clear_delete();
 
+    // Clearを処理する。
     g.TabBars.Clear();
     g.CurrentTabBarStack.clear();
     g.ShrinkWidthBuffer.clear();
 
+    // clear_destructを処理する。
     g.ClipperTempData.clear_destruct();
 
+    // Clearを処理する。
     g.Tables.Clear();
     g.TablesTempData.clear_destruct();
     g.DrawChannelsTempMergeBuffer.clear();
 
+    // Clearを処理する。
     g.MultiSelectStorage.Clear();
     g.MultiSelectTempData.clear_destruct();
 
+    // clearを処理する。
     g.ClipboardHandlerData.clear();
     g.MenusIdSubmittedThisFrame.clear();
     g.InputTextState.ClearFreeMemory();
     g.InputTextLineIndex.clear();
     g.InputTextDeactivatedState.ClearFreeMemory();
 
+    // clearを処理する。
     g.SettingsWindows.clear();
     g.SettingsHandlers.clear();
 
+    // 条件 (g.LogFile) を確認する。
     if (g.LogFile)
     {
 #ifndef IMGUI_DISABLE_TTY_FUNCTIONS
@@ -4540,10 +5022,12 @@ void ImGui::Shutdown()
     g.DebugLogBuf.clear();
     g.DebugLogIndex.clear();
 
+    // g.Initializedを更新する。
     g.Initialized = false;
 }
 
 // No specific ordering/dependency support, will see as needed
+// コンテキスト フックを加える。
 ImGuiID ImGui::AddContextHook(ImGuiContext* ctx, const ImGuiContextHook* hook)
 {
     ImGuiContext& g = *ctx;
@@ -4554,10 +5038,12 @@ ImGuiID ImGui::AddContextHook(ImGuiContext* ctx, const ImGuiContextHook* hook)
 }
 
 // Deferred removal, avoiding issue with changing vector while iterating it
+// コンテキスト フックを取り除く。
 void ImGui::RemoveContextHook(ImGuiContext* ctx, ImGuiID hook_id)
 {
     ImGuiContext& g = *ctx;
     IM_ASSERT(hook_id != 0);
+    // g.Hooksの要素数分を順に処理する。各回で hook.Typeを更新する。
     for (ImGuiContextHook& hook : g.Hooks)
         if (hook.HookId == hook_id)
             hook.Type = ImGuiContextHookType_PendingRemoval_;
@@ -4565,9 +5051,11 @@ void ImGui::RemoveContextHook(ImGuiContext* ctx, ImGuiID hook_id)
 
 // Call context hooks (used by e.g. test engine)
 // We assume a small number of hooks so all stored in same array
+// Callbackを処理する。
 void ImGui::CallContextHooks(ImGuiContext* ctx, ImGuiContextHookType hook_type)
 {
     ImGuiContext& g = *ctx;
+    // g.Hooksの要素数分を順に処理する。各回で Callbackを処理する。
     for (ImGuiContextHook& hook : g.Hooks)
         if (hook.Type == hook_type)
             hook.Callback(&g, &hook);
@@ -4578,6 +5066,7 @@ void ImGui::CallContextHooks(ImGuiContext* ctx, ImGuiContextHookType hook_type)
 //-----------------------------------------------------------------------------
 
 // ImGuiWindow is mostly a dumb struct. It merely has a constructor and a few helper methods
+// ImGuiWindow のインスタンスを初期化する。
 ImGuiWindow::ImGuiWindow(ImGuiContext* ctx, const char* name) : DrawListInst(NULL)
 {
     memset(this, 0, sizeof(*this));
@@ -4610,6 +5099,7 @@ ImGuiWindow::ImGuiWindow(ImGuiContext* ctx, const char* name) : DrawListInst(NUL
     IM_PLACEMENT_NEW(&WindowClass) ImGuiWindowClass();
 }
 
+// ImGuiWindow が破棄されるときに保持している状態を終了する。
 ImGuiWindow::~ImGuiWindow()
 {
     IM_ASSERT(DrawList == &DrawListInst);
@@ -4617,6 +5107,7 @@ ImGuiWindow::~ImGuiWindow()
     ColumnsStorage.clear_destruct();
 }
 
+// 現在 ウィンドウを設定する。
 static void SetCurrentWindow(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -4625,6 +5116,7 @@ static void SetCurrentWindow(ImGuiWindow* window)
     g.CurrentTable = window && window->DC.CurrentTableIdx != -1 ? g.Tables.GetByIndex(window->DC.CurrentTableIdx) : NULL;
     if (window)
     {
+        // backup_skip_items は backup_skip_itemsのフラグ。対象の状態を表すために使う。
         bool backup_skip_items = window->SkipItems;
         window->SkipItems = false;
         if (g.IO.BackendFlags & ImGuiBackendFlags_RendererHasTextures)
@@ -4638,6 +5130,7 @@ static void SetCurrentWindow(ImGuiWindow* window)
     }
 }
 
+// clearを処理する。g.MultiSelectTempDataStackedを更新する。
 void ImGui::GcCompactTransientMiscBuffers()
 {
     ImGuiContext& g = *GImGui;
@@ -4647,6 +5140,7 @@ void ImGui::GcCompactTransientMiscBuffers()
     g.MultiSelectTempDataStacked = 0;
     g.MultiSelectTempData.clear_destruct();
     TableGcCompactSettings();
+    // g.FontAtlasesの要素数分を順に処理する。各回で CompactCacheを処理する。
     for (ImFontAtlas* atlas : g.FontAtlases)
         atlas->CompactCache();
 }
@@ -4655,6 +5149,7 @@ void ImGui::GcCompactTransientMiscBuffers()
 // Not freed:
 // - ImGuiWindow, ImGuiWindowSettings, Name, StateStorage, ColumnsStorage (may hold useful data)
 // This should have no noticeable visual effect. When the window reappear however, expect new allocation/buffer growth/copy cost.
+// window->MemoryCompactedを更新する。window->MemoryDrawListIdxCapacityを更新する。
 void ImGui::GcCompactTransientWindowBuffers(ImGuiWindow* window)
 {
     window->MemoryCompacted = true;
@@ -4667,6 +5162,7 @@ void ImGui::GcCompactTransientWindowBuffers(ImGuiWindow* window)
     window->DC.TextWrapPosStack.clear();
 }
 
+// window->MemoryCompactedを更新する。reserveを処理する。
 void ImGui::GcAwakeTransientWindowBuffers(ImGuiWindow* window)
 {
     // We stored capacity of the ImDrawList buffer to reduce growth-caused allocation/copy when awakening.
@@ -4677,6 +5173,7 @@ void ImGui::GcAwakeTransientWindowBuffers(ImGuiWindow* window)
     window->MemoryDrawListIdxCapacity = window->MemoryDrawListVtxCapacity = 0;
 }
 
+// 有効 IDを設定する。
 void ImGui::SetActiveID(ImGuiID id, ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -4742,11 +5239,13 @@ void ImGui::SetActiveID(ImGuiID id, ImGuiWindow* window)
     g.ActiveIdUsingAllKeyboardKeys = false;
 }
 
+// 有効 IDを空にする。
 void ImGui::ClearActiveID()
 {
     SetActiveID(0, NULL); // g.ActiveId = 0;
 }
 
+// Hovered IDを設定する。
 void ImGui::SetHoveredID(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
@@ -4756,12 +5255,14 @@ void ImGui::SetHoveredID(ImGuiID id)
         g.HoveredIdTimer = g.HoveredIdNotActiveTimer = 0.0f;
 }
 
+// Hovered IDを取得する。
 ImGuiID ImGui::GetHoveredID()
 {
     ImGuiContext& g = *GImGui;
     return g.HoveredId ? g.HoveredId : g.HoveredIdPreviousFrame;
 }
 
+// g.ActiveIdHasBeenEditedThisFrameを更新する。g.ActiveIdHasBeenEditedBeforeを更新する。
 void ImGui::MarkItemEdited(ImGuiID id)
 {
     // This marking is to be able to provide info for IsItemDeactivatedAfterEdit().
@@ -4787,6 +5288,7 @@ void ImGui::MarkItemEdited(ImGuiID id)
     g.LastItemData.StatusFlags |= ImGuiItemStatusFlags_Edited;
 }
 
+// ウィンドウ Content Hoverableに該当するか判定する。
 bool ImGui::IsWindowContentHoverable(ImGuiWindow* window, ImGuiHoveredFlags flags)
 {
     // An active popup disable hovering on other windows (apart from its own children)
@@ -4815,9 +5317,11 @@ bool ImGui::IsWindowContentHoverable(ImGuiWindow* window, ImGuiHoveredFlags flag
         if (g.MovingWindow == NULL || window->RootWindowDockTree != g.MovingWindow->RootWindowDockTree)
             return false;
 
+    // trueを返す。
     return true;
 }
 
+// Delay From Hovered フラグを算出する。
 static inline float CalcDelayFromHoveredFlags(ImGuiHoveredFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -4828,6 +5332,7 @@ static inline float CalcDelayFromHoveredFlags(ImGuiHoveredFlags flags)
     return 0.0f;
 }
 
+// Hover フラグ For Tooltipを反映する。
 static ImGuiHoveredFlags ApplyHoverFlagsForTooltip(ImGuiHoveredFlags user_flags, ImGuiHoveredFlags shared_flags)
 {
     // Allow instance flags to override shared flags
@@ -4839,12 +5344,15 @@ static ImGuiHoveredFlags ApplyHoverFlagsForTooltip(ImGuiHoveredFlags user_flags,
 // This is roughly matching the behavior of internal-facing ItemHoverable()
 // - we allow hovering to be true when ActiveId==window->MoveID, so that clicking on non-interactive items such as a Text() item still returns true with IsItemHovered()
 // - this should work even for non-interactive items that have no ID, so we cannot use LastItemId
+// アイテム Hoveredに該当するか判定する。
 bool ImGui::IsItemHovered(ImGuiHoveredFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT_USER_ERROR((flags & ~ImGuiHoveredFlags_AllowedMaskForIsItemHovered) == 0, "Invalid flags for IsItemHovered()!");
 
+    // 条件 (g.NavHighlightItemUnderNav && g.NavCursorVisible && !(flags & ImGuiHoveredFlags_N など を確認する。
     if (g.NavHighlightItemUnderNav && g.NavCursorVisible && !(flags & ImGuiHoveredFlags_NoNavOverride))
     {
         if (!IsItemFocused())
@@ -4852,6 +5360,7 @@ bool ImGui::IsItemHovered(ImGuiHoveredFlags flags)
         if ((g.LastItemData.ItemFlags & ImGuiItemFlags_Disabled) && !(flags & ImGuiHoveredFlags_AllowWhenDisabled))
             return false;
 
+        // 条件 (flags & ImGuiHoveredFlags_ForTooltip) を確認する。
         if (flags & ImGuiHoveredFlags_ForTooltip)
             flags = ApplyHoverFlagsForTooltip(flags, g.Style.HoverFlagsForTooltipNav);
     }
@@ -4862,6 +5371,7 @@ bool ImGui::IsItemHovered(ImGuiHoveredFlags flags)
         if (!(status_flags & ImGuiItemStatusFlags_HoveredRect))
             return false;
 
+        // 条件 (flags & ImGuiHoveredFlags_ForTooltip) を確認する。
         if (flags & ImGuiHoveredFlags_ForTooltip)
             flags = ApplyHoverFlagsForTooltip(flags, g.Style.HoverFlagsForTooltipMouse);
 
@@ -4921,6 +5431,7 @@ bool ImGui::IsItemHovered(ImGuiHoveredFlags flags)
     const float delay = CalcDelayFromHoveredFlags(flags);
     if (delay > 0.0f || (flags & ImGuiHoveredFlags_Stationary))
     {
+        // hover_delay_id は hover delay IDを保持し、条件を満たすか判定するために使う。
         ImGuiID hover_delay_id = (g.LastItemData.ID != 0) ? g.LastItemData.ID : window->GetIDFromPos(g.LastItemData.Rect.Min);
         if ((flags & ImGuiHoveredFlags_NoSharedDelay) && (g.HoverItemDelayIdPreviousFrame != hover_delay_id))
             g.HoverItemDelayTimer = 0.0f;
@@ -4932,10 +5443,12 @@ bool ImGui::IsItemHovered(ImGuiHoveredFlags flags)
         if ((flags & ImGuiHoveredFlags_Stationary) != 0 && g.HoverItemUnlockedStationaryId != hover_delay_id)
             return false;
 
+        // 条件 (g.HoverItemDelayTimer < delay) を確認する。
         if (g.HoverItemDelayTimer < delay)
             return false;
     }
 
+    // trueを返す。
     return true;
 }
 
@@ -4946,9 +5459,11 @@ bool ImGui::IsItemHovered(ImGuiHoveredFlags flags)
 // If you used this in your legacy/custom widgets code:
 // - Commonly: if your ItemHoverable() call comes after an ItemAdd() call: pass 'item_flags = g.LastItemData.ItemFlags'.
 // - Rare: otherwise you may pass 'item_flags = 0' (ImGuiItemFlags_None) unless you want to benefit from special behavior handled by ItemHoverable.
+// ItemHoverable の条件を判定して結果を返す。
 bool ImGui::ItemHoverable(const ImRect& bb, ImGuiID id, ImGuiItemFlags item_flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
     // Detect ID conflicts
@@ -4962,11 +5477,13 @@ bool ImGui::ItemHoverable(const ImRect& bb, ImGuiID id, ImGuiItemFlags item_flag
     }
 #endif
 
+    // 条件 (g.HoveredWindow != window) を確認する。
     if (g.HoveredWindow != window)
         return false;
     if (!IsMouseHoveringRect(bb.Min, bb.Max))
         return false;
 
+    // 条件 (g.HoveredId != 0 && g.HoveredId != id && !g.HoveredIdAllowOverlap) を確認する。
     if (g.HoveredId != 0 && g.HoveredId != id && !g.HoveredIdAllowOverlap)
         return false;
     if (g.ActiveId != 0 && g.ActiveId != id && !g.ActiveIdAllowOverlap)
@@ -4988,6 +5505,7 @@ bool ImGui::ItemHoverable(const ImRect& bb, ImGuiID id, ImGuiItemFlags item_flag
         if (g.DragDropActive && g.DragDropPayload.SourceId == id && !(g.DragDropSourceFlags & ImGuiDragDropFlags_SourceNoDisableHover))
             return false;
 
+        // Hovered IDを設定する。
         SetHoveredID(id);
 
         // AllowOverlap mode (rarely used) requires previous frame HoveredId to be null or to match.
@@ -5030,17 +5548,21 @@ bool ImGui::ItemHoverable(const ImRect& bb, ImGuiID id, ImGuiItemFlags item_flag
     }
 #endif
 
+    // 条件 (g.NavHighlightItemUnderNav && (item_flags & ImGuiItemFlags_NoNavDisableMouseHover など を確認する。
     if (g.NavHighlightItemUnderNav && (item_flags & ImGuiItemFlags_NoNavDisableMouseHover) == 0)
         return false;
 
+    // trueを返す。
     return true;
 }
 
 // FIXME: This is inlined/duplicated in ItemAdd()
 // FIXME: The id != 0 path is not used by our codebase, may get rid of it?
+// Clipped_Exに該当するか判定する。
 bool ImGui::IsClippedEx(const ImRect& bb, ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (!bb.Overlaps(window->ClipRect))
         if (id == 0 || (id != g.ActiveId && id != g.ActiveIdPreviousFrame && id != g.NavId && id != g.NavActivateId))
@@ -5051,6 +5573,7 @@ bool ImGui::IsClippedEx(const ImRect& bb, ImGuiID id)
 
 // This is also inlined in ItemAdd()
 // Note: if ImGuiItemStatusFlags_HasDisplayRect is set, user needs to set g.LastItemData.DisplayRect.
+// Last アイテム データを設定する。
 void ImGui::SetLastItemData(ImGuiID item_id, ImGuiItemFlags item_flags, ImGuiItemStatusFlags status_flags, const ImRect& item_rect)
 {
     ImGuiContext& g = *GImGui;
@@ -5060,6 +5583,7 @@ void ImGui::SetLastItemData(ImGuiID item_id, ImGuiItemFlags item_flags, ImGuiIte
     g.LastItemData.Rect = g.LastItemData.NavRect = item_rect;
 }
 
+// Last アイテム データ For ウィンドウを設定する。
 static void ImGui::SetLastItemDataForWindow(ImGuiWindow* window, const ImRect& rect)
 {
     ImGuiContext& g = *GImGui;
@@ -5069,18 +5593,22 @@ static void ImGui::SetLastItemDataForWindow(ImGuiWindow* window, const ImRect& r
         SetLastItemData(window->MoveId, g.CurrentItemFlags, window->DC.WindowItemStatusFlags, rect);
 }
 
+// Last アイテム データ For Child ウィンドウ アイテムを設定する。
 static void ImGui::SetLastItemDataForChildWindowItem(ImGuiWindow* window, const ImRect& rect)
 {
     ImGuiContext& g = *GImGui;
     SetLastItemData(window->ChildId, g.CurrentItemFlags, window->DC.ChildItemStatusFlags, rect);
 }
 
+// Wrap 幅 For Posを算出する。
 float ImGui::CalcWrapWidthForPos(const ImVec2& pos, float wrap_pos_x)
 {
     if (wrap_pos_x < 0.0f)
         return 0.0f;
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (wrap_pos_x == 0.0f)
     {
@@ -5096,12 +5624,15 @@ float ImGui::CalcWrapWidthForPos(const ImVec2& pos, float wrap_pos_x)
         wrap_pos_x += window->Pos.x - window->Scroll.x; // wrap_pos_x is provided is window local space
     }
 
+    // ImMax(wrap_pos_x - pos.x, 1.0f)を返す。
     return ImMax(wrap_pos_x - pos.x, 1.0f);
 }
 
 // IM_ALLOC() == ImGui::MemAlloc()
+// デバッグ Alloc フックを処理する。
 void* ImGui::MemAlloc(size_t size)
 {
+    // ptr は ptrを保持し、処理結果として呼び出し元へ返す。
     void* ptr = (*GImAllocatorAllocFunc)(size, GImAllocatorUserData);
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     if (ImGuiContext* ctx = GImGui)
@@ -5111,6 +5642,7 @@ void* ImGui::MemAlloc(size_t size)
 }
 
 // IM_FREE() == ImGui::MemFree()
+// デバッグ Alloc フックを処理する。
 void ImGui::MemFree(void* ptr)
 {
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
@@ -5122,8 +5654,10 @@ void ImGui::MemFree(void* ptr)
 }
 
 // We record the number of allocation in recent frames, as a way to audit/sanitize our guiding principles of "no allocations on idle/repeating frames"
+// IM_UNUSEDを処理する。info->LastEntriesIdxを更新する。
 void ImGui::DebugAllocHook(ImGuiDebugAllocInfo* info, int frame_count, void* ptr, size_t size)
 {
+    // entry は entryを保持し、条件を満たすか判定するために使う。
     ImGuiDebugAllocEntry* entry = &info->LastEntriesBuf[info->LastEntriesIdx];
     IM_UNUSED(ptr);
     if (entry->FrameCount != frame_count)
@@ -5147,12 +5681,14 @@ void ImGui::DebugAllocHook(ImGuiDebugAllocInfo* info, int frame_count, void* ptr
     }
 }
 
+// Clipboard_Textを取得する。
 const char* ImGui::GetClipboardText()
 {
     ImGuiContext& g = *GImGui;
     return g.PlatformIO.Platform_GetClipboardTextFn ? g.PlatformIO.Platform_GetClipboardTextFn(&g) : "";
 }
 
+// Clipboard_Textを設定する。
 void ImGui::SetClipboardText(const char* text)
 {
     ImGuiContext& g = *GImGui;
@@ -5160,11 +5696,13 @@ void ImGui::SetClipboardText(const char* text)
         g.PlatformIO.Platform_SetClipboardTextFn(&g, text);
 }
 
+// Versionを取得する。
 const char* ImGui::GetVersion()
 {
     return IMGUI_VERSION;
 }
 
+// IO()を取得する。
 ImGuiIO& ImGui::GetIO()
 {
     IM_ASSERT(GImGui != NULL && "No current context. Did you call ImGui::CreateContext() and ImGui::SetCurrentContext() ?");
@@ -5172,12 +5710,14 @@ ImGuiIO& ImGui::GetIO()
 }
 
 // This variant exists to facilitate backends experimenting with multi-threaded parallel context. (#8069, #6293, #5856)
+// IO(Im_Gui_Context*_ctx)を取得する。
 ImGuiIO& ImGui::GetIO(ImGuiContext* ctx)
 {
     IM_ASSERT(ctx != NULL);
     return ctx->IO;
 }
 
+// Platform_IO()を取得する。
 ImGuiPlatformIO& ImGui::GetPlatformIO()
 {
     IM_ASSERT(GImGui != NULL && "No current context. Did you call ImGui::CreateContext() and ImGui::SetCurrentContext()?");
@@ -5185,6 +5725,7 @@ ImGuiPlatformIO& ImGui::GetPlatformIO()
 }
 
 // This variant exists to facilitate backends experimenting with multi-threaded parallel context. (#8069, #6293, #5856)
+// Platform_IO(Im_Gui_Context*_ctx)を取得する。
 ImGuiPlatformIO& ImGui::GetPlatformIO(ImGuiContext* ctx)
 {
     IM_ASSERT(ctx != NULL);
@@ -5192,28 +5733,34 @@ ImGuiPlatformIO& ImGui::GetPlatformIO(ImGuiContext* ctx)
 }
 
 // Pass this to your backend rendering function! Valid after Render() and until the next call to NewFrame()
+// 描画 データを取得する。
 ImDrawData* ImGui::GetDrawData()
 {
     ImGuiContext& g = *GImGui;
+    // viewport は viewportを保持し、処理結果として呼び出し元へ返す。
     ImGuiViewportP* viewport = g.Viewports[0];
     return viewport->DrawDataP.Valid ? &viewport->DrawDataP : NULL;
 }
 
+// 時間を取得する。
 double ImGui::GetTime()
 {
     return GImGui->Time;
 }
 
+// フレーム 件数を取得する。
 int ImGui::GetFrameCount()
 {
     return GImGui->FrameCount;
 }
 
+// Viewport Bg Fg 描画 一覧を取得する。
 static ImDrawList* GetViewportBgFgDrawList(ImGuiViewportP* viewport, size_t drawlist_no, const char* drawlist_name)
 {
     // Create the draw list on demand, because they are not frequently used for all viewports
     ImGuiContext& g = *GImGui;
     IM_ASSERT(drawlist_no < IM_ARRAYSIZE(viewport->BgFgDrawLists));
+    // draw_list は draw 一覧を保持し、処理結果として呼び出し元へ返す。
     ImDrawList* draw_list = viewport->BgFgDrawLists[drawlist_no];
     if (draw_list == NULL)
     {
@@ -5233,6 +5780,7 @@ static ImDrawList* GetViewportBgFgDrawList(ImGuiViewportP* viewport, size_t draw
     return draw_list;
 }
 
+// Background 描画 一覧を取得する。
 ImDrawList* ImGui::GetBackgroundDrawList(ImGuiViewport* viewport)
 {
     if (viewport == NULL)
@@ -5240,6 +5788,7 @@ ImDrawList* ImGui::GetBackgroundDrawList(ImGuiViewport* viewport)
     return GetViewportBgFgDrawList((ImGuiViewportP*)viewport, 0, "##Background");
 }
 
+// Foreground 描画 一覧を取得する。
 ImDrawList* ImGui::GetForegroundDrawList(ImGuiViewport* viewport)
 {
     if (viewport == NULL)
@@ -5247,11 +5796,13 @@ ImDrawList* ImGui::GetForegroundDrawList(ImGuiViewport* viewport)
     return GetViewportBgFgDrawList((ImGuiViewportP*)viewport, 1, "##Foreground");
 }
 
+// 描画 一覧 Shared データを取得する。
 ImDrawListSharedData* ImGui::GetDrawListSharedData()
 {
     return &GImGui->DrawListSharedData;
 }
 
+// Mouse Moving ウィンドウを開始する。
 void ImGui::StartMouseMovingWindow(ImGuiWindow* window)
 {
     // Set ActiveId even if the _NoMove flag is set. Without it, dragging away from a window with _NoMove would activate hover on other windows.
@@ -5266,6 +5817,7 @@ void ImGui::StartMouseMovingWindow(ImGuiWindow* window)
     g.ActiveIdNoClearOnFocusLoss = true;
     SetActiveIdUsingAllKeyboardKeys();
 
+    // can move ウィンドウを用意する。
     bool can_move_window = true;
     if ((window->Flags & ImGuiWindowFlags_NoMove) || (window->RootWindowDockTree->Flags & ImGuiWindowFlags_NoMove))
         can_move_window = false;
@@ -5277,9 +5829,11 @@ void ImGui::StartMouseMovingWindow(ImGuiWindow* window)
 }
 
 // We use 'undock == false' when dragging from title bar to allow moving groups of floating nodes without undocking them.
+// Mouse Moving ウィンドウ Or Nodeを開始する。
 void ImGui::StartMouseMovingWindowOrNode(ImGuiWindow* window, ImGuiDockNode* node, bool undock)
 {
     ImGuiContext& g = *GImGui;
+    // can_undock_node は can_undock_nodeのフラグ。条件分岐の切り替えに使う。
     bool can_undock_node = false;
     if (undock && node != NULL && node->VisibleWindow && (node->VisibleWindow->Flags & ImGuiWindowFlags_NoMove) == 0 && (node->MergedFlags & ImGuiDockNodeFlags_NoUndocking) == 0)
     {
@@ -5291,7 +5845,9 @@ void ImGui::StartMouseMovingWindowOrNode(ImGuiWindow* window, ImGuiDockNode* nod
             can_undock_node = true;
     }
 
+    // clickedを用意する。
     const bool clicked = IsMouseClicked(0);
+    // dragging は draggingのフラグ。条件分岐の切り替えに使う。
     const bool dragging = IsMouseDragging(0);
     if (can_undock_node && dragging)
         DockContextQueueUndockNode(&g, node); // Will lead to DockNodeStartMouseMovingWindow() -> StartMouseMovingWindow() being called next frame
@@ -5303,9 +5859,11 @@ void ImGui::StartMouseMovingWindowOrNode(ImGuiWindow* window, ImGuiDockNode* nod
 // We do NOT clear ActiveID, because:
 // - It would lead to rather confusing recursive code paths. Caller can call ClearActiveID() if desired.
 // - Some code intentionally cancel moving but keep the ActiveID to lock inputs (e.g. code path taken when clicking a disabled item).
+// Try Merge ウィンドウ Into Host Viewportの状態を進める。g.MouseViewportを更新する。
 void ImGui::StopMouseMovingWindow()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.MovingWindow;
 
     // Ref commits 6b7766817, 36055213c for some partial history on checking if viewport != NULL.
@@ -5333,6 +5891,7 @@ void ImGui::StopMouseMovingWindow()
 // FIXME: We don't have strong guarantee that g.MovingWindow stay synced with g.ActiveId == g.MovingWindow->MoveId.
 // This is currently enforced by the fact that BeginDragDropSource() is setting all g.ActiveIdUsingXXXX flags to inhibit navigation inputs,
 // but if we should more thoroughly test cases where g.ActiveId or g.MovingWindow gets changed and not the other.
+// Mouse Moving ウィンドウ New フレームの状態を進める。
 void ImGui::UpdateMouseMovingWindowNewFrame()
 {
     ImGuiContext& g = *GImGui;
@@ -5342,12 +5901,14 @@ void ImGui::UpdateMouseMovingWindowNewFrame()
         // We track it to preserve Focus and so that generally ActiveIdWindow == MovingWindow and ActiveId == MovingWindow->MoveId for consistency.
         KeepAliveID(g.ActiveId);
         IM_ASSERT(g.MovingWindow && g.MovingWindow->RootWindowDockTree);
+        // moving_window は moving ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* moving_window = g.MovingWindow->RootWindowDockTree;
 
         // When a window stop being submitted while being dragged, it may will its viewport until next Begin()
         const bool window_disappeared = (!moving_window->WasActive && !moving_window->Active);
         if (g.IO.MouseDown[0] && IsMousePosValid(&g.IO.MousePos) && !window_disappeared)
         {
+            // pos は 位置を保持し、条件を満たすか判定するために使う。
             ImVec2 pos = g.IO.MousePos - g.ActiveIdClickOffset;
             if (moving_window->Pos.x != pos.x || moving_window->Pos.y != pos.y)
             {
@@ -5381,6 +5942,7 @@ void ImGui::UpdateMouseMovingWindowNewFrame()
 // Initiate focusing and moving window when clicking on empty space or title bar.
 // Initiate focusing window when clicking on a disabled item.
 // Handle left-click and right-click focus.
+// Mouse Moving ウィンドウ End フレームの状態を進める。
 void ImGui::UpdateMouseMovingWindowEndFrame()
 {
     ImGuiContext& g = *GImGui;
@@ -5391,6 +5953,7 @@ void ImGui::UpdateMouseMovingWindowEndFrame()
     if (g.NavWindow && g.NavWindow->Appearing)
         return;
 
+    // * hovered_windowを用意する。
     ImGuiWindow* hovered_window = g.HoveredWindow;
 
     // Click on empty space to focus window and start moving
@@ -5400,8 +5963,10 @@ void ImGui::UpdateMouseMovingWindowEndFrame()
         // Handle the edge case of a popup being closed while clicking in its empty space.
         // If we try to focus it, FocusWindow() > ClosePopupsOverWindow() will accidentally close any parent popups because they are not linked together any more.
         ImGuiWindow* hovered_root = hovered_window ? hovered_window->RootWindow : NULL;
+        // is_closed_popup は is_closed_popupのフラグ。条件分岐の切り替えに使う。
         const bool is_closed_popup = hovered_root && (hovered_root->Flags & ImGuiWindowFlags_Popup) && !IsPopupOpen(hovered_root->PopupId, ImGuiPopupFlags_AnyPopupLevel);
 
+        // 条件 (hovered_window != NULL && !is_closed_popup) を確認する。
         if (hovered_window != NULL && !is_closed_popup)
         {
             StartMouseMovingWindow(hovered_window); //-V595
@@ -5438,6 +6003,7 @@ void ImGui::UpdateMouseMovingWindowEndFrame()
         // Find the top-most window between HoveredWindow and the top-most Modal Window.
         // This is where we can trim the popup stack.
         ImGuiWindow* modal = GetTopMostPopupModal();
+        // hovered_window_above_modal は hovered ウィンドウ above modalのフラグ。ClosePopupsOverWindow に渡す判定値として使う。
         bool hovered_window_above_modal = hovered_window && (modal == NULL || IsWindowAbove(hovered_window, modal));
         ClosePopupsOverWindow(hovered_window_above_modal ? hovered_window : modal, true);
     }
@@ -5445,6 +6011,7 @@ void ImGui::UpdateMouseMovingWindowEndFrame()
 
 // This is called during NewFrame()->UpdateViewportsNewFrame() only.
 // Need to keep in sync with SetWindowPos()
+// window->Posを更新する。Translateを処理する。
 static void TranslateWindow(ImGuiWindow* window, const ImVec2& delta)
 {
     window->Pos += delta;
@@ -5457,8 +6024,10 @@ static void TranslateWindow(ImGuiWindow* window, const ImVec2& delta)
     window->DC.IdealMaxPos += delta;
 }
 
+// window->Posを更新する。window->Sizeを更新する。
 static void ScaleWindow(ImGuiWindow* window, float scale)
 {
+    // origin は 原点を保持し、ImFloor に渡すときに使う。
     ImVec2 origin = window->Viewport->Pos;
     window->Pos = ImFloor((window->Pos - origin) * scale + origin);
     window->Size = ImTrunc(window->Size * scale);
@@ -5466,12 +6035,14 @@ static void ScaleWindow(ImGuiWindow* window, float scale)
     window->ContentSize = ImTrunc(window->ContentSize * scale);
 }
 
+// ウィンドウ 有効 And 可視に該当するか判定する。
 static bool IsWindowActiveAndVisible(ImGuiWindow* window)
 {
     return (window->Active) && (!window->Hidden);
 }
 
 // The reason this is exposed in imgui_internal.h is: on touch-based system that don't have hovering, we want to dispatch inputs to the right target (imgui vs imgui+app)
+// Hovered ウィンドウ And Capture フラグの状態を進める。
 void ImGui::UpdateHoveredWindowAndCaptureFlags(const ImVec2& mouse_pos)
 {
     ImGuiContext& g = *GImGui;
@@ -5502,9 +6073,13 @@ void ImGui::UpdateHoveredWindowAndCaptureFlags(const ImVec2& mouse_pos)
     // We track click ownership. When clicked outside of a window the click is owned by the application and
     // won't report hovering nor request capture even while dragging over our windows afterward.
     const bool has_open_popup = (g.OpenPopupStack.Size > 0);
+    // has_open_modal は has 開く modalのフラグ。対象の状態を表すために使う。
     const bool has_open_modal = (modal_window != NULL);
+    // mouse_earliest_down は mouse_earliest_downを保持し、配列や一覧の参照位置を指定する。
     int mouse_earliest_down = -1;
+    // mouse_any_down は mouse_any_downのフラグ。対象の状態を表すために使う。
     bool mouse_any_down = false;
+    // iがIM_ARRAYSIZE(io.MouseDown)未満の範囲を順に処理する。各回で io.MouseDownOwned[i]を更新する。io.MouseDownOwnedUnlessPopupClose[i]を更新する。
     for (int i = 0; i < IM_ARRAYSIZE(io.MouseDown); i++)
     {
         if (io.MouseClicked[i])
@@ -5517,7 +6092,9 @@ void ImGui::UpdateHoveredWindowAndCaptureFlags(const ImVec2& mouse_pos)
             if (mouse_earliest_down == -1 || io.MouseClickedTime[i] < io.MouseClickedTime[mouse_earliest_down])
                 mouse_earliest_down = i;
     }
+    // mouse_avail は mouse_availのフラグ。条件分岐の切り替えに使う。
     const bool mouse_avail = (mouse_earliest_down == -1) || io.MouseDownOwned[mouse_earliest_down];
+    // mouse_avail_unless_popup_close は mouse_avail_unless_popup_closeのフラグ。対象の状態を表すために使う。
     const bool mouse_avail_unless_popup_close = (mouse_earliest_down == -1) || io.MouseDownOwnedUnlessPopupClose[mouse_earliest_down];
 
     // If mouse was first clicked outside of ImGui bounds we also cancel out hovering.
@@ -5526,6 +6103,7 @@ void ImGui::UpdateHoveredWindowAndCaptureFlags(const ImVec2& mouse_pos)
     if (!mouse_avail && !mouse_dragging_extern_payload)
         clear_hovered_windows = true;
 
+    // 条件 (clear_hovered_windows) を確認する。
     if (clear_hovered_windows)
         g.HoveredWindow = g.HoveredWindowUnderMovingWindow = NULL;
 
@@ -5559,10 +6137,12 @@ void ImGui::UpdateHoveredWindowAndCaptureFlags(const ImVec2& mouse_pos)
 
 // Called once a frame. Followed by SetCurrentFont() which sets up the remaining data.
 // FIXME-VIEWPORT: the concept of a single ClipRectFullscreen is not ideal!
+// Addを処理する。g.DrawListSharedData.ClipRectFullscreenを更新する。
 static void SetupDrawListSharedData()
 {
     ImGuiContext& g = *GImGui;
     ImRect virtual_space(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+    // g.Viewportsの要素数分を順に処理する。各回で Addを処理する。
     for (ImGuiViewportP* viewport : g.Viewports)
         virtual_space.Add(viewport->GetMainRect());
     g.DrawListSharedData.ClipRectFullscreen = virtual_space.ToVec4();
@@ -5580,6 +6160,7 @@ static void SetupDrawListSharedData()
     g.DrawListSharedData.InitialFringeScale = 1.0f; // FIXME-DPI: Change this for some DPI scaling experiments.
 }
 
+// IM_ASSERTを処理する。eraseを処理する。
 void ImGui::NewFrame()
 {
     IM_ASSERT(GImGui != NULL && "No current context. Did you call ImGui::CreateContext() and ImGui::SetCurrentContext() ?");
@@ -5587,10 +6168,12 @@ void ImGui::NewFrame()
 
     // Remove pending delete hooks before frame start.
     // This deferred removal avoid issues of removal while iterating the hook vector
+    // 継続条件 n >= 0 を満たす間繰り返す。各回で eraseを処理する。
     for (int n = g.Hooks.Size - 1; n >= 0; n--)
         if (g.Hooks[n].Type == ImGuiContextHookType_PendingRemoval_)
             g.Hooks.erase(&g.Hooks[n]);
 
+    // Call コンテキスト Hooksを処理する。
     CallContextHooks(&g, ImGuiContextHookType_NewFramePre);
 
     // Check and assert for various common IO and Configuration mistakes
@@ -5601,6 +6184,7 @@ void ImGui::NewFrame()
     // Load settings on first frame, save settings when modified (after a delay)
     UpdateSettings();
 
+    // g.Timeを更新する。
     g.Time += g.IO.DeltaTime;
     g.FrameCount += 1;
     g.TooltipOverrideCount = 0;
@@ -5628,9 +6212,11 @@ void ImGui::NewFrame()
     SetupDrawListSharedData();
     UpdateFontsNewFrame();
 
+    // g.WithinFrameScopeを更新する。
     g.WithinFrameScope = true;
 
     // Mark rendering data as invalid to prevent user who may have a handle on it to use it.
+    // g.Viewportsの要素数分を順に処理する。各回で viewport->DrawDataを更新する。viewport->DrawDataP.Validを更新する。
     for (ImGuiViewportP* viewport : g.Viewports)
     {
         viewport->DrawData = NULL;
@@ -5754,7 +6340,9 @@ void ImGui::NewFrame()
 
     // Mark all windows as not visible and compact unused memory.
     IM_ASSERT(g.WindowsFocusOrder.Size <= g.Windows.Size);
+    // memory_compact_start_time は memory compact 開始 時間を保持し、条件を満たすか判定するために使う。
     const float memory_compact_start_time = (g.GcCompactAll || g.IO.ConfigMemoryCompactTimer < 0.0f) ? FLT_MAX : (float)g.Time - g.IO.ConfigMemoryCompactTimer;
+    // g.Windowsの要素数分を順に処理する。各回で window->WasActiveを更新する。window->Activeを更新する。
     for (ImGuiWindow* window : g.Windows)
     {
         window->WasActive = window->Active;
@@ -5782,6 +6370,7 @@ void ImGui::NewFrame()
     else
         g.DimBgRatio = ImMax(g.DimBgRatio - g.IO.DeltaTime * 10.0f, 0.0f);
 
+    // g.MouseCursorを更新する。
     g.MouseCursor = ImGuiMouseCursor_Arrow;
     g.WantCaptureMouseNextFrame = g.WantCaptureKeyboardNextFrame = g.WantTextInputNextFrame = -1;
 
@@ -5793,9 +6382,11 @@ void ImGui::NewFrame()
     UpdateMouseWheel();
 
     // Garbage collect transient buffers of recently unused tables
+    // iがg.TablesLastTimeActive.Size未満の範囲を順に処理する。各回で TableGcCompactTransientBuffersを処理する。
     for (int i = 0; i < g.TablesLastTimeActive.Size; i++)
         if (g.TablesLastTimeActive[i] >= 0.0f && g.TablesLastTimeActive[i] < memory_compact_start_time)
             TableGcCompactTransientBuffers(g.Tables.GetByIndex(i));
+    // g.TablesTempDataの要素数分を順に処理する。各回で TableGcCompactTransientBuffersを処理する。
     for (ImGuiTableTempData& table_temp_data : g.TablesTempData)
         if (table_temp_data.LastTimeActive >= 0.0f && table_temp_data.LastTimeActive < memory_compact_start_time)
             TableGcCompactTransientBuffers(&table_temp_data);
@@ -5858,13 +6449,17 @@ void ImGui::NewFrame()
         g.DebugBeginReturnValueCullDepth = -1;
 #endif
 
+    // Call コンテキスト Hooksを処理する。
     CallContextHooks(&g, ImGuiContextHookType_NewFramePost);
 }
 
 // FIXME: Add a more explicit sort order in the window structure.
+// IMGUI CDECL Child ウィンドウ Comparerを処理する。
 static int IMGUI_CDECL ChildWindowComparer(const void* lhs, const void* rhs)
 {
+    // a は aを保持し、処理結果として呼び出し元へ返す。
     const ImGuiWindow* const a = *(const ImGuiWindow* const *)lhs;
+    // b は bを保持し、処理結果として呼び出し元へ返す。
     const ImGuiWindow* const b = *(const ImGuiWindow* const *)rhs;
     if (int d = (a->Flags & ImGuiWindowFlags_Popup) - (b->Flags & ImGuiWindowFlags_Popup))
         return d;
@@ -5873,15 +6468,19 @@ static int IMGUI_CDECL ChildWindowComparer(const void* lhs, const void* rhs)
     return (a->BeginOrderWithinParent - b->BeginOrderWithinParent);
 }
 
+// ウィンドウ To Sort バッファを加える。
 static void AddWindowToSortBuffer(ImVector<ImGuiWindow*>* out_sorted_windows, ImGuiWindow* window)
 {
     out_sorted_windows->push_back(window);
     if (window->Active)
     {
+        // count は 件数を保持し、ImQsort に渡すときに使う。
         int count = window->DC.ChildWindows.Size;
         ImQsort(window->DC.ChildWindows.Data, (size_t)count, sizeof(ImGuiWindow*), ChildWindowComparer);
+        // iがcount未満の範囲を順に処理する。各回で ウィンドウ To Sort バッファを加える。
         for (int i = 0; i < count; i++)
         {
+            // child は childを保持し、条件を満たすか判定するために使う。
             ImGuiWindow* child = window->DC.ChildWindows[i];
             if (child->Active)
                 AddWindowToSortBuffer(out_sorted_windows, child);
@@ -5889,40 +6488,51 @@ static void AddWindowToSortBuffer(ImVector<ImGuiWindow*>* out_sorted_windows, Im
     }
 }
 
+// ウィンドウ To 描画 データを加える。
 static void AddWindowToDrawData(ImGuiWindow* window, int layer)
 {
     ImGuiContext& g = *GImGui;
+    // viewport は viewportを保持し、IM_ASSERT に渡すときに使う。
     ImGuiViewportP* viewport = window->Viewport;
     IM_ASSERT(viewport != NULL);
     g.IO.MetricsRenderWindows++;
     if (window->DrawList->_Splitter._Count > 1)
         window->DrawList->ChannelsMerge(); // Merge if user forgot to merge back. Also required in Docking branch for ImGuiWindowFlags_DockNodeHost windows.
     ImGui::AddDrawListToDrawDataEx(&viewport->DrawDataP, viewport->DrawDataBuilder.Layers[layer], window->DrawList);
+    // window->DC.ChildWindowsの要素数分を順に処理する。各回で ウィンドウ To 描画 データを加える。
     for (ImGuiWindow* child : window->DC.ChildWindows)
         if (IsWindowActiveAndVisible(child)) // Clipped children may have been marked not active
             AddWindowToDrawData(child, layer);
 }
 
+// ウィンドウ Display レイヤーを取得する。
 static inline int GetWindowDisplayLayer(ImGuiWindow* window)
 {
     return (window->Flags & ImGuiWindowFlags_Tooltip) ? 1 : 0;
 }
 
 // Layer is locked for the root window, however child windows may use a different viewport (e.g. extruding menu)
+// Root ウィンドウ To 描画 データを加える。
 static inline void AddRootWindowToDrawData(ImGuiWindow* window)
 {
     AddWindowToDrawData(window, GetWindowDisplayLayer(window));
 }
 
+// full サイズを更新する。resizeを処理する。
 static void FlattenDrawDataIntoSingleLayer(ImDrawDataBuilder* builder)
 {
+    // n は nを保持し、memcpy に渡すときに使う。
     int n = builder->Layers[0]->Size;
+    // full_size は full サイズを保持し、resize に渡すときに使う。
     int full_size = n;
+    // iがIM_ARRAYSIZE(builder->Layers)未満の範囲を順に処理する。各回で full サイズを更新する。
     for (int i = 1; i < IM_ARRAYSIZE(builder->Layers); i++)
         full_size += builder->Layers[i]->Size;
     builder->Layers[0]->resize(full_size);
+    // layer_nがIM_ARRAYSIZE(builder->Layers)未満の範囲を順に処理する。各回で memcpyを処理する。nを更新する。
     for (int layer_n = 1; layer_n < IM_ARRAYSIZE(builder->Layers); layer_n++)
     {
+        // layer は レイヤーを保持し、条件を満たすか判定するために使う。
         ImVector<ImDrawList*>* layer = builder->Layers[layer_n];
         if (layer->empty())
             continue;
@@ -5932,11 +6542,14 @@ static void FlattenDrawDataIntoSingleLayer(ImDrawDataBuilder* builder)
     }
 }
 
+// Viewport 描画 データを初期化する。
 static void InitViewportDrawData(ImGuiViewportP* viewport)
 {
     ImGuiIO& io = ImGui::GetIO();
+    // draw_data は draw データを作業値として保持し、処理中に更新する。
     ImDrawData* draw_data = &viewport->DrawDataP;
 
+    // viewport->DrawDataを更新する。
     viewport->DrawData = draw_data; // Make publicly accessible
     viewport->DrawDataBuilder.Layers[0] = &draw_data->CmdLists;
     viewport->DrawDataBuilder.Layers[1] = &viewport->DrawDataBuilder.LayerData1;
@@ -5950,6 +6563,7 @@ static void InitViewportDrawData(ImGuiViewportP* viewport)
     // it earlier in the pipeline, rather than pretend to hide the data at the end of the pipeline.
     const bool is_minimized = (viewport->Flags & ImGuiViewportFlags_IsMinimized) != 0;
 
+    // draw_data->Validを更新する。
     draw_data->Valid = true;
     draw_data->CmdListsCount = 0;
     draw_data->TotalVtxCount = draw_data->TotalIdxCount = 0;
@@ -5968,34 +6582,43 @@ static void InitViewportDrawData(ImGuiViewportP* viewport)
 //   more specialized SetWindowClipRectBeforeSetChannel() to avoid extraneous updates of underlying ImDrawCmds.
 // - This is analogous to PushFont()/PopFont() in the sense that are a mixing a global stack and a window stack,
 //   which in the case of ClipRect is not so problematic but tends to be more restrictive for fonts.
+// Clip_Rectを積む。
 void ImGui::PushClipRect(const ImVec2& clip_rect_min, const ImVec2& clip_rect_max, bool intersect_with_current_clip_rect)
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->DrawList->PushClipRect(clip_rect_min, clip_rect_max, intersect_with_current_clip_rect);
     window->ClipRect = window->DrawList->_ClipRectStack.back();
 }
 
+// Clip_Rectを取り出す。
 void ImGui::PopClipRect()
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->DrawList->PopClipRect();
     window->ClipRect = window->DrawList->_ClipRectStack.back();
 }
 
+// Front Most 可視 Child ウィンドウを検索する。
 static ImGuiWindow* FindFrontMostVisibleChildWindow(ImGuiWindow* window)
 {
+    // 継続条件 n >= 0 を満たす間繰り返す。
     for (int n = window->DC.ChildWindows.Size - 1; n >= 0; n--)
         if (IsWindowActiveAndVisible(window->DC.ChildWindows[n]))
             return FindFrontMostVisibleChildWindow(window->DC.ChildWindows[n]);
     return window;
 }
 
+// Dimmed Background Behind ウィンドウを描画する。
 static void ImGui::RenderDimmedBackgroundBehindWindow(ImGuiWindow* window, ImU32 col)
 {
     if ((col & IM_COL32_A_MASK) == 0)
         return;
 
+    // * viewportを用意する。
     ImGuiViewportP* viewport = window->Viewport;
+    // viewport_rect は GetMainRect から取得した viewport_rect。PushClipRect に渡すときに使う。
     ImRect viewport_rect = viewport->GetMainRect();
 
     // Draw behind window by moving the draw command at the FRONT of the draw list
@@ -6008,6 +6631,7 @@ static void ImGui::RenderDimmedBackgroundBehindWindow(ImGuiWindow* window, ImU32
             draw_list->AddDrawCmd();
         draw_list->PushClipRect(viewport_rect.Min - ImVec2(1, 1), viewport_rect.Max + ImVec2(1, 1), false); // FIXME: Need to stricty ensure ImDrawCmd are not merged (ElemCount==6 checks below will verify that)
         draw_list->AddRectFilled(viewport_rect.Min, viewport_rect.Max, col);
+        // cmd は back から取得した cmd。IM_ASSERT に渡すときに使う。
         ImDrawCmd cmd = draw_list->CmdBuffer.back();
         IM_ASSERT(cmd.ElemCount == 6);
         draw_list->CmdBuffer.pop_back();
@@ -6019,6 +6643,7 @@ static void ImGui::RenderDimmedBackgroundBehindWindow(ImGuiWindow* window, ImU32
     // Draw over sibling docking nodes in a same docking tree
     if (window->RootWindow->DockIsActive)
     {
+        // draw_list は draw 一覧を保持し、条件を満たすか判定するために使う。
         ImDrawList* draw_list = FindFrontMostVisibleChildWindow(window->RootWindowDockTree)->DrawList;
         draw_list->ChannelsMerge();
         if (draw_list->CmdBuffer.Size == 0)
@@ -6029,12 +6654,16 @@ static void ImGui::RenderDimmedBackgroundBehindWindow(ImGuiWindow* window, ImU32
     }
 }
 
+// Bottom Most 可視 ウィンドウ Within Begin Stackを検索する。
 ImGuiWindow* ImGui::FindBottomMostVisibleWindowWithinBeginStack(ImGuiWindow* parent_window)
 {
     ImGuiContext& g = *GImGui;
+    // bottom_most_visible_window は bottom most 表示 ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* bottom_most_visible_window = parent_window;
+    // 継続条件 i >= 0 を満たす間繰り返す。各回で bottom most 可視 ウィンドウを更新する。
     for (int i = FindWindowDisplayIndex(parent_window); i >= 0; i--)
     {
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = g.Windows[i];
         if (window->Flags & ImGuiWindowFlags_ChildWindow)
             continue;
@@ -6048,17 +6677,22 @@ ImGuiWindow* ImGui::FindBottomMostVisibleWindowWithinBeginStack(ImGuiWindow* par
 
 // Important: AddWindowToDrawData() has not been called yet, meaning DockNodeHost windows needs a DrawList->ChannelsMerge() before usage.
 // We call ChannelsMerge() lazily here at it is faster that doing a full iteration of g.Windows[] prior to calling RenderDimmedBackgrounds().
+// Dimmed_Backgroundsを描画する。
 static void ImGui::RenderDimmedBackgrounds()
 {
     ImGuiContext& g = *GImGui;
+    // modal_window は GetTopMostAndVisiblePopupModal から取得した modal ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* modal_window = GetTopMostAndVisiblePopupModal();
     if (g.DimBgRatio <= 0.0f && g.NavWindowingHighlightAlpha <= 0.0f)
         return;
+    // dim_bg_for_modal は dim_bg_for_modalのフラグ。条件分岐の切り替えに使う。
     const bool dim_bg_for_modal = (modal_window != NULL);
+    // dim_bg_for_window_list は dim bg for ウィンドウ 一覧のフラグ。条件分岐の切り替えに使う。
     const bool dim_bg_for_window_list = (g.NavWindowingTargetAnim != NULL && g.NavWindowingTargetAnim->Active);
     if (!dim_bg_for_modal && !dim_bg_for_window_list)
         return;
 
+    // * viewports_already_dimmed[2]を用意する。
     ImGuiViewport* viewports_already_dimmed[2] = { NULL, NULL };
     if (dim_bg_for_modal)
     {
@@ -6078,8 +6712,11 @@ static void ImGui::RenderDimmedBackgrounds()
 
         // Draw border around CTRL+Tab target window
         ImGuiWindow* window = g.NavWindowingTargetAnim;
+        // viewport は viewportを保持し、条件を満たすか判定するために使う。
         ImGuiViewport* viewport = window->Viewport;
+        // distance は 距離を保持し、Expand に渡すときに使う。
         float distance = g.FontSize;
+        // bb は Rect から取得した bb。後続処理を続けられるか判定するために使う。
         ImRect bb = window->Rect();
         bb.Expand(distance);
         if (bb.GetWidth() >= viewport->Size.x && bb.GetHeight() >= viewport->Size.y)
@@ -6093,19 +6730,23 @@ static void ImGui::RenderDimmedBackgrounds()
     }
 
     // Draw dimming background on _other_ viewports than the ones our windows are in
+    // g.Viewportsの要素数分を順に処理する。各回で Rect_Filledを加える。
     for (ImGuiViewportP* viewport : g.Viewports)
     {
         if (viewport == viewports_already_dimmed[0] || viewport == viewports_already_dimmed[1])
             continue;
         if (modal_window && viewport->Window && IsWindowAbove(viewport->Window, modal_window))
             continue;
+        // draw_list は GetForegroundDrawList から取得した draw 一覧。後続の計算や参照に使う。
         ImDrawList* draw_list = GetForegroundDrawList(viewport);
+        // dim_bg_col は GetColorU32 から取得した dim bg 列。AddRectFilled に渡すときに使う。
         const ImU32 dim_bg_col = GetColorU32(dim_bg_for_modal ? ImGuiCol_ModalWindowDimBg : ImGuiCol_NavWindowingDimBg, g.DimBgRatio);
         draw_list->AddRectFilled(viewport->Pos, viewport->Pos + viewport->Size, dim_bg_col);
     }
 }
 
 // This is normally called by Render(). You may want to call it directly if you want to avoid calling Render() but the gain will be very minimal.
+// フレームを終える。
 void ImGui::EndFrame()
 {
     ImGuiContext& g = *GImGui;
@@ -6120,6 +6761,7 @@ void ImGui::EndFrame()
         return;
     }
 
+    // Call コンテキスト Hooksを処理する。
     CallContextHooks(&g, ImGuiContextHookType_EndFramePre);
 
     // [EXPERIMENTAL] Recover from errors
@@ -6132,6 +6774,7 @@ void ImGui::EndFrame()
     ImGuiPlatformImeData* ime_data = &g.PlatformImeData;
     if (g.PlatformIO.Platform_SetImeDataFn != NULL && memcmp(ime_data, &g.PlatformImeDataPrev, sizeof(ImGuiPlatformImeData)) != 0)
     {
+        // viewport は FindViewportByID から取得した viewport。後続処理を続けられるか判定するために使う。
         ImGuiViewport* viewport = FindViewportByID(ime_data->ViewportId);
         if (viewport == NULL)
             viewport = GetMainViewport();
@@ -6152,12 +6795,15 @@ void ImGui::EndFrame()
     // Update docking
     DockContextEndFrame(&g);
 
+    // 現在 Viewportを設定する。
     SetCurrentViewport(NULL, NULL);
 
     // Drag and Drop: Elapse payload (if delivered, or if source stops being submitted)
     if (g.DragDropActive)
     {
+        // is_delivered は is_deliveredのフラグ。条件分岐の切り替えに使う。
         bool is_delivered = g.DragDropPayload.Delivery;
+        // is_elapsed は is 経過のフラグ。条件分岐の切り替えに使う。
         bool is_elapsed = (g.DragDropSourceFrameCount + 1 < g.FrameCount) && ((g.DragDropSourceFlags & ImGuiDragDropFlags_PayloadAutoExpire) || g.DragDropMouseButton == -1 || !IsMouseDown(g.DragDropMouseButton));
         if (is_delivered || is_elapsed)
             ClearDragDrop();
@@ -6190,6 +6836,7 @@ void ImGui::EndFrame()
     // We cannot do that on FocusWindow() because children may not exist yet
     g.WindowsTempSortBuffer.resize(0);
     g.WindowsTempSortBuffer.reserve(g.Windows.Size);
+    // g.Windowsの要素数分を順に処理する。各回で ウィンドウ To Sort バッファを加える。
     for (ImGuiWindow* window : g.Windows)
     {
         if (window->Active && (window->Flags & ImGuiWindowFlags_ChildWindow))       // if a child is active its parent will add it
@@ -6202,9 +6849,11 @@ void ImGui::EndFrame()
     g.Windows.swap(g.WindowsTempSortBuffer);
     g.IO.MetricsActiveWindows = g.WindowsActiveCount;
 
+    // Textures End フレームの状態を進める。
     UpdateTexturesEndFrame();
 
     // Unlock font atlas
+    // g.FontAtlasesの要素数分を順に処理する。各回で atlas->Lockedを更新する。
     for (ImFontAtlas* atlas : g.FontAtlases)
         atlas->Locked = false;
 
@@ -6214,27 +6863,32 @@ void ImGui::EndFrame()
     g.IO.MouseWheel = g.IO.MouseWheelH = 0.0f;
     g.IO.InputQueueCharacters.resize(0);
 
+    // Call コンテキスト Hooksを処理する。
     CallContextHooks(&g, ImGuiContextHookType_EndFramePost);
 }
 
 // Prepare the data for rendering so you can call GetDrawData()
 // (As with anything within the ImGui:: namespace this doesn't touch your GPU or graphics API at all:
 // it is the role of the ImGui_ImplXXXX_RenderDrawData() function provided by the renderer backend)
+// IM_ASSERTを処理する。フレームを終える。
 void ImGui::Render()
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(g.Initialized);
 
+    // 条件 (g.FrameCountEnded != g.FrameCount) を確認する。
     if (g.FrameCountEnded != g.FrameCount)
         EndFrame();
     if (g.FrameCountRendered == g.FrameCount)
         return;
     g.FrameCountRendered = g.FrameCount;
 
+    // g.IO.MetricsRenderWindowsを更新する。
     g.IO.MetricsRenderWindows = 0;
     CallContextHooks(&g, ImGuiContextHookType_RenderPre);
 
     // Add background ImDrawList (for each active viewport)
+    // g.Viewportsの要素数分を順に処理する。各回で Viewport 描画 データを初期化する。描画 一覧 To 描画 データ Exを加える。
     for (ImGuiViewportP* viewport : g.Viewports)
     {
         InitViewportDrawData(viewport);
@@ -6249,12 +6903,14 @@ void ImGui::Render()
     ImGuiWindow* windows_to_render_top_most[2];
     windows_to_render_top_most[0] = (g.NavWindowingTarget && !(g.NavWindowingTarget->Flags & ImGuiWindowFlags_NoBringToFrontOnFocus)) ? g.NavWindowingTarget->RootWindowDockTree : NULL;
     windows_to_render_top_most[1] = (g.NavWindowingTarget ? g.NavWindowingListWindow : NULL);
+    // g.Windowsの要素数分を順に処理する。各回で IM_MSVC_WARNING_SUPPRESSを処理する。Root ウィンドウ To 描画 データを加える。
     for (ImGuiWindow* window : g.Windows)
     {
         IM_MSVC_WARNING_SUPPRESS(6011); // Static Analysis false positive "warning C6011: Dereferencing NULL pointer 'window'"
         if (IsWindowActiveAndVisible(window) && (window->Flags & ImGuiWindowFlags_ChildWindow) == 0 && window != windows_to_render_top_most[0] && window != windows_to_render_top_most[1])
             AddRootWindowToDrawData(window);
     }
+    // nがIM_ARRAYSIZE(windows_to_render_top_most)未満の範囲を順に処理する。各回で Root ウィンドウ To 描画 データを加える。
     for (int n = 0; n < IM_ARRAYSIZE(windows_to_render_top_most); n++)
         if (windows_to_render_top_most[n] && IsWindowActiveAndVisible(windows_to_render_top_most[n])) // NavWindowingTarget is always temporarily displayed as the top-most window
             AddRootWindowToDrawData(windows_to_render_top_most[n]);
@@ -6265,6 +6921,7 @@ void ImGui::Render()
 
     // Setup ImDrawData structures for end-user
     g.IO.MetricsRenderVertices = g.IO.MetricsRenderIndices = 0;
+    // g.Viewportsの要素数分を順に処理する。各回で Flatten 描画 データ Into Single レイヤーを処理する。描画 一覧 To 描画 データ Exを加える。
     for (ImGuiViewportP* viewport : g.Viewports)
     {
         FlattenDrawDataIntoSingleLayer(&viewport->DrawDataBuilder);
@@ -6276,38 +6933,47 @@ void ImGui::Render()
         // We call _PopUnusedDrawCmd() last thing, as RenderDimmedBackgrounds() rely on a valid command being there (especially in docking branch).
         ImDrawData* draw_data = &viewport->DrawDataP;
         IM_ASSERT(draw_data->CmdLists.Size == draw_data->CmdListsCount);
+        // draw_data->CmdListsの要素数分を順に処理する。各回で Unused 描画 Cmdを取り出す。
         for (ImDrawList* draw_list : draw_data->CmdLists)
             draw_list->_PopUnusedDrawCmd();
 
+        // g.IO.MetricsRenderVerticesを更新する。
         g.IO.MetricsRenderVertices += draw_data->TotalVtxCount;
         g.IO.MetricsRenderIndices += draw_data->TotalIdxCount;
     }
 
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     if (g.IO.BackendFlags & ImGuiBackendFlags_RendererHasTextures)
+        // g.FontAtlasesの要素数分を順に処理する。各回で Im Font Atlas デバッグ Log テクスチャ Requestsを処理する。
         for (ImFontAtlas* atlas : g.FontAtlases)
             ImFontAtlasDebugLogTextureRequests(atlas);
 #endif
 
+    // Call コンテキスト Hooksを処理する。
     CallContextHooks(&g, ImGuiContextHookType_RenderPost);
 }
 
 // Calculate text size. Text can be multi-line. Optionally ignore text after a ## marker.
 // CalcTextSize("") should return ImVec2(0.0f, g.FontSize)
+// Text サイズを算出する。
 ImVec2 ImGui::CalcTextSize(const char* text, const char* text_end, bool hide_text_after_double_hash, float wrap_width)
 {
     ImGuiContext& g = *GImGui;
 
+    // text_display_endを用意する。
     const char* text_display_end;
     if (hide_text_after_double_hash)
         text_display_end = FindRenderedTextEnd(text, text_end);      // Hide anything after a '##' string
     else
         text_display_end = text_end;
 
+    // * fontを用意する。
     ImFont* font = g.Font;
+    // font_size は font サイズを保持し、処理結果として呼び出し元へ返す。
     const float font_size = g.FontSize;
     if (text == text_display_end)
         return ImVec2(0.0f, font_size);
+    // text_size は CalcTextSizeA から取得した テキスト サイズ。処理結果として呼び出し元に返す。
     ImVec2 text_size = font->CalcTextSizeA(font_size, FLT_MAX, wrap_width, text, text_display_end, NULL);
 
     // Round
@@ -6317,6 +6983,7 @@ ImVec2 ImGui::CalcTextSize(const char* text, const char* text_end, bool hide_tex
     // - https://embarkstudios.github.io/rust-gpu/api/src/libm/math/ceilf.rs.html
     text_size.x = IM_TRUNC(text_size.x + 0.99999f);
 
+    // text サイズを返す。
     return text_size;
 }
 
@@ -6326,10 +6993,13 @@ ImVec2 ImGui::CalcTextSize(const char* text, const char* text_end, bool hide_tex
 //   with SetWindowPos() and not SetNextWindowPos() will have that rectangle lagging by a frame at the time FindHoveredWindow() is
 //   called, aka before the next Begin(). Moving window isn't affected.
 // - The 'find_first_and_in_any_viewport = true' mode is only used by TestEngine. It is simpler to maintain here.
+// Hovered ウィンドウ Exを検索する。
 void ImGui::FindHoveredWindowEx(const ImVec2& pos, bool find_first_and_in_any_viewport, ImGuiWindow** out_hovered_window, ImGuiWindow** out_hovered_window_under_moving_window)
 {
     ImGuiContext& g = *GImGui;
+    // hovered_window は hovered ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* hovered_window = NULL;
+    // hovered_window_under_moving_window は hovered ウィンドウ under moving ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* hovered_window_under_moving_window = NULL;
 
     // Special handling for the window being moved: Ignore the mouse viewport check (because it may reset/lose its viewport during the undocking frame)
@@ -6342,10 +7012,14 @@ void ImGui::FindHoveredWindowEx(const ImVec2& pos, bool find_first_and_in_any_vi
             hovered_window = g.MovingWindow;
     }
 
+    // padding_regularを用意する。
     ImVec2 padding_regular = g.Style.TouchExtraPadding;
+    // padding_for_resize は ImMax から取得した padding_for_resize。後続の計算や参照に使う。
     ImVec2 padding_for_resize = ImMax(g.Style.TouchExtraPadding, ImVec2(g.Style.WindowBorderHoverPadding, g.Style.WindowBorderHoverPadding));
+    // 継続条件 i >= 0 を満たす間繰り返す。各回で IM_MSVC_WARNING_SUPPRESSを処理する。IM_ASSERTを処理する。
     for (int i = g.Windows.Size - 1; i >= 0; i--)
     {
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = g.Windows[i];
         IM_MSVC_WARNING_SUPPRESS(28182); // [Static Analyzer] Dereferencing NULL pointer.
         if (!window->WasActive || window->Hidden)
@@ -6365,12 +7039,15 @@ void ImGui::FindHoveredWindowEx(const ImVec2& pos, bool find_first_and_in_any_vi
         // FIXME: Consider generalizing hit-testing override (with more generic data, callback, etc.) (#1512)
         if (window->HitTestHoleSize.x != 0)
         {
+            // hole_pos は hole 位置を保持し、条件を満たすか判定するために使う。
             ImVec2 hole_pos(window->Pos.x + (float)window->HitTestHoleOffset.x, window->Pos.y + (float)window->HitTestHoleOffset.y);
+            // hole_size は hole サイズを保持し、条件を満たすか判定するために使う。
             ImVec2 hole_size((float)window->HitTestHoleSize.x, (float)window->HitTestHoleSize.y);
             if (ImRect(hole_pos, hole_pos + hole_size).Contains(pos))
                 continue;
         }
 
+        // 条件 (find_first_and_in_any_viewport) を確認する。
         if (find_first_and_in_any_viewport)
         {
             hovered_window = window;
@@ -6388,6 +7065,7 @@ void ImGui::FindHoveredWindowEx(const ImVec2& pos, bool find_first_and_in_any_vi
         }
     }
 
+    // *out_hovered_windowを更新する。
     *out_hovered_window = hovered_window;
     if (out_hovered_window_under_moving_window != NULL)
         *out_hovered_window_under_moving_window = hovered_window_under_moving_window;
@@ -6395,6 +7073,7 @@ void ImGui::FindHoveredWindowEx(const ImVec2& pos, bool find_first_and_in_any_vi
         g.MovingWindow->Viewport = backup_moving_window_viewport;
 }
 
+// アイテム 有効に該当するか判定する。
 bool ImGui::IsItemActive()
 {
     ImGuiContext& g = *GImGui;
@@ -6403,6 +7082,7 @@ bool ImGui::IsItemActive()
     return false;
 }
 
+// アイテム Activatedに該当するか判定する。
 bool ImGui::IsItemActivated()
 {
     ImGuiContext& g = *GImGui;
@@ -6412,6 +7092,7 @@ bool ImGui::IsItemActivated()
     return false;
 }
 
+// アイテム Deactivatedに該当するか判定する。
 bool ImGui::IsItemDeactivated()
 {
     ImGuiContext& g = *GImGui;
@@ -6420,6 +7101,7 @@ bool ImGui::IsItemDeactivated()
     return (g.DeactivatedItemData.ID == g.LastItemData.ID && g.LastItemData.ID != 0 && g.DeactivatedItemData.ElapseFrame >= g.FrameCount);
 }
 
+// アイテム Deactivated After Editに該当するか判定する。
 bool ImGui::IsItemDeactivatedAfterEdit()
 {
     ImGuiContext& g = *GImGui;
@@ -6427,6 +7109,7 @@ bool ImGui::IsItemDeactivatedAfterEdit()
 }
 
 // == (GetItemID() == GetFocusID() && GetFocusID() != 0)
+// アイテム Focusedに該当するか判定する。
 bool ImGui::IsItemFocused()
 {
     ImGuiContext& g = *GImGui;
@@ -6439,16 +7122,19 @@ bool ImGui::IsItemFocused()
     if (g.LastItemData.ID == window->ID && window->WriteAccessed)
         return false;
 
+    // trueを返す。
     return true;
 }
 
 // Important: this can be useful but it is NOT equivalent to the behavior of e.g.Button()!
 // Most widgets have specific reactions based on mouse-up/down state, mouse position etc.
+// アイテム Clickedに該当するか判定する。
 bool ImGui::IsItemClicked(ImGuiMouseButton mouse_button)
 {
     return IsMouseClicked(mouse_button) && IsItemHovered(ImGuiHoveredFlags_None);
 }
 
+// アイテム Toggled Openに該当するか判定する。
 bool ImGui::IsItemToggledOpen()
 {
     ImGuiContext& g = *GImGui;
@@ -6460,6 +7146,7 @@ bool ImGui::IsItemToggledOpen()
 // This is only meant to be called inside a BeginMultiSelect()/EndMultiSelect() block.
 // (Outside of multi-select, it would be misleading/ambiguous to report this signal, as widgets
 // return e.g. a pressed event and user code is in charge of altering selection in ways we cannot predict.)
+// アイテム Toggled Selectionに該当するか判定する。
 bool ImGui::IsItemToggledSelection()
 {
     ImGuiContext& g = *GImGui;
@@ -6470,30 +7157,35 @@ bool ImGui::IsItemToggledSelection()
 // IMPORTANT: If you are trying to check whether your mouse should be dispatched to Dear ImGui or to your underlying app,
 // you should not use this function! Use the 'io.WantCaptureMouse' boolean for that!
 // Refer to FAQ entry "How can I tell whether to dispatch mouse/keyboard to Dear ImGui or my application?" for details.
+// Any アイテム Hoveredに該当するか判定する。
 bool ImGui::IsAnyItemHovered()
 {
     ImGuiContext& g = *GImGui;
     return g.HoveredId != 0 || g.HoveredIdPreviousFrame != 0;
 }
 
+// Any アイテム 有効に該当するか判定する。
 bool ImGui::IsAnyItemActive()
 {
     ImGuiContext& g = *GImGui;
     return g.ActiveId != 0;
 }
 
+// Any アイテム Focusedに該当するか判定する。
 bool ImGui::IsAnyItemFocused()
 {
     ImGuiContext& g = *GImGui;
     return g.NavId != 0 && g.NavCursorVisible;
 }
 
+// アイテム 可視に該当するか判定する。
 bool ImGui::IsItemVisible()
 {
     ImGuiContext& g = *GImGui;
     return (g.LastItemData.StatusFlags & ImGuiItemStatusFlags_Visible) != 0;
 }
 
+// アイテム Editedに該当するか判定する。
 bool ImGui::IsItemEdited()
 {
     ImGuiContext& g = *GImGui;
@@ -6503,6 +7195,7 @@ bool ImGui::IsItemEdited()
 // Allow next item to be overlapped by subsequent items.
 // This works by requiring HoveredId to match for two subsequent frames,
 // so if a following items overwrite it our interactions will naturally be disabled.
+// Next アイテム Allow Overlapを設定する。
 void ImGui::SetNextItemAllowOverlap()
 {
     ImGuiContext& g = *GImGui;
@@ -6525,6 +7218,7 @@ void ImGui::SetNextItemAllowOverlap()
 
 // This is a shortcut for not taking ownership of 100+ keys, frequently used by drag operations.
 // FIXME: It might be undesirable that this will likely disable KeyOwner-aware shortcuts systems. Consider a more fine-tuned version if needed?
+// 有効 ID Using All Keyboard Keysを設定する。
 void ImGui::SetActiveIdUsingAllKeyboardKeys()
 {
     ImGuiContext& g = *GImGui;
@@ -6534,24 +7228,28 @@ void ImGui::SetActiveIdUsingAllKeyboardKeys()
     NavMoveRequestCancel();
 }
 
+// アイテム IDを取得する。
 ImGuiID ImGui::GetItemID()
 {
     ImGuiContext& g = *GImGui;
     return g.LastItemData.ID;
 }
 
+// アイテム Rect 最小を取得する。
 ImVec2 ImGui::GetItemRectMin()
 {
     ImGuiContext& g = *GImGui;
     return g.LastItemData.Rect.Min;
 }
 
+// アイテム Rect 最大を取得する。
 ImVec2 ImGui::GetItemRectMax()
 {
     ImGuiContext& g = *GImGui;
     return g.LastItemData.Rect.Max;
 }
 
+// アイテム Rect サイズを取得する。
 ImVec2 ImGui::GetItemRectSize()
 {
     ImGuiContext& g = *GImGui;
@@ -6560,20 +7258,25 @@ ImVec2 ImGui::GetItemRectSize()
 
 // Prior to v1.90 2023/10/16, the BeginChild() function took a 'bool border = false' parameter instead of 'ImGuiChildFlags child_flags = 0'.
 // ImGuiChildFlags_Borders is defined as always == 1 in order to allow old code passing 'true'. Read comments in imgui.h for details!
+// Childを開始する。
 bool ImGui::BeginChild(const char* str_id, const ImVec2& size_arg, ImGuiChildFlags child_flags, ImGuiWindowFlags window_flags)
 {
+    // id は GetID から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = GetCurrentWindow()->GetID(str_id);
     return BeginChildEx(str_id, id, size_arg, child_flags, window_flags);
 }
 
+// Childを開始する。
 bool ImGui::BeginChild(ImGuiID id, const ImVec2& size_arg, ImGuiChildFlags child_flags, ImGuiWindowFlags window_flags)
 {
     return BeginChildEx(NULL, id, size_arg, child_flags, window_flags);
 }
 
+// Child_Exを開始する。
 bool ImGui::BeginChildEx(const char* name, ImGuiID id, const ImVec2& size_arg, ImGuiChildFlags child_flags, ImGuiWindowFlags window_flags)
 {
     ImGuiContext& g = *GImGui;
+    // parent_window は parent ウィンドウを保持し、ImFormatStringToTempBuffer に渡すときに使う。
     ImGuiWindow* parent_window = g.CurrentWindow;
     IM_ASSERT(id != 0);
 
@@ -6621,7 +7324,9 @@ bool ImGui::BeginChildEx(const char* name, ImGuiID id, const ImVec2& size_arg, I
     // Important: Begin() has special processing to switch condition to ImGuiCond_FirstUseEver for a given axis when ImGuiChildFlags_ResizeXXX is set.
     // (the alternative would to store conditional flags per axis, which is possible but more code)
     const ImVec2 size_avail = GetContentRegionAvail();
+    // size_default は サイズ 既定を保持し、CalcItemSize に渡すときに使う。
     const ImVec2 size_default((child_flags & ImGuiChildFlags_AutoResizeX) ? 0.0f : size_avail.x, (child_flags & ImGuiChildFlags_AutoResizeY) ? 0.0f : size_avail.y);
+    // size は CalcItemSize から取得した サイズ。SetNextWindowSize に渡すときに使う。
     ImVec2 size = CalcItemSize(size_arg, size_default.x, size_default.y);
 
     // A SetNextWindowSize() call always has priority (#8020)
@@ -6677,6 +7382,7 @@ bool ImGui::BeginChildEx(const char* name, ImGuiID id, const ImVec2& size_arg, I
         PopStyleColor();
     }
 
+    // * child_windowを用意する。
     ImGuiWindow* child_window = g.CurrentWindow;
     child_window->ChildId = id;
 
@@ -6700,22 +7406,29 @@ bool ImGui::BeginChildEx(const char* name, ImGuiID id, const ImVec2& size_arg, I
     return ret;
 }
 
+// Childを終える。
 void ImGui::EndChild()
 {
     ImGuiContext& g = *GImGui;
+    // child_window は child ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* child_window = g.CurrentWindow;
 
+    // backup within end child IDを用意する。
     const ImGuiID backup_within_end_child_id = g.WithinEndChildID;
     IM_ASSERT(child_window->Flags & ImGuiWindowFlags_ChildWindow);   // Mismatched BeginChild()/EndChild() calls
 
     g.WithinEndChildID = child_window->ID;
+    // child_size は child サイズを保持し、ItemSize に渡すときに使う。
     ImVec2 child_size = child_window->Size;
     End();
     if (child_window->BeginCount == 1)
     {
+        // parent_window は parent ウィンドウを作業値として保持し、処理中に更新する。
         ImGuiWindow* parent_window = g.CurrentWindow;
+        // bb は bbを保持し、ItemAdd に渡すときに使う。
         ImRect bb(parent_window->DC.CursorPos, parent_window->DC.CursorPos + child_size);
         ItemSize(child_size);
+        // nav_flattened は nav_flattenedのフラグ。条件分岐の切り替えに使う。
         const bool nav_flattened = (child_window->ChildFlags & ImGuiChildFlags_NavFlattened) != 0;
         if ((child_window->DC.NavLayersActiveMask != 0 || child_window->DC.NavWindowHasScrollY) && !nav_flattened)
         {
@@ -6747,10 +7460,12 @@ void ImGui::EndChild()
         SetLastItemDataForChildWindowItem(child_window, child_window->Rect());
     }
 
+    // g.WithinEndChildIDを更新する。
     g.WithinEndChildID = backup_within_end_child_id;
     g.LogLinePosY = -FLT_MAX; // To enforce a carriage return
 }
 
+// ウィンドウ Condition Allow フラグを設定する。
 static void SetWindowConditionAllowFlags(ImGuiWindow* window, ImGuiCond flags, bool enabled)
 {
     window->SetWindowPosAllowFlags       = enabled ? (window->SetWindowPosAllowFlags       | flags) : (window->SetWindowPosAllowFlags       & ~flags);
@@ -6759,20 +7474,25 @@ static void SetWindowConditionAllowFlags(ImGuiWindow* window, ImGuiCond flags, b
     window->SetWindowDockAllowFlags      = enabled ? (window->SetWindowDockAllowFlags      | flags) : (window->SetWindowDockAllowFlags      & ~flags);
 }
 
+// ウィンドウ By IDを検索する。
 ImGuiWindow* ImGui::FindWindowByID(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
     return (ImGuiWindow*)g.WindowsById.GetVoidPtr(id);
 }
 
+// ウィンドウ By Nameを検索する。
 ImGuiWindow* ImGui::FindWindowByName(const char* name)
 {
+    // id は ImHashStr から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = ImHashStr(name);
     return FindWindowByID(id);
 }
 
+// ウィンドウ 設定を反映する。
 static void ApplyWindowSettings(ImGuiWindow* window, ImGuiWindowSettings* settings)
 {
+    // main_viewport は GetMainViewport から取得した main_viewport。後続の計算や参照に使う。
     const ImGuiViewport* main_viewport = ImGui::GetMainViewport();
     window->ViewportPos = main_viewport->Pos;
     if (settings->ViewportId)
@@ -6788,6 +7508,7 @@ static void ApplyWindowSettings(ImGuiWindow* window, ImGuiWindowSettings* settin
     window->DockOrder = settings->DockOrder;
 }
 
+// Or Load ウィンドウ 設定を初期化する。
 static void InitOrLoadWindowSettings(ImGuiWindow* window, ImGuiWindowSettings* settings)
 {
     // Initial window state with e.g. default/arbitrary window position
@@ -6798,6 +7519,7 @@ static void InitOrLoadWindowSettings(ImGuiWindow* window, ImGuiWindowSettings* s
     window->ViewportPos = main_viewport->Pos;
     window->SetWindowPosAllowFlags = window->SetWindowSizeAllowFlags = window->SetWindowCollapsedAllowFlags = window->SetWindowDockAllowFlags = ImGuiCond_Always | ImGuiCond_Once | ImGuiCond_FirstUseEver | ImGuiCond_Appearing;
 
+    // 条件 (settings != NULL) を確認する。
     if (settings != NULL)
     {
         SetWindowConditionAllowFlags(window, ImGuiCond_FirstUseEver, false);
@@ -6820,46 +7542,56 @@ static void InitOrLoadWindowSettings(ImGuiWindow* window, ImGuiWindowSettings* s
     }
 }
 
+// New ウィンドウを作成する。
 static ImGuiWindow* CreateNewWindow(const char* name, ImGuiWindowFlags flags)
 {
     // Create window the first time
     //IMGUI_DEBUG_LOG("CreateNewWindow '%s', flags = 0x%08X\n", name, flags);
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = IM_NEW(ImGuiWindow)(&g, name);
     window->Flags = flags;
     g.WindowsById.SetVoidPtr(window->ID, window);
 
+    // * settingsを用意する。
     ImGuiWindowSettings* settings = NULL;
     if (!(flags & ImGuiWindowFlags_NoSavedSettings))
         if ((settings = ImGui::FindWindowSettingsByWindow(window)) != 0)
             window->SettingsOffset = g.SettingsWindows.offset_from_ptr(settings);
 
+    // Or Load ウィンドウ 設定を初期化する。
     InitOrLoadWindowSettings(window, settings);
 
+    // 条件 (flags & ImGuiWindowFlags_NoBringToFrontOnFocus) を確認する。
     if (flags & ImGuiWindowFlags_NoBringToFrontOnFocus)
         g.Windows.push_front(window); // Quite slow but rare and only once
     else
         g.Windows.push_back(window);
 
+    // ウィンドウを返す。
     return window;
 }
 
+// ウィンドウ For タイトル Displayを取得する。
 static ImGuiWindow* GetWindowForTitleDisplay(ImGuiWindow* window)
 {
     return window->DockNodeAsHost ? window->DockNodeAsHost->VisibleWindow : window;
 }
 
+// ウィンドウ For タイトル And メニュー 高さを取得する。
 static ImGuiWindow* GetWindowForTitleAndMenuHeight(ImGuiWindow* window)
 {
     return (window->DockNodeAsHost && window->DockNodeAsHost->VisibleWindow) ? window->DockNodeAsHost->VisibleWindow : window;
 }
 
+// ウィンドウ 最小 サイズを算出する。
 static inline ImVec2 CalcWindowMinSize(ImGuiWindow* window)
 {
     // We give windows non-zero minimum size to facilitate understanding problematic cases (e.g. empty popups)
     // FIXME: Essentially we want to restrict manual resizing to WindowMinSize+Decoration, and allow api resizing to be smaller.
     // Perhaps should tend further a neater test for this.
     ImGuiContext& g = *GImGui;
+    // size_min は サイズ 最小を保持し、処理結果として呼び出し元へ返す。
     ImVec2 size_min;
     if ((window->Flags & ImGuiWindowFlags_ChildWindow) && !(window->Flags & ImGuiWindowFlags_Popup))
     {
@@ -6878,9 +7610,11 @@ static inline ImVec2 CalcWindowMinSize(ImGuiWindow* window)
     return size_min;
 }
 
+// ウィンドウ サイズ After Constraintを算出する。
 static ImVec2 CalcWindowSizeAfterConstraint(ImGuiWindow* window, const ImVec2& size_desired)
 {
     ImGuiContext& g = *GImGui;
+    // new_size は new サイズを保持し、処理結果として呼び出し元へ返す。
     ImVec2 new_size = size_desired;
     if (g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasSizeConstraint)
     {
@@ -6890,6 +7624,7 @@ static ImVec2 CalcWindowSizeAfterConstraint(ImGuiWindow* window, const ImVec2& s
         new_size.y = (cr.Min.y >= 0 && cr.Max.y >= 0) ? ImClamp(new_size.y, cr.Min.y, cr.Max.y) : window->SizeFull.y;
         if (g.NextWindowData.SizeCallback)
         {
+            // data は データを保持し、SizeCallback に渡すときに使う。
             ImGuiSizeCallbackData data;
             data.UserData = g.NextWindowData.SizeCallbackUserData;
             data.Pos = window->Pos;
@@ -6907,8 +7642,10 @@ static ImVec2 CalcWindowSizeAfterConstraint(ImGuiWindow* window, const ImVec2& s
     return ImMax(new_size, size_min);
 }
 
+// ウィンドウ Content Sizesを算出する。
 static void CalcWindowContentSizes(ImGuiWindow* window, ImVec2* content_size_current, ImVec2* content_size_ideal)
 {
+    // preserve_old_content_sizes は preserve_old_content_sizesのフラグ。条件分岐の切り替えに使う。
     bool preserve_old_content_sizes = false;
     if (window->Collapsed && window->AutoFitFramesX <= 0 && window->AutoFitFramesY <= 0)
         preserve_old_content_sizes = true;
@@ -6921,19 +7658,23 @@ static void CalcWindowContentSizes(ImGuiWindow* window, ImVec2* content_size_cur
         return;
     }
 
+    // content_size_current->xを更新する。
     content_size_current->x = (window->ContentSizeExplicit.x != 0.0f) ? window->ContentSizeExplicit.x : ImTrunc64(window->DC.CursorMaxPos.x - window->DC.CursorStartPos.x);
     content_size_current->y = (window->ContentSizeExplicit.y != 0.0f) ? window->ContentSizeExplicit.y : ImTrunc64(window->DC.CursorMaxPos.y - window->DC.CursorStartPos.y);
     content_size_ideal->x = (window->ContentSizeExplicit.x != 0.0f) ? window->ContentSizeExplicit.x : ImTrunc64(ImMax(window->DC.CursorMaxPos.x, window->DC.IdealMaxPos.x) - window->DC.CursorStartPos.x);
     content_size_ideal->y = (window->ContentSizeExplicit.y != 0.0f) ? window->ContentSizeExplicit.y : ImTrunc64(ImMax(window->DC.CursorMaxPos.y, window->DC.IdealMaxPos.y) - window->DC.CursorStartPos.y);
 }
 
+// ウィンドウ Auto Fit サイズを算出する。
 static ImVec2 CalcWindowAutoFitSize(ImGuiWindow* window, const ImVec2& size_contents, int axis_mask)
 {
     ImGuiContext& g = *GImGui;
     ImGuiStyle& style = g.Style;
     const float decoration_w_without_scrollbars = window->DecoOuterSizeX1 + window->DecoOuterSizeX2 - window->ScrollbarSizes.x;
     const float decoration_h_without_scrollbars = window->DecoOuterSizeY1 + window->DecoOuterSizeY2 - window->ScrollbarSizes.y;
+    // size_pad は サイズ padを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2 size_pad = window->WindowPadding * 2.0f;
+    // size_desired は サイズ desiredを保持し、処理結果として呼び出し元へ返す。
     ImVec2 size_desired;
     size_desired[ImGuiAxis_X] = (axis_mask & 1) ? size_contents.x + size_pad.x + decoration_w_without_scrollbars : window->Size.x;
     size_desired[ImGuiAxis_Y] = (axis_mask & 2) ? size_contents.y + size_pad.y + decoration_h_without_scrollbars : window->Size.y;
@@ -6945,11 +7686,13 @@ static ImVec2 CalcWindowAutoFitSize(ImGuiWindow* window, const ImVec2& size_cont
     {
         if (!window->ViewportOwned)
             size_max = ImGui::GetMainViewport()->WorkSize - style.DisplaySafeAreaPadding * 2.0f;
+        // monitor_idx は monitor_idxを保持し、配列や一覧の参照位置を指定する。
         const int monitor_idx = window->ViewportAllowPlatformMonitorExtend;
         if (monitor_idx >= 0 && monitor_idx < g.PlatformIO.Monitors.Size)
             size_max = g.PlatformIO.Monitors[monitor_idx].WorkSize - style.DisplaySafeAreaPadding * 2.0f;
     }
 
+    // 条件 (window->Flags & ImGuiWindowFlags_Tooltip) を確認する。
     if (window->Flags & ImGuiWindowFlags_Tooltip)
     {
         // Tooltip always resize (up to maximum size)
@@ -6957,13 +7700,17 @@ static ImVec2 CalcWindowAutoFitSize(ImGuiWindow* window, const ImVec2& size_cont
     }
     else
     {
+        // size_min は CalcWindowMinSize から取得した サイズ 最小。ImMin に渡すときに使う。
         ImVec2 size_min = CalcWindowMinSize(window);
+        // size_auto_fit は ImClamp から取得した サイズ auto fit。処理結果として呼び出し元に返す。
         ImVec2 size_auto_fit = ImClamp(size_desired, ImMin(size_min, size_max), size_max);
 
         // When the window cannot fit all contents (either because of constraints, either because screen is too small),
         // we are growing the size on the other axis to compensate for expected scrollbar. FIXME: Might turn bigger than ViewportSize-WindowPadding.
         ImVec2 size_auto_fit_after_constraint = CalcWindowSizeAfterConstraint(window, size_auto_fit);
+        // will_have_scrollbar_x は will have scrollbar X座標のフラグ。条件分岐の切り替えに使う。
         bool will_have_scrollbar_x = (size_auto_fit_after_constraint.x - size_pad.x - decoration_w_without_scrollbars < size_contents.x && !(window->Flags & ImGuiWindowFlags_NoScrollbar) && (window->Flags & ImGuiWindowFlags_HorizontalScrollbar)) || (window->Flags & ImGuiWindowFlags_AlwaysHorizontalScrollbar);
+        // will_have_scrollbar_y は will have scrollbar Y座標のフラグ。条件分岐の切り替えに使う。
         bool will_have_scrollbar_y = (size_auto_fit_after_constraint.y - size_pad.y - decoration_h_without_scrollbars < size_contents.y && !(window->Flags & ImGuiWindowFlags_NoScrollbar)) || (window->Flags & ImGuiWindowFlags_AlwaysVerticalScrollbar);
         if (will_have_scrollbar_x)
             size_auto_fit.y += style.ScrollbarSize;
@@ -6973,16 +7720,22 @@ static ImVec2 CalcWindowAutoFitSize(ImGuiWindow* window, const ImVec2& size_cont
     }
 }
 
+// ウィンドウ Next Auto Fit サイズを算出する。
 ImVec2 ImGui::CalcWindowNextAutoFitSize(ImGuiWindow* window)
 {
+    // size_contents_current は サイズ contents 現在を保持し、CalcWindowContentSizes に渡すときに使う。
     ImVec2 size_contents_current;
+    // size_contents_ideal は サイズ contents idealを保持し、CalcWindowContentSizes に渡すときに使う。
     ImVec2 size_contents_ideal;
     CalcWindowContentSizes(window, &size_contents_current, &size_contents_ideal);
+    // size_auto_fit は CalcWindowAutoFitSize から取得した サイズ auto fit。CalcWindowSizeAfterConstraint に渡すときに使う。
     ImVec2 size_auto_fit = CalcWindowAutoFitSize(window, size_contents_ideal, ~0);
+    // size_final は CalcWindowSizeAfterConstraint から取得した サイズ final。処理結果として呼び出し元に返す。
     ImVec2 size_final = CalcWindowSizeAfterConstraint(window, size_auto_fit);
     return size_final;
 }
 
+// ウィンドウ Bg 色 Idxを取得する。
 static ImGuiCol GetWindowBgColorIdx(ImGuiWindow* window)
 {
     if (window->Flags & (ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_Popup))
@@ -6992,13 +7745,18 @@ static ImGuiCol GetWindowBgColorIdx(ImGuiWindow* window)
     return ImGuiCol_WindowBg;
 }
 
+// Resize Pos サイズ From Any Cornerを算出する。
 static void CalcResizePosSizeFromAnyCorner(ImGuiWindow* window, const ImVec2& corner_target_arg, const ImVec2& corner_norm, ImVec2* out_pos, ImVec2* out_size)
 {
+    // corner_target は corner 対象を保持し、ImClamp に渡すときに使う。
     ImVec2 corner_target = corner_target_arg;
     if (window->Flags & ImGuiWindowFlags_ChildWindow) // Clamp resizing of childs within parent
     {
+        // parent_window は parent ウィンドウを保持し、ImMax に渡すときに使う。
         ImGuiWindow* parent_window = window->ParentWindow;
+        // parent_flags は parent フラグを保持し、条件を満たすか判定するために使う。
         ImGuiWindowFlags parent_flags = parent_window->Flags;
+        // limit_rect は 上限 rectを保持し、ImClamp に渡すときに使う。
         ImRect limit_rect = parent_window->InnerRect;
         limit_rect.Expand(ImVec2(-ImMax(parent_window->WindowPadding.x, parent_window->WindowBorderSize), -ImMax(parent_window->WindowPadding.y, parent_window->WindowBorderSize)));
         if ((parent_flags & (ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_AlwaysHorizontalScrollbar)) == 0 || (parent_flags & ImGuiWindowFlags_NoScrollbar))
@@ -7008,7 +7766,9 @@ static void CalcResizePosSizeFromAnyCorner(ImGuiWindow* window, const ImVec2& co
     }
     ImVec2 pos_min = ImLerp(corner_target, window->Pos, corner_norm);                // Expected window upper-left
     ImVec2 pos_max = ImLerp(window->Pos + window->Size, corner_target, corner_norm); // Expected window lower-right
+    // size_expected は サイズ 期待を保持し、CalcWindowSizeAfterConstraint に渡すときに使う。
     ImVec2 size_expected = pos_max - pos_min;
+    // size_constrained は CalcWindowSizeAfterConstraint から取得した サイズ constrained。後続の計算や参照に使う。
     ImVec2 size_constrained = CalcWindowSizeAfterConstraint(window, size_expected);
     *out_pos = pos_min;
     if (corner_norm.x == 0.0f)
@@ -7021,10 +7781,14 @@ static void CalcResizePosSizeFromAnyCorner(ImGuiWindow* window, const ImVec2& co
 // Data for resizing from resize grip / corner
 struct ImGuiResizeGripDef
 {
+    /// CornerPosN は Corner 位置 Nを保持し、ImLerp に渡すときに使う。
     ImVec2  CornerPosN;
+    /// InnerDir は InnerDirを保持し、ImLerp に渡すときに使う。
     ImVec2  InnerDir;
+    /// AngleMin12 は 角度 Min12を保持し、PathArcToFast に渡すときに使う。 AngleMax12 は 角度 Max12を保持し、PathArcToFast に渡すときに使う。
     int     AngleMin12, AngleMax12;
 };
+// resize_grip_def は resize_grip_defを保持し、処理対象の数や範囲を決めるために使う。
 static const ImGuiResizeGripDef resize_grip_def[4] =
 {
     { ImVec2(1, 1), ImVec2(-1, -1), 0, 3 },  // Lower-right
@@ -7040,6 +7804,7 @@ struct ImGuiResizeBorderDef
     ImVec2  SegmentN1, SegmentN2;   // End positions, normalized (0,0: upper left)
     float   OuterAngle;             // Angle toward outside
 };
+// resize_border_def は resize_border_defを保持し、処理対象の数や範囲を決めるために使う。
 static const ImGuiResizeBorderDef resize_border_def[4] =
 {
     { ImVec2(+1, 0), ImVec2(0, 1), ImVec2(0, 0), IM_PI * 1.00f }, // Left
@@ -7048,8 +7813,10 @@ static const ImGuiResizeBorderDef resize_border_def[4] =
     { ImVec2(0, -1), ImVec2(1, 1), ImVec2(0, 1), IM_PI * 0.50f }  // Down
 };
 
+// Resize_Border_Rectを取得する。
 static ImRect GetResizeBorderRect(ImGuiWindow* window, int border_n, float perp_padding, float thickness)
 {
+    // rect は Rect から取得した rect。処理結果として呼び出し元に返す。
     ImRect rect = window->Rect();
     if (thickness == 0.0f)
         rect.Max -= ImVec2(1, 1);
@@ -7062,9 +7829,11 @@ static ImRect GetResizeBorderRect(ImGuiWindow* window, int border_n, float perp_
 }
 
 // 0..3: corners (Lower-right, Lower-left, Unused, Unused)
+// ウィンドウ Resize Corner IDを取得する。
 ImGuiID ImGui::GetWindowResizeCornerID(ImGuiWindow* window, int n)
 {
     IM_ASSERT(n >= 0 && n < 4);
+    // id は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID id = window->DockIsActive ? window->DockNode->HostWindow->ID : window->ID;
     id = ImHashStr("#RESIZE", 0, id);
     id = ImHashData(&n, sizeof(int), id);
@@ -7072,10 +7841,13 @@ ImGuiID ImGui::GetWindowResizeCornerID(ImGuiWindow* window, int n)
 }
 
 // Borders (Left, Right, Up, Down)
+// ウィンドウ Resize Border IDを取得する。
 ImGuiID ImGui::GetWindowResizeBorderID(ImGuiWindow* window, ImGuiDir dir)
 {
     IM_ASSERT(dir >= 0 && dir < 4);
+    // n は nを保持し、ImHashData に渡すときに使う。
     int n = (int)dir + 4;
+    // id は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID id = window->DockIsActive ? window->DockNode->HostWindow->ID : window->ID;
     id = ImHashStr("#RESIZE", 0, id);
     id = ImHashData(&n, sizeof(int), id);
@@ -7084,11 +7856,14 @@ ImGuiID ImGui::GetWindowResizeBorderID(ImGuiWindow* window, ImGuiDir dir)
 
 // Handle resize for: Resize Grips, Borders, Gamepad
 // Return true when using auto-fit (double-click on resize grip)
+// ウィンドウ Manual Resizeの状態を進める。
 static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hovered, int* border_held, int resize_grip_count, ImU32 resize_grip_col[4], const ImRect& visibility_rect)
 {
     ImGuiContext& g = *GImGui;
+    // flags は フラグを保持し、条件を満たすか判定するために使う。
     ImGuiWindowFlags flags = window->Flags;
 
+    // 条件 ((flags & ImGuiWindowFlags_NoResize) || window->AutoFitFramesX > 0 || window->Auto など を確認する。
     if ((flags & ImGuiWindowFlags_NoResize) || window->AutoFitFramesX > 0 || window->AutoFitFramesY > 0)
         return false;
     if ((flags & ImGuiWindowFlags_AlwaysAutoResize) && (window->ChildFlags & (ImGuiChildFlags_ResizeX | ImGuiChildFlags_ResizeY)) == 0)
@@ -7096,16 +7871,23 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
     if (window->WasActive == false) // Early out to avoid running this code for e.g. a hidden implicit/fallback Debug window.
         return false;
 
+    // ret_auto_fit_maskを用意する。
     int ret_auto_fit_mask = 0x00;
+    // grip_draw_size は IM_TRUNC から取得した grip draw サイズ。IM_TRUNC に渡すときに使う。
     const float grip_draw_size = IM_TRUNC(ImMax(g.FontSize * 1.35f, window->WindowRounding + 1.0f + g.FontSize * 0.2f));
+    // grip_hover_inner_size は grip hover inner サイズを保持し、ImLerp に渡すときに使う。
     const float grip_hover_inner_size = (resize_grip_count > 0) ? IM_TRUNC(grip_draw_size * 0.75f) : 0.0f;
+    // grip_hover_outer_size は grip hover outer サイズを保持し、ImLerp に渡すときに使う。
     const float grip_hover_outer_size = g.WindowsBorderHoverPadding;
 
+    // clamp_rectを用意する。
     ImRect clamp_rect = visibility_rect;
+    // window_move_from_title_bar は ウィンドウ 移動 from title barのフラグ。条件分岐の切り替えに使う。
     const bool window_move_from_title_bar = !(window->BgClickFlags & ImGuiWindowBgClickFlags_Move) && !(window->Flags & ImGuiWindowFlags_NoTitleBar);
     if (window_move_from_title_bar)
         clamp_rect.Min.y -= window->TitleBarHeight;
 
+    // pos 対象を用意する。
     ImVec2 pos_target(FLT_MAX, FLT_MAX);
     ImVec2 size_target(FLT_MAX, FLT_MAX);
 
@@ -7124,13 +7906,16 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
 
     // Manual resize grips
     PushID("#RESIZE");
+    // resize_grip_nがresize_grip_count未満の範囲を順に処理する。各回で ImSwapを処理する。アイテム Addを処理する。
     for (int resize_grip_n = 0; resize_grip_n < resize_grip_count; resize_grip_n++)
     {
         const ImGuiResizeGripDef& def = resize_grip_def[resize_grip_n];
+        // corner は ImLerp から取得した corner。後続の計算や参照に使う。
         const ImVec2 corner = ImLerp(window->Pos, window->Pos + window->Size, def.CornerPosN);
 
         // Using the FlattenChilds button flag we make the resize button accessible even if we are hovering over a child window
         bool hovered, held;
+        // resize_rect は resize_rectを保持し、条件を満たすか判定するために使う。
         ImRect resize_rect(corner - def.InnerDir * grip_hover_outer_size, corner + def.InnerDir * grip_hover_inner_size);
         if (resize_rect.Min.x > resize_rect.Max.x) ImSwap(resize_rect.Min.x, resize_rect.Max.x);
         if (resize_rect.Min.y > resize_rect.Max.y) ImSwap(resize_rect.Min.y, resize_rect.Max.y);
@@ -7141,6 +7926,7 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
         if (hovered || held)
             SetMouseCursor((resize_grip_n & 1) ? ImGuiMouseCursor_ResizeNESW : ImGuiMouseCursor_ResizeNWSE);
 
+        // 条件 (held && g.IO.MouseDoubleClicked[0]) を確認する。
         if (held && g.IO.MouseDoubleClicked[0])
         {
             // Auto-fit when double-clicking
@@ -7154,6 +7940,7 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
             // Resize from any of the four corners
             // We don't use an incremental MouseDelta but rather compute an absolute target size based on mouse position
             ImVec2 clamp_min = ImVec2(def.CornerPosN.x == 1.0f ? clamp_rect.Min.x : -FLT_MAX, (def.CornerPosN.y == 1.0f || (def.CornerPosN.y == 0.0f && window_move_from_title_bar)) ? clamp_rect.Min.y : -FLT_MAX);
+            // clamp_max は ImVec2 から取得した clamp 最大。ImClamp に渡すときに使う。
             ImVec2 clamp_max = ImVec2(def.CornerPosN.x == 0.0f ? clamp_rect.Max.x : +FLT_MAX, def.CornerPosN.y == 0.0f ? clamp_rect.Max.y : +FLT_MAX);
             ImVec2 corner_target = g.IO.MousePos - g.ActiveIdClickOffset + ImLerp(def.InnerDir * grip_hover_outer_size, def.InnerDir * -grip_hover_inner_size, def.CornerPosN); // Corner of the window corresponding to our corner grip
             corner_target = ImClamp(corner_target, clamp_min, clamp_max);
@@ -7166,19 +7953,24 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
             resize_grip_col[resize_grip_n] = GetColorU32(held ? ImGuiCol_ResizeGripActive : hovered ? ImGuiCol_ResizeGripHovered : ImGuiCol_ResizeGrip);
     }
 
+    // resize_border_maskを用意する。
     int resize_border_mask = 0x00;
     if (window->Flags & ImGuiWindowFlags_ChildWindow)
         resize_border_mask |= ((window->ChildFlags & ImGuiChildFlags_ResizeX) ? 0x02 : 0) | ((window->ChildFlags & ImGuiChildFlags_ResizeY) ? 0x08 : 0);
     else
         resize_border_mask = g.IO.ConfigWindowsResizeFromEdges ? 0x0F : 0x00;
+    // border_nが4未満の範囲を順に処理する。各回で アイテム Addを処理する。ボタン Behaviorを処理する。
     for (int border_n = 0; border_n < 4; border_n++)
     {
         if ((resize_border_mask & (1 << border_n)) == 0)
             continue;
         const ImGuiResizeBorderDef& def = resize_border_def[border_n];
+        // axis は 軸を保持し、配列や一覧の参照位置を指定する。
         const ImGuiAxis axis = (border_n == ImGuiDir_Left || border_n == ImGuiDir_Right) ? ImGuiAxis_X : ImGuiAxis_Y;
 
+        // hoveredを用意する。
         bool hovered, held;
+        // border_rect は GetResizeBorderRect から取得した border_rect。後続処理を続けられるか判定するために使う。
         ImRect border_rect = GetResizeBorderRect(window, border_n, grip_hover_inner_size, g.WindowsBorderHoverPadding);
         ImGuiID border_id = window->GetID(border_n + 4); // == GetWindowResizeBorderID()
         ItemAdd(border_rect, border_id, NULL, ImGuiItemFlags_NoNav);
@@ -7194,6 +7986,7 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
             // FIXME: Support top and right borders: rework CalcResizePosSizeFromAnyCorner() to be reusable in both cases.
             if (border_n == 1 || border_n == 3) // Right and bottom border
             {
+                // size_auto_fit は CalcWindowAutoFitSize から取得した サイズ auto fit。CalcWindowSizeAfterConstraint に渡すときに使う。
                 ImVec2 size_auto_fit = CalcWindowAutoFitSize(window, window->ContentSizeIdeal, 1 << axis);
                 size_target[axis] = CalcWindowSizeAfterConstraint(window, size_auto_fit)[axis];
                 ret_auto_fit_mask |= (1 << axis);
@@ -7215,7 +8008,9 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
             if ((window->Flags & ImGuiWindowFlags_ChildWindow) && memcmp(&g.WindowResizeBorderExpectedRect, &border_rect, sizeof(ImRect)) != 0)
                 g.WindowResizeRelativeMode = true;
 
+            // border_currを用意する。
             const ImVec2 border_curr = (window->Pos + ImMin(def.SegmentN1, def.SegmentN2) * window->Size);
+            // border_target_rel_mode_for_axis は border 対象 rel モード for 軸を保持し、条件を満たすか判定するために使う。
             const float border_target_rel_mode_for_axis = border_curr[axis] + g.IO.MouseDelta[axis];
             const float border_target_abs_mode_for_axis = g.IO.MousePos[axis] - g.ActiveIdClickOffset[axis] + g.WindowsBorderHoverPadding; // Match ButtonBehavior() padding above.
 
@@ -7235,6 +8030,7 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
 
             // Clamp, apply
             ImVec2 clamp_min(border_n == ImGuiDir_Right ? clamp_rect.Min.x : -FLT_MAX, border_n == ImGuiDir_Down || (border_n == ImGuiDir_Up && window_move_from_title_bar) ? clamp_rect.Min.y : -FLT_MAX);
+            // clamp_max は clamp 最大を保持し、ImClamp に渡すときに使う。
             ImVec2 clamp_max(border_n == ImGuiDir_Left ? clamp_rect.Max.x : +FLT_MAX, border_n == ImGuiDir_Up ? clamp_rect.Max.y : +FLT_MAX);
             border_target = ImClamp(border_target, clamp_min, clamp_max);
             if (!ignore_resize)
@@ -7255,6 +8051,7 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
     // Not even sure the callback works here.
     if (g.NavWindowingTarget && g.NavWindowingTarget->RootWindowDockTree == window)
     {
+        // nav_resize_dir は nav_resize_dirを保持し、条件を満たすか判定するために使う。
         ImVec2 nav_resize_dir;
         if (g.NavInputSource == ImGuiInputSource_Keyboard && g.IO.KeyShift)
             nav_resize_dir = GetKeyMagnitude2d(ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_UpArrow, ImGuiKey_DownArrow);
@@ -7262,13 +8059,16 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
             nav_resize_dir = GetKeyMagnitude2d(ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown);
         if (nav_resize_dir.x != 0.0f || nav_resize_dir.y != 0.0f)
         {
+            // NAV_RESIZE_SPEED は NAV RESIZE 速度を保持し、処理対象の数や範囲を決めるために使う。
             const float NAV_RESIZE_SPEED = 600.0f;
+            // resize_step は resize ステップを保持し、処理対象の数や範囲を決めるために使う。
             const float resize_step = NAV_RESIZE_SPEED * g.IO.DeltaTime * ImMin(g.IO.DisplayFramebufferScale.x, g.IO.DisplayFramebufferScale.y);
             g.NavWindowingAccumDeltaSize += nav_resize_dir * resize_step;
             g.NavWindowingAccumDeltaSize = ImMax(g.NavWindowingAccumDeltaSize, clamp_rect.Min - window->Pos - window->Size); // We need Pos+Size >= clmap_rect.Min, so Size >= clmap_rect.Min - Pos, so size_delta >= clmap_rect.Min - window->Pos - window->Size
             g.NavWindowingToggleLayer = false;
             g.NavHighlightItemUnderNav = true;
             resize_grip_col[0] = GetColorU32(ImGuiCol_ResizeGripActive);
+            // accum_floored は ImTrunc から取得した accum_floored。後続処理を続けられるか判定するために使う。
             ImVec2 accum_floored = ImTrunc(g.NavWindowingAccumDeltaSize);
             if (accum_floored.x != 0.0f || accum_floored.y != 0.0f)
             {
@@ -7281,6 +8081,7 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
 
     // Apply back modified position/size to window
     const ImVec2 old_pos = window->Pos;
+    // old_size は old サイズを保持し、条件を満たすか判定するために使う。
     const ImVec2 old_size = window->SizeFull;
     if (size_target.x != FLT_MAX && (window->Size.x != size_target.x || window->SizeFull.x != size_target.x))
         window->Size.x = window->SizeFull.x = size_target.x;
@@ -7297,12 +8098,16 @@ static int ImGui::UpdateWindowManualResize(ImGuiWindow* window, int* border_hove
     if (*border_held != -1)
         g.WindowResizeBorderExpectedRect = GetResizeBorderRect(window, *border_held, grip_hover_inner_size, g.WindowsBorderHoverPadding);
 
+    // ret_auto_fit_maskを返す。
     return ret_auto_fit_mask;
 }
 
+// ウィンドウ Posを許容範囲へ収める。
 static inline void ClampWindowPos(ImGuiWindow* window, const ImRect& visibility_rect)
 {
+    // size_for_clamping は サイズ for clampingを保持し、ImClamp に渡すときに使う。
     ImVec2 size_for_clamping = window->Size;
+    // move_from_title_bar_only は 移動 from title bar onlyのフラグ。条件分岐の切り替えに使う。
     const bool move_from_title_bar_only = (window->BgClickFlags & ImGuiWindowBgClickFlags_Move) == 0;
     if (move_from_title_bar_only && window->DockNodeAsHost)
         size_for_clamping.y = ImGui::GetFrameHeight(); // Not using window->TitleBarHeight() as DockNodeAsHost will report 0.0f here.
@@ -7311,20 +8116,26 @@ static inline void ClampWindowPos(ImGuiWindow* window, const ImRect& visibility_
     window->Pos = ImClamp(window->Pos, visibility_rect.Min - size_for_clamping, visibility_rect.Max);
 }
 
+// ウィンドウ Outer Single Borderを描画する。
 static void RenderWindowOuterSingleBorder(ImGuiWindow* window, int border_n, ImU32 border_col, float border_size)
 {
     const ImGuiResizeBorderDef& def = resize_border_def[border_n];
+    // rounding は roundingを保持し、GetResizeBorderRect に渡すときに使う。
     const float rounding = window->WindowRounding;
+    // border_r は GetResizeBorderRect から取得した border_r。ImLerp に渡すときに使う。
     const ImRect border_r = GetResizeBorderRect(window, border_n, rounding, 0.0f);
     window->DrawList->PathArcTo(ImLerp(border_r.Min, border_r.Max, def.SegmentN1) + ImVec2(0.5f, 0.5f) + def.InnerDir * rounding, rounding, def.OuterAngle - IM_PI * 0.25f, def.OuterAngle);
     window->DrawList->PathArcTo(ImLerp(border_r.Min, border_r.Max, def.SegmentN2) + ImVec2(0.5f, 0.5f) + def.InnerDir * rounding, rounding, def.OuterAngle, def.OuterAngle + IM_PI * 0.25f);
     window->DrawList->PathStroke(border_col, ImDrawFlags_None, border_size);
 }
 
+// ウィンドウ Outer Bordersを描画する。
 static void ImGui::RenderWindowOuterBorders(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
+    // border_size は border サイズを保持し、条件を満たすか判定するために使う。
     const float border_size = window->WindowBorderSize;
+    // border_col は GetColorU32 から取得した border 列。AddRect に渡すときに使う。
     const ImU32 border_col = GetColorU32(ImGuiCol_Border);
     if (border_size > 0.0f && (window->Flags & ImGuiWindowFlags_NoBackground) == 0)
         window->DrawList->AddRect(window->Pos, window->Pos + window->Size, border_col, window->WindowRounding, 0, window->WindowBorderSize);
@@ -7337,12 +8148,15 @@ static void ImGui::RenderWindowOuterBorders(ImGuiWindow* window)
     }
     if (window->ResizeBorderHovered != -1 || window->ResizeBorderHeld != -1)
     {
+        // border_n は border_nを保持し、RenderWindowOuterSingleBorder に渡すときに使う。
         const int border_n = (window->ResizeBorderHeld != -1) ? window->ResizeBorderHeld : window->ResizeBorderHovered;
+        // border_col_resizing は GetColorU32 から取得した border 列 resizing。RenderWindowOuterSingleBorder に渡すときに使う。
         const ImU32 border_col_resizing = GetColorU32((window->ResizeBorderHeld != -1) ? ImGuiCol_SeparatorActive : ImGuiCol_SeparatorHovered);
         RenderWindowOuterSingleBorder(window, border_n, border_col_resizing, ImMax(2.0f, window->WindowBorderSize)); // Thicker than usual
     }
     if (g.Style.FrameBorderSize > 0 && !(window->Flags & ImGuiWindowFlags_NoTitleBar) && !window->DockIsActive)
     {
+        // y は Y座標を保持し、ImVec2 に渡すときに使う。
         float y = window->Pos.y + window->TitleBarHeight - 1;
         window->DrawList->AddLine(ImVec2(window->Pos.x + border_size * 0.5f, y), ImVec2(window->Pos.x + window->Size.x - border_size * 0.5f, y), border_col, g.Style.FrameBorderSize);
     }
@@ -7350,10 +8164,12 @@ static void ImGui::RenderWindowOuterBorders(ImGuiWindow* window)
 
 // Draw background and borders
 // Draw and handle scrollbars
+// ウィンドウ Decorationsを描画する。
 void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar_rect, bool title_bar_is_highlight, bool handle_borders_and_resize_grips, int resize_grip_count, const ImU32 resize_grip_col[4], float resize_grip_draw_size)
 {
     ImGuiContext& g = *GImGui;
     ImGuiStyle& style = g.Style;
+    // flags は フラグを保持し、条件を満たすか判定するために使う。
     ImGuiWindowFlags flags = window->Flags;
 
     // Ensure that Scrollbar() doesn't read last frame's SkipItems
@@ -7364,12 +8180,14 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
     // Draw window + handle manual resize
     // As we highlight the title bar when want_focus is set, multiple reappearing windows will have their title bar highlighted on their reappearing frame.
     const float window_rounding = window->WindowRounding;
+    // window_border_size は ウィンドウ border サイズを保持し、ImVec2 に渡すときに使う。
     const float window_border_size = window->WindowBorderSize;
     if (window->Collapsed)
     {
         // Title bar only
         const float backup_border_size = style.FrameBorderSize;
         g.Style.FrameBorderSize = window->WindowBorderSize;
+        // title_bar_col は GetColorU32 から取得した title bar 列。RenderFrame に渡すときに使う。
         ImU32 title_bar_col = GetColorU32((title_bar_is_highlight && g.NavCursorVisible) ? ImGuiCol_TitleBgActive : ImGuiCol_TitleBgCollapsed);
         if (window->ViewportOwned)
             title_bar_col |= IM_COL32_A_MASK; // No alpha (we don't support is_docking_transparent_payload here because simpler and less meaningful, but could with a bit of code shuffle/reuse)
@@ -7381,11 +8199,13 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
         // Window background
         if (!(flags & ImGuiWindowFlags_NoBackground))
         {
+            // is_docking_transparent_payload は is_docking_transparent_payloadのフラグ。条件分岐の切り替えに使う。
             bool is_docking_transparent_payload = false;
             if (g.DragDropActive && (g.FrameCount - g.DragDropAcceptFrameCount) <= 1 && g.IO.ConfigDockingTransparentPayload)
                 if (g.DragDropPayload.IsDataType(IMGUI_PAYLOAD_TYPE_WINDOW) && *(ImGuiWindow**)g.DragDropPayload.Data == window)
                     is_docking_transparent_payload = true;
 
+            // bg_colを用意する。
             ImU32 bg_col = GetColorU32(GetWindowBgColorIdx(window));
             if (window->ViewportOwned)
             {
@@ -7397,6 +8217,7 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
             {
                 // Adjust alpha. For docking
                 bool override_alpha = false;
+                // alpha は alphaを保持し、IM_F32_TO_INT8_SAT に渡すときに使う。
                 float alpha = 1.0f;
                 if (g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasBgAlpha)
                 {
@@ -7415,6 +8236,7 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
             // Render, for docked windows and host windows we ensure bg goes before decorations
             if (window->DockIsActive)
                 window->DockNode->LastBgColor = bg_col;
+            // bg_draw_list は bg draw 一覧を保持し、関連する処理で状態や値を参照するために使う。
             ImDrawList* bg_draw_list = window->DockIsActive ? window->DockNode->HostWindow->DrawList : window->DrawList;
             if (window->DockIsActive || (flags & ImGuiWindowFlags_DockNodeHost))
                 bg_draw_list->ChannelsSetCurrent(DOCKING_HOST_DRAW_CHANNEL_BG);
@@ -7430,6 +8252,7 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
         // in order for their pos/size to be matching their undocking state.)
         if (!(flags & ImGuiWindowFlags_NoTitleBar) && !window->DockIsActive)
         {
+            // title_bar_col は GetColorU32 から取得した title bar 列。RenderFrame に渡すときに使う。
             ImU32 title_bar_col = GetColorU32(title_bar_is_highlight ? ImGuiCol_TitleBgActive : ImGuiCol_TitleBg);
             if (window->ViewportOwned)
                 title_bar_col |= IM_COL32_A_MASK; // No alpha
@@ -7439,6 +8262,7 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
         // Menu bar
         if (flags & ImGuiWindowFlags_MenuBar)
         {
+            // menu_bar_rect は MenuBarRect から取得した menu_bar_rect。後続処理を続けられるか判定するために使う。
             ImRect menu_bar_rect = window->MenuBarRect();
             menu_bar_rect.ClipWith(window->Rect());  // Soft clipping, in particular child window don't have minimum size covering the menu bar so this is useful for them.
             window->DrawList->AddRectFilled(menu_bar_rect.Min, menu_bar_rect.Max, GetColorU32(ImGuiCol_MenuBarBg), (flags & ImGuiWindowFlags_NoTitleBar) ? window_rounding : 0.0f, ImDrawFlags_RoundCornersTop);
@@ -7450,12 +8274,18 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
         ImGuiDockNode* node = window->DockNode;
         if (window->DockIsActive && node->IsHiddenTabBar() && !node->IsNoTabBar())
         {
+            // unhide_sz_draw は ImTrunc から取得した unhide_sz_draw。ImVec2 に渡すときに使う。
             float unhide_sz_draw = ImTrunc(g.FontSize * 0.70f);
+            // unhide_sz_hit は ImTrunc から取得した unhide sz 命中。ImVec2 に渡すときに使う。
             float unhide_sz_hit = ImTrunc(g.FontSize * 0.55f);
+            // p は pを保持し、AddTriangleFilled に渡すときに使う。
             ImVec2 p = node->Pos;
+            // r は rを保持し、条件を満たすか判定するために使う。
             ImRect r(p, p + ImVec2(unhide_sz_hit, unhide_sz_hit));
+            // unhide_id は GetID から取得した unhide ID。後続処理を続けられるか判定するために使う。
             ImGuiID unhide_id = window->GetID("#UNHIDE");
             KeepAliveID(unhide_id);
+            // hovered は hoveredのフラグ。条件分岐の切り替えに使う。 held は heldのフラグ。条件分岐の切り替えに使う。
             bool hovered, held;
             if (ButtonBehavior(r, unhide_id, &hovered, &held, ImGuiButtonFlags_FlattenChildren))
                 node->WantHiddenTabBarToggle = true;
@@ -7476,13 +8306,17 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
         // Render resize grips (after their input handling so we don't have a frame of latency)
         if (handle_borders_and_resize_grips && !(flags & ImGuiWindowFlags_NoResize))
         {
+            // resize_grip_nがresize_grip_count未満の範囲を順に処理する。各回で パス 線 Toを処理する。パス Arc To Fastを処理する。
             for (int resize_grip_n = 0; resize_grip_n < resize_grip_count; resize_grip_n++)
             {
+                // col は 列を保持し、条件を満たすか判定するために使う。
                 const ImU32 col = resize_grip_col[resize_grip_n];
                 if ((col & IM_COL32_A_MASK) == 0)
                     continue;
                 const ImGuiResizeGripDef& grip = resize_grip_def[resize_grip_n];
+                // corner は ImLerp から取得した corner。PathLineTo に渡すときに使う。
                 const ImVec2 corner = ImLerp(window->Pos, window->Pos + window->Size, grip.CornerPosN);
+                // border_inner は IM_ROUND から取得した border_inner。ImVec2 に渡すときに使う。
                 const float border_inner = IM_ROUND(window_border_size * 0.5f);
                 window->DrawList->PathLineTo(corner + grip.InnerDir * ((resize_grip_n & 1) ? ImVec2(border_inner, resize_grip_draw_size) : ImVec2(resize_grip_draw_size, border_inner)));
                 window->DrawList->PathLineTo(corner + grip.InnerDir * ((resize_grip_n & 1) ? ImVec2(resize_grip_draw_size, border_inner) : ImVec2(border_inner, resize_grip_draw_size)));
@@ -7500,13 +8334,17 @@ void ImGui::RenderWindowDecorations(ImGuiWindow* window, const ImRect& title_bar
 
 // When inside a dock node, this is handled in DockNodeCalcTabBarLayout() instead.
 // Render title text, collapse button, close button
+// ウィンドウ タイトル Bar Contentsを描画する。
 void ImGui::RenderWindowTitleBarContents(ImGuiWindow* window, const ImRect& title_bar_rect, const char* name, bool* p_open)
 {
     ImGuiContext& g = *GImGui;
     ImGuiStyle& style = g.Style;
+    // flags は フラグを保持し、条件を満たすか判定するために使う。
     ImGuiWindowFlags flags = window->Flags;
 
+    // has close ボタンを用意する。
     const bool has_close_button = (p_open != NULL);
+    // has_collapse_button は has collapse ボタンのフラグ。条件分岐の切り替えに使う。
     const bool has_collapse_button = !(flags & ImGuiWindowFlags_NoCollapse) && (style.WindowMenuButtonPosition != ImGuiDir_None);
 
     // Close & Collapse button are on the Menu NavLayer and don't default focus (unless there's nothing else on that layer)
@@ -7518,9 +8356,13 @@ void ImGui::RenderWindowTitleBarContents(ImGuiWindow* window, const ImRect& titl
     // Layout buttons
     // FIXME: Would be nice to generalize the subtleties expressed here into reusable code.
     float pad_l = style.FramePadding.x;
+    // pad_r は pad_rを保持し、条件を満たすか判定するために使う。
     float pad_r = style.FramePadding.x;
+    // button_sz は ボタン szを保持し、ImVec2 に渡すときに使う。
     float button_sz = g.FontSize;
+    // close_button_pos は close ボタン 位置を保持し、条件を満たすか判定するために使う。
     ImVec2 close_button_pos;
+    // collapse_button_pos は collapse ボタン 位置を保持し、条件を満たすか判定するために使う。
     ImVec2 collapse_button_pos;
     if (has_close_button)
     {
@@ -7546,6 +8388,7 @@ void ImGui::RenderWindowTitleBarContents(ImGuiWindow* window, const ImRect& titl
     // Close button
     if (has_close_button)
     {
+        // backup_item_flags は backup アイテム フラグを保持し、関連する処理で状態や値を参照するために使う。
         ImGuiItemFlags backup_item_flags = g.CurrentItemFlags;
         g.CurrentItemFlags |= ImGuiItemFlags_NoFocus;
         if (CloseButton(window->GetID("#CLOSE"), close_button_pos))
@@ -7553,12 +8396,14 @@ void ImGui::RenderWindowTitleBarContents(ImGuiWindow* window, const ImRect& titl
         g.CurrentItemFlags = backup_item_flags;
     }
 
+    // window->DC.NavLayerCurrentを更新する。
     window->DC.NavLayerCurrent = ImGuiNavLayer_Main;
     g.CurrentItemFlags = item_flags_backup;
 
     // Title bar text (with: horizontal alignment, avoiding collapse/close button, optional "unsaved document" marker)
     // FIXME: Refactor text alignment facilities along with RenderText helpers, this is WAY too much messy code..
     const float marker_size_x = (flags & ImGuiWindowFlags_UnsavedDocument) ? button_sz * 0.80f : 0.0f;
+    // text_size は テキスト サイズを保持し、ImMin に渡すときに使う。
     const ImVec2 text_size = CalcTextSize(name, NULL, true) + ImVec2(marker_size_x, 0.0f);
 
     // As a nice touch we try to ensure that centered title text doesn't get affected by visibility of Close/Collapse button,
@@ -7570,15 +8415,19 @@ void ImGui::RenderWindowTitleBarContents(ImGuiWindow* window, const ImRect& titl
     if (style.WindowTitleAlign.x > 0.0f && style.WindowTitleAlign.x < 1.0f)
     {
         float centerness = ImSaturate(1.0f - ImFabs(style.WindowTitleAlign.x - 0.5f) * 2.0f); // 0.0f on either edges, 1.0f on center
+        // pad_extend は ImMin から取得した pad_extend。ImMax に渡すときに使う。
         float pad_extend = ImMin(ImMax(pad_l, pad_r), title_bar_rect.GetWidth() - pad_l - pad_r - text_size.x);
         pad_l = ImMax(pad_l, pad_extend * centerness);
         pad_r = ImMax(pad_r, pad_extend * centerness);
     }
 
+    // layout_rを用意する。
     ImRect layout_r(title_bar_rect.Min.x + pad_l, title_bar_rect.Min.y, title_bar_rect.Max.x - pad_r, title_bar_rect.Max.y);
+    // clip_r は clip_rを保持し、ImMin に渡すときに使う。
     ImRect clip_r(layout_r.Min.x, layout_r.Min.y, ImMin(layout_r.Max.x + g.Style.ItemInnerSpacing.x, title_bar_rect.Max.x), layout_r.Max.y);
     if (flags & ImGuiWindowFlags_UnsavedDocument)
     {
+        // marker_pos は marker 位置を保持し、条件を満たすか判定するために使う。
         ImVec2 marker_pos;
         marker_pos.x = ImClamp(layout_r.Min.x + (layout_r.GetWidth() - text_size.x) * style.WindowTitleAlign.x + text_size.x, layout_r.Min.x, layout_r.Max.x);
         marker_pos.y = (layout_r.Min.y + layout_r.Max.y) * 0.5f;
@@ -7593,6 +8442,7 @@ void ImGui::RenderWindowTitleBarContents(ImGuiWindow* window, const ImRect& titl
     RenderTextClipped(layout_r.Min, layout_r.Max, name, NULL, &text_size, style.WindowTitleAlign, &clip_r);
 }
 
+// ウィンドウ Parent And Root Linksの状態を進める。
 void ImGui::UpdateWindowParentAndRootLinks(ImGuiWindow* window, ImGuiWindowFlags flags, ImGuiWindow* parent_window)
 {
     window->ParentWindow = parent_window;
@@ -7607,6 +8457,7 @@ void ImGui::UpdateWindowParentAndRootLinks(ImGuiWindow* window, ImGuiWindowFlags
         window->RootWindowPopupTree = parent_window->RootWindowPopupTree;
     if (parent_window && !(flags & ImGuiWindowFlags_Modal) && (flags & (ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_Popup | ImGuiWindowFlags_Tooltip))) // FIXME: simply use _NoTitleBar ?
         window->RootWindowForTitleBarHighlight = parent_window->RootWindowForTitleBarHighlight;
+    // 条件 (window->RootWindowForNav->ChildFlags & ImGuiChildFlags_NavFlattened) を満たす間繰り返す。各回で IM_ASSERTを処理する。window->RootWindowForNavを更新する。
     while (window->RootWindowForNav->ChildFlags & ImGuiChildFlags_NavFlattened)
     {
         IM_ASSERT(window->RootWindowForNav->ParentWindow != NULL);
@@ -7616,6 +8467,7 @@ void ImGui::UpdateWindowParentAndRootLinks(ImGuiWindow* window, ImGuiWindowFlags
 
 // [EXPERIMENTAL] Called by Begin(). NextWindowData is valid at this point.
 // This is designed as a toy/test-bed for
+// ウィンドウ Skip Refreshの状態を進める。
 void ImGui::UpdateWindowSkipRefresh(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -7640,9 +8492,11 @@ void ImGui::UpdateWindowSkipRefresh(ImGuiWindow* window)
     }
 }
 
+// ウィンドウ 有効 For Skip Refreshを設定する。
 static void SetWindowActiveForSkipRefresh(ImGuiWindow* window)
 {
     window->Active = true;
+    // window->DC.ChildWindowsの要素数分を順に処理する。各回で child->Activeを更新する。ウィンドウ 有効 For Skip Refreshを設定する。
     for (ImGuiWindow* child : window->DC.ChildWindows)
         if (!child->Hidden)
         {
@@ -7658,6 +8512,7 @@ static void SetWindowActiveForSkipRefresh(ImGuiWindow* window)
 //   You can use the "##" or "###" markers to use the same label with different id, or same id with different label. See documentation at the top of this file.
 // - Return false when window is collapsed, so you can early out in your code. You always need to call ImGui::End() even if false is returned.
 // - Passing 'bool* p_open' displays a Close button on the upper-right corner of the window, the pointed value will be set to false when the button is pressed.
+// Begin の条件を判定して結果を返す。
 bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -7668,6 +8523,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
 
     // Find or create
     ImGuiWindow* window = FindWindowByName(name);
+    // window_just_created は ウィンドウ just createdのフラグ。条件分岐の切り替えに使う。
     const bool window_just_created = (window == NULL);
     if (window_just_created)
         window = CreateNewWindow(name, flags);
@@ -7680,7 +8536,9 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
     if ((flags & ImGuiWindowFlags_NoInputs) == ImGuiWindowFlags_NoInputs)
         flags |= ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize;
 
+    // 現在 フレームを用意する。
     const int current_frame = g.FrameCount;
+    // first_begin_of_the_frame は 先頭 begin of the フレームのフラグ。条件分岐の切り替えに使う。
     const bool first_begin_of_the_frame = (window->LastFrameActive != current_frame);
     window->IsFallbackWindow = (g.CurrentWindowStack.Size == 0 && g.WithinFrameScopeWithImplicitWindow);
 
@@ -7721,9 +8579,13 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         SetWindowDock(window, g.NextWindowData.DockId, g.NextWindowData.DockCond);
     if (first_begin_of_the_frame)
     {
+        // has_dock_node は has_dock_nodeのフラグ。条件分岐の切り替えに使う。
         bool has_dock_node = (window->DockId != 0 || window->DockNode != NULL);
+        // new_auto_dock_node は new_auto_dock_nodeのフラグ。条件分岐の切り替えに使う。
         bool new_auto_dock_node = !has_dock_node && GetWindowAlwaysWantOwnTabBar(window);
+        // dock_node_was_visible は dock node was 表示のフラグ。条件分岐の切り替えに使う。
         bool dock_node_was_visible = window->DockNodeIsVisible;
+        // dock_tab_was_visible は dock tab was 表示のフラグ。条件分岐の切り替えに使う。
         bool dock_tab_was_visible = window->DockTabIsVisible;
         if (has_dock_node || new_auto_dock_node)
         {
@@ -7750,6 +8612,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
 
     // Parent window is latched only on the first call to Begin() of the frame, so further append-calls can be done from a different window stack
     ImGuiWindow* parent_window_in_stack = (window->DockIsActive && window->DockNode->HostWindow) ? window->DockNode->HostWindow : g.CurrentWindowStack.empty() ? NULL : g.CurrentWindowStack.back().Window;
+    // parent_window は parent ウィンドウを保持し、配列や一覧の参照位置を指定する。
     ImGuiWindow* parent_window = first_begin_of_the_frame ? ((flags & (ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_Popup | ImGuiWindowFlags_Tooltip)) ? parent_window_in_stack : NULL) : window->ParentWindow;
     IM_ASSERT(parent_window != NULL || !(flags & ImGuiWindowFlags_ChildWindow));
 
@@ -7812,6 +8675,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
     // Process SetNextWindow***() calls
     // (FIXME: Consider splitting the HasXXX flags into X/Y components)
     bool window_pos_set_by_api = false;
+    // window_size_x_set_by_api は ウィンドウ サイズ X座標 set by apiのフラグ。条件分岐の切り替えに使う。 window_size_y_set_by_api は ウィンドウ サイズ Y座標 set by apiのフラグ。条件分岐の切り替えに使う。
     bool window_size_x_set_by_api = false, window_size_y_set_by_api = false;
     if (g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasPos)
     {
@@ -7880,6 +8744,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
     {
         // Initialize
         const bool window_is_child_tooltip = (flags & ImGuiWindowFlags_ChildWindow) && (flags & ImGuiWindowFlags_Tooltip); // FIXME-WIP: Undocumented behavior of Child+Tooltip for pinned tooltip (#1345)
+        // window_just_appearing_after_hidden_for_resize は ウィンドウ just appearing 変更後 hidden for resizeのフラグ。条件分岐の切り替えに使う。
         const bool window_just_appearing_after_hidden_for_resize = (window->HiddenFramesCannotSkipItems > 0);
         window->Active = true;
         window->HasCloseButton = (p_open != NULL);
@@ -7908,6 +8773,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
             window_title_visible_elsewhere = true;
         if (window_title_visible_elsewhere && !window_just_created && strcmp(name, window->Name) != 0)
         {
+            // buf_len は buf_lenを保持し、ImStrdupcpy に渡すときに使う。
             size_t buf_len = (size_t)window->NameBufLen;
             window->Name = ImStrdupcpy(window->Name, &buf_len, name);
             window->NameBufLen = (int)buf_len;
@@ -7976,6 +8842,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // Depending on condition we use previous or current window size to compare against contents size to decide if a scrollbar should be visible.
         // Those flags will be altered further down in the function depending on more conditions.
         bool use_current_size_for_scrollbar_x = window_just_created;
+        // use_current_size_for_scrollbar_y は use 現在 サイズ for scrollbar Y座標のフラグ。対象の状態を表すために使う。
         bool use_current_size_for_scrollbar_y = window_just_created;
         if (window_size_x_set_by_api && window->ContentSizeExplicit.x != 0.0f)
             use_current_size_for_scrollbar_x = true;
@@ -8022,17 +8889,24 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // - We still process initial auto-fit on collapsed windows to get a window width, but otherwise don't honor ImGuiWindowFlags_AlwaysAutoResize when collapsed.
         // - Auto-fit may only grow window during the first few frames.
         {
+            // size_auto_fit_x_always は サイズ auto fit X座標 alwaysのフラグ。条件分岐の切り替えに使う。
             const bool size_auto_fit_x_always = !window_size_x_set_by_api && (flags & ImGuiWindowFlags_AlwaysAutoResize) && !window->Collapsed;
+            // size_auto_fit_y_always は サイズ auto fit Y座標 alwaysのフラグ。条件分岐の切り替えに使う。
             const bool size_auto_fit_y_always = !window_size_y_set_by_api && (flags & ImGuiWindowFlags_AlwaysAutoResize) && !window->Collapsed;
+            // size_auto_fit_x_current は サイズ auto fit X座標 現在のフラグ。条件分岐の切り替えに使う。
             const bool size_auto_fit_x_current = !window_size_x_set_by_api && (window->AutoFitFramesX > 0);
+            // size_auto_fit_y_current は サイズ auto fit Y座標 現在のフラグ。条件分岐の切り替えに使う。
             const bool size_auto_fit_y_current = !window_size_y_set_by_api && (window->AutoFitFramesY > 0);
+            // size_auto_fit_mask は サイズ auto fit maskを保持し、CalcWindowAutoFitSize に渡すときに使う。
             int size_auto_fit_mask = 0;
             if (size_auto_fit_x_always || size_auto_fit_x_current)
                 size_auto_fit_mask |= (1 << ImGuiAxis_X);
             if (size_auto_fit_y_always || size_auto_fit_y_current)
                 size_auto_fit_mask |= (1 << ImGuiAxis_Y);
+            // size_auto_fit は CalcWindowAutoFitSize から取得した サイズ auto fit。ImMax に渡すときに使う。
             const ImVec2 size_auto_fit = CalcWindowAutoFitSize(window, window->ContentSizeIdeal, size_auto_fit_mask);
 
+            // old サイズを用意する。
             const ImVec2 old_size = window->SizeFull;
             if (size_auto_fit_x_always || size_auto_fit_x_current)
             {
@@ -8078,6 +8952,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
                 window->Pos = parent_window->DC.CursorPos;
         }
 
+        // ウィンドウ pos with pivotを用意する。
         const bool window_pos_with_pivot = (window->SetWindowPosVal.x != FLT_MAX && window->HiddenFramesCannotSkipItems == 0);
         if (window_pos_with_pivot)
             SetWindowPos(window, window->SetWindowPosVal - window->Size * window->SetWindowPosPivot, 0); // Position given a pivot (e.g. for centering)
@@ -8102,6 +8977,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
                 SetCurrentWindow(window);
             }
 
+        // 条件 (window->ViewportOwned) を確認する。
         if (window->ViewportOwned)
             WindowSyncOwnedViewport(window, parent_window_in_stack);
 
@@ -8109,7 +8985,9 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // When clamping to stay visible, we will enforce that window->Pos stays inside of visibility_rect.
         ImRect viewport_rect(window->Viewport->GetMainRect());
         ImRect viewport_work_rect(window->Viewport->GetWorkRect());
+        // visibility_padding は ImMax から取得した visibility_padding。Expand に渡すときに使う。
         ImVec2 visibility_padding = ImMax(style.DisplayWindowPadding, style.DisplaySafeAreaPadding);
+        // visibility_rect は visibility_rectを保持し、条件を満たすか判定するために使う。
         ImRect visibility_rect(viewport_work_rect.Min + visibility_padding, viewport_work_rect.Max - visibility_padding);
 
         // Clamp position/size so window stays visible within its viewport or monitor
@@ -8187,13 +9065,16 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // Handle manual resize: Resize Grips, Borders, Gamepad
         // Child windows can only be resized when they have the flags set. The resize grip allows resizing in both directions, so it should appear only if both flags are set.
         int border_hovered = -1, border_held = -1;
+        // resize_grip_col は resize grip 列を保持し、条件を満たすか判定するために使う。
         ImU32 resize_grip_col[4] = {};
+        // resize_grip_count は resize grip 件数を保持し、条件を満たすか判定するために使う。
         int resize_grip_count;
         if ((flags & ImGuiWindowFlags_ChildWindow) && !(flags & ImGuiWindowFlags_Popup))
             resize_grip_count = ((window->ChildFlags & ImGuiChildFlags_ResizeX) && (window->ChildFlags & ImGuiChildFlags_ResizeY)) ? 1 : 0;
         else
             resize_grip_count = g.IO.ConfigWindowsResizeFromEdges ? 2 : 1; // Allow resize from lower-left if we have the mouse cursor feedback for it.
 
+        // resize_grip_draw_size は IM_TRUNC から取得した resize grip draw サイズ。RenderWindowDecorations に渡すときに使う。
         const float resize_grip_draw_size = IM_TRUNC(ImMax(g.FontSize * 1.10f, window->WindowRounding + 1.0f + g.FontSize * 0.2f));
         if (handle_borders_and_resize_grips && !window->Collapsed)
             if (int auto_fit_mask = UpdateWindowManualResize(window, &border_hovered, &border_held, resize_grip_count, &resize_grip_col[0], visibility_rect))
@@ -8229,10 +9110,15 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
             // Intentionally use previous frame values for InnerRect and ScrollbarSizes.
             // And when we use window->DecorationUp here it doesn't have ScrollbarSizes.y applied yet.
             ImVec2 avail_size_from_current_frame = ImVec2(window->SizeFull.x, window->SizeFull.y - (window->DecoOuterSizeY1 + window->DecoOuterSizeY2));
+            // avail_size_from_last_frame は avail サイズ from 末尾 フレームを保持し、処理対象の数や範囲を決めるために使う。
             ImVec2 avail_size_from_last_frame = window->InnerRect.GetSize() + scrollbar_sizes_from_last_frame;
+            // needed_size_from_last_frame は needed サイズ from 末尾 フレームを保持し、処理対象の数や範囲を決めるために使う。
             ImVec2 needed_size_from_last_frame = window_just_created ? ImVec2(0, 0) : window->ContentSize + window->WindowPadding * 2.0f;
+            // size_x_for_scrollbars は サイズ X座標 for scrollbarsを保持し、関連する処理で状態や値を参照するために使う。
             float size_x_for_scrollbars = use_current_size_for_scrollbar_x ? avail_size_from_current_frame.x : avail_size_from_last_frame.x;
+            // size_y_for_scrollbars は サイズ Y座標 for scrollbarsを保持し、関連する処理で状態や値を参照するために使う。
             float size_y_for_scrollbars = use_current_size_for_scrollbar_y ? avail_size_from_current_frame.y : avail_size_from_last_frame.y;
+            // scrollbar_x_prev は scrollbar X座標 prevのフラグ。対象の状態を表すために使う。
             bool scrollbar_x_prev = window->ScrollbarX;
             //bool scrollbar_y_from_last_frame = window->ScrollbarY; // FIXME: May want to use that in the ScrollbarX expression? How many pros vs cons?
             window->ScrollbarY = (flags & ImGuiWindowFlags_AlwaysVerticalScrollbar) || ((needed_size_from_last_frame.y > size_y_for_scrollbars) && !(flags & ImGuiWindowFlags_NoScrollbar));
@@ -8250,6 +9136,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
             //    IMGUI_DEBUG_LOG("[scroll] Stabilize ScrollbarX for Window '%s'\n", window->Name);
             window->ScrollbarXStabilizeEnabled = scrollbar_x_stabilize;
 
+            // 条件 (window->ScrollbarX && !window->ScrollbarY) を確認する。
             if (window->ScrollbarX && !window->ScrollbarY)
                 window->ScrollbarY = (needed_size_from_last_frame.y > size_y_for_scrollbars - style.ScrollbarSize) && !(flags & ImGuiWindowFlags_NoScrollbar);
             window->ScrollbarSizes = ImVec2(window->ScrollbarY ? style.ScrollbarSize : 0.0f, window->ScrollbarX ? style.ScrollbarSize : 0.0f);
@@ -8269,7 +9156,9 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // - Begin() initial clipping rect for drawing window background and borders.
         // - Begin() clipping whole child
         const ImRect host_rect = ((flags & ImGuiWindowFlags_ChildWindow) && !(flags & ImGuiWindowFlags_Popup) && !window_is_child_tooltip) ? parent_window->ClipRect : viewport_rect;
+        // outer_rect は Rect から取得した outer_rect。後続の計算や参照に使う。
         const ImRect outer_rect = window->Rect();
+        // title_bar_rect は TitleBarRect から取得した title_bar_rect。後続処理を続けられるか判定するために使う。
         const ImRect title_bar_rect = window->TitleBarRect();
         window->OuterRectClipped = outer_rect;
         if (window->DockIsActive)
@@ -8333,13 +9222,16 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         const bool is_undocked_or_docked_visible = !window->DockIsActive || window->DockTabIsVisible;
         if (is_undocked_or_docked_visible)
         {
+            // render_decorations_in_parent は render_decorations_in_parentのフラグ。条件分岐の切り替えに使う。
             bool render_decorations_in_parent = false;
             if ((flags & ImGuiWindowFlags_ChildWindow) && !(flags & ImGuiWindowFlags_Popup) && !window_is_child_tooltip)
             {
                 // - We test overlap with the previous child window only (testing all would end up being O(log N) not a good investment here)
                 // - We disable this when the parent window has zero vertices, which is a common pattern leading to laying out multiple overlapping childs
                 ImGuiWindow* previous_child = parent_window->DC.ChildWindows.Size >= 2 ? parent_window->DC.ChildWindows[parent_window->DC.ChildWindows.Size - 2] : NULL;
+                // previous_child_overlapping は 直前 child overlappingのフラグ。条件分岐の切り替えに使う。
                 bool previous_child_overlapping = previous_child ? previous_child->Rect().Overlaps(window->Rect()) : false;
+                // parent_is_empty は parent_is_emptyのフラグ。条件分岐の切り替えに使う。
                 bool parent_is_empty = (parent_window->DrawList->VtxBuffer.Size == 0);
                 if (window->DrawList->CmdBuffer.back().ElemCount == 0 && !parent_is_empty && !previous_child_overlapping)
                     render_decorations_in_parent = true;
@@ -8349,9 +9241,11 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
 
             // Handle title bar, scrollbar, resize grips and resize borders
             const ImGuiWindow* window_to_highlight = g.NavWindowingTarget ? g.NavWindowingTarget : g.NavWindow;
+            // title_bar_is_highlight は title_bar_is_highlightのフラグ。RenderWindowDecorations に渡す判定値として使う。
             const bool title_bar_is_highlight = want_focus || (window_to_highlight && (window->RootWindowForTitleBarHighlight == window_to_highlight->RootWindowForTitleBarHighlight || (window->DockNode && window->DockNode == window_to_highlight->DockNode)));
             RenderWindowDecorations(window, title_bar_rect, title_bar_is_highlight, handle_borders_and_resize_grips, resize_grip_count, resize_grip_col, resize_grip_draw_size);
 
+            // 条件 (render_decorations_in_parent) を確認する。
             if (render_decorations_in_parent)
                 window->DrawList = &window->DrawListInst;
         }
@@ -8364,8 +9258,11 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // - TreeNode(), CollapsingHeader() for right-most edge
         // - BeginTabBar() for right-most edge
         const bool allow_scrollbar_x = !(flags & ImGuiWindowFlags_NoScrollbar) && (flags & ImGuiWindowFlags_HorizontalScrollbar);
+        // allow_scrollbar_y は allow scrollbar Y座標のフラグ。ImMax に渡す判定値として使う。
         const bool allow_scrollbar_y = !(flags & ImGuiWindowFlags_NoScrollbar);
+        // work_rect_size_x は work rect サイズ X座標を保持し、処理対象の数や範囲を決めるために使う。
         const float work_rect_size_x = (window->ContentSizeExplicit.x != 0.0f ? window->ContentSizeExplicit.x : ImMax(allow_scrollbar_x ? window->ContentSize.x : 0.0f, window->Size.x - window->WindowPadding.x * 2.0f - (window->DecoOuterSizeX1 + window->DecoOuterSizeX2)));
+        // work_rect_size_y は work rect サイズ Y座標を保持し、処理対象の数や範囲を決めるために使う。
         const float work_rect_size_y = (window->ContentSizeExplicit.y != 0.0f ? window->ContentSizeExplicit.y : ImMax(allow_scrollbar_y ? window->ContentSize.y : 0.0f, window->Size.y - window->WindowPadding.y * 2.0f - (window->DecoOuterSizeY1 + window->DecoOuterSizeY2)));
         window->WorkRect.Min.x = ImTrunc(window->InnerRect.Min.x - window->Scroll.x + ImMax(window->WindowPadding.x, window->WindowBorderSize));
         window->WorkRect.Min.y = ImTrunc(window->InnerRect.Min.y - window->Scroll.y + ImMax(window->WindowPadding.y, window->WindowBorderSize));
@@ -8392,6 +9289,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // Record the loss of precision of CursorStartPos which can happen due to really large scrolling amount.
         // This is used by clipper to compensate and fix the most common use case of large scroll area. Easy and cheap, next best thing compared to switching everything to double or ImU64.
         double start_pos_highp_x = (double)window->Pos.x + window->WindowPadding.x - (double)window->Scroll.x + window->DecoOuterSizeX1 + window->DC.ColumnsOffset.x;
+        // start_pos_highp_y は 開始 位置 highp Y座標を保持し、ImVec2 に渡すときに使う。
         double start_pos_highp_y = (double)window->Pos.y + window->WindowPadding.y - (double)window->Scroll.y + window->DecoOuterSizeY1;
         window->DC.CursorStartPos  = ImVec2((float)start_pos_highp_x, (float)start_pos_highp_y);
         window->DC.CursorStartPosLossyness = ImVec2((float)(start_pos_highp_x - window->DC.CursorStartPos.x), (float)(start_pos_highp_y - window->DC.CursorStartPos.y));
@@ -8403,6 +9301,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         window->DC.CurrLineTextBaseOffset = window->DC.PrevLineTextBaseOffset = 0.0f;
         window->DC.IsSameLine = window->DC.IsSetPos = false;
 
+        // window->DC.NavLayerCurrentを更新する。
         window->DC.NavLayerCurrent = ImGuiNavLayer_Main;
         window->DC.NavLayersActiveMask = window->DC.NavLayersActiveMaskNext;
         window->DC.NavLayersActiveMaskNext = 0x00;
@@ -8410,6 +9309,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         window->DC.NavHideHighlightOneFrame = false;
         window->DC.NavWindowHasScrollY = (window->ScrollMax.y > 0.0f);
 
+        // window->DC.MenuBarAppendingを更新する。
         window->DC.MenuBarAppending = false;
         window->DC.MenuColumns.Update(style.ItemSpacing.x, window_just_activated_by_user);
         window->DC.TreeDepth = 0;
@@ -8432,6 +9332,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         if (flags & ImGuiWindowFlags_Modal)
             window->DC.ModalDimBgColor = ColorConvertFloat4ToU32(GetStyleColorVec4(ImGuiCol_ModalWindowDimBg));
 
+        // 条件 (window->AutoFitFramesX > 0) を確認する。
         if (window->AutoFitFramesX > 0)
             window->AutoFitFramesX--;
         if (window->AutoFitFramesY > 0)
@@ -8475,9 +9376,11 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // Clear hit test shape every frame
         window->HitTestHoleSize.x = window->HitTestHoleSize.y = 0;
 
+        // 条件 (flags & ImGuiWindowFlags_Tooltip) を確認する。
         if (flags & ImGuiWindowFlags_Tooltip)
             g.TooltipPreviousWindow = window;
 
+        // 条件 (g.IO.ConfigFlags & ImGuiConfigFlags_DockingEnable) を確認する。
         if (g.IO.ConfigFlags & ImGuiConfigFlags_DockingEnable)
         {
             // Docking: Dragging a dockable window (or any of its child) turns it into a drag and drop source.
@@ -8532,6 +9435,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         SetLastItemDataForWindow(window, window->TitleBarRect());
     }
 
+    // 条件 (!(flags & ImGuiWindowFlags_DockNodeHost) && !window->SkipRefresh) を確認する。
     if (!(flags & ImGuiWindowFlags_DockNodeHost) && !window->SkipRefresh)
         PushClipRect(window->InnerClipRect.Min, window->InnerClipRect.Max, true);
 
@@ -8554,11 +9458,13 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
                 window->HiddenFramesCanSkipItems = 1;
         }
 
+        // 条件 ((flags & ImGuiWindowFlags_ChildWindow) && !(flags & ImGuiWindowFlags_ChildMenu)) を確認する。
         if ((flags & ImGuiWindowFlags_ChildWindow) && !(flags & ImGuiWindowFlags_ChildMenu))
         {
             // Child window can be out of sight and have "negative" clip windows.
             // Mark them as collapsed so commands are skipped earlier (we can't manually collapse them because they have no title bar).
             IM_ASSERT((flags & ImGuiWindowFlags_NoTitleBar) != 0 || window->DockIsActive);
+            // nav_request は nav_requestのフラグ。条件分岐の切り替えに使う。
             const bool nav_request = (window->ChildFlags & ImGuiChildFlags_NavFlattened) && (g.NavAnyRequest && g.NavWindow && g.NavWindow->RootWindowForNav == window->RootWindowForNav);
             if (!g.LogEnabled && !nav_request)
                 if (window->OuterRectClipped.Min.x >= window->OuterRectClipped.Max.x || window->OuterRectClipped.Min.y >= window->OuterRectClipped.Max.y)
@@ -8626,12 +9532,15 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         }
 #endif
 
+    // !window->SkipItemsを返す。
     return !window->SkipItems;
 }
 
+// IM_ASSERT_USER_ERRORを処理する。Columnsを終える。
 void ImGui::End()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
     // Error checking: verify that user hasn't called End() too many times!
@@ -8655,6 +9564,7 @@ void ImGui::End()
     if (window_stack_data.DisabledOverrideReenable && window->RootWindow == window)
         EndDisabledOverrideReenable();
 
+    // 条件 (window->SkipRefresh) を確認する。
     if (window->SkipRefresh)
     {
         IM_ASSERT(window->DrawList == NULL);
@@ -8665,6 +9575,7 @@ void ImGui::End()
     if (g.LogWindow == window) // FIXME: add more options for scope of logging
         LogFinish();
 
+    // 条件 (window->DC.IsSetPos) を確認する。
     if (window->DC.IsSetPos)
         ErrorCheckUsingSetCursorPosToExtendParentBoundaries();
 
@@ -8684,15 +9595,18 @@ void ImGui::End()
     if (g.IO.ConfigErrorRecovery)
         ErrorRecoveryTryToRecoverWindowState(&window_stack_data.StackSizesInBegin);
 
+    // pop_backを処理する。
     g.CurrentWindowStack.pop_back();
     SetCurrentWindow(g.CurrentWindowStack.Size == 0 ? NULL : g.CurrentWindowStack.back().Window);
     if (g.CurrentWindow)
         SetCurrentViewport(g.CurrentWindow, g.CurrentWindow->Viewport);
 }
 
+// アイテム Flagを積む。
 void ImGui::PushItemFlag(ImGuiItemFlags option, bool enabled)
 {
     ImGuiContext& g = *GImGui;
+    // item_flags は アイテム フラグを保持し、IM_ASSERT に渡すときに使う。
     ImGuiItemFlags item_flags = g.CurrentItemFlags;
     IM_ASSERT(item_flags == g.ItemFlagsStack.back());
     if (enabled)
@@ -8703,6 +9617,7 @@ void ImGui::PushItemFlag(ImGuiItemFlags option, bool enabled)
     g.ItemFlagsStack.push_back(item_flags);
 }
 
+// アイテム Flagを取り出す。
 void ImGui::PopItemFlag()
 {
     ImGuiContext& g = *GImGui;
@@ -8722,9 +9637,11 @@ void ImGui::PopItemFlag()
 // - BeginDisabled(false)/EndDisabled() essentially does nothing but is provided to facilitate use of boolean expressions.
 //   (as a micro-optimization: if you have tens of thousands of BeginDisabled(false)/EndDisabled() pairs, you might want to reformulate your code to avoid making those calls)
 // - Note: mixing up BeginDisabled() and PushItemFlag(ImGuiItemFlags_Disabled) is currently NOT SUPPORTED.
+// Disabledを開始する。
 void ImGui::BeginDisabled(bool disabled)
 {
     ImGuiContext& g = *GImGui;
+    // was_disabled は was 無効のフラグ。条件分岐の切り替えに使う。
     bool was_disabled = (g.CurrentItemFlags & ImGuiItemFlags_Disabled) != 0;
     if (!was_disabled && disabled)
     {
@@ -8737,6 +9654,7 @@ void ImGui::BeginDisabled(bool disabled)
     g.DisabledStackSize++;
 }
 
+// Disabledを終える。
 void ImGui::EndDisabled()
 {
     ImGuiContext& g = *GImGui;
@@ -8746,6 +9664,7 @@ void ImGui::EndDisabled()
         return;
     }
     g.DisabledStackSize--;
+    // was_disabled は was 無効のフラグ。条件分岐の切り替えに使う。
     bool was_disabled = (g.CurrentItemFlags & ImGuiItemFlags_Disabled) != 0;
     //PopItemFlag();
     g.ItemFlagsStack.pop_back();
@@ -8757,6 +9676,7 @@ void ImGui::EndDisabled()
 // Could have been called BeginDisabledDisable() but it didn't want to be award nominated for most awkward function name.
 // Ideally we would use a shared e.g. BeginDisabled()->BeginDisabledEx() but earlier needs to be optimal.
 // The whole code for this is awkward, will reevaluate if we find a way to implement SetNextItemDisabled().
+// Disabled_Override_Reenableを開始する。
 void ImGui::BeginDisabledOverrideReenable()
 {
     ImGuiContext& g = *GImGui;
@@ -8768,6 +9688,7 @@ void ImGui::BeginDisabledOverrideReenable()
     g.DisabledStackSize++;
 }
 
+// Disabled_Override_Reenableを終える。
 void ImGui::EndDisabledOverrideReenable()
 {
     ImGuiContext& g = *GImGui;
@@ -8778,17 +9699,21 @@ void ImGui::EndDisabledOverrideReenable()
     g.Style.Alpha = g.CurrentWindowStack.back().DisabledOverrideReenableAlphaBackup;
 }
 
+// Text_Wrap_Posを積む。
 void ImGui::PushTextWrapPos(float wrap_pos_x)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow* window = g.CurrentWindow;
     window->DC.TextWrapPosStack.push_back(window->DC.TextWrapPos);
     window->DC.TextWrapPos = wrap_pos_x;
 }
 
+// Text_Wrap_Posを取り出す。
 void ImGui::PopTextWrapPos()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (window->DC.TextWrapPosStack.Size <= 0)
     {
@@ -8799,9 +9724,12 @@ void ImGui::PopTextWrapPos()
     window->DC.TextWrapPosStack.pop_back();
 }
 
+// Combined Root ウィンドウを取得する。
 static ImGuiWindow* GetCombinedRootWindow(ImGuiWindow* window, bool popup_hierarchy, bool dock_hierarchy)
 {
+    // last_window は 末尾 ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* last_window = NULL;
+    // 条件 (last_window != window) を満たす間繰り返す。各回で last ウィンドウを更新する。ウィンドウを更新する。
     while (last_window != window)
     {
         last_window = window;
@@ -8814,11 +9742,14 @@ static ImGuiWindow* GetCombinedRootWindow(ImGuiWindow* window, bool popup_hierar
     return window;
 }
 
+// ウィンドウ Child Ofに該当するか判定する。
 bool ImGui::IsWindowChildOf(ImGuiWindow* window, ImGuiWindow* potential_parent, bool popup_hierarchy, bool dock_hierarchy)
 {
+    // window_root は GetCombinedRootWindow から取得した ウィンドウ root。後続処理を続けられるか判定するために使う。
     ImGuiWindow* window_root = GetCombinedRootWindow(window, popup_hierarchy, dock_hierarchy);
     if (window_root == potential_parent)
         return true;
+    // 条件 (window != NULL) を満たす間繰り返す。各回で ウィンドウを更新する。
     while (window != NULL)
     {
         if (window == potential_parent)
@@ -8830,10 +9761,12 @@ bool ImGui::IsWindowChildOf(ImGuiWindow* window, ImGuiWindow* potential_parent, 
     return false;
 }
 
+// ウィンドウ Within Begin Stack Ofに該当するか判定する。
 bool ImGui::IsWindowWithinBeginStackOf(ImGuiWindow* window, ImGuiWindow* potential_parent)
 {
     if (window->RootWindow == potential_parent)
         return true;
+    // 条件 (window != NULL) を満たす間繰り返す。各回で ウィンドウを更新する。
     while (window != NULL)
     {
         if (window == potential_parent)
@@ -8843,6 +9776,7 @@ bool ImGui::IsWindowWithinBeginStackOf(ImGuiWindow* window, ImGuiWindow* potenti
     return false;
 }
 
+// ウィンドウ Aboveに該当するか判定する。
 bool ImGui::IsWindowAbove(ImGuiWindow* potential_above, ImGuiWindow* potential_below)
 {
     ImGuiContext& g = *GImGui;
@@ -8852,8 +9786,10 @@ bool ImGui::IsWindowAbove(ImGuiWindow* potential_above, ImGuiWindow* potential_b
     if (display_layer_delta != 0)
         return display_layer_delta > 0;
 
+    // 継続条件 i >= 0 を満たす間繰り返す。
     for (int i = g.Windows.Size - 1; i >= 0; i--)
     {
+        // candidate_window は candidate ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* candidate_window = g.Windows[i];
         if (candidate_window == potential_above)
             return true;
@@ -8867,24 +9803,31 @@ bool ImGui::IsWindowAbove(ImGuiWindow* potential_above, ImGuiWindow* potential_b
 // IMPORTANT: If you are trying to check whether your mouse should be dispatched to Dear ImGui or to your underlying app,
 // you should not use this function! Use the 'io.WantCaptureMouse' boolean for that!
 // Refer to FAQ entry "How can I tell whether to dispatch mouse/keyboard to Dear ImGui or my application?" for details.
+// ウィンドウ Hoveredに該当するか判定する。
 bool ImGui::IsWindowHovered(ImGuiHoveredFlags flags)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT_USER_ERROR((flags & ~ImGuiHoveredFlags_AllowedMaskForIsWindowHovered) == 0, "Invalid flags for IsWindowHovered()!");
 
+    // * ref_windowを用意する。
     ImGuiWindow* ref_window = g.HoveredWindow;
+    // cur_window は cur ウィンドウを保持し、IM_ASSERT に渡すときに使う。
     ImGuiWindow* cur_window = g.CurrentWindow;
     if (ref_window == NULL)
         return false;
 
+    // 条件 ((flags & ImGuiHoveredFlags_AnyWindow) == 0) を確認する。
     if ((flags & ImGuiHoveredFlags_AnyWindow) == 0)
     {
         IM_ASSERT(cur_window); // Not inside a Begin()/End()
+        // popup_hierarchy は popup_hierarchyのフラグ。GetCombinedRootWindow に渡す判定値として使う。
         const bool popup_hierarchy = (flags & ImGuiHoveredFlags_NoPopupHierarchy) == 0;
+        // dock_hierarchy は dock_hierarchyのフラグ。GetCombinedRootWindow に渡す判定値として使う。
         const bool dock_hierarchy = (flags & ImGuiHoveredFlags_DockHierarchy) != 0;
         if (flags & ImGuiHoveredFlags_RootWindow)
             cur_window = GetCombinedRootWindow(cur_window, popup_hierarchy, dock_hierarchy);
 
+        // 結果を用意する。
         bool result;
         if (flags & ImGuiHoveredFlags_ChildWindows)
             result = IsWindowChildOf(ref_window, cur_window, popup_hierarchy, dock_hierarchy);
@@ -8894,6 +9837,7 @@ bool ImGui::IsWindowHovered(ImGuiHoveredFlags flags)
             return false;
     }
 
+    // 条件 (!IsWindowContentHoverable(ref_window, flags)) を確認する。
     if (!IsWindowContentHoverable(ref_window, flags))
         return false;
     if (!(flags & ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
@@ -8910,46 +9854,57 @@ bool ImGui::IsWindowHovered(ImGuiHoveredFlags flags)
     if ((flags & ImGuiHoveredFlags_Stationary) != 0 && g.HoverWindowUnlockedStationaryId != ref_window->ID)
         return false;
 
+    // trueを返す。
     return true;
 }
 
+// ウィンドウ Dock IDを取得する。
 ImGuiID ImGui::GetWindowDockID()
 {
     ImGuiContext& g = *GImGui;
     return g.CurrentWindow->DockId;
 }
 
+// ウィンドウ Dockedに該当するか判定する。
 bool ImGui::IsWindowDocked()
 {
     ImGuiContext& g = *GImGui;
     return g.CurrentWindow->DockIsActive;
 }
 
+// ウィンドウ 幅を取得する。
 float ImGui::GetWindowWidth()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->Size.x;
 }
 
+// ウィンドウ 高さを取得する。
 float ImGui::GetWindowHeight()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->Size.y;
 }
 
+// ウィンドウ Posを取得する。
 ImVec2 ImGui::GetWindowPos()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = g.CurrentWindow;
     return window->Pos;
 }
 
+// ウィンドウ Posを設定する。
 void ImGui::SetWindowPos(ImGuiWindow* window, const ImVec2& pos, ImGuiCond cond)
 {
     // Test condition (NB: bit 0 is always true) and clear flags for next time
     if (cond && (window->SetWindowPosAllowFlags & cond) == 0)
         return;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(cond == 0 || ImIsPowerOfTwo(cond)); // Make sure the user doesn't attempt to combine multiple condition flags.
     window->SetWindowPosAllowFlags &= ~(ImGuiCond_Once | ImGuiCond_FirstUseEver | ImGuiCond_Appearing);
     window->SetWindowPosVal = ImVec2(FLT_MAX, FLT_MAX);
@@ -8957,6 +9912,7 @@ void ImGui::SetWindowPos(ImGuiWindow* window, const ImVec2& pos, ImGuiCond cond)
     // Set
     const ImVec2 old_pos = window->Pos;
     window->Pos = ImTrunc(pos);
+    // offset は オフセットを保持し、条件を満たすか判定するために使う。
     ImVec2 offset = window->Pos - old_pos;
     if (offset.x == 0.0f && offset.y == 0.0f)
         return;
@@ -8968,30 +9924,37 @@ void ImGui::SetWindowPos(ImGuiWindow* window, const ImVec2& pos, ImGuiCond cond)
     window->DC.CursorStartPos += offset;
 }
 
+// ウィンドウ Posを設定する。
 void ImGui::SetWindowPos(const ImVec2& pos, ImGuiCond cond)
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。SetWindowPos に渡すときに使う。
     ImGuiWindow* window = GetCurrentWindowRead();
     SetWindowPos(window, pos, cond);
 }
 
+// ウィンドウ Posを設定する。
 void ImGui::SetWindowPos(const char* name, const ImVec2& pos, ImGuiCond cond)
 {
     if (ImGuiWindow* window = FindWindowByName(name))
         SetWindowPos(window, pos, cond);
 }
 
+// ウィンドウ サイズを取得する。
 ImVec2 ImGui::GetWindowSize()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->Size;
 }
 
+// ウィンドウ サイズを設定する。
 void ImGui::SetWindowSize(ImGuiWindow* window, const ImVec2& size, ImGuiCond cond)
 {
     // Test condition (NB: bit 0 is always true) and clear flags for next time
     if (cond && (window->SetWindowSizeAllowFlags & cond) == 0)
         return;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(cond == 0 || ImIsPowerOfTwo(cond)); // Make sure the user doesn't attempt to combine multiple condition flags.
     window->SetWindowSizeAllowFlags &= ~(ImGuiCond_Once | ImGuiCond_FirstUseEver | ImGuiCond_Appearing);
 
@@ -9015,17 +9978,20 @@ void ImGui::SetWindowSize(ImGuiWindow* window, const ImVec2& size, ImGuiCond con
         MarkIniSettingsDirty(window);
 }
 
+// ウィンドウ サイズを設定する。
 void ImGui::SetWindowSize(const ImVec2& size, ImGuiCond cond)
 {
     SetWindowSize(GImGui->CurrentWindow, size, cond);
 }
 
+// ウィンドウ サイズを設定する。
 void ImGui::SetWindowSize(const char* name, const ImVec2& size, ImGuiCond cond)
 {
     if (ImGuiWindow* window = FindWindowByName(name))
         SetWindowSize(window, size, cond);
 }
 
+// ウィンドウ Collapsedを設定する。
 void ImGui::SetWindowCollapsed(ImGuiWindow* window, bool collapsed, ImGuiCond cond)
 {
     // Test condition (NB: bit 0 is always true) and clear flags for next time
@@ -9039,6 +10005,7 @@ void ImGui::SetWindowCollapsed(ImGuiWindow* window, bool collapsed, ImGuiCond co
     window->WantCollapseToggle = (window->Collapsed != collapsed);
 }
 
+// ウィンドウ 命中 Test Holeを設定する。
 void ImGui::SetWindowHitTestHole(ImGuiWindow* window, const ImVec2& pos, const ImVec2& size)
 {
     IM_ASSERT(window->HitTestHoleSize.x == 0);     // We don't support multiple holes/hit test filters
@@ -9046,35 +10013,43 @@ void ImGui::SetWindowHitTestHole(ImGuiWindow* window, const ImVec2& pos, const I
     window->HitTestHoleOffset = ImVec2ih(pos - window->Pos);
 }
 
+// ウィンドウ Hidden And Skip Items For 現在 フレームを設定する。
 void ImGui::SetWindowHiddenAndSkipItemsForCurrentFrame(ImGuiWindow* window)
 {
     window->Hidden = window->SkipItems = true;
     window->HiddenFramesCanSkipItems = 1;
 }
 
+// ウィンドウ Collapsedを設定する。
 void ImGui::SetWindowCollapsed(bool collapsed, ImGuiCond cond)
 {
     SetWindowCollapsed(GImGui->CurrentWindow, collapsed, cond);
 }
 
+// ウィンドウ Collapsedに該当するか判定する。
 bool ImGui::IsWindowCollapsed()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->Collapsed;
 }
 
+// ウィンドウ Appearingに該当するか判定する。
 bool ImGui::IsWindowAppearing()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->Appearing;
 }
 
+// ウィンドウ Collapsedを設定する。
 void ImGui::SetWindowCollapsed(const char* name, bool collapsed, ImGuiCond cond)
 {
     if (ImGuiWindow* window = FindWindowByName(name))
         SetWindowCollapsed(window, collapsed, cond);
 }
 
+// Next ウィンドウ Posを設定する。
 void ImGui::SetNextWindowPos(const ImVec2& pos, ImGuiCond cond, const ImVec2& pivot)
 {
     ImGuiContext& g = *GImGui;
@@ -9086,6 +10061,7 @@ void ImGui::SetNextWindowPos(const ImVec2& pos, ImGuiCond cond, const ImVec2& pi
     g.NextWindowData.PosUndock = true;
 }
 
+// Next ウィンドウ サイズを設定する。
 void ImGui::SetNextWindowSize(const ImVec2& size, ImGuiCond cond)
 {
     ImGuiContext& g = *GImGui;
@@ -9099,6 +10075,7 @@ void ImGui::SetNextWindowSize(const ImVec2& size, ImGuiCond cond)
 // - Use 0.0f as min or FLT_MAX as max if you don't want limits, e.g. size_min = (500.0f, 0.0f), size_max = (FLT_MAX, FLT_MAX) sets a minimum width.
 // - Use -1 for both min and max of same axis to preserve current size which itself is a constraint.
 // - See "Demo->Examples->Constrained-resizing window" for examples.
+// Next ウィンドウ サイズ Constraintsを設定する。
 void ImGui::SetNextWindowSizeConstraints(const ImVec2& size_min, const ImVec2& size_max, ImGuiSizeCallback custom_callback, void* custom_callback_user_data)
 {
     ImGuiContext& g = *GImGui;
@@ -9110,6 +10087,7 @@ void ImGui::SetNextWindowSizeConstraints(const ImVec2& size_min, const ImVec2& s
 
 // Content size = inner scrollable rectangle, padded with WindowPadding.
 // SetNextWindowContentSize(ImVec2(100,100)) + ImGuiWindowFlags_AlwaysAutoResize will always allow submitting a 100x100 item.
+// Next ウィンドウ Content サイズを設定する。
 void ImGui::SetNextWindowContentSize(const ImVec2& size)
 {
     ImGuiContext& g = *GImGui;
@@ -9117,6 +10095,7 @@ void ImGui::SetNextWindowContentSize(const ImVec2& size)
     g.NextWindowData.ContentSizeVal = ImTrunc(size);
 }
 
+// Next ウィンドウ Scrollを設定する。
 void ImGui::SetNextWindowScroll(const ImVec2& scroll)
 {
     ImGuiContext& g = *GImGui;
@@ -9124,6 +10103,7 @@ void ImGui::SetNextWindowScroll(const ImVec2& scroll)
     g.NextWindowData.ScrollVal = scroll;
 }
 
+// Next ウィンドウ Collapsedを設定する。
 void ImGui::SetNextWindowCollapsed(bool collapsed, ImGuiCond cond)
 {
     ImGuiContext& g = *GImGui;
@@ -9133,6 +10113,7 @@ void ImGui::SetNextWindowCollapsed(bool collapsed, ImGuiCond cond)
     g.NextWindowData.CollapsedCond = cond ? cond : ImGuiCond_Always;
 }
 
+// Next ウィンドウ Bg Alphaを設定する。
 void ImGui::SetNextWindowBgAlpha(float alpha)
 {
     ImGuiContext& g = *GImGui;
@@ -9140,6 +10121,7 @@ void ImGui::SetNextWindowBgAlpha(float alpha)
     g.NextWindowData.BgAlphaVal = alpha;
 }
 
+// Next ウィンドウ Viewportを設定する。
 void ImGui::SetNextWindowViewport(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
@@ -9147,6 +10129,7 @@ void ImGui::SetNextWindowViewport(ImGuiID id)
     g.NextWindowData.ViewportId = id;
 }
 
+// Next ウィンドウ Dock IDを設定する。
 void ImGui::SetNextWindowDockID(ImGuiID id, ImGuiCond cond)
 {
     ImGuiContext& g = *GImGui;
@@ -9155,6 +10138,7 @@ void ImGui::SetNextWindowDockID(ImGuiID id, ImGuiCond cond)
     g.NextWindowData.DockId = id;
 }
 
+// Next ウィンドウ Classを設定する。
 void ImGui::SetNextWindowClass(const ImGuiWindowClass* window_class)
 {
     ImGuiContext& g = *GImGui;
@@ -9164,6 +10148,7 @@ void ImGui::SetNextWindowClass(const ImGuiWindowClass* window_class)
 }
 
 // This is experimental and meant to be a toy for exploring a future/wider range of features.
+// Next ウィンドウ Refresh Policyを設定する。
 void ImGui::SetNextWindowRefreshPolicy(ImGuiWindowRefreshFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -9171,18 +10156,22 @@ void ImGui::SetNextWindowRefreshPolicy(ImGuiWindowRefreshFlags flags)
     g.NextWindowData.RefreshFlagsVal = flags;
 }
 
+// ウィンドウ 描画 一覧を取得する。
 ImDrawList* ImGui::GetWindowDrawList()
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindow();
     return window->DrawList;
 }
 
+// ウィンドウ Dpi Scaleを取得する。
 float ImGui::GetWindowDpiScale()
 {
     ImGuiContext& g = *GImGui;
     return g.CurrentDpiScale;
 }
 
+// ウィンドウ Viewportを取得する。
 ImGuiViewport* ImGui::GetWindowViewport()
 {
     ImGuiContext& g = *GImGui;
@@ -9190,11 +10179,13 @@ ImGuiViewport* ImGui::GetWindowViewport()
     return g.CurrentViewport;
 }
 
+// Fontを取得する。
 ImFont* ImGui::GetFont()
 {
     return GImGui->Font;
 }
 
+// Font_Bakedを取得する。
 ImFontBaked* ImGui::GetFontBaked()
 {
     return GImGui->FontBaked;
@@ -9203,11 +10194,13 @@ ImFontBaked* ImGui::GetFontBaked()
 // Get current font size (= height in pixels) of current font, with global scale factors applied.
 // - Use style.FontSizeBase to get value before global scale factors.
 // - recap: ImGui::GetFontSize() == style.FontSizeBase * (style.FontScaleMain * style.FontScaleDpi * other_scaling_factors)
+// Font サイズを取得する。
 float ImGui::GetFontSize()
 {
     return GImGui->FontSize;
 }
 
+// Font_Tex_Uv_White_Pixelを取得する。
 ImVec2 ImGui::GetFontTexUvWhitePixel()
 {
     return GImGui->DrawListSharedData.TexUvWhitePixel;
@@ -9215,18 +10208,22 @@ ImVec2 ImGui::GetFontTexUvWhitePixel()
 
 // Prefer using PushFont(NULL, style.FontSizeBase * factor), or use style.FontScaleMain to scale all windows.
 #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+// ウィンドウ Font Scaleを設定する。
 void ImGui::SetWindowFontScale(float scale)
 {
     IM_ASSERT(scale > 0.0f);
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->FontWindowScale = scale;
     UpdateCurrentFontSize(0.0f);
 }
 #endif
 
+// Focus_Scopeを積む。
 void ImGui::PushFocusScope(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
+    // data は データを作業値として保持し、処理中に更新する。
     ImGuiFocusScopeData data;
     data.ID = id;
     data.WindowID = g.CurrentWindow->ID;
@@ -9234,6 +10231,7 @@ void ImGui::PushFocusScope(ImGuiID id)
     g.CurrentFocusScopeId = id;
 }
 
+// Focus_Scopeを取り出す。
 void ImGui::PopFocusScope()
 {
     ImGuiContext& g = *GImGui;
@@ -9246,6 +10244,7 @@ void ImGui::PopFocusScope()
     g.CurrentFocusScopeId = g.FocusScopeStack.Size ? g.FocusScopeStack.back().ID : 0;
 }
 
+// Nav_Focus_Scopeを設定する。
 void ImGui::SetNavFocusScope(ImGuiID focus_scope_id)
 {
     ImGuiContext& g = *GImGui;
@@ -9259,6 +10258,7 @@ void ImGui::SetNavFocusScope(ImGuiID focus_scope_id)
     if (focus_scope_id == g.CurrentFocusScopeId)
     {
         // Top of focus stack contains local focus scopes inside current window
+        // 継続条件 n >= 0 && g.FocusScopeStack.Data[n].WindowID == g.CurrentWindow->ID を満たす間繰り返す。各回で push_backを処理する。
         for (int n = g.FocusScopeStack.Size - 1; n >= 0 && g.FocusScopeStack.Data[n].WindowID == g.CurrentWindow->ID; n--)
             g.NavFocusRoute.push_back(g.FocusScopeStack.Data[n]);
     }
@@ -9268,15 +10268,18 @@ void ImGui::SetNavFocusScope(ImGuiID focus_scope_id)
         return;
 
     // Then follow on manually set ParentWindowForFocusRoute field (#6798)
+    // 継続条件 window != NULL を満たす間繰り返す。各回で push_backを処理する。
     for (ImGuiWindow* window = g.NavWindow->ParentWindowForFocusRoute; window != NULL; window = window->ParentWindowForFocusRoute)
         g.NavFocusRoute.push_back({ window->NavRootFocusScopeId, window->ID });
     IM_ASSERT(g.NavFocusRoute.Size < 100); // Maximum depth is technically 251 as per CalcRoutingScore(): 254 - 3
 }
 
 // Focus = move navigation cursor, set scrolling, set focus window.
+// IMGUI デバッグ LOG FOCUSを処理する。Nav ウィンドウを設定する。
 void ImGui::FocusItem()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、IMGUI_DEBUG_LOG_FOCUS に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
     IMGUI_DEBUG_LOG_FOCUS("FocusItem(0x%08x) in window \"%s\"\n", g.LastItemData.ID, window->Name);
     if (g.DragDropActive || g.MovingWindow != NULL) // FIXME: Opt-in flags for this?
@@ -9285,13 +10288,16 @@ void ImGui::FocusItem()
         return;
     }
 
+    // move フラグを用意する。
     ImGuiNavMoveFlags move_flags = ImGuiNavMoveFlags_IsTabbing | ImGuiNavMoveFlags_FocusApi | ImGuiNavMoveFlags_NoSetNavCursorVisible | ImGuiNavMoveFlags_NoSelect;
+    // scroll_flags は scroll フラグを保持し、NavMoveRequestSubmit に渡すときに使う。
     ImGuiScrollFlags scroll_flags = window->Appearing ? ImGuiScrollFlags_KeepVisibleEdgeX | ImGuiScrollFlags_AlwaysCenterY : ImGuiScrollFlags_KeepVisibleEdgeX | ImGuiScrollFlags_KeepVisibleEdgeY;
     SetNavWindow(window);
     NavMoveRequestSubmit(ImGuiDir_None, ImGuiDir_Up, move_flags, scroll_flags);
     NavMoveRequestResolveWithLastItem(&g.NavMoveResultLocal);
 }
 
+// g.NavNextActivateIdを更新する。g.NavNextActivateFlagsを更新する。
 void ImGui::ActivateItemByID(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
@@ -9301,9 +10307,11 @@ void ImGui::ActivateItemByID(ImGuiID id)
 
 // Note: this will likely be called ActivateItem() once we rework our Focus/Activation system!
 // But ActivateItem() should function without altering scroll/focus?
+// Keyboard_Focus_Hereを設定する。
 void ImGui::SetKeyboardFocusHere(int offset)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、IMGUI_DEBUG_LOG_FOCUS に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT(offset >= -1);    // -1 is allowed but not below
     IMGUI_DEBUG_LOG_FOCUS("SetKeyboardFocusHere(%d) in window \"%s\"\n", offset, window->Name);
@@ -9318,9 +10326,12 @@ void ImGui::SetKeyboardFocusHere(int offset)
         return;
     }
 
+    // Nav ウィンドウを設定する。
     SetNavWindow(window);
 
+    // move フラグを用意する。
     ImGuiNavMoveFlags move_flags = ImGuiNavMoveFlags_IsTabbing | ImGuiNavMoveFlags_Activate | ImGuiNavMoveFlags_FocusApi | ImGuiNavMoveFlags_NoSetNavCursorVisible;
+    // scroll_flags は scroll フラグを保持し、NavMoveRequestSubmit に渡すときに使う。
     ImGuiScrollFlags scroll_flags = window->Appearing ? ImGuiScrollFlags_KeepVisibleEdgeX | ImGuiScrollFlags_AlwaysCenterY : ImGuiScrollFlags_KeepVisibleEdgeX | ImGuiScrollFlags_KeepVisibleEdgeY;
     NavMoveRequestSubmit(ImGuiDir_None, offset < 0 ? ImGuiDir_Up : ImGuiDir_Down, move_flags, scroll_flags); // FIXME-NAV: Once we refactor tabbing, add LegacyApi flag to not activate non-inputable.
     if (offset == -1)
@@ -9334,15 +10345,18 @@ void ImGui::SetKeyboardFocusHere(int offset)
     }
 }
 
+// アイテム 既定 Focusを設定する。
 void ImGui::SetItemDefaultFocus()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (!window->Appearing)
         return;
     if (g.NavWindow != window->RootWindowForNav || (!g.NavInitRequest && g.NavInitResult.ID == 0) || g.NavLayer != window->DC.NavLayerCurrent)
         return;
 
+    // g.NavInitRequestを更新する。
     g.NavInitRequest = false;
     NavApplyItemToResult(&g.NavInitResult);
     NavUpdateAnyRequestFlag();
@@ -9352,26 +10366,34 @@ void ImGui::SetItemDefaultFocus()
         ScrollToRectEx(window, g.LastItemData.Rect, ImGuiScrollFlags_None);
 }
 
+// 状態 Storageを設定する。
 void ImGui::SetStateStorage(ImGuiStorage* tree)
 {
+    // window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow* window = GImGui->CurrentWindow;
     window->DC.StateStorage = tree ? tree : &window->StateStorage;
 }
 
+// 状態 Storageを取得する。
 ImGuiStorage* ImGui::GetStateStorage()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->DC.StateStorage;
 }
 
+// Rect 可視に該当するか判定する。
 bool ImGui::IsRectVisible(const ImVec2& size)
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->ClipRect.Overlaps(ImRect(window->DC.CursorPos, window->DC.CursorPos + size));
 }
 
+// Rect 可視に該当するか判定する。
 bool ImGui::IsRectVisible(const ImVec2& rect_min, const ImVec2& rect_max)
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->ClipRect.Overlaps(ImRect(rect_min, rect_max));
 }
@@ -9398,11 +10420,14 @@ bool ImGui::IsRectVisible(const ImVec2& rect_min, const ImVec2& rect_max)
 // - PopFont()
 //-----------------------------------------------------------------------------
 
+// Textures New フレームの状態を進める。
 static void ImGui::UpdateTexturesNewFrame()
 {
     // Cannot update every atlases based on atlas's FrameCount < g.FrameCount, because an atlas may be shared by multiple contexts with different frame count.
     ImGuiContext& g = *GImGui;
+    // has_textures は has_texturesのフラグ。ImFontAtlasUpdateNewFrame に渡す判定値として使う。
     const bool has_textures = (g.IO.BackendFlags & ImGuiBackendFlags_RendererHasTextures) != 0;
+    // g.FontAtlasesの要素数分を順に処理する。各回で Im Font Atlas Update New フレームを処理する。IM_ASSERTを処理する。
     for (ImFontAtlas* atlas : g.FontAtlases)
     {
         if (atlas->OwnerContext == &g)
@@ -9422,11 +10447,14 @@ static void ImGui::UpdateTexturesNewFrame()
 }
 
 // Build a single texture list
+// Textures End フレームの状態を進める。
 static void ImGui::UpdateTexturesEndFrame()
 {
     ImGuiContext& g = *GImGui;
     g.PlatformIO.Textures.resize(0);
+    // g.FontAtlasesの要素数分を順に処理する。各回で tex->RefCountを更新する。push_backを処理する。
     for (ImFontAtlas* atlas : g.FontAtlases)
+        // atlas->TexListの要素数分を順に処理する。各回で tex->RefCountを更新する。push_backを処理する。
         for (ImTextureData* tex : atlas->TexList)
         {
             // We provide this information so backends can decide whether to destroy textures.
@@ -9434,17 +10462,21 @@ static void ImGui::UpdateTexturesEndFrame()
             tex->RefCount = (unsigned short)atlas->RefCount;
             g.PlatformIO.Textures.push_back(tex);
         }
+    // g.UserTexturesの要素数分を順に処理する。各回で push_backを処理する。
     for (ImTextureData* tex : g.UserTextures)
         g.PlatformIO.Textures.push_back(tex);
 }
 
+// Fonts New フレームの状態を進める。
 void ImGui::UpdateFontsNewFrame()
 {
     ImGuiContext& g = *GImGui;
     if ((g.IO.BackendFlags & ImGuiBackendFlags_RendererHasTextures) == 0)
+        // g.FontAtlasesの要素数分を順に処理する。各回で atlas->Lockedを更新する。
         for (ImFontAtlas* atlas : g.FontAtlases)
             atlas->Locked = true;
 
+    // 条件 (g.Style._NextFrameFontSizeBase != 0.0f) を確認する。
     if (g.Style._NextFrameFontSizeBase != 0.0f)
     {
         g.Style.FontSizeBase = g.Style._NextFrameFontSizeBase;
@@ -9466,14 +10498,17 @@ void ImGui::UpdateFontsNewFrame()
     IM_ASSERT(g.Font->IsLoaded());
 }
 
+// Fonts End フレームの状態を進める。
 void ImGui::UpdateFontsEndFrame()
 {
     PopFont();
 }
 
+// 既定 Fontを取得する。
 ImFont* ImGui::GetDefaultFont()
 {
     ImGuiContext& g = *GImGui;
+    // atlas は atlasを保持し、処理結果として呼び出し元へ返す。
     ImFontAtlas* atlas = g.IO.Fonts;
     if (atlas->Builder == NULL || atlas->Fonts.Size == 0)
         ImFontAtlasBuildMain(atlas);
@@ -9481,6 +10516,7 @@ ImFont* ImGui::GetDefaultFont()
 }
 
 // EXPERIMENTAL: DO NOT USE YET.
+// push_backを処理する。
 void ImGui::RegisterUserTexture(ImTextureData* tex)
 {
     ImGuiContext& g = *GImGui;
@@ -9488,6 +10524,7 @@ void ImGui::RegisterUserTexture(ImTextureData* tex)
     g.UserTextures.push_back(tex);
 }
 
+// IM_ASSERTを処理する。find_eraseを処理する。
 void ImGui::UnregisterUserTexture(ImTextureData* tex)
 {
     ImGuiContext& g = *GImGui;
@@ -9496,6 +10533,7 @@ void ImGui::UnregisterUserTexture(ImTextureData* tex)
     g.UserTextures.find_erase(tex);
 }
 
+// IM_ASSERTを処理する。push_backを処理する。
 void ImGui::RegisterFontAtlas(ImFontAtlas* atlas)
 {
     ImGuiContext& g = *GImGui;
@@ -9504,10 +10542,12 @@ void ImGui::RegisterFontAtlas(ImFontAtlas* atlas)
     atlas->RefCount++;
     g.FontAtlases.push_back(atlas);
     ImFontAtlasAddDrawListSharedData(atlas, &g.DrawListSharedData);
+    // atlas->TexListの要素数分を順に処理する。各回で tex->RefCountを更新する。
     for (ImTextureData* tex : atlas->TexList)
         tex->RefCount = (unsigned short)atlas->RefCount;
 }
 
+// IM_ASSERTを処理する。Im Font Atlas Remove 描画 一覧 Shared データを処理する。
 void ImGui::UnregisterFontAtlas(ImFontAtlas* atlas)
 {
     ImGuiContext& g = *GImGui;
@@ -9515,6 +10555,7 @@ void ImGui::UnregisterFontAtlas(ImFontAtlas* atlas)
     ImFontAtlasRemoveDrawListSharedData(atlas, &g.DrawListSharedData);
     g.FontAtlases.find_erase(atlas);
     atlas->RefCount--;
+    // atlas->TexListの要素数分を順に処理する。各回で tex->RefCountを更新する。
     for (ImTextureData* tex : atlas->TexList)
         tex->RefCount = (unsigned short)atlas->RefCount;
 }
@@ -9527,6 +10568,7 @@ void ImGui::UnregisterFontAtlas(ImFontAtlas* atlas)
 //     the same way AddImage() does, but then all other primitives would also need to? I don't think we should tackle this problem
 //     because we have a concrete need and a test bed for multiple atlas textures.
 // FIXME-NEWATLAS-V2: perhaps we can now leverage ImFontAtlasUpdateDrawListsTextures() ?
+// 現在 Fontを設定する。
 void ImGui::SetCurrentFont(ImFont* font, float font_size_before_scaling, float font_size_after_scaling)
 {
     ImGuiContext& g = *GImGui;
@@ -9534,12 +10576,14 @@ void ImGui::SetCurrentFont(ImFont* font, float font_size_before_scaling, float f
     g.FontSizeBase = font_size_before_scaling;
     UpdateCurrentFontSize(font_size_after_scaling);
 
+    // 条件 (font != NULL) を確認する。
     if (font != NULL)
     {
         IM_ASSERT(font && font->IsLoaded());    // Font Atlas not created. Did you call io.Fonts->GetTexDataAsRGBA32 / GetTexDataAsAlpha8 ?
 #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
         IM_ASSERT(font->Scale > 0.0f);
 #endif
+        // atlas は atlasを保持し、ImFontAtlasUpdateDrawListsSharedData に渡すときに使う。
         ImFontAtlas* atlas = font->OwnerAtlas;
         g.DrawListSharedData.FontAtlas = atlas;
         g.DrawListSharedData.Font = font;
@@ -9549,11 +10593,14 @@ void ImGui::SetCurrentFont(ImFont* font, float font_size_before_scaling, float f
     }
 }
 
+// 現在 Font サイズの状態を進める。
 void ImGui::UpdateCurrentFontSize(float restore_font_size_after_scaling)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
+    // g.Style.FontSizeBaseを更新する。
     g.Style.FontSizeBase = g.FontSizeBase;
 
     // Early out to avoid hidden window keeping bakes referenced and out of GC reach.
@@ -9561,6 +10608,7 @@ void ImGui::UpdateCurrentFontSize(float restore_font_size_after_scaling)
     // FIXME: perhaps g.FontSize should be updated?
     if (window != NULL && window->SkipItems)
     {
+        // table は tableを保持し、配列や一覧の参照位置を指定する。
         ImGuiTable* table = g.CurrentTable;
         if (table == NULL || (table->CurrentColumn != -1 && table->Columns[table->CurrentColumn].IsSkipItems == false)) // See 8465#issuecomment-2951509561 and #8865. Ideally the SkipItems=true in tables would be amended with extra data.
             return;
@@ -9604,6 +10652,7 @@ void ImGui::UpdateCurrentFontSize(float restore_font_size_after_scaling)
 
 // Exposed in case user may want to override setting density.
 // IMPORTANT: Begin()/End() is overriding density. Be considerate of this you change it.
+// Font_Rasterizer_Densityを設定する。
 void ImGui::SetFontRasterizerDensity(float rasterizer_density)
 {
     ImGuiContext& g = *GImGui;
@@ -9615,6 +10664,7 @@ void ImGui::SetFontRasterizerDensity(float rasterizer_density)
 }
 
 // If you want to scale an existing font size! Read comments in imgui.h!
+// Fontを積む。
 void ImGui::PushFont(ImFont* font, float font_size_base)
 {
     ImGuiContext& g = *GImGui;
@@ -9623,12 +10673,14 @@ void ImGui::PushFont(ImFont* font, float font_size_base)
     IM_ASSERT(font != NULL);
     IM_ASSERT(font_size_base >= 0.0f);
 
+    // push_backを処理する。
     g.FontStack.push_back({ g.Font, g.FontSizeBase, g.FontSize });
     if (font_size_base == 0.0f)
         font_size_base = g.FontSizeBase; // Keep current font size
     SetCurrentFont(font, font_size_base, 0.0f);
 }
 
+// Fontを取り出す。
 void  ImGui::PopFont()
 {
     ImGuiContext& g = *GImGui;
@@ -9637,6 +10689,7 @@ void  ImGui::PopFont()
         IM_ASSERT_USER_ERROR(0, "Calling PopFont() too many times!");
         return;
     }
+    // font_stack_data は font stack データを保持し、SetCurrentFont に渡すときに使う。
     ImFontStackData* font_stack_data = &g.FontStack.back();
     SetCurrentFont(font_stack_data->Font, font_stack_data->FontSizeBeforeScaling, font_stack_data->FontSizeAfterScaling);
     g.FontStack.pop_back();
@@ -9648,10 +10701,13 @@ void  ImGui::PopFont()
 
 // This is one of the very rare legacy case where we use ImGuiWindow methods,
 // it should ideally be flattened at some point but it's been used a lots by widgets.
+// IDを取得する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 ImGuiID ImGuiWindow::GetID(const char* str, const char* str_end)
 {
+    // seed は back から取得した seed。ImHashStr に渡すときに使う。
     ImGuiID seed = IDStack.back();
+    // id は ImHashStr から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = ImHashStr(str, str_end ? (str_end - str) : 0, seed);
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     ImGuiContext& g = *Ctx;
@@ -9661,9 +10717,12 @@ ImGuiID ImGuiWindow::GetID(const char* str, const char* str_end)
     return id;
 }
 
+// IDを取得する。
 ImGuiID ImGuiWindow::GetID(const void* ptr)
 {
+    // seed は back から取得した seed。ImHashData に渡すときに使う。
     ImGuiID seed = IDStack.back();
+    // id は ImHashData から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = ImHashData(&ptr, sizeof(void*), seed);
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     ImGuiContext& g = *Ctx;
@@ -9673,9 +10732,12 @@ ImGuiID ImGuiWindow::GetID(const void* ptr)
     return id;
 }
 
+// IDを取得する。
 ImGuiID ImGuiWindow::GetID(int n)
 {
+    // seed は back から取得した seed。ImHashData に渡すときに使う。
     ImGuiID seed = IDStack.back();
+    // id は ImHashData から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = ImHashData(&n, sizeof(n), seed);
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     ImGuiContext& g = *Ctx;
@@ -9687,59 +10749,81 @@ ImGuiID ImGuiWindow::GetID(int n)
 
 // This is only used in rare/specific situations to manufacture an ID out of nowhere.
 // FIXME: Consider instead storing last non-zero ID + count of successive zero-ID, and combine those?
+// ID From Posを取得する。
 ImGuiID ImGuiWindow::GetIDFromPos(const ImVec2& p_abs)
 {
+    // seed は back から取得した seed。ImHashData に渡すときに使う。
     ImGuiID seed = IDStack.back();
+    // p_rel は WindowPosAbsToRel から取得した p_rel。ImHashData に渡すときに使う。
     ImVec2 p_rel = ImGui::WindowPosAbsToRel(this, p_abs);
+    // id は ImHashData から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = ImHashData(&p_rel, sizeof(p_rel), seed);
     return id;
 }
 
 // "
+// ID From Rectangleを取得する。
 ImGuiID ImGuiWindow::GetIDFromRectangle(const ImRect& r_abs)
 {
+    // seed は back から取得した seed。ImHashData に渡すときに使う。
     ImGuiID seed = IDStack.back();
+    // r_rel は WindowRectAbsToRel から取得した r_rel。ImHashData に渡すときに使う。
     ImRect r_rel = ImGui::WindowRectAbsToRel(this, r_abs);
+    // id は ImHashData から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = ImHashData(&r_rel, sizeof(r_rel), seed);
     return id;
 }
 
+// IDを積む。
 void ImGui::PushID(const char* str_id)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // id は GetID から取得した ID。後続の計算や参照に使う。
     ImGuiID id = window->GetID(str_id);
     window->IDStack.push_back(id);
 }
 
+// IDを積む。
 void ImGui::PushID(const char* str_id_begin, const char* str_id_end)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // id は GetID から取得した ID。後続の計算や参照に使う。
     ImGuiID id = window->GetID(str_id_begin, str_id_end);
     window->IDStack.push_back(id);
 }
 
+// IDを積む。
 void ImGui::PushID(const void* ptr_id)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // id は GetID から取得した ID。後続の計算や参照に使う。
     ImGuiID id = window->GetID(ptr_id);
     window->IDStack.push_back(id);
 }
 
+// IDを積む。
 void ImGui::PushID(int int_id)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // id は GetID から取得した ID。後続の計算や参照に使う。
     ImGuiID id = window->GetID(int_id);
     window->IDStack.push_back(id);
 }
 
 // Push a given id value ignoring the ID stack as a seed.
+// Override IDを積む。
 void ImGui::PushOverrideID(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     if (g.DebugHookIdInfoId == id)
@@ -9751,8 +10835,10 @@ void ImGui::PushOverrideID(ImGuiID id)
 // Helper to avoid a common series of PushOverrideID -> GetID() -> PopID() call
 // (note that when using this pattern, ID Stack Tool will tend to not display the intermediate stack level.
 //  for that to work we would need to do PushOverrideID() -> ItemAdd() -> PopID() which would alter widget code a little more)
+// ID With Seedを取得する。
 ImGuiID ImGui::GetIDWithSeed(const char* str, const char* str_end, ImGuiID seed)
 {
+    // id は ImHashStr から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = ImHashStr(str, str_end ? (str_end - str) : 0, seed);
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     ImGuiContext& g = *GImGui;
@@ -9762,8 +10848,10 @@ ImGuiID ImGui::GetIDWithSeed(const char* str, const char* str_end, ImGuiID seed)
     return id;
 }
 
+// ID With Seedを取得する。
 ImGuiID ImGui::GetIDWithSeed(int n, ImGuiID seed)
 {
+    // id は ImHashData から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = ImHashData(&n, sizeof(n), seed);
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     ImGuiContext& g = *GImGui;
@@ -9773,8 +10861,10 @@ ImGuiID ImGui::GetIDWithSeed(int n, ImGuiID seed)
     return id;
 }
 
+// IDを取り出す。
 void ImGui::PopID()
 {
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = GImGui->CurrentWindow;
     if (window->IDStack.Size <= 1)
     {
@@ -9784,29 +10874,38 @@ void ImGui::PopID()
     window->IDStack.pop_back();
 }
 
+// IDを取得する。
 ImGuiID ImGui::GetID(const char* str_id)
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->GetID(str_id);
 }
 
+// IDを取得する。
 ImGuiID ImGui::GetID(const char* str_id_begin, const char* str_id_end)
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->GetID(str_id_begin, str_id_end);
 }
 
+// IDを取得する。
 ImGuiID ImGui::GetID(const void* ptr_id)
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->GetID(ptr_id);
 }
 
+// IDを取得する。
 ImGuiID ImGui::GetID(int int_id)
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->GetID(int_id);
 }
+// Im Gui キー Chord Get Mod For LR Mod キーを処理する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 //-----------------------------------------------------------------------------
@@ -9888,6 +10987,7 @@ static ImGuiKeyChord GetModForLRModKey(ImGuiKey key)
     return ImGuiMod_None;
 }
 
+// キー chordを更新する。
 ImGuiKeyChord ImGui::FixupKeyChord(ImGuiKeyChord key_chord)
 {
     // Add ImGuiMod_XXXX when a corresponding ImGuiKey_LeftXXX/ImGuiKey_RightXXX is specified.
@@ -9897,6 +10997,7 @@ ImGuiKeyChord ImGui::FixupKeyChord(ImGuiKeyChord key_chord)
     return key_chord;
 }
 
+// キー データを取得する。
 ImGuiKeyData* ImGui::GetKeyData(ImGuiContext* ctx, ImGuiKey key)
 {
     ImGuiContext& g = *ctx;
@@ -9905,6 +11006,7 @@ ImGuiKeyData* ImGui::GetKeyData(ImGuiContext* ctx, ImGuiKey key)
     if (key & ImGuiMod_Mask_)
         key = ConvertSingleModFlagToKey(key);
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(IsNamedKey(key) && "Support for user key indices was dropped in favor of ImGuiKey. Please update backend & user code.");
     return &g.IO.KeysData[key - ImGuiKey_NamedKey_BEGIN];
 }
@@ -9936,6 +11038,7 @@ static const char* const GKeyNames[] =
 };
 IM_STATIC_ASSERT(ImGuiKey_NamedKey_COUNT == IM_ARRAYSIZE(GKeyNames));
 
+// キー Nameを取得する。
 const char* ImGui::GetKeyName(ImGuiKey key)
 {
     if (key == ImGuiKey_None)
@@ -9946,15 +11049,18 @@ const char* ImGui::GetKeyName(ImGuiKey key)
     if (!IsNamedKey(key))
         return "Unknown";
 
+    // GKeyNames[key - ImGuiKey_NamedKey_BEGIN]を返す。
     return GKeyNames[key - ImGuiKey_NamedKey_BEGIN];
 }
 
 // Return untranslated names: on macOS, Cmd key will show as Ctrl, Ctrl key will show as super.
 // Lifetime of return value: valid until next call to same function.
+// キー Chord Nameを取得する。
 const char* ImGui::GetKeyChordName(ImGuiKeyChord key_chord)
 {
     ImGuiContext& g = *GImGui;
 
+    // キーを用意する。
     const ImGuiKey key = (ImGuiKey)(key_chord & ~ImGuiMod_Mask_);
     if (IsLRModKey(key))
         key_chord &= ~GetModForLRModKey(key); // Return "Ctrl+LeftShift" instead of "Ctrl+Shift+LeftShift"
@@ -9964,6 +11070,7 @@ const char* ImGui::GetKeyChordName(ImGuiKeyChord key_chord)
         (key_chord & ImGuiMod_Alt) ? "Alt+" : "",
         (key_chord & ImGuiMod_Super) ? "Super+" : "",
         (key != ImGuiKey_None || key_chord == ImGuiKey_None) ? GetKeyName(key) : "");
+    // len は lenを保持し、配列や一覧の参照位置を指定する。
     size_t len;
     if (key == ImGuiKey_None && key_chord != 0)
         if ((len = ImStrlen(g.TempKeychordName)) != 0) // Remove trailing '+'
@@ -9975,6 +11082,7 @@ const char* ImGui::GetKeyChordName(ImGuiKeyChord key_chord)
 // t1 = current time (e.g.: g.Time)
 // An event is triggered at:
 //  t = 0.0f     t = repeat_delay,    t = repeat_delay + repeat_rate*N
+// Typematic_Repeat_Amountを算出する。
 int ImGui::CalcTypematicRepeatAmount(float t0, float t1, float repeat_delay, float repeat_rate)
 {
     if (t1 == 0.0f)
@@ -9983,15 +11091,20 @@ int ImGui::CalcTypematicRepeatAmount(float t0, float t1, float repeat_delay, flo
         return 0;
     if (repeat_rate <= 0.0f)
         return (t0 < repeat_delay) && (t1 >= repeat_delay);
+    // count_t0 は 件数 t0を保持し、関連する処理で状態や値を参照するために使う。
     const int count_t0 = (t0 < repeat_delay) ? -1 : (int)((t0 - repeat_delay) / repeat_rate);
+    // count_t1 は 件数 t1を保持し、関連する処理で状態や値を参照するために使う。
     const int count_t1 = (t1 < repeat_delay) ? -1 : (int)((t1 - repeat_delay) / repeat_rate);
+    // count は 件数を保持し、処理結果として呼び出し元へ返す。
     const int count = count_t1 - count_t0;
     return count;
 }
 
+// Typematic_Repeat_Rateを取得する。
 void ImGui::GetTypematicRepeatRate(ImGuiInputFlags flags, float* repeat_delay, float* repeat_rate)
 {
     ImGuiContext& g = *GImGui;
+    // (flags & ImGuiInputFlags_RepeatRateMask_) に応じて Im Gui 入力 フラグ Repeat Rate Nav Move と Im Gui 入力 フラグ Repeat Rate Nav Tweak と Im Gui 入力 フラグ Repeat Rate 既定 と 既定値 などの処理を振り分ける。
     switch (flags & ImGuiInputFlags_RepeatRateMask_)
     {
     case ImGuiInputFlags_RepeatRateNavMove:             *repeat_delay = g.IO.KeyRepeatDelay * 0.72f; *repeat_rate = g.IO.KeyRepeatRate * 0.80f; return;
@@ -10002,17 +11115,21 @@ void ImGui::GetTypematicRepeatRate(ImGuiInputFlags flags, float* repeat_delay, f
 
 // Return value representing the number of presses in the last time period, for the given repeat rate
 // (most often returns 0 or 1. The result is generally only >1 when RepeatRate is smaller than DeltaTime, aka large DeltaTime or fast RepeatRate)
+// キー Pressed Amountを取得する。
 int ImGui::GetKeyPressedAmount(ImGuiKey key, float repeat_delay, float repeat_rate)
 {
     ImGuiContext& g = *GImGui;
+    // key_data は GetKeyData から取得した キー データ。後続処理を続けられるか判定するために使う。
     const ImGuiKeyData* key_data = GetKeyData(key);
     if (!key_data->Down) // In theory this should already be encoded as (DownDuration < 0.0f), but testing this facilitates eating mechanism (until we finish work on key ownership)
         return 0;
+    // t は tを保持し、処理結果として呼び出し元へ返す。
     const float t = key_data->DownDuration;
     return CalcTypematicRepeatAmount(t - g.IO.DeltaTime, t, repeat_delay, repeat_rate);
 }
 
 // Return 2D vector representing the combination of four cardinal direction, with analog value support (for e.g. ImGuiKey_GamepadLStick* values).
+// キー Magnitude2dを取得する。
 ImVec2 ImGui::GetKeyMagnitude2d(ImGuiKey key_left, ImGuiKey key_right, ImGuiKey key_up, ImGuiKey key_down)
 {
     return ImVec2(
@@ -10024,14 +11141,19 @@ ImVec2 ImGui::GetKeyMagnitude2d(ImGuiKey key_left, ImGuiKey key_right, ImGuiKey 
 //   Entries   D,A,B,B,A,C,B     --> A,A,B,B,B,C,D
 //   Index     A:1 B:2 C:5 D:0   --> A:0 B:2 C:5 D:6
 // See 'Metrics->Key Owners & Shortcut Routing' to visualize the result of that operation.
+// キー Routing Tableの状態を進める。
 static void ImGui::UpdateKeyRoutingTable(ImGuiKeyRoutingTable* rt)
 {
     ImGuiContext& g = *GImGui;
     rt->EntriesNext.resize(0);
+    // keyがImGuiKey_NamedKey_END未満の範囲を順に処理する。各回で routing_entryを更新する。routing_entry->RoutingCurrScoreを更新する。
     for (ImGuiKey key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; key = (ImGuiKey)(key + 1))
     {
+        // new_routing_start_idx は new routing 開始 idxを保持し、一覧から対象を特定するために使う。
         const int new_routing_start_idx = rt->EntriesNext.Size;
+        // routing_entry は routing_entryを保持し、条件を満たすか判定するために使う。
         ImGuiKeyRoutingData* routing_entry;
+        // 継続条件 old_routing_idx != -1 を満たす間繰り返す。各回で routing_entryを更新する。routing_entry->RoutingCurrScoreを更新する。
         for (int old_routing_idx = rt->Index[key - ImGuiKey_NamedKey_BEGIN]; old_routing_idx != -1; old_routing_idx = routing_entry->NextEntryIndex)
         {
             routing_entry = &rt->Entries[old_routing_idx];
@@ -10047,6 +11169,7 @@ static void ImGui::UpdateKeyRoutingTable(ImGuiKeyRoutingTable* rt)
             // This is the result of previous frame's SetShortcutRouting() call.
             if (routing_entry->Mods == g.IO.KeyMods)
             {
+                // owner_data は GetKeyOwnerData から取得した owner データ。後続処理を続けられるか判定するために使う。
                 ImGuiKeyOwnerData* owner_data = GetKeyOwnerData(&g, key);
                 if (owner_data->OwnerCurr == ImGuiKeyOwner_NoOwner)
                 {
@@ -10058,6 +11181,7 @@ static void ImGui::UpdateKeyRoutingTable(ImGuiKeyRoutingTable* rt)
 
         // Rewrite linked-list
         rt->Index[key - ImGuiKey_NamedKey_BEGIN] = (ImGuiKeyRoutingIndex)(new_routing_start_idx < rt->EntriesNext.Size ? new_routing_start_idx : -1);
+        // nがrt->EntriesNext.Size未満の範囲を順に処理する。各回で rt->EntriesNext[n].NextEntryIndexを更新する。
         for (int n = new_routing_start_idx; n < rt->EntriesNext.Size; n++)
             rt->EntriesNext[n].NextEntryIndex = (ImGuiKeyRoutingIndex)((n + 1 < rt->EntriesNext.Size) ? n + 1 : -1);
     }
@@ -10065,12 +11189,14 @@ static void ImGui::UpdateKeyRoutingTable(ImGuiKeyRoutingTable* rt)
 }
 
 // owner_id may be None/Any, but routing_id needs to be always be set, so we default to GetCurrentFocusScope().
+// Routing ID From Owner IDを取得する。
 static inline ImGuiID GetRoutingIdFromOwnerId(ImGuiID owner_id)
 {
     ImGuiContext& g = *GImGui;
     return (owner_id != ImGuiKeyOwner_NoOwner && owner_id != ImGuiKeyOwner_Any) ? owner_id : g.CurrentFocusScopeId;
 }
 
+// Shortcut Routing データを取得する。
 ImGuiKeyRoutingData* ImGui::GetShortcutRoutingData(ImGuiKeyChord key_chord)
 {
     // Majority of shortcuts will be Key + any number of Mods
@@ -10080,9 +11206,13 @@ ImGuiKeyRoutingData* ImGui::GetShortcutRoutingData(ImGuiKeyChord key_chord)
     //  - Shortcut(ImGuiMod_Ctrl);                                 // Legal
     //  - Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift);                // Not legal
     ImGuiContext& g = *GImGui;
+    // rt は rtを作業値として保持し、処理中に更新する。
     ImGuiKeyRoutingTable* rt = &g.KeysRoutingTable;
+    // routing_data は routing データを保持し、処理結果として呼び出し元へ返す。
     ImGuiKeyRoutingData* routing_data;
+    // key は キーを保持し、配列や一覧の参照位置を指定する。
     ImGuiKey key = (ImGuiKey)(key_chord & ~ImGuiMod_Mask_);
+    // mods は modsを保持し、条件を満たすか判定するために使う。
     ImGuiKey mods = (ImGuiKey)(key_chord & ImGuiMod_Mask_);
     if (key == ImGuiKey_None)
         key = ConvertSingleModFlagToKey(mods);
@@ -10090,6 +11220,7 @@ ImGuiKeyRoutingData* ImGui::GetShortcutRoutingData(ImGuiKeyChord key_chord)
 
     // Get (in the majority of case, the linked list will have one element so this should be 2 reads.
     // Subsequent elements will be contiguous in memory as list is sorted/rebuilt in NewFrame).
+    // 継続条件 idx != -1 を満たす間繰り返す。各回で routing データを更新する。
     for (ImGuiKeyRoutingIndex idx = rt->Index[key - ImGuiKey_NamedKey_BEGIN]; idx != -1; idx = routing_data->NextEntryIndex)
     {
         routing_data = &rt->Entries[idx];
@@ -10116,6 +11247,7 @@ ImGuiKeyRoutingData* ImGui::GetShortcutRoutingData(ImGuiKeyChord key_chord)
 //         400: ImGuiInputFlags_RouteGlobal  | ImGuiInputFlags_RouteOverActive
 //  - 500..599: ImGuiInputFlags_RouteFocused | ImGuiInputFlags_RouteOverActive (if window in focus-stack) (higher priority)
 // 'flags' should include an explicit routing policy
+// Routing_Scoreを算出する。
 static int CalcRoutingScore(ImGuiID focus_scope_id, ImGuiID owner_id, ImGuiInputFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -10135,6 +11267,7 @@ static int CalcRoutingScore(ImGuiID focus_scope_id, ImGuiID owner_id, ImGuiInput
         // This essentially follow the window->ParentWindowForFocusRoute chain.
         if (focus_scope_id == 0)
             return 0;
+        // index_in_focus_pathがg.NavFocusRoute.Size未満の範囲を順に処理する。
         for (int index_in_focus_path = 0; index_in_focus_path < g.NavFocusRoute.Size; index_in_focus_path++)
             if (g.NavFocusRoute.Data[index_in_focus_path].ID == focus_scope_id)
             {
@@ -10168,6 +11301,7 @@ static int CalcRoutingScore(ImGuiID focus_scope_id, ImGuiID owner_id, ImGuiInput
 // - We need this to filter some Shortcut() routes when an item e.g. an InputText() is active
 //   e.g. ImGuiKey_G won't be considered a shortcut when item is active, but ImGuiMod|ImGuiKey_G can be.
 // - This is also used by UpdateInputEvents() to avoid trickling in the most common case of e.g. pressing ImGuiKey_G also emitting a G character.
+// キー Chord Potentially Char 入力に該当するか判定する。
 static bool IsKeyChordPotentiallyCharInput(ImGuiKeyChord key_chord)
 {
     // Mimic 'ignore_char_inputs' logic in InputText()
@@ -10175,6 +11309,7 @@ static bool IsKeyChordPotentiallyCharInput(ImGuiKeyChord key_chord)
 
     // When the right mods are pressed it cannot be a char input so we won't filter the shortcut out.
     ImGuiKey mods = (ImGuiKey)(key_chord & ImGuiMod_Mask_);
+    // ignore_char_inputs は ignore_char_inputsのフラグ。条件分岐の切り替えに使う。
     const bool ignore_char_inputs = ((mods & ImGuiMod_Ctrl) && !(mods & ImGuiMod_Alt)) || (g.IO.ConfigMacOSXBehaviors && (mods & ImGuiMod_Ctrl));
     if (ignore_char_inputs)
         return false;
@@ -10191,6 +11326,7 @@ static bool IsKeyChordPotentiallyCharInput(ImGuiKeyChord key_chord)
 // - Routes and key ownership are attributed at the beginning of next frame based on best score and mod state.
 //   (Conceptually this does a "Submit for next frame" + "Test for current frame".
 //   As such, it could be called TrySetXXX or SubmitXXX, or the Submit and Test operations should be separate.)
+// Shortcut_Routingを設定する。
 bool ImGui::SetShortcutRouting(ImGuiKeyChord key_chord, ImGuiInputFlags flags, ImGuiID owner_id)
 {
     ImGuiContext& g = *GImGui;
@@ -10211,6 +11347,7 @@ bool ImGui::SetShortcutRouting(ImGuiKeyChord key_chord, ImGuiInputFlags flags, I
     if (g.DebugBreakInShortcutRouting == key_chord)
         IM_DEBUG_BREAK();
 
+    // 条件 (flags & ImGuiInputFlags_RouteUnlessBgFocused) を確認する。
     if (flags & ImGuiInputFlags_RouteUnlessBgFocused)
         if (g.NavWindow == NULL)
             return false;
@@ -10242,6 +11379,7 @@ bool ImGui::SetShortcutRouting(ImGuiKeyChord key_chord, ImGuiInputFlags flags, I
         // ActiveIdUsingAllKeyboardKeys trumps all for ActiveId
         if ((flags & ImGuiInputFlags_RouteOverActive) == 0 && g.ActiveIdUsingAllKeyboardKeys)
         {
+            // key は キーを保持し、条件を満たすか判定するために使う。
             ImGuiKey key = (ImGuiKey)(key_chord & ~ImGuiMod_Mask_);
             if (key == ImGuiKey_None)
                 key = ConvertSingleModFlagToKey((ImGuiKey)(key_chord & ImGuiMod_Mask_));
@@ -10255,6 +11393,7 @@ bool ImGui::SetShortcutRouting(ImGuiKeyChord key_chord, ImGuiInputFlags flags, I
     if (flags & ImGuiInputFlags_RouteFromRootWindow)
         focus_scope_id = g.CurrentWindow->RootWindow->ID; // See PushFocusScope() call in Begin()
 
+    // score は CalcRoutingScore から取得した スコア。後続処理を続けられるか判定するために使う。
     const int score = CalcRoutingScore(focus_scope_id, owner_id, flags);
     IMGUI_DEBUG_LOG_INPUTROUTING("SetShortcutRouting(%s, flags=%04X, owner_id=0x%08X) -> score %d\n", GetKeyChordName(key_chord), flags, owner_id, score);
     if (score == 0)
@@ -10278,8 +11417,10 @@ bool ImGui::SetShortcutRouting(ImGuiKeyChord key_chord, ImGuiInputFlags flags, I
 
 // Currently unused by core (but used by tests)
 // Note: this cannot be turned into GetShortcutRouting() because we do the owner_id->routing_id translation, name would be more misleading.
+// TestShortcutRouting の条件を判定して結果を返す。
 bool ImGui::TestShortcutRouting(ImGuiKeyChord key_chord, ImGuiID owner_id)
 {
+    // routing_id は GetRoutingIdFromOwnerId から取得した routing ID。処理結果として呼び出し元に返す。
     const ImGuiID routing_id = GetRoutingIdFromOwnerId(owner_id);
     key_chord = FixupKeyChord(key_chord);
     ImGuiKeyRoutingData* routing_data = GetShortcutRoutingData(key_chord); // FIXME: Could avoid creating entry.
@@ -10288,13 +11429,16 @@ bool ImGui::TestShortcutRouting(ImGuiKeyChord key_chord, ImGuiID owner_id)
 
 // Note that Dear ImGui doesn't know the meaning/semantic of ImGuiKey from 0..511: they are legacy native keycodes.
 // Consider transitioning from 'IsKeyDown(MY_ENGINE_KEY_A)' (<1.87) to IsKeyDown(ImGuiKey_A) (>= 1.87)
+// キー Downに該当するか判定する。
 bool ImGui::IsKeyDown(ImGuiKey key)
 {
     return IsKeyDown(key, ImGuiKeyOwner_Any);
 }
 
+// キー Downに該当するか判定する。
 bool ImGui::IsKeyDown(ImGuiKey key, ImGuiID owner_id)
 {
+    // key_data は GetKeyData から取得した キー データ。後続処理を続けられるか判定するために使う。
     const ImGuiKeyData* key_data = GetKeyData(key);
     if (!key_data->Down)
         return false;
@@ -10303,17 +11447,21 @@ bool ImGui::IsKeyDown(ImGuiKey key, ImGuiID owner_id)
     return true;
 }
 
+// キー Pressedに該当するか判定する。
 bool ImGui::IsKeyPressed(ImGuiKey key, bool repeat)
 {
     return IsKeyPressed(key, repeat ? ImGuiInputFlags_Repeat : ImGuiInputFlags_None, ImGuiKeyOwner_Any);
 }
 
 // Important: unlike legacy IsKeyPressed(ImGuiKey, bool repeat=true) which DEFAULT to repeat, this requires EXPLICIT repeat.
+// キー Pressedに該当するか判定する。
 bool ImGui::IsKeyPressed(ImGuiKey key, ImGuiInputFlags flags, ImGuiID owner_id)
 {
+    // key_data は GetKeyData から取得した キー データ。後続処理を続けられるか判定するために使う。
     const ImGuiKeyData* key_data = GetKeyData(key);
     if (!key_data->Down) // In theory this should already be encoded as (DownDuration < 0.0f), but testing this facilitates eating mechanism (until we finish work on key ownership)
         return false;
+    // t は tを保持し、条件を満たすか判定するために使う。
     const float t = key_data->DownDuration;
     if (t < 0.0f)
         return false;
@@ -10321,9 +11469,11 @@ bool ImGui::IsKeyPressed(ImGuiKey key, ImGuiInputFlags flags, ImGuiID owner_id)
     if (flags & (ImGuiInputFlags_RepeatRateMask_ | ImGuiInputFlags_RepeatUntilMask_)) // Setting any _RepeatXXX option enables _Repeat
         flags |= ImGuiInputFlags_Repeat;
 
+    // pressedを用意する。
     bool pressed = (t == 0.0f);
     if (!pressed && (flags & ImGuiInputFlags_Repeat) != 0)
     {
+        // repeat_delay は repeat_delayを保持し、GetTypematicRepeatRate に渡すときに使う。 repeat_rate は repeat_rateを保持し、GetTypematicRepeatRate に渡すときに使う。
         float repeat_delay, repeat_rate;
         GetTypematicRepeatRate(flags, &repeat_delay, &repeat_rate);
         pressed = (t > repeat_delay) && GetKeyPressedAmount(key, repeat_delay, repeat_rate) > 0;
@@ -10332,6 +11482,7 @@ bool ImGui::IsKeyPressed(ImGuiKey key, ImGuiInputFlags flags, ImGuiID owner_id)
             // Slightly bias 'key_pressed_time' as DownDuration is an accumulation of DeltaTime which we compare to an absolute time value.
             // Ideally we'd replace DownDuration with KeyPressedTime but it would break user's code.
             ImGuiContext& g = *GImGui;
+            // key_pressed_time は キー pressed 時間を保持し、条件を満たすか判定するために使う。
             double key_pressed_time = g.Time - t + 0.00001f;
             if ((flags & ImGuiInputFlags_RepeatUntilKeyModsChange) && (g.LastKeyModsChangeTime > key_pressed_time))
                 pressed = false;
@@ -10348,13 +11499,16 @@ bool ImGui::IsKeyPressed(ImGuiKey key, ImGuiInputFlags flags, ImGuiID owner_id)
     return true;
 }
 
+// キー Releasedに該当するか判定する。
 bool ImGui::IsKeyReleased(ImGuiKey key)
 {
     return IsKeyReleased(key, ImGuiKeyOwner_Any);
 }
 
+// キー Releasedに該当するか判定する。
 bool ImGui::IsKeyReleased(ImGuiKey key, ImGuiID owner_id)
 {
+    // key_data は GetKeyData から取得した キー データ。後続処理を続けられるか判定するために使う。
     const ImGuiKeyData* key_data = GetKeyData(key);
     if (key_data->DownDurationPrev < 0.0f || key_data->Down)
         return false;
@@ -10363,6 +11517,7 @@ bool ImGui::IsKeyReleased(ImGuiKey key, ImGuiID owner_id)
     return true;
 }
 
+// Mouse_Downに該当するか判定する。
 bool ImGui::IsMouseDown(ImGuiMouseButton button)
 {
     ImGuiContext& g = *GImGui;
@@ -10370,6 +11525,7 @@ bool ImGui::IsMouseDown(ImGuiMouseButton button)
     return g.IO.MouseDown[button] && TestKeyOwner(MouseButtonToKey(button), ImGuiKeyOwner_Any); // should be same as IsKeyDown(MouseButtonToKey(button), ImGuiKeyOwner_Any), but this allows legacy code hijacking the io.Mousedown[] array.
 }
 
+// Mouse_Downに該当するか判定する。
 bool ImGui::IsMouseDown(ImGuiMouseButton button, ImGuiID owner_id)
 {
     ImGuiContext& g = *GImGui;
@@ -10377,33 +11533,41 @@ bool ImGui::IsMouseDown(ImGuiMouseButton button, ImGuiID owner_id)
     return g.IO.MouseDown[button] && TestKeyOwner(MouseButtonToKey(button), owner_id); // Should be same as IsKeyDown(MouseButtonToKey(button), owner_id), but this allows legacy code hijacking the io.Mousedown[] array.
 }
 
+// Mouse_Clickedに該当するか判定する。
 bool ImGui::IsMouseClicked(ImGuiMouseButton button, bool repeat)
 {
     return IsMouseClicked(button, repeat ? ImGuiInputFlags_Repeat : ImGuiInputFlags_None, ImGuiKeyOwner_Any);
 }
 
+// Mouse_Clickedに該当するか判定する。
 bool ImGui::IsMouseClicked(ImGuiMouseButton button, ImGuiInputFlags flags, ImGuiID owner_id)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(button >= 0 && button < IM_ARRAYSIZE(g.IO.MouseDown));
     if (!g.IO.MouseDown[button]) // In theory this should already be encoded as (DownDuration < 0.0f), but testing this facilitates eating mechanism (until we finish work on key ownership)
         return false;
+    // t は tを保持し、条件を満たすか判定するために使う。
     const float t = g.IO.MouseDownDuration[button];
     if (t < 0.0f)
         return false;
     IM_ASSERT((flags & ~ImGuiInputFlags_SupportedByIsMouseClicked) == 0); // Passing flags not supported by this function! // FIXME: Could support RepeatRate and RepeatUntil flags here.
 
+    // repeat は repeatのフラグ。対象の状態を表すために使う。
     const bool repeat = (flags & ImGuiInputFlags_Repeat) != 0;
+    // pressed は pressedのフラグ。条件分岐の切り替えに使う。
     const bool pressed = (t == 0.0f) || (repeat && t > g.IO.KeyRepeatDelay && CalcTypematicRepeatAmount(t - g.IO.DeltaTime, t, g.IO.KeyRepeatDelay, g.IO.KeyRepeatRate) > 0);
     if (!pressed)
         return false;
 
+    // 条件 (!TestKeyOwner(MouseButtonToKey(button), owner_id)) を確認する。
     if (!TestKeyOwner(MouseButtonToKey(button), owner_id))
         return false;
 
+    // trueを返す。
     return true;
 }
 
+// Mouse_Releasedに該当するか判定する。
 bool ImGui::IsMouseReleased(ImGuiMouseButton button)
 {
     ImGuiContext& g = *GImGui;
@@ -10411,6 +11575,7 @@ bool ImGui::IsMouseReleased(ImGuiMouseButton button)
     return g.IO.MouseReleased[button] && TestKeyOwner(MouseButtonToKey(button), ImGuiKeyOwner_Any); // Should be same as IsKeyReleased(MouseButtonToKey(button), ImGuiKeyOwner_Any)
 }
 
+// Mouse_Releasedに該当するか判定する。
 bool ImGui::IsMouseReleased(ImGuiMouseButton button, ImGuiID owner_id)
 {
     ImGuiContext& g = *GImGui;
@@ -10421,14 +11586,17 @@ bool ImGui::IsMouseReleased(ImGuiMouseButton button, ImGuiID owner_id)
 // Use if you absolutely need to distinguish single-click from double-click by introducing a delay.
 // Generally use with 'delay >= io.MouseDoubleClickTime' + combined with a 'io.MouseClickedLastCount == 1' test.
 // This is a very rarely used UI idiom, but some apps use this: e.g. MS Explorer single click on an icon to rename.
+// Mouse_Released_With_Delayに該当するか判定する。
 bool ImGui::IsMouseReleasedWithDelay(ImGuiMouseButton button, float delay)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(button >= 0 && button < IM_ARRAYSIZE(g.IO.MouseDown));
+    // time_since_release は 時間 since releaseを保持し、処理結果として呼び出し元へ返す。
     const float time_since_release = (float)(g.Time - g.IO.MouseReleasedTime[button]);
     return !IsMouseDown(button) && (time_since_release - g.IO.DeltaTime < delay) && (time_since_release >= delay);
 }
 
+// Mouse_Double_Clickedに該当するか判定する。
 bool ImGui::IsMouseDoubleClicked(ImGuiMouseButton button)
 {
     ImGuiContext& g = *GImGui;
@@ -10436,6 +11604,7 @@ bool ImGui::IsMouseDoubleClicked(ImGuiMouseButton button)
     return g.IO.MouseClickedCount[button] == 2 && TestKeyOwner(MouseButtonToKey(button), ImGuiKeyOwner_Any);
 }
 
+// Mouse_Double_Clickedに該当するか判定する。
 bool ImGui::IsMouseDoubleClicked(ImGuiMouseButton button, ImGuiID owner_id)
 {
     ImGuiContext& g = *GImGui;
@@ -10443,6 +11612,7 @@ bool ImGui::IsMouseDoubleClicked(ImGuiMouseButton button, ImGuiID owner_id)
     return g.IO.MouseClickedCount[button] == 2 && TestKeyOwner(MouseButtonToKey(button), owner_id);
 }
 
+// Mouse Clicked 件数を取得する。
 int ImGui::GetMouseClickedCount(ImGuiMouseButton button)
 {
     ImGuiContext& g = *GImGui;
@@ -10453,6 +11623,7 @@ int ImGui::GetMouseClickedCount(ImGuiMouseButton button)
 // Test if mouse cursor is hovering given rectangle
 // NB- Rectangle is clipped by our current clip setting
 // NB- Expand the rectangle to be generous on imprecise inputs systems (g.Style.TouchExtraPadding)
+// Mouse_Hovering_Rectに該当するか判定する。
 bool ImGui::IsMouseHoveringRect(const ImVec2& r_min, const ImVec2& r_max, bool clip)
 {
     ImGuiContext& g = *GImGui;
@@ -10472,6 +11643,7 @@ bool ImGui::IsMouseHoveringRect(const ImVec2& r_min, const ImVec2& r_max, bool c
 
 // Return if a mouse click/drag went past the given threshold. Valid to call during the MouseReleased frame.
 // [Internal] This doesn't test if the button is pressed
+// Mouse_Drag_Past_Thresholdに該当するか判定する。
 bool ImGui::IsMouseDragPastThreshold(ImGuiMouseButton button, float lock_threshold)
 {
     ImGuiContext& g = *GImGui;
@@ -10481,6 +11653,7 @@ bool ImGui::IsMouseDragPastThreshold(ImGuiMouseButton button, float lock_thresho
     return g.IO.MouseDragMaxDistanceSqr[button] >= lock_threshold * lock_threshold;
 }
 
+// Mouse_Draggingに該当するか判定する。
 bool ImGui::IsMouseDragging(ImGuiMouseButton button, float lock_threshold)
 {
     ImGuiContext& g = *GImGui;
@@ -10490,6 +11663,7 @@ bool ImGui::IsMouseDragging(ImGuiMouseButton button, float lock_threshold)
     return IsMouseDragPastThreshold(button, lock_threshold);
 }
 
+// Mouse_Posを取得する。
 ImVec2 ImGui::GetMousePos()
 {
     ImGuiContext& g = *GImGui;
@@ -10498,6 +11672,7 @@ ImVec2 ImGui::GetMousePos()
 
 // This is called TeleportMousePos() and not SetMousePos() to emphasis that setting MousePosPrev will effectively clear mouse delta as well.
 // It is expected you only call this if (io.BackendFlags & ImGuiBackendFlags_HasSetMousePos) is set and supported by backend.
+// g.IO.MousePosを更新する。g.IO.MouseDeltaを更新する。
 void ImGui::TeleportMousePos(const ImVec2& pos)
 {
     ImGuiContext& g = *GImGui;
@@ -10508,6 +11683,7 @@ void ImGui::TeleportMousePos(const ImVec2& pos)
 }
 
 // NB: prefer to call right after BeginPopup(). At the time Selectable/MenuItem is activated, the popup is already closed!
+// Mouse Pos On Opening 現在 Popupを取得する。
 ImVec2 ImGui::GetMousePosOnOpeningCurrentPopup()
 {
     ImGuiContext& g = *GImGui;
@@ -10517,20 +11693,25 @@ ImVec2 ImGui::GetMousePosOnOpeningCurrentPopup()
 }
 
 // We typically use ImVec2(-FLT_MAX,-FLT_MAX) to denote an invalid mouse position.
+// Mouse_Pos_Validに該当するか判定する。
 bool ImGui::IsMousePosValid(const ImVec2* mouse_pos)
 {
     // The assert is only to silence a false-positive in XCode Static Analysis.
     // Because GImGui is not dereferenced in every code path, the static analyzer assume that it may be NULL (which it doesn't for other functions).
     IM_ASSERT(GImGui != NULL);
+    // MOUSE_INVALID は MOUSE_INVALIDを保持し、処理結果として呼び出し元へ返す。
     const float MOUSE_INVALID = -256000.0f;
+    // p は pを保持し、処理結果として呼び出し元へ返す。
     ImVec2 p = mouse_pos ? *mouse_pos : GImGui->IO.MousePos;
     return p.x >= MOUSE_INVALID && p.y >= MOUSE_INVALID;
 }
 
 // [WILL OBSOLETE] This was designed for backends, but prefer having backend maintain a mask of held mouse buttons, because upcoming input queue system will make this invalid.
+// Any_Mouse_Downに該当するか判定する。
 bool ImGui::IsAnyMouseDown()
 {
     ImGuiContext& g = *GImGui;
+    // nがIM_ARRAYSIZE(g.IO.MouseDown)未満の範囲を順に処理する。
     for (int n = 0; n < IM_ARRAYSIZE(g.IO.MouseDown); n++)
         if (g.IO.MouseDown[n])
             return true;
@@ -10540,6 +11721,7 @@ bool ImGui::IsAnyMouseDown()
 // Return the delta from the initial clicking position while the mouse button is clicked or was just released.
 // This is locked and return 0.0f until the mouse moves past a distance threshold at least once.
 // NB: This is only valid if IsMousePosValid(). backends in theory should always keep mouse position valid when dragging even outside the client window.
+// Mouse_Drag_Deltaを取得する。
 ImVec2 ImGui::GetMouseDragDelta(ImGuiMouseButton button, float lock_threshold)
 {
     ImGuiContext& g = *GImGui;
@@ -10553,6 +11735,7 @@ ImVec2 ImGui::GetMouseDragDelta(ImGuiMouseButton button, float lock_threshold)
     return ImVec2(0.0f, 0.0f);
 }
 
+// Mouse_Drag_Deltaを初期状態に戻す。
 void ImGui::ResetMouseDragDelta(ImGuiMouseButton button)
 {
     ImGuiContext& g = *GImGui;
@@ -10565,6 +11748,7 @@ void ImGui::ResetMouseDragDelta(ImGuiMouseButton button)
 // Important: this is meant to be used by a platform backend, it is reset in ImGui::NewFrame(),
 // updated during the frame, and locked in EndFrame()/Render().
 // If you use software rendering by setting io.MouseDrawCursor then Dear ImGui will render those for you
+// Mouse_Cursorを取得する。
 ImGuiMouseCursor ImGui::GetMouseCursor()
 {
     ImGuiContext& g = *GImGui;
@@ -10574,23 +11758,28 @@ ImGuiMouseCursor ImGui::GetMouseCursor()
 // We intentionally accept values of ImGuiMouseCursor that are outside our bounds, in case users needs to hack-in a custom cursor value.
 // Custom cursors may be handled by custom backends. If you are using a standard backend and want to hack in a custom cursor, you may
 // handle it before the backend _NewFrame() call and temporarily set ImGuiConfigFlags_NoMouseCursorChange during the backend _NewFrame() call.
+// Mouse_Cursorを設定する。
 void ImGui::SetMouseCursor(ImGuiMouseCursor cursor_type)
 {
     ImGuiContext& g = *GImGui;
     g.MouseCursor = cursor_type;
 }
 
+// Alias キーの状態を進める。
 static void UpdateAliasKey(ImGuiKey key, bool v, float analog_value)
 {
     IM_ASSERT(ImGui::IsAliasKey(key));
+    // key_data は GetKeyData から取得した キー データ。処理に合わせて更新する。
     ImGuiKeyData* key_data = ImGui::GetKeyData(key);
     key_data->Down = v;
     key_data->AnalogValue = analog_value;
 }
 
 // [Internal] Do not use directly
+// Merged_Mods_From_Keysを取得する。
 static ImGuiKeyChord GetMergedModsFromKeys()
 {
+    // mods は modsを保持し、処理結果として呼び出し元へ返す。
     ImGuiKeyChord mods = 0;
     if (ImGui::IsKeyDown(ImGuiMod_Ctrl))     { mods |= ImGuiMod_Ctrl; }
     if (ImGui::IsKeyDown(ImGuiMod_Shift))    { mods |= ImGuiMod_Shift; }
@@ -10599,15 +11788,18 @@ static ImGuiKeyChord GetMergedModsFromKeys()
     return mods;
 }
 
+// Keyboard_Inputsの状態を進める。
 static void ImGui::UpdateKeyboardInputs()
 {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = g.IO;
 
+    // 条件 (io.ConfigFlags & ImGuiConfigFlags_NoKeyboard) を確認する。
     if (io.ConfigFlags & ImGuiConfigFlags_NoKeyboard)
         io.ClearInputKeys();
 
     // Update aliases
+    // nがImGuiMouseButton_COUNT未満の範囲を順に処理する。各回で Alias キーの状態を進める。
     for (int n = 0; n < ImGuiMouseButton_COUNT; n++)
         UpdateAliasKey(MouseButtonToKey(n), io.MouseDown[n], io.MouseDown[n] ? 1.0f : 0.0f);
     UpdateAliasKey(ImGuiKey_MouseWheelX, io.MouseWheelH != 0.0f, io.MouseWheelH);
@@ -10630,6 +11822,7 @@ static void ImGui::UpdateKeyboardInputs()
 
     // Clear gamepad data if disabled
     if ((io.BackendFlags & ImGuiBackendFlags_HasGamepad) == 0)
+        // keyがImGuiKey_Gamepad_END未満の範囲を順に処理する。各回で io.KeysData[key - ImGuiKey_NamedKey_BEGIN].Downを更新する。io.KeysData[key - ImGuiKey_NamedKey_BEGIN].AnalogValueを更新する。
         for (int key = ImGuiKey_Gamepad_BEGIN; key < ImGuiKey_Gamepad_END; key++)
         {
             io.KeysData[key - ImGuiKey_NamedKey_BEGIN].Down = false;
@@ -10637,8 +11830,10 @@ static void ImGui::UpdateKeyboardInputs()
         }
 
     // Update keys
+    // keyがImGuiKey_NamedKey_END未満の範囲を順に処理する。各回で key_data->DownDurationPrevを更新する。key_data->DownDurationを更新する。
     for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; key++)
     {
+        // key_data は キー データを保持し、条件を満たすか判定するために使う。
         ImGuiKeyData* key_data = &io.KeysData[key - ImGuiKey_NamedKey_BEGIN];
         key_data->DownDurationPrev = key_data->DownDuration;
         key_data->DownDuration = key_data->Down ? (key_data->DownDuration < 0.0f ? 0.0f : key_data->DownDuration + io.DeltaTime) : -1.0f;
@@ -10652,9 +11847,12 @@ static void ImGui::UpdateKeyboardInputs()
     }
 
     // Update keys/input owner (named keys only): one entry per key
+    // keyがImGuiKey_NamedKey_END未満の範囲を順に処理する。各回で owner_data->OwnerCurrを更新する。owner_data->OwnerNextを更新する。
     for (ImGuiKey key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; key = (ImGuiKey)(key + 1))
     {
+        // key_data は キー データを保持し、条件を満たすか判定するために使う。
         ImGuiKeyData* key_data = &io.KeysData[key - ImGuiKey_NamedKey_BEGIN];
+        // owner_data は owner データを作業値として保持し、処理中に更新する。
         ImGuiKeyOwnerData* owner_data = &g.KeysOwnerData[key - ImGuiKey_NamedKey_BEGIN];
         owner_data->OwnerCurr = owner_data->OwnerNext;
         if (!key_data->Down) // Important: ownership is released on the frame after a release. Ensure a 'MouseDown -> CloseWindow -> MouseUp' chain doesn't lead to someone else seeing the MouseUp.
@@ -10666,6 +11864,7 @@ static void ImGui::UpdateKeyboardInputs()
     UpdateKeyRoutingTable(&g.KeysRoutingTable);
 }
 
+// Mouse_Inputsの状態を進める。
 static void ImGui::UpdateMouseInputs()
 {
     ImGuiContext& g = *GImGui;
@@ -10691,6 +11890,7 @@ static void ImGui::UpdateMouseInputs()
     // Update stationary timer.
     // FIXME: May need to rework again to have some tolerance for occasional small movement, while being functional on high-framerates.
     const float mouse_stationary_threshold = (io.MouseSource == ImGuiMouseSource_Mouse) ? 2.0f : 3.0f; // Slightly higher threshold for ImGuiMouseSource_TouchScreen/ImGuiMouseSource_Pen, may need rework.
+    // mouse_stationary は mouse_stationaryのフラグ。対象の状態を表すために使う。
     const bool mouse_stationary = (ImLengthSqr(io.MouseDelta) <= mouse_stationary_threshold * mouse_stationary_threshold);
     g.MouseStationaryTimer = mouse_stationary ? (g.MouseStationaryTimer + io.DeltaTime) : 0.0f;
     //IMGUI_DEBUG_LOG("%.4f\n", g.MouseStationaryTimer);
@@ -10699,6 +11899,7 @@ static void ImGui::UpdateMouseInputs()
     if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f)
         g.NavHighlightItemUnderNav = false;
 
+    // iがIM_ARRAYSIZE(io.MouseDown)未満の範囲を順に処理する。各回で io.MouseClicked[i]を更新する。io.MouseClickedCount[i]を更新する。
     for (int i = 0; i < IM_ARRAYSIZE(io.MouseDown); i++)
     {
         io.MouseClicked[i] = io.MouseDown[i] && io.MouseDownDuration[i] < 0.0f;
@@ -10710,9 +11911,11 @@ static void ImGui::UpdateMouseInputs()
         io.MouseDownDuration[i] = io.MouseDown[i] ? (io.MouseDownDuration[i] < 0.0f ? 0.0f : io.MouseDownDuration[i] + io.DeltaTime) : -1.0f;
         if (io.MouseClicked[i])
         {
+            // is_repeated_click は is_repeated_clickのフラグ。条件分岐の切り替えに使う。
             bool is_repeated_click = false;
             if ((float)(g.Time - io.MouseClickedTime[i]) < io.MouseDoubleClickTime)
             {
+                // delta_from_click_pos は 差分 from click 位置を保持し、条件を満たすか判定するために使う。
                 ImVec2 delta_from_click_pos = IsMousePosValid(&io.MousePos) ? (io.MousePos - io.MouseClickedPos[i]) : ImVec2(0.0f, 0.0f);
                 if (ImLengthSqr(delta_from_click_pos) < io.MouseDoubleClickMaxDist * io.MouseDoubleClickMaxDist)
                     is_repeated_click = true;
@@ -10745,6 +11948,7 @@ static void ImGui::UpdateMouseInputs()
     }
 }
 
+// g.WheelingWindowReleaseTimerを更新する。IMGUI デバッグ LOG IOを処理する。
 static void LockWheelingWindow(ImGuiWindow* window, float wheel_amount)
 {
     ImGuiContext& g = *GImGui;
@@ -10764,13 +11968,17 @@ static void LockWheelingWindow(ImGuiWindow* window, float wheel_amount)
     }
 }
 
+// Best Wheeling ウィンドウを検索する。
 static ImGuiWindow* FindBestWheelingWindow(const ImVec2& wheel)
 {
     // For each axis, find window in the hierarchy that may want to use scrolling
     ImGuiContext& g = *GImGui;
+    // windows は windowsを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* windows[2] = { NULL, NULL };
+    // axisが2未満の範囲を順に処理する。
     for (int axis = 0; axis < 2; axis++)
         if (wheel[axis] != 0.0f)
+            // 継続条件 window->Flags & ImGuiWindowFlags_ChildWindow を満たす間繰り返す。
             for (ImGuiWindow* window = windows[axis] = g.HoveredWindow; window->Flags & ImGuiWindowFlags_ChildWindow; window = windows[axis] = window->ParentWindow)
             {
                 // Bubble up into parent window if:
@@ -10778,6 +11986,7 @@ static ImGuiWindow* FindBestWheelingWindow(const ImVec2& wheel)
                 // - a child window has the ImGuiWindowFlags_NoScrollWithMouse flag.
                 //// - a child window doesn't need scrolling because it is already at the edge for the direction we are going in (FIXME-WIP)
                 const bool has_scrolling = (window->ScrollMax[axis] != 0.0f);
+                // inputs_disabled は inputs 無効のフラグ。条件分岐の切り替えに使う。
                 const bool inputs_disabled = (window->Flags & ImGuiWindowFlags_NoScrollWithMouse) && !(window->Flags & ImGuiWindowFlags_NoMouseInputs);
                 //const bool scrolling_past_limits = (wheel_v < 0.0f) ? (window->Scroll[axis] <= 0.0f) : (window->Scroll[axis] >= window->ScrollMax[axis]);
                 if (has_scrolling && !inputs_disabled) // && !scrolling_past_limits)
@@ -10804,6 +12013,7 @@ static ImGuiWindow* FindBestWheelingWindow(const ImVec2& wheel)
 }
 
 // Called by NewFrame()
+// Mouse_Wheelの状態を進める。
 void ImGui::UpdateMouseWheel()
 {
     // Reset the locked window if we move the mouse or after the timer elapses.
@@ -10818,6 +12028,7 @@ void ImGui::UpdateMouseWheel()
             LockWheelingWindow(NULL, 0.0f);
     }
 
+    // wheelを用意する。
     ImVec2 wheel;
     wheel.x = TestKeyOwner(ImGuiKey_MouseWheelX, ImGuiKeyOwner_NoOwner) ? g.IO.MouseWheelH : 0.0f;
     wheel.y = TestKeyOwner(ImGuiKey_MouseWheelY, ImGuiKeyOwner_NoOwner) ? g.IO.MouseWheel : 0.0f;
@@ -10832,12 +12043,16 @@ void ImGui::UpdateMouseWheel()
     if (wheel.y != 0.0f && g.IO.KeyCtrl && g.IO.FontAllowUserScaling)
     {
         LockWheelingWindow(mouse_window, wheel.y);
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = mouse_window;
+        // new_font_scale は ImClamp から取得した new font 倍率。後続の計算や参照に使う。
         const float new_font_scale = ImClamp(window->FontWindowScale + g.IO.MouseWheel * 0.10f, 0.50f, 2.50f);
+        // scale は 倍率を保持し、ImTrunc に渡すときに使う。
         const float scale = new_font_scale / window->FontWindowScale;
         window->FontWindowScale = new_font_scale;
         if (window == window->RootWindow)
         {
+            // offset は オフセットを保持し、SetWindowPos に渡すときに使う。
             const ImVec2 offset = window->Size * (1.0f - scale) * (g.IO.MousePos - window->Pos) / window->Size;
             SetWindowPos(window, window->Pos + offset, 0);
             window->Size = ImTrunc(window->Size * scale); // FIXME: Legacy-ish code, call SetWindowSize()?
@@ -10871,13 +12086,16 @@ void ImGui::UpdateMouseWheel()
     if (ImGuiWindow* window = (g.WheelingWindow ? g.WheelingWindow : FindBestWheelingWindow(wheel)))
         if (!(window->Flags & ImGuiWindowFlags_NoScrollWithMouse) && !(window->Flags & ImGuiWindowFlags_NoMouseInputs))
         {
+            // do_scroll は do_scrollのフラグ。条件分岐の切り替えに使う。
             bool do_scroll[2] = { wheel.x != 0.0f && window->ScrollMax.x != 0.0f, wheel.y != 0.0f && window->ScrollMax.y != 0.0f };
             if (do_scroll[ImGuiAxis_X] && do_scroll[ImGuiAxis_Y])
                 do_scroll[(g.WheelingAxisAvg.x > g.WheelingAxisAvg.y) ? ImGuiAxis_Y : ImGuiAxis_X] = false;
             if (do_scroll[ImGuiAxis_X])
             {
                 LockWheelingWindow(window, wheel.x);
+                // max_step は 最大 ステップを保持し、ImMin に渡すときに使う。
                 float max_step = window->InnerRect.GetWidth() * 0.67f;
+                // scroll_step は ImTrunc から取得した scroll ステップ。SetScrollX に渡すときに使う。
                 float scroll_step = ImTrunc(ImMin(2 * window->FontRefSize, max_step));
                 SetScrollX(window, window->Scroll.x - wheel.x * scroll_step);
                 g.WheelingWindowScrolledFrame = g.FrameCount;
@@ -10885,7 +12103,9 @@ void ImGui::UpdateMouseWheel()
             if (do_scroll[ImGuiAxis_Y])
             {
                 LockWheelingWindow(window, wheel.y);
+                // max_step は 最大 ステップを保持し、ImMin に渡すときに使う。
                 float max_step = window->InnerRect.GetHeight() * 0.67f;
+                // scroll_step は ImTrunc から取得した scroll ステップ。SetScrollX に渡すときに使う。
                 float scroll_step = ImTrunc(ImMin(5 * window->FontRefSize, max_step));
                 SetScrollY(window, window->Scroll.y - wheel.y * scroll_step);
                 g.WheelingWindowScrolledFrame = g.FrameCount;
@@ -10893,12 +12113,14 @@ void ImGui::UpdateMouseWheel()
         }
 }
 
+// Next フレーム Want Capture Keyboardを設定する。
 void ImGui::SetNextFrameWantCaptureKeyboard(bool want_capture_keyboard)
 {
     ImGuiContext& g = *GImGui;
     g.WantCaptureKeyboardNextFrame = want_capture_keyboard ? 1 : 0;
 }
 
+// Next フレーム Want Capture Mouseを設定する。
 void ImGui::SetNextFrameWantCaptureMouse(bool want_capture_mouse)
 {
     ImGuiContext& g = *GImGui;
@@ -10906,22 +12128,27 @@ void ImGui::SetNextFrameWantCaptureMouse(bool want_capture_mouse)
 }
 
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
+// 入力 元 Nameを取得する。
 static const char* GetInputSourceName(ImGuiInputSource source)
 {
+    // input_source_names は 入力 元 namesを保持し、処理結果として呼び出し元へ返す。
     const char* input_source_names[] = { "None", "Mouse", "Keyboard", "Gamepad" };
     IM_ASSERT(IM_ARRAYSIZE(input_source_names) == ImGuiInputSource_COUNT);
     if (source < 0 || source >= ImGuiInputSource_COUNT)
         return "Unknown";
     return input_source_names[source];
 }
+// Mouse 元 Nameを取得する。
 static const char* GetMouseSourceName(ImGuiMouseSource source)
 {
+    // mouse_source_names は mouse 元 namesを保持し、処理結果として呼び出し元へ返す。
     const char* mouse_source_names[] = { "Mouse", "TouchScreen", "Pen" };
     IM_ASSERT(IM_ARRAYSIZE(mouse_source_names) == ImGuiMouseSource_COUNT);
     if (source < 0 || source >= ImGuiMouseSource_COUNT)
         return "Unknown";
     return mouse_source_names[source];
 }
+// IMGUI デバッグ LOG IOを処理する。
 static void DebugPrintInputEvent(const char* prefix, const ImGuiInputEvent* e)
 {
     ImGuiContext& g = *GImGui;
@@ -10939,6 +12166,7 @@ static void DebugPrintInputEvent(const char* prefix, const ImGuiInputEvent* e)
 // We always call this with the value of 'bool g.IO.ConfigInputTrickleEventQueue'.
 // - trickle_fast_inputs = false : process all events, turn into flattened input state (e.g. successive down/up/down/up will be lost)
 // - trickle_fast_inputs = true  : process as many events as possible (successive down/up/down/up will be trickled over several frames so nothing is lost) (new feature in 1.87)
+// 入力 Eventsの状態を進める。
 void ImGui::UpdateInputEvents(bool trickle_fast_inputs)
 {
     ImGuiContext& g = *GImGui;
@@ -10949,13 +12177,19 @@ void ImGui::UpdateInputEvents(bool trickle_fast_inputs)
     // FIXME: Could specialize chars<>keys trickling rules for control keys (those not typically associated to characters)
     const bool trickle_interleaved_nonchar_keys_and_text = (trickle_fast_inputs && g.WantTextInputNextFrame == 1);
 
+    // mouse_movedを用意する。
     bool mouse_moved = false, mouse_wheeled = false, key_changed = false, key_changed_nonchar = false, text_inputted = false;
+    // mouse_button_changed は mouse ボタン changedを保持し、条件を満たすか判定するために使う。
     int  mouse_button_changed = 0x00;
+    // key_changed_mask は キー changed maskを保持し、条件を満たすか判定するために使う。
     ImBitArray<ImGuiKey_NamedKey_COUNT> key_changed_mask;
 
+    // event_nを用意する。
     int event_n = 0;
+    // event_nがg.InputEventsQueue.Size未満の範囲を順に処理する。各回で io.MousePosを更新する。io.MouseSourceを更新する。
     for (; event_n < g.InputEventsQueue.Size; event_n++)
     {
+        // e は eを保持し、条件を満たすか判定するために使う。
         ImGuiInputEvent* e = &g.InputEventsQueue[event_n];
         if (e->Type == ImGuiInputEventType_MousePos)
         {
@@ -11001,17 +12235,22 @@ void ImGui::UpdateInputEvents(bool trickle_fast_inputs)
             // Trickling Rule: Stop processing queued events if we got multiple action on the same button
             if (io.ConfigFlags & ImGuiConfigFlags_NoKeyboard)
                 continue;
+            // key は キーを保持し、IM_ASSERT に渡すときに使う。
             ImGuiKey key = e->Key.Key;
             IM_ASSERT(key != ImGuiKey_None);
+            // key_data は GetKeyData から取得した キー データ。後続処理を続けられるか判定するために使う。
             ImGuiKeyData* key_data = GetKeyData(key);
+            // key_data_index は キー データ インデックスを保持し、一覧から対象を特定するために使う。
             const int key_data_index = (int)(key_data - g.IO.KeysData);
             if (trickle_fast_inputs && key_data->Down != e->Key.Down && (key_changed_mask.TestBit(key_data_index) || mouse_button_changed != 0))
                 break;
 
+            // キー is potentially for char 入力を用意する。
             const bool key_is_potentially_for_char_input = IsKeyChordPotentiallyCharInput(GetMergedModsFromKeys() | key);
             if (trickle_interleaved_nonchar_keys_and_text && (text_inputted && !key_is_potentially_for_char_input))
                 break;
 
+            // 条件 (key_data->Down != e->Key.Down) を確認する。
             if (key_data->Down != e->Key.Down) // Analog change only do not trigger this, so it won't block e.g. further mouse pos events testing key_changed.
             {
                 key_changed = true;
@@ -11020,6 +12259,7 @@ void ImGui::UpdateInputEvents(bool trickle_fast_inputs)
                     key_changed_nonchar = true;
             }
 
+            // key_data->Downを更新する。
             key_data->Down = e->Key.Down;
             key_data->AnalogValue = e->Key.AnalogValue;
         }
@@ -11052,12 +12292,14 @@ void ImGui::UpdateInputEvents(bool trickle_fast_inputs)
 
     // Record trail (for domain-specific applications wanting to access a precise trail)
     //if (event_n != 0) IMGUI_DEBUG_LOG_IO("Processed: %d / Remaining: %d\n", event_n, g.InputEventsQueue.Size - event_n);
+    // nがevent_n未満の範囲を順に処理する。各回で push_backを処理する。
     for (int n = 0; n < event_n; n++)
         g.InputEventsTrail.push_back(g.InputEventsQueue[n]);
 
     // [DEBUG]
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
     if (event_n != 0 && (g.DebugLogFlags & ImGuiDebugLogFlags_EventIO))
+        // nがg.InputEventsQueue.Size未満の範囲を順に処理する。各回で デバッグ Print 入力 Eventを処理する。
         for (int n = 0; n < g.InputEventsQueue.Size; n++)
             DebugPrintInputEvent(n < event_n ? "Processed" : "Remaining", &g.InputEventsQueue[n]);
 #endif
@@ -11079,19 +12321,25 @@ void ImGui::UpdateInputEvents(bool trickle_fast_inputs)
     }
 }
 
+// キー Ownerを取得する。
 ImGuiID ImGui::GetKeyOwner(ImGuiKey key)
 {
     if (!IsNamedKeyOrMod(key))
         return ImGuiKeyOwner_NoOwner;
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
+    // owner_data は GetKeyOwnerData から取得した owner データ。後続の計算や参照に使う。
     ImGuiKeyOwnerData* owner_data = GetKeyOwnerData(&g, key);
+    // owner_id は owner IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID owner_id = owner_data->OwnerCurr;
 
+    // 条件 (g.ActiveIdUsingAllKeyboardKeys && owner_id != g.ActiveId && owner_id != ImGuiKeyO など を確認する。
     if (g.ActiveIdUsingAllKeyboardKeys && owner_id != g.ActiveId && owner_id != ImGuiKeyOwner_Any)
         if (key >= ImGuiKey_Keyboard_BEGIN && key < ImGuiKey_Keyboard_END)
             return ImGuiKeyOwner_NoOwner;
 
+    // owner IDを返す。
     return owner_id;
 }
 
@@ -11099,16 +12347,19 @@ ImGuiID ImGui::GetKeyOwner(ImGuiKey key)
 // TestKeyOwner(..., None) : (owner == None)
 // TestKeyOwner(..., Any)  : no owner test
 // All paths are also testing for key not being locked, for the rare cases that key have been locked with using ImGuiInputFlags_LockXXX flags.
+// TestKeyOwner の条件を判定して結果を返す。
 bool ImGui::TestKeyOwner(ImGuiKey key, ImGuiID owner_id)
 {
     if (!IsNamedKeyOrMod(key))
         return true;
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
     if (g.ActiveIdUsingAllKeyboardKeys && owner_id != g.ActiveId && owner_id != ImGuiKeyOwner_Any)
         if (key >= ImGuiKey_Keyboard_BEGIN && key < ImGuiKey_Keyboard_END)
             return false;
 
+    // * owner_dataを用意する。
     ImGuiKeyOwnerData* owner_data = GetKeyOwnerData(&g, key);
     if (owner_id == ImGuiKeyOwner_Any)
         return (owner_data->LockThisFrame == false);
@@ -11124,6 +12375,7 @@ bool ImGui::TestKeyOwner(ImGuiKey key, ImGuiID owner_id)
             return false;
     }
 
+    // trueを返す。
     return true;
 }
 
@@ -11132,6 +12384,7 @@ bool ImGui::TestKeyOwner(ImGuiKey key, ImGuiID owner_id)
 // - SetKeyOwner(..., None)              : clears owner
 // - SetKeyOwner(..., Any, !Lock)        : illegal (assert)
 // - SetKeyOwner(..., Any or None, Lock) : set lock
+// キー Ownerを設定する。
 void ImGui::SetKeyOwner(ImGuiKey key, ImGuiID owner_id, ImGuiInputFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -11139,6 +12392,7 @@ void ImGui::SetKeyOwner(ImGuiKey key, ImGuiID owner_id, ImGuiInputFlags flags)
     IM_ASSERT((flags & ~ImGuiInputFlags_SupportedBySetKeyOwner) == 0); // Passing flags not supported by this function!
     //IMGUI_DEBUG_LOG("SetKeyOwner(%s, owner_id=0x%08X, flags=%08X)\n", GetKeyName(key), owner_id, flags);
 
+    // owner_data は GetKeyOwnerData から取得した owner データ。処理に合わせて更新する。
     ImGuiKeyOwnerData* owner_data = GetKeyOwnerData(&g, key);
     owner_data->OwnerCurr = owner_data->OwnerNext = owner_id;
 
@@ -11149,6 +12403,7 @@ void ImGui::SetKeyOwner(ImGuiKey key, ImGuiID owner_id, ImGuiInputFlags flags)
 }
 
 // Rarely used helper
+// キー Owners For キー Chordを設定する。
 void ImGui::SetKeyOwnersForKeyChord(ImGuiKeyChord key_chord, ImGuiID owner_id, ImGuiInputFlags flags)
 {
     if (key_chord & ImGuiMod_Ctrl)      { SetKeyOwner(ImGuiMod_Ctrl, owner_id, flags); }
@@ -11164,9 +12419,11 @@ void ImGui::SetKeyOwnersForKeyChord(ImGuiKeyChord key_chord, ImGuiID owner_id, I
 // Extensive uses of that (e.g. many calls for a single item) may want to manually perform the tests once and then call SetKeyOwner() multiple times.
 // More advanced usage scenarios may want to call SetKeyOwner() manually based on different condition.
 // Worth noting is that only one item can be hovered and only one item can be active, therefore this usage pattern doesn't need to bother with routing and priority.
+// アイテム キー Ownerを設定する。
 void ImGui::SetItemKeyOwner(ImGuiKey key, ImGuiInputFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // id は IDを保持し、条件を満たすか判定するために使う。
     ImGuiID id = g.LastItemData.ID;
     if (id == 0 || (g.HoveredId != id && g.ActiveId != id))
         return;
@@ -11179,22 +12436,26 @@ void ImGui::SetItemKeyOwner(ImGuiKey key, ImGuiInputFlags flags)
     }
 }
 
+// アイテム キー Ownerを設定する。
 void ImGui::SetItemKeyOwner(ImGuiKey key)
 {
     SetItemKeyOwner(key, ImGuiInputFlags_None);
 }
 
 // This is the only public API until we expose owner_id versions of the API as replacements.
+// キー Chord Pressedに該当するか判定する。
 bool ImGui::IsKeyChordPressed(ImGuiKeyChord key_chord)
 {
     return IsKeyChordPressed(key_chord, ImGuiInputFlags_None, ImGuiKeyOwner_Any);
 }
 
 // This is equivalent to comparing KeyMods + doing a IsKeyPressed()
+// キー Chord Pressedに該当するか判定する。
 bool ImGui::IsKeyChordPressed(ImGuiKeyChord key_chord, ImGuiInputFlags flags, ImGuiID owner_id)
 {
     ImGuiContext& g = *GImGui;
     key_chord = FixupKeyChord(key_chord);
+    // mods は modsを保持し、条件を満たすか判定するために使う。
     ImGuiKey mods = (ImGuiKey)(key_chord & ImGuiMod_Mask_);
     if (g.IO.KeyMods != mods)
         return false;
@@ -11208,6 +12469,7 @@ bool ImGui::IsKeyChordPressed(ImGuiKeyChord key_chord, ImGuiInputFlags flags, Im
     return true;
 }
 
+// Next アイテム Shortcutを設定する。
 void ImGui::SetNextItemShortcut(ImGuiKeyChord key_chord, ImGuiInputFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -11217,9 +12479,11 @@ void ImGui::SetNextItemShortcut(ImGuiKeyChord key_chord, ImGuiInputFlags flags)
 }
 
 // Called from within ItemAdd: at this point we can read from NextItemData and write to LastItemData
+// IM_ASSERTを処理する。g.LastItemData.StatusFlagsを更新する。
 void ImGui::ItemHandleShortcut(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
+    // flags は フラグを保持し、条件を満たすか判定するために使う。
     ImGuiInputFlags flags = g.NextItemData.ShortcutFlags;
     IM_ASSERT((flags & ~ImGuiInputFlags_SupportedBySetNextItemShortcut) == 0); // Passing flags not supported by SetNextItemShortcut()!
 
@@ -11241,11 +12505,13 @@ void ImGui::ItemHandleShortcut(ImGuiID id)
     NavHighlightActivated(id);
 }
 
+// Shortcut の条件を判定して結果を返す。
 bool ImGui::Shortcut(ImGuiKeyChord key_chord, ImGuiInputFlags flags)
 {
     return Shortcut(key_chord, flags, ImGuiKeyOwner_Any);
 }
 
+// Shortcut の条件を判定して結果を返す。
 bool ImGui::Shortcut(ImGuiKeyChord key_chord, ImGuiInputFlags flags, ImGuiID owner_id)
 {
     ImGuiContext& g = *GImGui;
@@ -11260,6 +12526,7 @@ bool ImGui::Shortcut(ImGuiKeyChord key_chord, ImGuiInputFlags flags, ImGuiID own
     if (owner_id == ImGuiKeyOwner_Any || owner_id == ImGuiKeyOwner_NoOwner)
         owner_id = GetRoutingIdFromOwnerId(owner_id);
 
+    // 条件 (g.CurrentItemFlags & ImGuiItemFlags_Disabled) を確認する。
     if (g.CurrentItemFlags & ImGuiItemFlags_Disabled)
         return false;
 
@@ -11272,12 +12539,14 @@ bool ImGui::Shortcut(ImGuiKeyChord key_chord, ImGuiInputFlags flags, ImGuiID own
     if ((flags & ImGuiInputFlags_Repeat) != 0 && (flags & ImGuiInputFlags_RepeatUntilMask_) == 0)
         flags |= ImGuiInputFlags_RepeatUntilKeyModsChange;
 
+    // 条件 (!IsKeyChordPressed(key_chord, flags, owner_id)) を確認する。
     if (!IsKeyChordPressed(key_chord, flags, owner_id))
         return false;
 
     // Claim mods during the press
     SetKeyOwnersForKeyChord(key_chord & ImGuiMod_Mask_, owner_id);
 
+    // IM_ASSERTを処理する。
     IM_ASSERT((flags & ~ImGuiInputFlags_SupportedByShortcut) == 0); // Passing flags not supported by this function!
     return true;
 }
@@ -11305,8 +12574,10 @@ bool ImGui::Shortcut(ImGuiKeyChord key_chord, ImGuiInputFlags flags, ImGuiID own
 //   Which is why it is required you put them in your imconfig file (and NOT only before including imgui.h).
 //   Otherwise it is possible that different compilation units would see different structure layout.
 //   If you don't want to modify imconfig.h you can use the IMGUI_USER_CONFIG define to change filename.
+// DebugCheckVersionAndDataLayout の条件を判定して結果を返す。
 bool ImGui::DebugCheckVersionAndDataLayout(const char* version, size_t sz_io, size_t sz_style, size_t sz_vec2, size_t sz_vec4, size_t sz_vert, size_t sz_idx)
 {
+    // error は エラーのフラグ。判定結果として呼び出し元に返す。
     bool error = false;
     if (strcmp(version, IMGUI_VERSION) != 0) { error = true; IM_ASSERT(strcmp(version, IMGUI_VERSION) == 0 && "Mismatched version string!"); }
     if (sz_io    != sizeof(ImGuiIO))    { error = true; IM_ASSERT(sz_io == sizeof(ImGuiIO) && "Mismatched struct layout!"); }
@@ -11342,9 +12613,11 @@ bool ImGui::DebugCheckVersionAndDataLayout(const char* version, size_t sz_io, si
 // - While this code is a little twisted, no-one would expect SetXXX(GetXXX()) to have a side-effect.
 //   Using vertical alignment patterns would frequently trigger this sorts of issue.
 // - See https://github.com/ocornut/imgui/issues/5548 for more details.
+// IM_ASSERTを処理する。window->DC.IsSetPosを更新する。
 void ImGui::ErrorCheckUsingSetCursorPosToExtendParentBoundaries()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT(window->DC.IsSetPos);
     window->DC.IsSetPos = false;
@@ -11358,6 +12631,7 @@ void ImGui::ErrorCheckUsingSetCursorPosToExtendParentBoundaries()
     //window->DC.CursorMaxPos = ImMax(window->DC.CursorMaxPos, window->DC.CursorPos);
 }
 
+// IM_ASSERTを処理する。g.IO.DeltaTimeを更新する。
 static void ImGui::ErrorCheckNewFrameSanityChecks()
 {
     ImGuiContext& g = *GImGui;
@@ -11459,6 +12733,7 @@ static void ImGui::ErrorCheckNewFrameSanityChecks()
         }
 
         // Perform simple checks on platform monitor data + compute a total bounding box for quick early outs
+        // g.PlatformIO.Monitorsの要素数分を順に処理する。各回で IM_UNUSEDを処理する。IM_ASSERTを処理する。
         for (ImGuiPlatformMonitor& mon : g.PlatformIO.Monitors)
         {
             IM_UNUSED(mon);
@@ -11469,6 +12744,7 @@ static void ImGui::ErrorCheckNewFrameSanityChecks()
     }
 }
 
+// IM_UNUSEDを処理する。IM_ASSERTを処理する。
 static void ImGui::ErrorCheckEndFrameSanityChecks()
 {
     // Verify that io.KeyXXX fields haven't been tampered with. Key mods should not be modified between NewFrame() and EndFrame()
@@ -11478,17 +12754,20 @@ static void ImGui::ErrorCheckEndFrameSanityChecks()
     // We silently accommodate for this case by ignoring the case where all io.KeyXXX modifiers were released (aka key_mod_flags == 0),
     // while still correctly asserting on mid-frame key press events.
     ImGuiContext& g = *GImGui;
+    // key_mods は GetMergedModsFromKeys から取得した キー mods。IM_UNUSED に渡すときに使う。
     const ImGuiKeyChord key_mods = GetMergedModsFromKeys();
     IM_UNUSED(g);
     IM_UNUSED(key_mods);
     IM_ASSERT((key_mods == 0 || g.IO.KeyMods == key_mods) && "Mismatching io.KeyCtrl/io.KeyShift/io.KeyAlt/io.KeySuper vs io.KeyMods");
     IM_UNUSED(key_mods);
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(g.CurrentWindowStack.Size == 1);
     IM_ASSERT(g.CurrentWindowStack[0].Window->IsFallbackWindow);
 }
 
 // Save current stack sizes. Called e.g. by NewFrame() and by Begin() but may be called for manual recovery.
+// state_out->SizeOfWindowStackを更新する。state_out->SizeOfIDStackを更新する。
 void ImGui::ErrorRecoveryStoreState(ImGuiErrorRecoveryState* state_out)
 {
     ImGuiContext& g = *GImGui;
@@ -11508,10 +12787,12 @@ void ImGui::ErrorRecoveryStoreState(ImGuiErrorRecoveryState* state_out)
 // Chosen name "Try to recover" over e.g. "Restore" to suggest this is not a 100% guaranteed recovery.
 // Called by e.g. EndFrame() but may be called for manual recovery.
 // Attempt to recover full window stack.
+// IM_ASSERT_USER_ERRORを処理する。Tableを終える。
 void ImGui::ErrorRecoveryTryToRecoverState(const ImGuiErrorRecoveryState* state_in)
 {
     // PVS-Studio V1044 is "Loop break conditions do not depend on the number of iterations"
     ImGuiContext& g = *GImGui;
+    // 条件 (g.CurrentWindowStack.Size > state_in->SizeOfWindowStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Tableを終える。
     while (g.CurrentWindowStack.Size > state_in->SizeOfWindowStack) //-V1044
     {
         // Recap:
@@ -11546,24 +12827,29 @@ void ImGui::ErrorRecoveryTryToRecoverState(const ImGuiErrorRecoveryState* state_
 // Called by e.g. End() but may be called for manual recovery.
 // Read '// Error Handling [BETA]' block in imgui_internal.h for details.
 // Attempt to recover from incorrect usage of BeginXXX/EndXXX/PushXXX/PopXXX calls.
+// IM_ASSERT_USER_ERRORを処理する。Tableを終える。
 void    ImGui::ErrorRecoveryTryToRecoverWindowState(const ImGuiErrorRecoveryState* state_in)
 {
     ImGuiContext& g = *GImGui;
 
+    // 条件 (g.CurrentTable != NULL && g.CurrentTable->InnerWindow == g.CurrentWindow) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Tableを終える。
     while (g.CurrentTable != NULL && g.CurrentTable->InnerWindow == g.CurrentWindow) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing EndTable()");
         EndTable();
     }
 
+    // * windowを用意する。
     ImGuiWindow* window = g.CurrentWindow;
 
     // FIXME: Can't recover from inside BeginTabItem/EndTabItem yet.
+    // 条件 (g.CurrentTabBar != NULL && g.CurrentTabBar->Window == window) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。タブ Barを終える。
     while (g.CurrentTabBar != NULL && g.CurrentTabBar->Window == window) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing EndTabBar()");
         EndTabBar();
     }
+    // 条件 (g.CurrentMultiSelect != NULL && g.CurrentMultiSelect->Storage->Window == window) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Multi_Selectを終える。
     while (g.CurrentMultiSelect != NULL && g.CurrentMultiSelect->Storage->Window == window) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing EndMultiSelect()");
@@ -11574,22 +12860,26 @@ void    ImGui::ErrorRecoveryTryToRecoverWindowState(const ImGuiErrorRecoveryStat
         IM_ASSERT_USER_ERROR(0, "Missing EndMenuBar()");
         EndMenuBar();
     }
+    // 条件 (window->DC.TreeDepth > state_in->SizeOfTreeStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。TreePopを処理する。
     while (window->DC.TreeDepth > state_in->SizeOfTreeStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing TreePop()");
         TreePop();
     }
+    // 条件 (g.GroupStack.Size > state_in->SizeOfGroupStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Groupを終える。
     while (g.GroupStack.Size > state_in->SizeOfGroupStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing EndGroup()");
         EndGroup();
     }
     IM_ASSERT(g.GroupStack.Size == state_in->SizeOfGroupStack);
+    // 条件 (window->IDStack.Size > state_in->SizeOfIDStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。IDを取り出す。
     while (window->IDStack.Size > state_in->SizeOfIDStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing PopID()");
         PopID();
     }
+    // 条件 (g.DisabledStackSize > state_in->SizeOfDisabledStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Disabledを終える。
     while (g.DisabledStackSize > state_in->SizeOfDisabledStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing EndDisabled()");
@@ -11602,26 +12892,31 @@ void    ImGui::ErrorRecoveryTryToRecoverWindowState(const ImGuiErrorRecoveryStat
         }
     }
     IM_ASSERT(g.DisabledStackSize == state_in->SizeOfDisabledStack);
+    // 条件 (g.ColorStack.Size > state_in->SizeOfColorStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Style 色を取り出す。
     while (g.ColorStack.Size > state_in->SizeOfColorStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing PopStyleColor()");
         PopStyleColor();
     }
+    // 条件 (g.ItemFlagsStack.Size > state_in->SizeOfItemFlagsStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。アイテム Flagを取り出す。
     while (g.ItemFlagsStack.Size > state_in->SizeOfItemFlagsStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing PopItemFlag()");
         PopItemFlag();
     }
+    // 条件 (g.StyleVarStack.Size > state_in->SizeOfStyleVarStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Style_Varを取り出す。
     while (g.StyleVarStack.Size > state_in->SizeOfStyleVarStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing PopStyleVar()");
         PopStyleVar();
     }
+    // 条件 (g.FontStack.Size > state_in->SizeOfFontStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Fontを取り出す。
     while (g.FontStack.Size > state_in->SizeOfFontStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing PopFont()");
         PopFont();
     }
+    // 条件 (g.FocusScopeStack.Size > state_in->SizeOfFocusScopeStack) を満たす間繰り返す。各回で IM_ASSERT_USER_ERRORを処理する。Focus_Scopeを取り出す。
     while (g.FocusScopeStack.Size > state_in->SizeOfFocusScopeStack) //-V1044
     {
         IM_ASSERT_USER_ERROR(0, "Missing PopFocusScope()");
@@ -11630,12 +12925,14 @@ void    ImGui::ErrorRecoveryTryToRecoverWindowState(const ImGuiErrorRecoveryStat
     //IM_ASSERT(g.FocusScopeStack.Size == state_in->SizeOfFocusScopeStack);
 }
 
+// ErrorLog の条件を判定して結果を返す。
 bool    ImGui::ErrorLog(const char* msg)
 {
     ImGuiContext& g = *GImGui;
 
     // Output to debug log
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
     if (g.IO.ConfigErrorRecoveryEnableDebugLog)
@@ -11675,6 +12972,7 @@ bool    ImGui::ErrorLog(const char* msg)
     return g.IO.ConfigErrorRecoveryEnableAssert;
 }
 
+// g.DebugDrawIdConflictsCountを更新する。Textを処理する。
 void ImGui::ErrorCheckEndFrameFinalizeErrorTooltip()
 {
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
@@ -11728,14 +13026,18 @@ void ImGui::ErrorCheckEndFrameFinalizeErrorTooltip()
 }
 
 // Pseudo-tooltip. Follow mouse until CTRL is held. When CTRL is held we lock position, allowing to click it.
+// Error_Tooltipを開始する。
 bool ImGui::BeginErrorTooltip()
 {
     ImGuiContext& g = *GImGui;
+    // window は FindWindowByName から取得した ウィンドウ。後続の計算や参照に使う。
     ImGuiWindow* window = FindWindowByName("##Tooltip_Error");
+    // use_locked_pos は use locked 位置のフラグ。条件分岐の切り替えに使う。
     const bool use_locked_pos = (g.IO.KeyCtrl && window && window->WasActive);
     PushStyleColor(ImGuiCol_PopupBg, ImLerp(g.Style.Colors[ImGuiCol_PopupBg], ImVec4(1.0f, 0.0f, 0.0f, 1.0f), 0.15f));
     if (use_locked_pos)
         SetNextWindowPos(g.ErrorTooltipLockedPos);
+    // is_visible は is 表示のフラグ。条件分岐の切り替えに使う。
     bool is_visible = Begin("##Tooltip_Error", NULL, ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
     PopStyleColor();
     if (is_visible && g.CurrentWindow->BeginCount == 1)
@@ -11752,6 +13054,7 @@ bool ImGui::BeginErrorTooltip()
     return is_visible;
 }
 
+// Error_Tooltipを終える。
 void ImGui::EndErrorTooltip()
 {
     End();
@@ -11765,6 +13068,7 @@ void ImGui::EndErrorTooltip()
 //-----------------------------------------------------------------------------
 
 // Code not using ItemAdd() may need to call this manually otherwise ActiveId will be cleared. In IMGUI_VERSION_NUM < 18717 this was called by GetID().
+// g.ActiveIdIsAliveを更新する。g.DeactivatedItemData.IsAliveを更新する。
 void ImGui::KeepAliveID(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
@@ -11778,10 +13082,12 @@ void ImGui::KeepAliveID(ImGuiID id)
 // Note that the size can be different than the one provided to ItemSize(). Typically, widgets that spread over available surface
 // declare their minimum size requirement to ItemSize() and provide a larger region to ItemAdd() which is used drawing/interaction.
 // THIS IS IN THE PERFORMANCE CRITICAL PATH (UNTIL THE CLIPPING TEST AND EARLY-RETURN)
+// g.LastItemData.IDを更新する。g.LastItemData.Rectを更新する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 bool ImGui::ItemAdd(const ImRect& bb, ImGuiID id, const ImRect* nav_bb_arg, ImGuiItemFlags extra_flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
     // Set item data
@@ -11817,6 +13123,7 @@ bool ImGui::ItemAdd(const ImRect& bb, ImGuiID id, const ImRect* nav_bb_arg, ImGu
                         NavProcessItem();
         }
 
+        // 条件 (g.NextItemData.HasFlags & ImGuiNextItemDataFlags_HasShortcut) を確認する。
         if (g.NextItemData.HasFlags & ImGuiNextItemDataFlags_HasShortcut)
             ItemHandleShortcut(id);
     }
@@ -11857,6 +13164,7 @@ bool ImGui::ItemAdd(const ImRect& bb, ImGuiID id, const ImRect* nav_bb_arg, ImGu
         if ((g.LastItemData.ItemFlags & ImGuiItemFlags_AllowDuplicateId) == 0)
         {
             int* p_alive = g.DebugDrawIdConflictsAliveCount.GetIntRef(id, -1); // Could halve lookups if we knew ImGuiStorage can store 64-bit, or by storing FrameCount as 30-bits + highlight as 2-bits. But the point is that we should not pretend that this is fast.
+            // p_highlight は GetIntRef から取得した p_highlight。後続処理を続けられるか判定するために使う。
             int* p_highlight = g.DebugDrawIdConflictsHighlightSet.GetIntRef(id, -1);
             if (*p_alive == g.FrameCount)
                 *p_highlight = g.FrameCount;
@@ -11871,6 +13179,7 @@ bool ImGui::ItemAdd(const ImRect& bb, ImGuiID id, const ImRect* nav_bb_arg, ImGu
     //    window->DrawList->AddRect(g.LastItemData.NavRect.Min, g.LastItemData.NavRect.Max, IM_COL32(255,255,0,255)); // [DEBUG]
 #endif
 
+    // 条件 (id != 0 && g.DeactivatedItemData.ID == id) を確認する。
     if (id != 0 && g.DeactivatedItemData.ID == id)
         g.DeactivatedItemData.ElapseFrame = g.FrameCount;
 
@@ -11881,6 +13190,7 @@ bool ImGui::ItemAdd(const ImRect& bb, ImGuiID id, const ImRect* nav_bb_arg, ImGu
         g.LastItemData.StatusFlags |= ImGuiItemStatusFlags_HoveredRect;
     return true;
 }
+// window->DC.CursorPosPrevLine.xを更新する。window->DC.CursorPosPrevLine.yを更新する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 //-----------------------------------------------------------------------------
@@ -11920,6 +13230,7 @@ IM_MSVC_RUNTIME_CHECKS_OFF
 void ImGui::ItemSize(const ImVec2& size, float text_baseline_y)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (window->SkipItems)
         return;
@@ -11929,7 +13240,9 @@ void ImGui::ItemSize(const ImVec2& size, float text_baseline_y)
     // but since ItemSize() is not yet an API that moves the cursor (to handle e.g. wrapping) enlarging the height has the same effect.
     const float offset_to_match_baseline_y = (text_baseline_y >= 0) ? ImMax(0.0f, window->DC.CurrLineTextBaseOffset - text_baseline_y) : 0.0f;
 
+    // 線 y1を用意する。
     const float line_y1 = window->DC.IsSameLine ? window->DC.CursorPosPrevLine.y : window->DC.CursorPos.y;
+    // line_height は ImMax から取得した line 高さ。IM_TRUNC に渡すときに使う。
     const float line_height = ImMax(window->DC.CurrLineSize.y, /*ImMax(*/window->DC.CursorPos.y - line_y1/*, 0.0f)*/ + size.y + offset_to_match_baseline_y);
 
     // Always align ourselves on pixel boundaries
@@ -11952,6 +13265,7 @@ void ImGui::ItemSize(const ImVec2& size, float text_baseline_y)
     if (window->DC.LayoutType == ImGuiLayoutType_Horizontal)
         SameLine();
 }
+// spacing_wを更新する。window->DC.CursorPos.xを更新する。
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
 // Gets back to previous line and continue with horizontal layout
@@ -11962,10 +13276,12 @@ IM_MSVC_RUNTIME_CHECKS_RESTORE
 void ImGui::SameLine(float offset_from_start_x, float spacing_w)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (window->SkipItems)
         return;
 
+    // 条件 (offset_from_start_x != 0.0f) を確認する。
     if (offset_from_start_x != 0.0f)
     {
         if (spacing_w < 0.0f)
@@ -11985,14 +13301,18 @@ void ImGui::SameLine(float offset_from_start_x, float spacing_w)
     window->DC.IsSameLine = true;
 }
 
+// Cursor_Screen_Posを取得する。
 ImVec2 ImGui::GetCursorScreenPos()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->DC.CursorPos;
 }
 
+// Cursor_Screen_Posを設定する。
 void ImGui::SetCursorScreenPos(const ImVec2& pos)
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->DC.CursorPos = pos;
     //window->DC.CursorMaxPos = ImMax(window->DC.CursorMaxPos, window->DC.CursorPos);
@@ -12001,71 +13321,90 @@ void ImGui::SetCursorScreenPos(const ImVec2& pos)
 
 // User generally sees positions in window coordinates. Internally we store CursorPos in absolute screen coordinates because it is more convenient.
 // Conversion happens as we pass the value to user, but it makes our naming convention confusing because GetCursorPos() == (DC.CursorPos - window.Pos). May want to rename 'DC.CursorPos'.
+// Cursor_Posを取得する。
 ImVec2 ImGui::GetCursorPos()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->DC.CursorPos - window->Pos + window->Scroll;
 }
 
+// Cursor_Pos_Xを取得する。
 float ImGui::GetCursorPosX()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->DC.CursorPos.x - window->Pos.x + window->Scroll.x;
 }
 
+// Cursor_Pos_Yを取得する。
 float ImGui::GetCursorPosY()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->DC.CursorPos.y - window->Pos.y + window->Scroll.y;
 }
 
+// Cursor_Posを設定する。
 void ImGui::SetCursorPos(const ImVec2& local_pos)
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->DC.CursorPos = window->Pos - window->Scroll + local_pos;
     //window->DC.CursorMaxPos = ImMax(window->DC.CursorMaxPos, window->DC.CursorPos);
     window->DC.IsSetPos = true;
 }
 
+// Cursor_Pos_Xを設定する。
 void ImGui::SetCursorPosX(float x)
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->DC.CursorPos.x = window->Pos.x - window->Scroll.x + x;
     //window->DC.CursorMaxPos.x = ImMax(window->DC.CursorMaxPos.x, window->DC.CursorPos.x);
     window->DC.IsSetPos = true;
 }
 
+// Cursor_Pos_Yを設定する。
 void ImGui::SetCursorPosY(float y)
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->DC.CursorPos.y = window->Pos.y - window->Scroll.y + y;
     //window->DC.CursorMaxPos.y = ImMax(window->DC.CursorMaxPos.y, window->DC.CursorPos.y);
     window->DC.IsSetPos = true;
 }
 
+// Cursor 開始 Posを取得する。
 ImVec2 ImGui::GetCursorStartPos()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->DC.CursorStartPos - window->Pos;
 }
 
+// window->DC.Indent.xを更新する。window->DC.CursorPos.xを更新する。
 void ImGui::Indent(float indent_w)
 {
     ImGuiContext& g = *GImGui;
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->DC.Indent.x += (indent_w != 0.0f) ? indent_w : g.Style.IndentSpacing;
     window->DC.CursorPos.x = window->Pos.x + window->DC.Indent.x + window->DC.ColumnsOffset.x;
 }
 
+// window->DC.Indent.xを更新する。window->DC.CursorPos.xを更新する。
 void ImGui::Unindent(float indent_w)
 {
     ImGuiContext& g = *GImGui;
+    // window は GetCurrentWindow から取得した ウィンドウ。処理に合わせて更新する。
     ImGuiWindow* window = GetCurrentWindow();
     window->DC.Indent.x -= (indent_w != 0.0f) ? indent_w : g.Style.IndentSpacing;
     window->DC.CursorPos.x = window->Pos.x + window->DC.Indent.x + window->DC.ColumnsOffset.x;
 }
 
 // Affect large frame+labels widgets only.
+// Next アイテム 幅を設定する。
 void ImGui::SetNextItemWidth(float item_width)
 {
     ImGuiContext& g = *GImGui;
@@ -12074,26 +13413,34 @@ void ImGui::SetNextItemWidth(float item_width)
 }
 
 // FIXME: Remove the == 0.0f behavior?
+// アイテム 幅を積む。
 void ImGui::PushItemWidth(float item_width)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow* window = g.CurrentWindow;
     window->DC.ItemWidthStack.push_back(window->DC.ItemWidth); // Backup current width
     window->DC.ItemWidth = (item_width == 0.0f ? window->ItemWidthDefault : item_width);
     g.NextItemData.HasFlags &= ~ImGuiNextItemDataFlags_HasWidth;
 }
 
+// Multi_Items_Widthsを積む。
 void ImGui::PushMultiItemsWidths(int components, float w_full)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT(components > 0);
     const ImGuiStyle& style = g.Style;
     window->DC.ItemWidthStack.push_back(window->DC.ItemWidth); // Backup current width
+    // w_items は w_itemsを保持し、IM_TRUNC に渡すときに使う。
     float w_items = w_full - style.ItemInnerSpacing.x * (components - 1);
+    // prev_split は prev_splitを保持し、ImMax に渡すときに使う。
     float prev_split = w_items;
+    // 継続条件 i > 0 を満たす間繰り返す。各回で push_backを処理する。prev_splitを更新する。
     for (int i = components - 1; i > 0; i--)
     {
+        // next_split は IM_TRUNC から取得した 次 split。ImMax に渡すときに使う。
         float next_split = IM_TRUNC(w_items * i / components);
         window->DC.ItemWidthStack.push_back(ImMax(prev_split - next_split, 1.0f));
         prev_split = next_split;
@@ -12102,9 +13449,11 @@ void ImGui::PushMultiItemsWidths(int components, float w_full)
     g.NextItemData.HasFlags &= ~ImGuiNextItemDataFlags_HasWidth;
 }
 
+// アイテム 幅を取り出す。
 void ImGui::PopItemWidth()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (window->DC.ItemWidthStack.Size <= 0)
     {
@@ -12117,10 +13466,13 @@ void ImGui::PopItemWidth()
 
 // Calculate default item width given value passed to PushItemWidth() or SetNextItemWidth().
 // The SetNextItemWidth() data is generally cleared/consumed by ItemAdd() or NextItemData.ClearFlags()
+// アイテム 幅を算出する。
 float ImGui::CalcItemWidth()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // w は wを保持し、処理結果として呼び出し元へ返す。
     float w;
     if (g.NextItemData.HasFlags & ImGuiNextItemDataFlags_HasWidth)
         w = g.NextItemData.Width;
@@ -12128,6 +13480,7 @@ float ImGui::CalcItemWidth()
         w = window->DC.ItemWidth;
     if (w < 0.0f)
     {
+        // region_avail_x は region avail X座標を保持し、ImMax に渡すときに使う。
         float region_avail_x = GetContentRegionAvail().x;
         w = ImMax(1.0f, region_avail_x + w);
     }
@@ -12139,12 +13492,15 @@ float ImGui::CalcItemWidth()
 // Those two functions CalcItemWidth vs CalcItemSize are awkwardly named because they are not fully symmetrical.
 // Note that only CalcItemWidth() is publicly exposed.
 // The 4.0f here may be changed to match CalcItemWidth() and/or BeginChild() (right now we have a mismatch which is harmless but undesirable)
+// アイテム サイズを算出する。
 ImVec2 ImGui::CalcItemSize(ImVec2 size, float default_w, float default_h)
 {
+    // avail は availを保持し、ImMax に渡すときに使う。
     ImVec2 avail;
     if (size.x < 0.0f || size.y < 0.0f)
         avail = GetContentRegionAvail();
 
+    // 条件 (size.x == 0.0f) を確認する。
     if (size.x == 0.0f)
         size.x = default_w;
     else if (size.x < 0.0f)
@@ -12158,34 +13514,41 @@ ImVec2 ImGui::CalcItemSize(ImVec2 size, float default_w, float default_h)
     return size;
 }
 
+// Text 線 高さを取得する。
 float ImGui::GetTextLineHeight()
 {
     ImGuiContext& g = *GImGui;
     return g.FontSize;
 }
 
+// Text 線 高さ With Spacingを取得する。
 float ImGui::GetTextLineHeightWithSpacing()
 {
     ImGuiContext& g = *GImGui;
     return g.FontSize + g.Style.ItemSpacing.y;
 }
 
+// フレーム 高さを取得する。
 float ImGui::GetFrameHeight()
 {
     ImGuiContext& g = *GImGui;
     return g.FontSize + g.Style.FramePadding.y * 2.0f;
 }
 
+// フレーム 高さ With Spacingを取得する。
 float ImGui::GetFrameHeightWithSpacing()
 {
     ImGuiContext& g = *GImGui;
     return g.FontSize + g.Style.FramePadding.y * 2.0f + g.Style.ItemSpacing.y;
 }
 
+// Content_Region_Availを取得する。
 ImVec2 ImGui::GetContentRegionAvail()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = g.CurrentWindow;
+    // mx は mxを保持し、処理結果として呼び出し元へ返す。
     ImVec2 mx = (window->DC.CurrentColumns || g.CurrentTable) ? window->WorkRect.Max : window->ContentRegionRect.Max;
     return mx - window->DC.CursorPos;
 }
@@ -12194,19 +13557,24 @@ ImVec2 ImGui::GetContentRegionAvail()
 
 // You should never need those functions. Always use GetCursorScreenPos() and GetContentRegionAvail()!
 // They are bizarre local-coordinates which don't play well with scrolling.
+// Content Region 最大を取得する。
 ImVec2 ImGui::GetContentRegionMax()
 {
     return GetContentRegionAvail() + GetCursorScreenPos() - GetWindowPos();
 }
 
+// ウィンドウ Content Region 最小を取得する。
 ImVec2 ImGui::GetWindowContentRegionMin()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->ContentRegionRect.Min - window->Pos;
 }
 
+// ウィンドウ Content Region 最大を取得する。
 ImVec2 ImGui::GetWindowContentRegionMax()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->ContentRegionRect.Max - window->Pos;
 }
@@ -12215,11 +13583,14 @@ ImVec2 ImGui::GetWindowContentRegionMax()
 // Lock horizontal starting position + capture group bounding box into one "item" (so you can use IsItemHovered() or layout primitives such as SameLine() on whole group, etc.)
 // Groups are currently a mishmash of functionalities which should perhaps be clarified and separated.
 // FIXME-OPT: Could we safely early out on ->SkipItems?
+// Groupを開始する。
 void ImGui::BeginGroup()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow* window = g.CurrentWindow;
 
+    // resizeを処理する。
     g.GroupStack.resize(g.GroupStack.Size + 1);
     ImGuiGroupData& group_data = g.GroupStack.back();
     group_data.WindowID = window->ID;
@@ -12237,6 +13608,7 @@ void ImGui::BeginGroup()
     group_data.BackupDeactivatedIdIsAlive = g.DeactivatedItemData.IsAlive;
     group_data.EmitItem = true;
 
+    // window->DC.GroupOffset.xを更新する。
     window->DC.GroupOffset.x = window->DC.CursorPos.x - window->Pos.x - window->DC.ColumnsOffset.x;
     window->DC.Indent = window->DC.GroupOffset;
     window->DC.CursorMaxPos = window->DC.CursorPos;
@@ -12245,9 +13617,11 @@ void ImGui::BeginGroup()
         g.LogLinePosY = -FLT_MAX; // To enforce a carriage return
 }
 
+// Groupを終える。
 void ImGui::EndGroup()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT(g.GroupStack.Size > 0); // Mismatched BeginGroup()/EndGroup() calls
 
@@ -12276,6 +13650,7 @@ void ImGui::EndGroup()
         return;
     }
 
+    // window->DC.CurrLineTextBaseOffsetを更新する。
     window->DC.CurrLineTextBaseOffset = ImMax(window->DC.PrevLineTextBaseOffset, group_data.BackupCurrLineTextBaseOffset); // FIXME: Incorrect, we should grab the base offset from the *first line* of the group but it is hard to obtain now.
     ItemSize(group_bb.GetSize());
     ItemAdd(group_bb, 0, NULL, ImGuiItemFlags_NoTabStop);
@@ -12285,6 +13660,7 @@ void ImGui::EndGroup()
     // Also if you grep for LastItemId you'll notice it is only used in that context.
     // (The two tests not the same because ActiveIdIsAlive is an ID itself, in order to be able to handle ActiveId being overwritten during the frame.)
     const bool group_contains_curr_active_id = (group_data.BackupActiveIdIsAlive != g.ActiveId) && (g.ActiveIdIsAlive == g.ActiveId) && g.ActiveId;
+    // group_contains_deactivated_id は group contains deactivated IDのフラグ。条件分岐の切り替えに使う。
     const bool group_contains_deactivated_id = (group_data.BackupDeactivatedIdIsAlive == false) && (g.DeactivatedItemData.IsAlive == true);
     if (group_contains_curr_active_id)
         g.LastItemData.ID = g.ActiveId;
@@ -12306,6 +13682,7 @@ void ImGui::EndGroup()
     if (group_contains_deactivated_id)
         g.LastItemData.StatusFlags |= ImGuiItemStatusFlags_Deactivated;
 
+    // pop_backを処理する。
     g.GroupStack.pop_back();
     if (g.DebugShowGroupRects)
         window->DrawList->AddRect(group_bb.Min, group_bb.Max, IM_COL32(255,0,255,255));   // [Debug]
@@ -12320,6 +13697,7 @@ void ImGui::EndGroup()
 // So the difference between WindowPadding and ItemSpacing will be in the visible area after scrolling.
 // When we refactor the scrolling API this may be configurable with a flag?
 // Note that the effect for this won't be visible on X axis with default Style settings as WindowPadding.x == ItemSpacing.x by default.
+// Scroll_Edge_Snapを算出する。
 static float CalcScrollEdgeSnap(float target, float snap_min, float snap_max, float snap_threshold, float center_ratio)
 {
     if (target <= snap_min + snap_threshold)
@@ -12329,19 +13707,27 @@ static float CalcScrollEdgeSnap(float target, float snap_min, float snap_max, fl
     return target;
 }
 
+// Next Scroll From Scroll 対象 And Clampを算出する。
 static ImVec2 CalcNextScrollFromScrollTargetAndClamp(ImGuiWindow* window)
 {
+    // scroll は scrollを保持し、処理結果として呼び出し元へ返す。
     ImVec2 scroll = window->Scroll;
+    // decoration_size は decoration サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2 decoration_size(window->DecoOuterSizeX1 + window->DecoInnerSizeX1 + window->DecoOuterSizeX2, window->DecoOuterSizeY1 + window->DecoInnerSizeY1 + window->DecoOuterSizeY2);
+    // axisが2未満の範囲を順に処理する。各回で scroll 対象を更新する。scroll[axis]を更新する。
     for (int axis = 0; axis < 2; axis++)
     {
         if (window->ScrollTarget[axis] < FLT_MAX)
         {
+            // center_ratio は 中心 比率を保持し、CalcScrollEdgeSnap に渡すときに使う。
             float center_ratio = window->ScrollTargetCenterRatio[axis];
+            // scroll_target は scroll 対象を保持し、CalcScrollEdgeSnap に渡すときに使う。
             float scroll_target = window->ScrollTarget[axis];
             if (window->ScrollTargetEdgeSnapDist[axis] > 0.0f)
             {
+                // snap_min は snap 最小を保持し、CalcScrollEdgeSnap に渡すときに使う。
                 float snap_min = 0.0f;
+                // snap_max は snap 最大を保持し、CalcScrollEdgeSnap に渡すときに使う。
                 float snap_max = window->ScrollMax[axis] + window->SizeFull[axis] - decoration_size[axis];
                 scroll_target = CalcScrollEdgeSnap(scroll_target, snap_min, snap_max, window->ScrollTargetEdgeSnapDist[axis], center_ratio);
             }
@@ -12354,22 +13740,27 @@ static ImVec2 CalcNextScrollFromScrollTargetAndClamp(ImGuiWindow* window)
     return scroll;
 }
 
+// ScrollToRectExを処理する。
 void ImGui::ScrollToItem(ImGuiScrollFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、ScrollToRectEx に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
     ScrollToRectEx(window, g.LastItemData.NavRect, flags);
 }
 
+// ScrollToRectExを処理する。
 void ImGui::ScrollToRect(ImGuiWindow* window, const ImRect& item_rect, ImGuiScrollFlags flags)
 {
     ScrollToRectEx(window, item_rect, flags);
 }
 
 // Scroll to keep newly navigated item fully into view
+// scroll_rect.Min.xを更新する。scroll_rect.Min.yを更新する。
 ImVec2 ImGui::ScrollToRectEx(ImGuiWindow* window, const ImRect& item_rect, ImGuiScrollFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // scroll_rect は scroll_rectを保持し、条件を満たすか判定するために使う。
     ImRect scroll_rect(window->InnerRect.Min - ImVec2(1, 1), window->InnerRect.Max + ImVec2(1, 1));
     scroll_rect.Min.x = ImMin(scroll_rect.Min.x + window->DecoInnerSizeX1, scroll_rect.Max.x);
     scroll_rect.Min.y = ImMin(scroll_rect.Min.y + window->DecoInnerSizeY1, scroll_rect.Max.y);
@@ -12387,11 +13778,16 @@ ImVec2 ImGui::ScrollToRectEx(ImGuiWindow* window, const ImRect& item_rect, ImGui
     if ((flags & ImGuiScrollFlags_MaskY_) == 0)
         flags |= window->Appearing ? ImGuiScrollFlags_AlwaysCenterY : ImGuiScrollFlags_KeepVisibleEdgeY;
 
+    // fully 可視 xを用意する。
     const bool fully_visible_x = item_rect.Min.x >= scroll_rect.Min.x && item_rect.Max.x <= scroll_rect.Max.x;
+    // fully_visible_y は fully 表示 Y座標のフラグ。条件分岐の切り替えに使う。
     const bool fully_visible_y = item_rect.Min.y >= scroll_rect.Min.y && item_rect.Max.y <= scroll_rect.Max.y;
+    // can_be_fully_visible_x は can be fully 表示 X座標のフラグ。条件分岐の切り替えに使う。
     const bool can_be_fully_visible_x = (item_rect.GetWidth() + g.Style.ItemSpacing.x * 2.0f) <= scroll_rect.GetWidth() || (window->AutoFitFramesX > 0) || (window->Flags & ImGuiWindowFlags_AlwaysAutoResize) != 0;
+    // can_be_fully_visible_y は can be fully 表示 Y座標のフラグ。条件分岐の切り替えに使う。
     const bool can_be_fully_visible_y = (item_rect.GetHeight() + g.Style.ItemSpacing.y * 2.0f) <= scroll_rect.GetHeight() || (window->AutoFitFramesY > 0) || (window->Flags & ImGuiWindowFlags_AlwaysAutoResize) != 0;
 
+    // 条件 ((flags & ImGuiScrollFlags_KeepVisibleEdgeX) && !fully_visible_x) を確認する。
     if ((flags & ImGuiScrollFlags_KeepVisibleEdgeX) && !fully_visible_x)
     {
         if (item_rect.Min.x < scroll_rect.Min.x || !can_be_fully_visible_x)
@@ -12407,6 +13803,7 @@ ImVec2 ImGui::ScrollToRectEx(ImGuiWindow* window, const ImRect& item_rect, ImGui
             SetScrollFromPosX(window, item_rect.Min.x - window->Pos.x, 0.0f);
     }
 
+    // 条件 ((flags & ImGuiScrollFlags_KeepVisibleEdgeY) && !fully_visible_y) を確認する。
     if ((flags & ImGuiScrollFlags_KeepVisibleEdgeY) && !fully_visible_y)
     {
         if (item_rect.Min.y < scroll_rect.Min.y || !can_be_fully_visible_y)
@@ -12422,7 +13819,9 @@ ImVec2 ImGui::ScrollToRectEx(ImGuiWindow* window, const ImRect& item_rect, ImGui
             SetScrollFromPosY(window, item_rect.Min.y - window->Pos.y, 0.0f);
     }
 
+    // next_scrollを用意する。
     ImVec2 next_scroll = CalcNextScrollFromScrollTargetAndClamp(window);
+    // delta_scroll は 差分 scrollを保持し、処理結果として呼び出し元へ返す。
     ImVec2 delta_scroll = next_scroll - window->Scroll;
 
     // Also scroll parent window to keep us into view if necessary
@@ -12436,33 +13835,43 @@ ImVec2 ImGui::ScrollToRectEx(ImGuiWindow* window, const ImRect& item_rect, ImGui
         delta_scroll += ScrollToRectEx(window->ParentWindow, ImRect(item_rect.Min - delta_scroll, item_rect.Max - delta_scroll), in_flags);
     }
 
+    // delta_scrollを返す。
     return delta_scroll;
 }
 
+// Scroll_Xを取得する。
 float ImGui::GetScrollX()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->Scroll.x;
 }
 
+// Scroll_Yを取得する。
 float ImGui::GetScrollY()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->Scroll.y;
 }
 
+// Scroll 最大 Xを取得する。
 float ImGui::GetScrollMaxX()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->ScrollMax.x;
 }
 
+// Scroll 最大 Yを取得する。
 float ImGui::GetScrollMaxY()
 {
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = GImGui->CurrentWindow;
     return window->ScrollMax.y;
 }
 
+// Scroll_Xを設定する。
 void ImGui::SetScrollX(ImGuiWindow* window, float scroll_x)
 {
     window->ScrollTarget.x = scroll_x;
@@ -12470,6 +13879,7 @@ void ImGui::SetScrollX(ImGuiWindow* window, float scroll_x)
     window->ScrollTargetEdgeSnapDist.x = 0.0f;
 }
 
+// Scroll_Yを設定する。
 void ImGui::SetScrollY(ImGuiWindow* window, float scroll_y)
 {
     window->ScrollTarget.y = scroll_y;
@@ -12477,12 +13887,14 @@ void ImGui::SetScrollY(ImGuiWindow* window, float scroll_y)
     window->ScrollTargetEdgeSnapDist.y = 0.0f;
 }
 
+// Scroll_Xを設定する。
 void ImGui::SetScrollX(float scroll_x)
 {
     ImGuiContext& g = *GImGui;
     SetScrollX(g.CurrentWindow, scroll_x);
 }
 
+// Scroll_Yを設定する。
 void ImGui::SetScrollY(float scroll_y)
 {
     ImGuiContext& g = *GImGui;
@@ -12499,6 +13911,7 @@ void ImGui::SetScrollY(float scroll_y)
 //  - SetScrollFromPosY(0.0f) == SetScrollY(0.0f + scroll.y) == has no effect!
 //  - SetScrollFromPosY(-scroll.y) == SetScrollY(-scroll.y + scroll.y) == SetScrollY(0.0f) == reset scroll. Of course writing SetScrollY(0.0f) directly then makes more sense
 // We store a target position so centering and clamping can occur on the next frame when we are guaranteed to have a known window size
+// Scroll_From_Pos_Xを設定する。
 void ImGui::SetScrollFromPosX(ImGuiWindow* window, float local_x, float center_x_ratio)
 {
     IM_ASSERT(center_x_ratio >= 0.0f && center_x_ratio <= 1.0f);
@@ -12507,6 +13920,7 @@ void ImGui::SetScrollFromPosX(ImGuiWindow* window, float local_x, float center_x
     window->ScrollTargetEdgeSnapDist.x = 0.0f;
 }
 
+// Scroll_From_Pos_Yを設定する。
 void ImGui::SetScrollFromPosY(ImGuiWindow* window, float local_y, float center_y_ratio)
 {
     IM_ASSERT(center_y_ratio >= 0.0f && center_y_ratio <= 1.0f);
@@ -12515,12 +13929,14 @@ void ImGui::SetScrollFromPosY(ImGuiWindow* window, float local_y, float center_y
     window->ScrollTargetEdgeSnapDist.y = 0.0f;
 }
 
+// Scroll_From_Pos_Xを設定する。
 void ImGui::SetScrollFromPosX(float local_x, float center_x_ratio)
 {
     ImGuiContext& g = *GImGui;
     SetScrollFromPosX(g.CurrentWindow, local_x, center_x_ratio);
 }
 
+// Scroll_From_Pos_Yを設定する。
 void ImGui::SetScrollFromPosY(float local_y, float center_y_ratio)
 {
     ImGuiContext& g = *GImGui;
@@ -12528,11 +13944,15 @@ void ImGui::SetScrollFromPosY(float local_y, float center_y_ratio)
 }
 
 // center_x_ratio: 0.0f left of last item, 0.5f horizontal center of last item, 1.0f right of last item.
+// Scroll_Here_Xを設定する。
 void ImGui::SetScrollHereX(float center_x_ratio)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、ImMax に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // spacing_x は ImMax から取得した spacing X座標。ImLerp に渡すときに使う。
     float spacing_x = ImMax(window->WindowPadding.x, g.Style.ItemSpacing.x);
+    // target_pos_x は ImLerp から取得した 対象 位置 X座標。SetScrollFromPosX に渡すときに使う。
     float target_pos_x = ImLerp(g.LastItemData.Rect.Min.x - spacing_x, g.LastItemData.Rect.Max.x + spacing_x, center_x_ratio);
     SetScrollFromPosX(window, target_pos_x - window->Pos.x, center_x_ratio); // Convert from absolute to local pos
 
@@ -12541,11 +13961,15 @@ void ImGui::SetScrollHereX(float center_x_ratio)
 }
 
 // center_y_ratio: 0.0f top of last item, 0.5f vertical center of last item, 1.0f bottom of last item.
+// Scroll_Here_Yを設定する。
 void ImGui::SetScrollHereY(float center_y_ratio)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、ImMax に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // spacing_y は ImMax から取得した spacing Y座標。ImLerp に渡すときに使う。
     float spacing_y = ImMax(window->WindowPadding.y, g.Style.ItemSpacing.y);
+    // target_pos_y は ImLerp から取得した 対象 位置 Y座標。SetScrollFromPosY に渡すときに使う。
     float target_pos_y = ImLerp(window->DC.CursorPosPrevLine.y - spacing_y, window->DC.CursorPosPrevLine.y + window->DC.PrevLineSize.y + spacing_y, center_y_ratio);
     SetScrollFromPosY(window, target_pos_y - window->Pos.y, center_y_ratio); // Convert from absolute to local pos
 
@@ -12557,11 +13981,13 @@ void ImGui::SetScrollHereY(float center_y_ratio)
 // [SECTION] TOOLTIPS
 //-----------------------------------------------------------------------------
 
+// Tooltipを開始する。
 bool ImGui::BeginTooltip()
 {
     return BeginTooltipEx(ImGuiTooltipFlags_None, ImGuiWindowFlags_None);
 }
 
+// アイテム Tooltipを開始する。
 bool ImGui::BeginItemTooltip()
 {
     if (!IsItemHovered(ImGuiHoveredFlags_ForTooltip))
@@ -12569,10 +13995,12 @@ bool ImGui::BeginItemTooltip()
     return BeginTooltipEx(ImGuiTooltipFlags_None, ImGuiWindowFlags_None);
 }
 
+// Tooltip_Exを開始する。
 bool ImGui::BeginTooltipEx(ImGuiTooltipFlags tooltip_flags, ImGuiWindowFlags extra_window_flags)
 {
     ImGuiContext& g = *GImGui;
 
+    // is_dragdrop_tooltipを用意する。
     const bool is_dragdrop_tooltip = g.DragDropWithinSource || g.DragDropWithinTarget;
     if (is_dragdrop_tooltip)
     {
@@ -12585,17 +14013,22 @@ bool ImGui::BeginTooltipEx(ImGuiTooltipFlags tooltip_flags, ImGuiWindowFlags ext
         const bool is_touchscreen = (g.IO.MouseSource == ImGuiMouseSource_TouchScreen);
         if ((g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasPos) == 0)
         {
+            // tooltip_pos は tooltip 位置を保持し、SetNextWindowPos に渡すときに使う。
             ImVec2 tooltip_pos = is_touchscreen ? (g.IO.MousePos + TOOLTIP_DEFAULT_OFFSET_TOUCH * g.Style.MouseCursorScale) : (g.IO.MousePos + TOOLTIP_DEFAULT_OFFSET_MOUSE * g.Style.MouseCursorScale);
+            // tooltip_pivot は tooltip_pivotを保持し、SetNextWindowPos に渡すときに使う。
             ImVec2 tooltip_pivot = is_touchscreen ? TOOLTIP_DEFAULT_PIVOT_TOUCH : ImVec2(0.0f, 0.0f);
             SetNextWindowPos(tooltip_pos, ImGuiCond_None, tooltip_pivot);
         }
 
+        // Next ウィンドウ Bg Alphaを設定する。
         SetNextWindowBgAlpha(g.Style.Colors[ImGuiCol_PopupBg].w * 0.60f);
         //PushStyleVar(ImGuiStyleVar_Alpha, g.Style.Alpha * 0.60f); // This would be nice but e.g ColorButton with checkerboard has issue with transparent colors :(
         tooltip_flags |= ImGuiTooltipFlags_OverridePrevious;
     }
 
+    // * window_name_templateを用意する。
     const char* window_name_template = is_dragdrop_tooltip ? "##Tooltip_DragDrop_%02d" : "##Tooltip_%02d";
+    // window_name は ウィンドウ 名前を保持し、ImFormatString に渡すときに使う。
     char window_name[32];
     ImFormatString(window_name, IM_ARRAYSIZE(window_name), window_name_template, g.TooltipOverrideCount);
     if ((tooltip_flags & ImGuiTooltipFlags_OverridePrevious) && g.TooltipPreviousWindow != NULL && g.TooltipPreviousWindow->Active)
@@ -12606,6 +14039,7 @@ bool ImGui::BeginTooltipEx(ImGuiTooltipFlags tooltip_flags, ImGuiWindowFlags ext
         ImFormatString(window_name, IM_ARRAYSIZE(window_name), window_name_template, ++g.TooltipOverrideCount);
     }
 
+    // フラグを用意する。
     ImGuiWindowFlags flags = ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking;
     Begin(window_name, NULL, flags | extra_window_flags);
     // 2023-03-09: Added bool return value to the API, but currently always returning true.
@@ -12616,20 +14050,24 @@ bool ImGui::BeginTooltipEx(ImGuiTooltipFlags tooltip_flags, ImGuiWindowFlags ext
     return true;
 }
 
+// Tooltipを終える。
 void ImGui::EndTooltip()
 {
     IM_ASSERT(GetCurrentWindowRead()->Flags & ImGuiWindowFlags_Tooltip);   // Mismatched BeginTooltip()/EndTooltip() calls
     End();
 }
 
+// Tooltipを設定する。
 void ImGui::SetTooltip(const char* fmt, ...)
 {
+    // args は argsを保持し、va_start に渡すときに使う。
     va_list args;
     va_start(args, fmt);
     SetTooltipV(fmt, args);
     va_end(args);
 }
 
+// Tooltip_Vを設定する。
 void ImGui::SetTooltipV(const char* fmt, va_list args)
 {
     if (!BeginTooltipEx(ImGuiTooltipFlags_OverridePrevious, ImGuiWindowFlags_None))
@@ -12640,8 +14078,10 @@ void ImGui::SetTooltipV(const char* fmt, va_list args)
 
 // Shortcut to use 'style.HoverFlagsForTooltipMouse' or 'style.HoverFlagsForTooltipNav'.
 // Defaults to == ImGuiHoveredFlags_Stationary | ImGuiHoveredFlags_DelayShort when using the mouse.
+// アイテム Tooltipを設定する。
 void ImGui::SetItemTooltip(const char* fmt, ...)
 {
+    // args は argsを保持し、va_start に渡すときに使う。
     va_list args;
     va_start(args, fmt);
     if (IsItemHovered(ImGuiHoveredFlags_ForTooltip))
@@ -12649,6 +14089,7 @@ void ImGui::SetItemTooltip(const char* fmt, ...)
     va_end(args);
 }
 
+// アイテム Tooltip Vを設定する。
 void ImGui::SetItemTooltipV(const char* fmt, va_list args)
 {
     if (IsItemHovered(ImGuiHoveredFlags_ForTooltip))
@@ -12661,6 +14102,7 @@ void ImGui::SetItemTooltipV(const char* fmt, va_list args)
 //-----------------------------------------------------------------------------
 
 // Supported flags: ImGuiPopupFlags_AnyPopupId, ImGuiPopupFlags_AnyPopupLevel
+// Popup_Openに該当するか判定する。
 bool ImGui::IsPopupOpen(ImGuiID id, ImGuiPopupFlags popup_flags)
 {
     ImGuiContext& g = *GImGui;
@@ -12679,6 +14121,7 @@ bool ImGui::IsPopupOpen(ImGuiID id, ImGuiPopupFlags popup_flags)
         if (popup_flags & ImGuiPopupFlags_AnyPopupLevel)
         {
             // Return true if the popup is open anywhere in the popup stack
+            // g.OpenPopupStackの要素数分を順に処理する。
             for (ImGuiPopupData& popup_data : g.OpenPopupStack)
                 if (popup_data.PopupId == id)
                     return true;
@@ -12692,9 +14135,11 @@ bool ImGui::IsPopupOpen(ImGuiID id, ImGuiPopupFlags popup_flags)
     }
 }
 
+// Popup_Openに該当するか判定する。
 bool ImGui::IsPopupOpen(const char* str_id, ImGuiPopupFlags popup_flags)
 {
     ImGuiContext& g = *GImGui;
+    // id は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID id = (popup_flags & ImGuiPopupFlags_AnyPopupId) ? 0 : g.CurrentWindow->GetID(str_id);
     if ((popup_flags & ImGuiPopupFlags_AnyPopupLevel) && id != 0)
         IM_ASSERT(0 && "Cannot use IsPopupOpen() with a string id and ImGuiPopupFlags_AnyPopupLevel."); // But non-string version is legal and used internally
@@ -12702,9 +14147,11 @@ bool ImGui::IsPopupOpen(const char* str_id, ImGuiPopupFlags popup_flags)
 }
 
 // Also see FindBlockingModal(NULL)
+// Top_Most_Popup_Modalを取得する。
 ImGuiWindow* ImGui::GetTopMostPopupModal()
 {
     ImGuiContext& g = *GImGui;
+    // 継続条件 n >= 0 を満たす間繰り返す。
     for (int n = g.OpenPopupStack.Size - 1; n >= 0; n--)
         if (ImGuiWindow* popup = g.OpenPopupStack.Data[n].Window)
             if (popup->Flags & ImGuiWindowFlags_Modal)
@@ -12713,9 +14160,11 @@ ImGuiWindow* ImGui::GetTopMostPopupModal()
 }
 
 // See Demo->Stacked Modal to confirm what this is for.
+// Top Most And 可視 Popup Modalを取得する。
 ImGuiWindow* ImGui::GetTopMostAndVisiblePopupModal()
 {
     ImGuiContext& g = *GImGui;
+    // 継続条件 n >= 0 を満たす間繰り返す。
     for (int n = g.OpenPopupStack.Size - 1; n >= 0; n--)
         if (ImGuiWindow* popup = g.OpenPopupStack.Data[n].Window)
             if ((popup->Flags & ImGuiWindowFlags_Modal) && IsWindowActiveAndVisible(popup))
@@ -12737,6 +14186,7 @@ ImGuiWindow* ImGui::GetTopMostAndVisiblePopupModal()
 // Notes:
 // - FindBlockingModal(NULL) == NULL is generally equivalent to GetTopMostPopupModal() == NULL.
 //   Only difference is here we check for ->Active/WasActive but it may be unnecessary.
+// Blocking_Modalを検索する。
 ImGuiWindow* ImGui::FindBlockingModal(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -12744,8 +14194,10 @@ ImGuiWindow* ImGui::FindBlockingModal(ImGuiWindow* window)
         return NULL;
 
     // Find a modal that has common parent with specified window. Specified window should be positioned behind that modal.
+    // g.OpenPopupStackの要素数分を順に処理する。
     for (ImGuiPopupData& popup_data : g.OpenPopupStack)
     {
+        // popup_window は popup ウィンドウを保持し、処理結果として呼び出し元へ返す。
         ImGuiWindow* popup_window = popup_data.Window;
         if (popup_window == NULL || !(popup_window->Flags & ImGuiWindowFlags_Modal))
             continue;
@@ -12760,14 +14212,17 @@ ImGuiWindow* ImGui::FindBlockingModal(ImGuiWindow* window)
     return NULL;
 }
 
+// Popupを開く。
 void ImGui::OpenPopup(const char* str_id, ImGuiPopupFlags popup_flags)
 {
     ImGuiContext& g = *GImGui;
+    // id は GetID から取得した ID。IMGUI_DEBUG_LOG_POPUP に渡すときに使う。
     ImGuiID id = g.CurrentWindow->GetID(str_id);
     IMGUI_DEBUG_LOG_POPUP("[popup] OpenPopup(\"%s\" -> 0x%08X)\n", str_id, id);
     OpenPopupEx(id, popup_flags);
 }
 
+// Popupを開く。
 void ImGui::OpenPopup(ImGuiID id, ImGuiPopupFlags popup_flags)
 {
     OpenPopupEx(id, popup_flags);
@@ -12777,16 +14232,21 @@ void ImGui::OpenPopup(ImGuiID id, ImGuiPopupFlags popup_flags)
 // Popups are closed when user click outside, or activate a pressable item, or CloseCurrentPopup() is called within a BeginPopup()/EndPopup() block.
 // Popup identifiers are relative to the current ID-stack (so OpenPopup and BeginPopup needs to be at the same level).
 // One open popup per level of the popup hierarchy (NB: when assigning we reset the Window member of ImGuiPopupRef to NULL)
+// Popup_Exを開く。
 void ImGui::OpenPopupEx(ImGuiID id, ImGuiPopupFlags popup_flags)
 {
     ImGuiContext& g = *GImGui;
+    // parent_window は parent ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* parent_window = g.CurrentWindow;
+    // current_stack_size は 現在 stack サイズを保持し、配列や一覧の参照位置を指定する。
     const int current_stack_size = g.BeginPopupStack.Size;
 
+    // 条件 (popup_flags & ImGuiPopupFlags_NoOpenOverExistingPopup) を確認する。
     if (popup_flags & ImGuiPopupFlags_NoOpenOverExistingPopup)
         if (IsPopupOpen((ImGuiID)0, ImGuiPopupFlags_AnyPopupId))
             return;
 
+    // popup_refを用意する。
     ImGuiPopupData popup_ref; // Tagged as new ref as Window will be set back to NULL if we write this into OpenPopupStack.
     popup_ref.PopupId = id;
     popup_ref.Window = NULL;
@@ -12796,6 +14256,7 @@ void ImGui::OpenPopupEx(ImGuiID id, ImGuiPopupFlags popup_flags)
     popup_ref.OpenPopupPos = NavCalcPreferredRefPos();
     popup_ref.OpenMousePos = IsMousePosValid(&g.IO.MousePos) ? g.IO.MousePos : popup_ref.OpenPopupPos;
 
+    // IMGUI デバッグ LOG POPUPを処理する。
     IMGUI_DEBUG_LOG_POPUP("[popup] OpenPopupEx(0x%08X)\n", id);
     if (g.OpenPopupStack.Size < current_stack_size + 1)
     {
@@ -12832,6 +14293,7 @@ void ImGui::OpenPopupEx(ImGuiID id, ImGuiPopupFlags popup_flags)
 
 // When popups are stacked, clicking on a lower level popups puts focus back to it and close popups above it.
 // This function closes any popups that are over 'ref_window'.
+// Popups Over ウィンドウを閉じる。
 void ImGui::ClosePopupsOverWindow(ImGuiWindow* ref_window, bool restore_focus_to_window_under_popup)
 {
     ImGuiContext& g = *GImGui;
@@ -12844,6 +14306,7 @@ void ImGui::ClosePopupsOverWindow(ImGuiWindow* ref_window, bool restore_focus_to
     if (ref_window)
     {
         // Find the highest popup which is a descendant of the reference window (generally reference window = NavWindow)
+        // popup_count_to_keepがg.OpenPopupStack.Size未満の範囲を順に処理する。各回で IM_ASSERTを処理する。ref ウィンドウ is descendent of popupを更新する。
         for (; popup_count_to_keep < g.OpenPopupStack.Size; popup_count_to_keep++)
         {
             ImGuiPopupData& popup = g.OpenPopupStack[popup_count_to_keep];
@@ -12860,6 +14323,7 @@ void ImGui::ClosePopupsOverWindow(ImGuiWindow* ref_window, bool restore_focus_to
             //     Window -> Popup1 -> Popup1_Child -> Popup2 -> Popup2_Child
             // We step through every popup from bottom to top to validate their position relative to reference window.
             bool ref_window_is_descendent_of_popup = false;
+            // nがg.OpenPopupStack.Size未満の範囲を順に処理する。各回で ref ウィンドウ is descendent of popupを更新する。
             for (int n = popup_count_to_keep; n < g.OpenPopupStack.Size; n++)
                 if (ImGuiWindow* popup_window = g.OpenPopupStack[n].Window)
                     //if (popup_window->RootWindowDockTree == ref_window->RootWindowDockTree) // FIXME-MERGE
@@ -12879,13 +14343,17 @@ void ImGui::ClosePopupsOverWindow(ImGuiWindow* ref_window, bool restore_focus_to
     }
 }
 
+// Popups_Except_Modalsを閉じる。
 void ImGui::ClosePopupsExceptModals()
 {
     ImGuiContext& g = *GImGui;
 
+    // popup 件数 to keepを用意する。
     int popup_count_to_keep;
+    // 継続条件 popup_count_to_keep > 0 を満たす間繰り返す。
     for (popup_count_to_keep = g.OpenPopupStack.Size; popup_count_to_keep > 0; popup_count_to_keep--)
     {
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = g.OpenPopupStack[popup_count_to_keep - 1].Window;
         if (!window || (window->Flags & ImGuiWindowFlags_Modal))
             break;
@@ -12894,12 +14362,14 @@ void ImGui::ClosePopupsExceptModals()
         ClosePopupToLevel(popup_count_to_keep, true);
 }
 
+// Popup_To_Levelを閉じる。
 void ImGui::ClosePopupToLevel(int remaining, bool restore_focus_to_window_under_popup)
 {
     ImGuiContext& g = *GImGui;
     IMGUI_DEBUG_LOG_POPUP("[popup] ClosePopupToLevel(%d), restore_under=%d\n", remaining, restore_focus_to_window_under_popup);
     IM_ASSERT(remaining >= 0 && remaining < g.OpenPopupStack.Size);
     if (g.DebugLogFlags & ImGuiDebugLogFlags_EventPopup)
+        // nがg.OpenPopupStack.Size未満の範囲を順に処理する。各回で IMGUI デバッグ LOG POPUPを処理する。
         for (int n = remaining; n < g.OpenPopupStack.Size; n++)
             IMGUI_DEBUG_LOG_POPUP("[popup] - Closing PopupID 0x%08X Window \"%s\"\n", g.OpenPopupStack[n].PopupId, g.OpenPopupStack[n].Window ? g.OpenPopupStack[n].Window->Name : NULL);
 
@@ -12910,7 +14380,9 @@ void ImGui::ClosePopupToLevel(int remaining, bool restore_focus_to_window_under_
     // Restore focus (unless popup window was not yet submitted, and didn't have a chance to take focus anyhow. See #7325 for an edge case)
     if (restore_focus_to_window_under_popup && prev_popup.Window)
     {
+        // popup_window は popup ウィンドウを保持し、FocusTopMostWindowUnderOne に渡すときに使う。
         ImGuiWindow* popup_window = prev_popup.Window;
+        // focus_window は focus ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* focus_window = (popup_window->Flags & ImGuiWindowFlags_ChildMenu) ? popup_window->ParentWindow : prev_popup.RestoreNavWindow;
         if (focus_window && !focus_window->WasActive)
             FocusTopMostWindowUnderOne(popup_window, NULL, NULL, ImGuiFocusRequestFlags_RestoreFocusedChild); // Fallback
@@ -12920,18 +14392,24 @@ void ImGui::ClosePopupToLevel(int remaining, bool restore_focus_to_window_under_
 }
 
 // Close the popup we have begin-ed into.
+// 現在 Popupを閉じる。
 void ImGui::CloseCurrentPopup()
 {
     ImGuiContext& g = *GImGui;
+    // popup_idx は popup_idxを保持し、配列や一覧の参照位置を指定する。
     int popup_idx = g.BeginPopupStack.Size - 1;
     if (popup_idx < 0 || popup_idx >= g.OpenPopupStack.Size || g.BeginPopupStack[popup_idx].PopupId != g.OpenPopupStack[popup_idx].PopupId)
         return;
 
     // Closing a menu closes its top-most parent popup (unless a modal)
+    // 条件 (popup_idx > 0) を満たす間繰り返す。各回で close_parentを更新する。
     while (popup_idx > 0)
     {
+        // popup_window は popup ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* popup_window = g.OpenPopupStack[popup_idx].Window;
+        // parent_popup_window は parent popup ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* parent_popup_window = g.OpenPopupStack[popup_idx - 1].Window;
+        // close_parent は close_parentのフラグ。条件分岐の切り替えに使う。
         bool close_parent = false;
         if (popup_window && (popup_window->Flags & ImGuiWindowFlags_ChildMenu))
             if (parent_popup_window && !(parent_popup_window->Flags & ImGuiWindowFlags_MenuBar))
@@ -12951,6 +14429,7 @@ void ImGui::CloseCurrentPopup()
 }
 
 // Attention! BeginPopup() adds default flags when calling BeginPopupEx()!
+// Popup_Exを開始する。
 bool ImGui::BeginPopupEx(ImGuiID id, ImGuiWindowFlags extra_window_flags)
 {
     ImGuiContext& g = *GImGui;
@@ -12960,10 +14439,12 @@ bool ImGui::BeginPopupEx(ImGuiID id, ImGuiWindowFlags extra_window_flags)
         return false;
     }
 
+    // nameを用意する。
     char name[20];
     IM_ASSERT((extra_window_flags & ImGuiWindowFlags_ChildMenu) == 0); // Use BeginPopupMenuEx()
     ImFormatString(name, IM_ARRAYSIZE(name), "##Popup_%08x", id); // No recycling, so we can close/open during the same frame
 
+    // is_open は is 開くのフラグ。条件分岐の切り替えに使う。
     bool is_open = Begin(name, NULL, extra_window_flags | ImGuiWindowFlags_Popup | ImGuiWindowFlags_NoDocking);
     if (!is_open) // NB: Begin can return false when the popup is completely clipped (e.g. zero size display)
         EndPopup();
@@ -12971,6 +14452,7 @@ bool ImGui::BeginPopupEx(ImGuiID id, ImGuiWindowFlags extra_window_flags)
     return is_open;
 }
 
+// Popup メニュー Exを開始する。
 bool ImGui::BeginPopupMenuEx(ImGuiID id, const char* label, ImGuiWindowFlags extra_window_flags)
 {
     ImGuiContext& g = *GImGui;
@@ -12980,9 +14462,11 @@ bool ImGui::BeginPopupMenuEx(ImGuiID id, const char* label, ImGuiWindowFlags ext
         return false;
     }
 
+    // nameを用意する。
     char name[128];
     IM_ASSERT(extra_window_flags & ImGuiWindowFlags_ChildMenu);
     ImFormatString(name, IM_ARRAYSIZE(name), "%s###Menu_%02d", label, g.BeginMenuDepth); // Recycle windows based on depth
+    // is_open は is 開くのフラグ。条件分岐の切り替えに使う。
     bool is_open = Begin(name, NULL, extra_window_flags | ImGuiWindowFlags_Popup);
     if (!is_open) // NB: Begin can return false when the popup is completely clipped (e.g. zero size display)
         EndPopup();
@@ -12990,6 +14474,7 @@ bool ImGui::BeginPopupMenuEx(ImGuiID id, const char* label, ImGuiWindowFlags ext
     return is_open;
 }
 
+// Popupを開始する。
 bool ImGui::BeginPopup(const char* str_id, ImGuiWindowFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -12999,6 +14484,7 @@ bool ImGui::BeginPopup(const char* str_id, ImGuiWindowFlags flags)
         return false;
     }
     flags |= ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings;
+    // id は GetID から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = g.CurrentWindow->GetID(str_id);
     return BeginPopupEx(id, flags);
 }
@@ -13007,10 +14493,13 @@ bool ImGui::BeginPopup(const char* str_id, ImGuiWindowFlags flags)
 // Note that popup visibility status is owned by Dear ImGui (and manipulated with e.g. OpenPopup).
 // - *p_open set back to false in BeginPopupModal() when popup is not open.
 // - if you set *p_open to false before calling BeginPopupModal(), it will close the popup.
+// Popup_Modalを開始する。
 bool ImGui::BeginPopupModal(const char* name, bool* p_open, ImGuiWindowFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // id は GetID から取得した ID。後続処理を続けられるか判定するために使う。
     const ImGuiID id = window->GetID(name);
     if (!IsPopupOpen(id, ImGuiPopupFlags_None))
     {
@@ -13029,7 +14518,9 @@ bool ImGui::BeginPopupModal(const char* name, bool* p_open, ImGuiWindowFlags fla
         SetNextWindowPos(viewport->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     }
 
+    // フラグを更新する。
     flags |= ImGuiWindowFlags_Popup | ImGuiWindowFlags_Modal | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking;
+    // is_open は is 開くのフラグ。条件分岐の切り替えに使う。
     const bool is_open = Begin(name, p_open, flags);
     if (!is_open || (p_open && !*p_open)) // NB: is_open can be 'false' when the popup is completely clipped (e.g. zero size display)
     {
@@ -13041,9 +14532,11 @@ bool ImGui::BeginPopupModal(const char* name, bool* p_open, ImGuiWindowFlags fla
     return is_open;
 }
 
+// Popupを終える。
 void ImGui::EndPopup()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if ((window->Flags & ImGuiWindowFlags_Popup) == 0 || g.BeginPopupStack.Size == 0)
     {
@@ -13065,10 +14558,13 @@ void ImGui::EndPopup()
 
 // Helper to open a popup if mouse button is released over the item
 // - This is essentially the same as BeginPopupContextItem() but without the trailing BeginPopup()
+// Popup On アイテム Clickを開く。
 void ImGui::OpenPopupOnItemClick(const char* str_id, ImGuiPopupFlags popup_flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // mouse_button は mouse ボタンを保持し、条件を満たすか判定するために使う。
     int mouse_button = (popup_flags & ImGuiPopupFlags_MouseButtonMask_);
     if (IsMouseReleased(mouse_button) && IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup))
     {
@@ -13094,27 +14590,34 @@ void ImGui::OpenPopupOnItemClick(const char* str_id, ImGuiPopupFlags popup_flags
 //           OpenPopup(id);
 //       return BeginPopup(id);
 //   The main difference being that this is tweaked to avoid computing the ID twice.
+// Popup コンテキスト アイテムを開始する。
 bool ImGui::BeginPopupContextItem(const char* str_id, ImGuiPopupFlags popup_flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (window->SkipItems)
         return false;
     ImGuiID id = str_id ? window->GetID(str_id) : g.LastItemData.ID;    // If user hasn't passed an ID, we can use the LastItemID. Using LastItemID as a Popup ID won't conflict!
     IM_ASSERT(id != 0);                                             // You cannot pass a NULL str_id if the last item has no identifier (e.g. a Text() item)
+    // mouse_button は mouse ボタンを保持し、条件を満たすか判定するために使う。
     int mouse_button = (popup_flags & ImGuiPopupFlags_MouseButtonMask_);
     if (IsMouseReleased(mouse_button) && IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup))
         OpenPopupEx(id, popup_flags);
     return BeginPopupEx(id, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings);
 }
 
+// Popup コンテキスト ウィンドウを開始する。
 bool ImGui::BeginPopupContextWindow(const char* str_id, ImGuiPopupFlags popup_flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (!str_id)
         str_id = "window_context";
+    // id は GetID から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = window->GetID(str_id);
+    // mouse_button は mouse ボタンを保持し、条件を満たすか判定するために使う。
     int mouse_button = (popup_flags & ImGuiPopupFlags_MouseButtonMask_);
     if (IsMouseReleased(mouse_button) && IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup))
         if (!(popup_flags & ImGuiPopupFlags_NoOpenOverItems) || !IsAnyItemHovered())
@@ -13122,13 +14625,17 @@ bool ImGui::BeginPopupContextWindow(const char* str_id, ImGuiPopupFlags popup_fl
     return BeginPopupEx(id, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings);
 }
 
+// Popup コンテキスト Voidを開始する。
 bool ImGui::BeginPopupContextVoid(const char* str_id, ImGuiPopupFlags popup_flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (!str_id)
         str_id = "void_context";
+    // id は GetID から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = window->GetID(str_id);
+    // mouse_button は mouse ボタンを保持し、条件を満たすか判定するために使う。
     int mouse_button = (popup_flags & ImGuiPopupFlags_MouseButtonMask_);
     if (IsMouseReleased(mouse_button) && !IsWindowHovered(ImGuiHoveredFlags_AnyWindow))
         if (GetTopMostPopupModal() == NULL)
@@ -13141,8 +14648,10 @@ bool ImGui::BeginPopupContextVoid(const char* str_id, ImGuiPopupFlags popup_flag
 // (r_outer is usually equivalent to the viewport rectangle minus padding, but when multi-viewports are enabled and monitor
 //  information are available, it may represent the entire platform monitor from the frame of reference of the current viewport.
 //  this allows us to have tooltips/popups displayed out of the parent viewport.)
+// Best ウィンドウ Pos For Popup Exを検索する。
 ImVec2 ImGui::FindBestWindowPosForPopupEx(const ImVec2& ref_pos, const ImVec2& size, ImGuiDir* last_dir, const ImRect& r_outer, const ImRect& r_avoid, ImGuiPopupPositionPolicy policy)
 {
+    // base_pos_clamped は ImClamp から取得した base 位置 clamped。後続の計算や参照に使う。
     ImVec2 base_pos_clamped = ImClamp(ref_pos, r_outer.Min, r_outer.Max - size);
     //GetForegroundDrawList()->AddRect(r_avoid.Min, r_avoid.Max, IM_COL32(255,0,0,255));
     //GetForegroundDrawList()->AddRect(r_outer.Min, r_outer.Max, IM_COL32(0,255,0,255));
@@ -13151,11 +14660,14 @@ ImVec2 ImGui::FindBestWindowPosForPopupEx(const ImVec2& ref_pos, const ImVec2& s
     if (policy == ImGuiPopupPositionPolicy_ComboBox)
     {
         const ImGuiDir dir_preferred_order[ImGuiDir_COUNT] = { ImGuiDir_Down, ImGuiDir_Right, ImGuiDir_Left, ImGuiDir_Up };
+        // nがImGuiDir_COUNT未満の範囲を順に処理する。各回で posを更新する。*last_dirを更新する。
         for (int n = (*last_dir != ImGuiDir_None) ? -1 : 0; n < ImGuiDir_COUNT; n++)
         {
+            // dir は dirを保持し、条件を満たすか判定するために使う。
             const ImGuiDir dir = (n == -1) ? *last_dir : dir_preferred_order[n];
             if (n != -1 && dir == *last_dir) // Already tried this direction?
                 continue;
+            // pos は 位置を保持し、処理結果として呼び出し元へ返す。
             ImVec2 pos;
             if (dir == ImGuiDir_Down)  pos = ImVec2(r_avoid.Min.x, r_avoid.Max.y);          // Below, Toward Right (default)
             if (dir == ImGuiDir_Right) pos = ImVec2(r_avoid.Min.x, r_avoid.Min.y - size.y); // Above, Toward Right
@@ -13173,13 +14685,17 @@ ImVec2 ImGui::FindBestWindowPosForPopupEx(const ImVec2& ref_pos, const ImVec2& s
     if (policy == ImGuiPopupPositionPolicy_Tooltip || policy == ImGuiPopupPositionPolicy_Default)
     {
         const ImGuiDir dir_preferred_order[ImGuiDir_COUNT] = { ImGuiDir_Right, ImGuiDir_Down, ImGuiDir_Up, ImGuiDir_Left };
+        // nがImGuiDir_COUNT未満の範囲を順に処理する。各回で pos.xを更新する。pos.yを更新する。
         for (int n = (*last_dir != ImGuiDir_None) ? -1 : 0; n < ImGuiDir_COUNT; n++)
         {
+            // dir は dirを保持し、条件を満たすか判定するために使う。
             const ImGuiDir dir = (n == -1) ? *last_dir : dir_preferred_order[n];
             if (n != -1 && dir == *last_dir) // Already tried this direction?
                 continue;
 
+            // avail_wを用意する。
             const float avail_w = (dir == ImGuiDir_Left ? r_avoid.Min.x : r_outer.Max.x) - (dir == ImGuiDir_Right ? r_avoid.Max.x : r_outer.Min.x);
+            // avail_h は avail_hを保持し、条件を満たすか判定するために使う。
             const float avail_h = (dir == ImGuiDir_Up ? r_avoid.Min.y : r_outer.Max.y) - (dir == ImGuiDir_Down ? r_avoid.Max.y : r_outer.Min.y);
 
             // If there's not enough room on one axis, there's no point in positioning on a side on this axis (e.g. when not enough width, use a top/bottom position to maximize available width)
@@ -13188,6 +14704,7 @@ ImVec2 ImGui::FindBestWindowPosForPopupEx(const ImVec2& ref_pos, const ImVec2& s
             if (avail_h < size.y && (dir == ImGuiDir_Up || dir == ImGuiDir_Down))
                 continue;
 
+            // posを用意する。
             ImVec2 pos;
             pos.x = (dir == ImGuiDir_Left) ? r_avoid.Min.x - size.x : (dir == ImGuiDir_Right) ? r_avoid.Max.x : base_pos_clamped.x;
             pos.y = (dir == ImGuiDir_Up) ? r_avoid.Min.y - size.y : (dir == ImGuiDir_Down) ? r_avoid.Max.y : base_pos_clamped.y;
@@ -13196,6 +14713,7 @@ ImVec2 ImGui::FindBestWindowPosForPopupEx(const ImVec2& ref_pos, const ImVec2& s
             pos.x = ImMax(pos.x, r_outer.Min.x);
             pos.y = ImMax(pos.y, r_outer.Min.y);
 
+            // *last_dirを更新する。
             *last_dir = dir;
             return pos;
         }
@@ -13216,9 +14734,11 @@ ImVec2 ImGui::FindBestWindowPosForPopupEx(const ImVec2& ref_pos, const ImVec2& s
 }
 
 // Note that this is used for popups, which can overlap the non work-area of individual viewports.
+// Popup_Allowed_Extent_Rectを取得する。
 ImRect ImGui::GetPopupAllowedExtentRect(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
+    // r_screen は r_screenを保持し、処理結果として呼び出し元へ返す。
     ImRect r_screen;
     if (window->ViewportAllowPlatformMonitorExtend >= 0)
     {
@@ -13232,15 +14752,18 @@ ImRect ImGui::GetPopupAllowedExtentRect(ImGuiWindow* window)
         // Use the full viewport area (not work area) for popups
         r_screen = window->Viewport->GetMainRect();
     }
+    // padding は paddingを保持し、ImVec2 に渡すときに使う。
     ImVec2 padding = g.Style.DisplaySafeAreaPadding;
     r_screen.Expand(ImVec2((r_screen.GetWidth() > padding.x * 2) ? -padding.x : 0.0f, (r_screen.GetHeight() > padding.y * 2) ? -padding.y : 0.0f));
     return r_screen;
 }
 
+// Best ウィンドウ Pos For Popupを検索する。
 ImVec2 ImGui::FindBestWindowPosForPopup(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
 
+    // r_outerを用意する。
     ImRect r_outer = GetPopupAllowedExtentRect(window);
     if (window->Flags & ImGuiWindowFlags_ChildMenu)
     {
@@ -13248,6 +14771,7 @@ ImVec2 ImGui::FindBestWindowPosForPopup(ImGuiWindow* window)
         // This is how we end up with child menus appearing (most-commonly) on the right of the parent menu.
         ImGuiWindow* parent_window = window->ParentWindow;
         float horizontal_overlap = g.Style.ItemInnerSpacing.x; // We want some overlap to convey the relative depth of each menu (currently the amount of overlap is hard-coded to style.ItemSpacing.x).
+        // r_avoid は r_avoidを保持し、処理結果として呼び出し元へ返す。
         ImRect r_avoid;
         if (parent_window->DC.MenuBarAppending)
             r_avoid = ImRect(-FLT_MAX, parent_window->ClipRect.Min.y, FLT_MAX, parent_window->ClipRect.Max.y); // Avoid parent menu-bar. If we wanted multi-line menu-bar, we may instead want to have the calling window setup e.g. a NextWindowData.PosConstraintAvoidRect field
@@ -13268,17 +14792,23 @@ ImVec2 ImGui::FindBestWindowPosForPopup(ImGuiWindow* window)
         // - Require some tidying up. In theory we could handle both cases in same location, but requires a bit of shuffling
         //   as drag and drop tooltips are calling SetNextWindowPos() leading to 'window_pos_set_by_api' being set in Begin().
         IM_ASSERT(g.CurrentWindow == window);
+        // scale は 倍率を保持し、ImRect に渡すときに使う。
         const float scale = g.Style.MouseCursorScale;
+        // ref_pos は NavCalcPreferredRefPos から取得した ref 位置。ImRect に渡すときに使う。
         const ImVec2 ref_pos = NavCalcPreferredRefPos();
 
+        // 条件 (g.IO.MouseSource == ImGuiMouseSource_TouchScreen && NavCalcPreferredRefPosSource( など を確認する。
         if (g.IO.MouseSource == ImGuiMouseSource_TouchScreen && NavCalcPreferredRefPosSource() == ImGuiInputSource_Mouse)
         {
+            // tooltip_pos は tooltip 位置を保持し、処理結果として呼び出し元へ返す。
             ImVec2 tooltip_pos = ref_pos + TOOLTIP_DEFAULT_OFFSET_TOUCH * scale - (TOOLTIP_DEFAULT_PIVOT_TOUCH * window->Size);
             if (r_outer.Contains(ImRect(tooltip_pos, tooltip_pos + window->Size)))
                 return tooltip_pos;
         }
 
+        // tooltip_posを用意する。
         ImVec2 tooltip_pos = ref_pos + TOOLTIP_DEFAULT_OFFSET_MOUSE * scale;
+        // r_avoid は r_avoidを保持し、処理結果として呼び出し元へ返す。
         ImRect r_avoid;
         if (g.NavCursorVisible && g.NavHighlightItemUnderNav && !g.IO.ConfigNavMoveSetMousePos)
             r_avoid = ImRect(ref_pos.x - 16, ref_pos.y - 8, ref_pos.x + 16, ref_pos.y + 8);
@@ -13308,11 +14838,13 @@ ImVec2 ImGui::FindBestWindowPosForPopup(ImGuiWindow* window)
 // - FocusTopMostWindowUnderOne() [Internal]
 //-----------------------------------------------------------------------------
 
+// ウィンドウ Focusを設定する。
 void ImGui::SetWindowFocus()
 {
     FocusWindow(GImGui->CurrentWindow);
 }
 
+// ウィンドウ Focusを設定する。
 void ImGui::SetWindowFocus(const char* name)
 {
     if (name)
@@ -13326,6 +14858,7 @@ void ImGui::SetWindowFocus(const char* name)
     }
 }
 
+// Next ウィンドウ Focusを設定する。
 void ImGui::SetNextWindowFocus()
 {
     ImGuiContext& g = *GImGui;
@@ -13333,44 +14866,57 @@ void ImGui::SetNextWindowFocus()
 }
 
 // Similar to IsWindowHovered()
+// ウィンドウ Focusedに該当するか判定する。
 bool ImGui::IsWindowFocused(ImGuiFocusedFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // ref_window は ref ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* ref_window = g.NavWindow;
+    // cur_window は cur ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* cur_window = g.CurrentWindow;
 
+    // 条件 (ref_window == NULL) を確認する。
     if (ref_window == NULL)
         return false;
     if (flags & ImGuiFocusedFlags_AnyWindow)
         return true;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(cur_window); // Not inside a Begin()/End()
+    // popup_hierarchy は popup_hierarchyのフラグ。GetCombinedRootWindow に渡す判定値として使う。
     const bool popup_hierarchy = (flags & ImGuiFocusedFlags_NoPopupHierarchy) == 0;
+    // dock_hierarchy は dock_hierarchyのフラグ。GetCombinedRootWindow に渡す判定値として使う。
     const bool dock_hierarchy = (flags & ImGuiFocusedFlags_DockHierarchy) != 0;
     if (flags & ImGuiFocusedFlags_RootWindow)
         cur_window = GetCombinedRootWindow(cur_window, popup_hierarchy, dock_hierarchy);
 
+    // 条件 (flags & ImGuiFocusedFlags_ChildWindows) を確認する。
     if (flags & ImGuiFocusedFlags_ChildWindows)
         return IsWindowChildOf(ref_window, cur_window, popup_hierarchy, dock_hierarchy);
     else
         return (ref_window == cur_window);
 }
 
+// ウィンドウ Focus インデックスを検索する。
 static int ImGui::FindWindowFocusIndex(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
     IM_UNUSED(g);
+    // order は orderを保持し、配列や一覧の参照位置を指定する。
     int order = window->FocusOrder;
     IM_ASSERT(window->RootWindow == window); // No child window (not testing _ChildWindow because of docking)
     IM_ASSERT(g.WindowsFocusOrder[order] == window);
     return order;
 }
 
+// ウィンドウ In Focus Order 一覧の状態を進める。
 static void ImGui::UpdateWindowInFocusOrderList(ImGuiWindow* window, bool just_created, ImGuiWindowFlags new_flags)
 {
     ImGuiContext& g = *GImGui;
 
+    // new_is_explicit_childを用意する。
     const bool new_is_explicit_child = (new_flags & ImGuiWindowFlags_ChildWindow) != 0 && ((new_flags & ImGuiWindowFlags_Popup) == 0 || (new_flags & ImGuiWindowFlags_ChildMenu) != 0);
+    // child_flag_changed は child_flag_changedのフラグ。条件分岐の切り替えに使う。
     const bool child_flag_changed = new_is_explicit_child != window->IsExplicitChild;
     if ((just_created || child_flag_changed) && !new_is_explicit_child)
     {
@@ -13381,6 +14927,7 @@ static void ImGui::UpdateWindowInFocusOrderList(ImGuiWindow* window, bool just_c
     else if (!just_created && child_flag_changed && new_is_explicit_child)
     {
         IM_ASSERT(g.WindowsFocusOrder[window->FocusOrder] == window);
+        // nがg.WindowsFocusOrder.Size未満の範囲を順に処理する。
         for (int n = window->FocusOrder + 1; n < g.WindowsFocusOrder.Size; n++)
             g.WindowsFocusOrder[n]->FocusOrder--;
         g.WindowsFocusOrder.erase(g.WindowsFocusOrder.Data + window->FocusOrder);
@@ -13389,17 +14936,21 @@ static void ImGui::UpdateWindowInFocusOrderList(ImGuiWindow* window, bool just_c
     window->IsExplicitChild = new_is_explicit_child;
 }
 
+// IM_ASSERTを処理する。g.WindowsFocusOrder[n]を更新する。
 void ImGui::BringWindowToFocusFront(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(window == window->RootWindow);
 
+    // cur_orderを用意する。
     const int cur_order = window->FocusOrder;
     IM_ASSERT(g.WindowsFocusOrder[cur_order] == window);
     if (g.WindowsFocusOrder.back() == window)
         return;
 
+    // new_orderを用意する。
     const int new_order = g.WindowsFocusOrder.Size - 1;
+    // nがnew_order未満の範囲を順に処理する。各回で g.WindowsFocusOrder[n]を更新する。IM_ASSERTを処理する。
     for (int n = cur_order; n < new_order; n++)
     {
         g.WindowsFocusOrder[n] = g.WindowsFocusOrder[n + 1];
@@ -13411,12 +14962,15 @@ void ImGui::BringWindowToFocusFront(ImGuiWindow* window)
 }
 
 // Note technically focus related but rather adjacent and close to BringWindowToFocusFront()
+// memmoveを処理する。g.Windows[g.Windows.Size - 1]を更新する。
 void ImGui::BringWindowToDisplayFront(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
+    // current_front_window は back から取得した 現在 front ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* current_front_window = g.Windows.back();
     if (current_front_window == window || current_front_window->RootWindowDockTree == window) // Cheap early out (could be better)
         return;
+    // 継続条件 i >= 0 を満たす間繰り返す。各回で memmoveを処理する。g.Windows[g.Windows.Size - 1]を更新する。
     for (int i = g.Windows.Size - 2; i >= 0; i--) // We can ignore the top-most window
         if (g.Windows[i] == window)
         {
@@ -13426,11 +14980,13 @@ void ImGui::BringWindowToDisplayFront(ImGuiWindow* window)
         }
 }
 
+// memmoveを処理する。g.Windows[0]を更新する。
 void ImGui::BringWindowToDisplayBack(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
     if (g.Windows[0] == window)
         return;
+    // iがg.Windows.Size未満の範囲を順に処理する。各回で memmoveを処理する。g.Windows[0]を更新する。
     for (int i = 0; i < g.Windows.Size; i++)
         if (g.Windows[i] == window)
         {
@@ -13440,28 +14996,34 @@ void ImGui::BringWindowToDisplayBack(ImGuiWindow* window)
         }
 }
 
+// IM_ASSERTを処理する。ウィンドウを更新する。
 void ImGui::BringWindowToDisplayBehind(ImGuiWindow* window, ImGuiWindow* behind_window)
 {
     IM_ASSERT(window != NULL && behind_window != NULL);
     ImGuiContext& g = *GImGui;
     window = window->RootWindow;
     behind_window = behind_window->RootWindow;
+    // pos_wnd は 位置 wndを保持し、配列や一覧の参照位置を指定する。
     int pos_wnd = FindWindowDisplayIndex(window);
+    // pos_beh は 位置 behを保持し、配列や一覧の参照位置を指定する。
     int pos_beh = FindWindowDisplayIndex(behind_window);
     if (pos_wnd < pos_beh)
     {
+        // copy_bytes は copy_bytesを保持し、memmove に渡すときに使う。
         size_t copy_bytes = (pos_beh - pos_wnd - 1) * sizeof(ImGuiWindow*);
         memmove(&g.Windows.Data[pos_wnd], &g.Windows.Data[pos_wnd + 1], copy_bytes);
         g.Windows[pos_beh - 1] = window;
     }
     else
     {
+        // copy_bytes は copy_bytesを保持し、memmove に渡すときに使う。
         size_t copy_bytes = (pos_wnd - pos_beh) * sizeof(ImGuiWindow*);
         memmove(&g.Windows.Data[pos_beh + 1], &g.Windows.Data[pos_beh], copy_bytes);
         g.Windows[pos_beh] = window;
     }
 }
 
+// ウィンドウ Display インデックスを検索する。
 int ImGui::FindWindowDisplayIndex(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -13469,6 +15031,7 @@ int ImGui::FindWindowDisplayIndex(ImGuiWindow* window)
 }
 
 // Moving window to front of display and set focus (which happens to be back of our sorted list)
+// IMGUI デバッグ LOG FOCUSを処理する。Bring ウィンドウ To Display Behindを処理する。
 void ImGui::FocusWindow(ImGuiWindow* window, ImGuiFocusRequestFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -13509,9 +15072,12 @@ void ImGui::FocusWindow(ImGuiWindow* window, ImGuiFocusRequestFlags flags)
 
     // Move the root window to the top of the pile
     IM_ASSERT(window == NULL || window->RootWindowDockTree != NULL);
+    // focus_front_window は focus front ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* focus_front_window = window ? window->RootWindow : NULL;
+    // display_front_window は display front ウィンドウを保持し、BringWindowToDisplayFront に渡すときに使う。
     ImGuiWindow* display_front_window = window ? window->RootWindowDockTree : NULL;
     ImGuiDockNode* dock_node = window ? window->DockNode : NULL;
+    // active_id_window_is_dock_node_host は 有効 ID ウィンドウ is dock node hostのフラグ。条件分岐の切り替えに使う。
     bool active_id_window_is_dock_node_host = (g.ActiveIdWindow && dock_node && dock_node->HostWindow == g.ActiveIdWindow);
 
     // Steal active widgets. Some of the cases it triggers includes:
@@ -13538,14 +15104,17 @@ void ImGui::FocusWindow(ImGuiWindow* window, ImGuiFocusRequestFlags flags)
         BringWindowToDisplayFront(display_front_window);
 }
 
+// under this ウィンドウを更新する。オフセットを更新する。
 void ImGui::FocusTopMostWindowUnderOne(ImGuiWindow* under_this_window, ImGuiWindow* ignore_window, ImGuiViewport* filter_viewport, ImGuiFocusRequestFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // start_idx は 開始 idxを保持し、一覧から対象を特定するために使う。
     int start_idx = g.WindowsFocusOrder.Size - 1;
     if (under_this_window != NULL)
     {
         // Aim at root window behind us, if we are in a child window that's our own root (see #4640)
         int offset = -1;
+        // 条件 (under_this_window->Flags & ImGuiWindowFlags_ChildWindow) を満たす間繰り返す。各回で under this ウィンドウを更新する。オフセットを更新する。
         while (under_this_window->Flags & ImGuiWindowFlags_ChildWindow)
         {
             under_this_window = under_this_window->ParentWindow;
@@ -13553,6 +15122,7 @@ void ImGui::FocusTopMostWindowUnderOne(ImGuiWindow* under_this_window, ImGuiWind
         }
         start_idx = FindWindowFocusIndex(under_this_window) + offset;
     }
+    // 継続条件 i >= 0 を満たす間繰り返す。各回で Focus ウィンドウを処理する。
     for (int i = start_idx; i >= 0; i--)
     {
         // We may later decide to test for different NoXXXInputs based on the active navigation input (mouse vs nav) but that may feel more confusing to the user.
@@ -13583,6 +15153,7 @@ void ImGui::FocusTopMostWindowUnderOne(ImGuiWindow* under_this_window, ImGuiWind
 // In our terminology those should be interchangeable, yet right now this is super confusing.
 // Those two functions are merely a legacy artifact, so at minimum naming should be clarified.
 
+// Nav Cursor 可視を設定する。
 void ImGui::SetNavCursorVisible(bool visible)
 {
     ImGuiContext& g = *GImGui;
@@ -13592,6 +15163,7 @@ void ImGui::SetNavCursorVisible(bool visible)
 }
 
 // (was called NavRestoreHighlightAfterMove() before 1.91.4)
+// Nav Cursor 可視 After Moveを設定する。
 void ImGui::SetNavCursorVisibleAfterMove()
 {
     ImGuiContext& g = *GImGui;
@@ -13600,6 +15172,7 @@ void ImGui::SetNavCursorVisibleAfterMove()
     g.NavHighlightItemUnderNav = g.NavMousePosDirty = true;
 }
 
+// Nav ウィンドウを設定する。
 void ImGui::SetNavWindow(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -13613,6 +15186,7 @@ void ImGui::SetNavWindow(ImGuiWindow* window)
     NavUpdateAnyRequestFlag();
 }
 
+// g.NavHighlightActivatedIdを更新する。g.NavHighlightActivatedTimerを更新する。
 void ImGui::NavHighlightActivated(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
@@ -13620,12 +15194,14 @@ void ImGui::NavHighlightActivated(ImGuiID id)
     g.NavHighlightActivatedTimer = NAV_ACTIVATE_HIGHLIGHT_TIMER;
 }
 
+// g.NavWindow->RootWindowForNav->NavPreferredScoringPosRel[g.NavLayer][axis]を更新する。
 void ImGui::NavClearPreferredPosForAxis(ImGuiAxis axis)
 {
     ImGuiContext& g = *GImGui;
     g.NavWindow->RootWindowForNav->NavPreferredScoringPosRel[g.NavLayer][axis] = FLT_MAX;
 }
 
+// Nav IDを設定する。
 void ImGui::SetNavID(ImGuiID id, ImGuiNavLayer nav_layer, ImGuiID focus_scope_id, const ImRect& rect_rel)
 {
     ImGuiContext& g = *GImGui;
@@ -13642,11 +15218,13 @@ void ImGui::SetNavID(ImGuiID id, ImGuiNavLayer nav_layer, ImGuiID focus_scope_id
     NavClearPreferredPosForAxis(ImGuiAxis_Y);
 }
 
+// Focus IDを設定する。
 void ImGui::SetFocusID(ImGuiID id, ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(id != 0);
 
+    // 条件 (g.NavWindow != window) を確認する。
     if (g.NavWindow != window)
        SetNavWindow(window);
 
@@ -13660,6 +15238,7 @@ void ImGui::SetFocusID(ImGuiID id, ImGuiWindow* window)
     if (g.LastItemData.ID == id)
         window->NavRectRel[nav_layer] = WindowRectAbsToRel(window, g.LastItemData.NavRect);
 
+    // 条件 (g.ActiveIdSource == ImGuiInputSource_Keyboard || g.ActiveIdSource == ImGuiInputSo など を確認する。
     if (g.ActiveIdSource == ImGuiInputSource_Keyboard || g.ActiveIdSource == ImGuiInputSource_Gamepad)
         g.NavHighlightItemUnderNav = true;
     else if (g.IO.ConfigNavCursorVisibleAuto)
@@ -13670,6 +15249,7 @@ void ImGui::SetFocusID(ImGuiID id, ImGuiWindow* window)
     NavClearPreferredPosForAxis(ImGuiAxis_Y);
 }
 
+// ImGetDirQuadrantFromDeltaを処理する。
 static ImGuiDir ImGetDirQuadrantFromDelta(float dx, float dy)
 {
     if (ImFabs(dx) > ImFabs(dy))
@@ -13677,6 +15257,7 @@ static ImGuiDir ImGetDirQuadrantFromDelta(float dx, float dy)
     return (dy > 0.0f) ? ImGuiDir_Down : ImGuiDir_Up;
 }
 
+// Nav Score アイテム Dist Intervalを処理する。
 static float inline NavScoreItemDistInterval(float cand_min, float cand_max, float curr_min, float curr_max)
 {
     if (cand_max < curr_min)
@@ -13687,9 +15268,11 @@ static float inline NavScoreItemDistInterval(float cand_min, float cand_max, flo
 }
 
 // Scoring function for keyboard/gamepad directional navigation. Based on https://gist.github.com/rygorous/6981057
+// NavScoreItem の条件を判定して結果を返す。
 static bool ImGui::NavScoreItem(ImGuiNavItemData* result, const ImRect& nav_bb)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (g.NavLayer != window->DC.NavLayerCurrent)
         return false;
@@ -13714,15 +15297,18 @@ static bool ImGui::NavScoreItem(ImGuiNavItemData* result, const ImRect& nav_bb)
     float dby = NavScoreItemDistInterval(ImLerp(cand.Min.y, cand.Max.y, 0.2f), ImLerp(cand.Min.y, cand.Max.y, 0.8f), ImLerp(curr.Min.y, curr.Max.y, 0.2f), ImLerp(curr.Min.y, curr.Max.y, 0.8f)); // Scale down on Y to keep using box-distance for vertically touching items
     if (dby != 0.0f && dbx != 0.0f)
         dbx = (dbx / 1000.0f) + ((dbx > 0.0f) ? +1.0f : -1.0f);
+    // dist_box は dist_boxを保持し、条件を満たすか判定するために使う。
     float dist_box = ImFabs(dbx) + ImFabs(dby);
 
     // Compute distance between centers (this is off by a factor of 2, but we only compare center distances with each other so it doesn't matter)
     float dcx = (cand.Min.x + cand.Max.x) - (curr.Min.x + curr.Max.x);
+    // dcy は dcyを保持し、条件を満たすか判定するために使う。
     float dcy = (cand.Min.y + cand.Max.y) - (curr.Min.y + curr.Max.y);
     float dist_center = ImFabs(dcx) + ImFabs(dcy); // L1 metric (need this for our connectedness guarantee)
 
     // Determine which quadrant of 'curr' our candidate item 'cand' lies in based on distance
     ImGuiDir quadrant;
+    // dax は daxを保持し、ImFormatString に渡すときに使う。 day は dayを保持し、条件を満たすか判定するために使う。 dist_axial は dist_axialを保持し、条件を満たすか判定するために使う。
     float dax = 0.0f, day = 0.0f, dist_axial = 0.0f;
     if (dbx != 0.0f || dby != 0.0f)
     {
@@ -13749,21 +15335,26 @@ static bool ImGui::NavScoreItem(ImGuiNavItemData* result, const ImRect& nav_bb)
         quadrant = (g.LastItemData.ID < g.NavId) ? ImGuiDir_Left : ImGuiDir_Right;
     }
 
+    // move_dirを用意する。
     const ImGuiDir move_dir = g.NavMoveDir;
 #if IMGUI_DEBUG_NAV_SCORING
+    // buf は bufを保持し、ImFormatString に渡すときに使う。
     char buf[200];
     if (g.IO.KeyCtrl) // Hold CTRL to preview score in matching quadrant. CTRL+Arrow to rotate.
     {
         if (quadrant == move_dir)
         {
             ImFormatString(buf, IM_ARRAYSIZE(buf), "%.0f/%.0f", dist_box, dist_center);
+            // draw_list は GetForegroundDrawList から取得した draw 一覧。後続の計算や参照に使う。
             ImDrawList* draw_list = GetForegroundDrawList(window);
             draw_list->AddRectFilled(cand.Min, cand.Max, IM_COL32(255, 0, 0, 80));
             draw_list->AddRectFilled(cand.Min, cand.Min + CalcTextSize(buf), IM_COL32(255, 0, 0, 200));
             draw_list->AddText(cand.Min, IM_COL32(255, 255, 255, 255), buf);
         }
     }
+    // debug_hovering は デバッグ hoveringのフラグ。条件分岐の切り替えに使う。
     const bool debug_hovering = IsMouseHoveringRect(cand.Min, cand.Max);
+    // debug_tty は デバッグ ttyのフラグ。条件分岐の切り替えに使う。
     const bool debug_tty = (g.IO.KeyCtrl && IsKeyPressed(ImGuiKey_Space));
     if (debug_hovering || debug_tty)
     {
@@ -13772,6 +15363,7 @@ static bool ImGui::NavScoreItem(ImGuiNavItemData* result, const ImRect& nav_bb)
             dbx, dby, dist_box, dcx, dcy, dist_center, dax, day, dist_axial, "-WENS"[move_dir+1], "-WENS"[quadrant+1]);
         if (debug_hovering)
         {
+            // draw_list は GetForegroundDrawList から取得した draw 一覧。後続の計算や参照に使う。
             ImDrawList* draw_list = GetForegroundDrawList(window);
             draw_list->AddRect(curr.Min, curr.Max, IM_COL32(255, 200, 0, 100));
             draw_list->AddRect(cand.Min, cand.Max, IM_COL32(255, 255, 0, 200));
@@ -13825,12 +15417,15 @@ static bool ImGui::NavScoreItem(ImGuiNavItemData* result, const ImRect& nav_bb)
                 new_best = true;
             }
 
+    // new_bestを返す。
     return new_best;
 }
 
+// result->Windowを更新する。result->IDを更新する。
 static void ImGui::NavApplyItemToResult(ImGuiNavItemData* result)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、WindowRectAbsToRel に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
     result->Window = window;
     result->ID = g.LastItemData.ID;
@@ -13846,20 +15441,26 @@ static void ImGui::NavApplyItemToResult(ImGuiNavItemData* result)
 
 // True when current work location may be scrolled horizontally when moving left / right.
 // This is generally always true UNLESS within a column. We don't have a vertical equivalent.
+// window->DC.NavIsScrollPushableXを更新する。
 void ImGui::NavUpdateCurrentWindowIsScrollPushableX()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow* window = g.CurrentWindow;
     window->DC.NavIsScrollPushableX = (g.CurrentTable == NULL && window->DC.CurrentColumns == NULL);
 }
 
 // We get there when either NavId == id, or when g.NavAnyRequest is set (which is updated by NavUpdateAnyRequestFlag above)
 // This is called after LastItemData is set, but NextItemData is also still valid.
+// nav_bb.Min.xを更新する。nav_bb.Max.xを更新する。
 static void ImGui::NavProcessItem()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、配列や一覧の参照位置を指定する。
     ImGuiWindow* window = g.CurrentWindow;
+    // id は IDを保持し、条件を満たすか判定するために使う。
     const ImGuiID id = g.LastItemData.ID;
+    // item_flags は アイテム フラグを保持し、条件を満たすか判定するために使う。
     const ImGuiItemFlags item_flags = g.LastItemData.ItemFlags;
 
     // When inside a container that isn't scrollable with Left<>Right, clip NavRect accordingly (#2221, #8816)
@@ -13892,6 +15493,7 @@ static void ImGui::NavProcessItem()
     {
         if ((g.NavMoveFlags & ImGuiNavMoveFlags_FocusApi) || (window->Flags & ImGuiWindowFlags_NoNavInputs) == 0)
         {
+            // is_tabbing は is_tabbingのフラグ。条件分岐の切り替えに使う。
             const bool is_tabbing = (g.NavMoveFlags & ImGuiNavMoveFlags_IsTabbing) != 0;
             if (is_tabbing)
             {
@@ -13899,6 +15501,7 @@ static void ImGui::NavProcessItem()
             }
             else if (g.NavId != id || (g.NavMoveFlags & ImGuiNavMoveFlags_AllowCurrentNavId))
             {
+                // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
                 ImGuiNavItemData* result = (window == g.NavWindow) ? &g.NavMoveResultLocal : &g.NavMoveResultOther;
                 if (NavScoreItem(result, nav_bb))
                     NavApplyItemToResult(result);
@@ -13938,10 +15541,12 @@ static void ImGui::NavProcessItem()
 // - Case 3: tab forward wrap:    set result to first eligible item (preemptively), on ref id set counter, on next frame if counter hasn't elapsed store result. // FIXME-TABBING: Could be done as a next-frame forwarded request
 // - Case 4: tab backward:        store all results, on ref id pick prev, stop storing
 // - Case 5: tab backward wrap:   store all results, on ref id if no result keep storing until last // FIXME-TABBING: Could be done as next-frame forwarded requested
+// can_stopを更新する。Nav Apply アイテム To 結果を処理する。
 void ImGui::NavProcessItemForTabbingRequest(ImGuiID id, ImGuiItemFlags item_flags, ImGuiNavMoveFlags move_flags)
 {
     ImGuiContext& g = *GImGui;
 
+    // 条件 ((move_flags & ImGuiNavMoveFlags_FocusApi) == 0) を確認する。
     if ((move_flags & ImGuiNavMoveFlags_FocusApi) == 0)
     {
         if (g.NavLayer != g.CurrentWindow->DC.NavLayerCurrent)
@@ -13997,6 +15602,7 @@ void ImGui::NavProcessItemForTabbingRequest(ImGuiID id, ImGuiItemFlags item_flag
     }
 }
 
+// NavMoveRequestButNoResultYet の条件を判定して結果を返す。
 bool ImGui::NavMoveRequestButNoResultYet()
 {
     ImGuiContext& g = *GImGui;
@@ -14004,6 +15610,7 @@ bool ImGui::NavMoveRequestButNoResultYet()
 }
 
 // FIXME: ScoringRect is not set
+// IM_ASSERTを処理する。move フラグを更新する。
 void ImGui::NavMoveRequestSubmit(ImGuiDir move_dir, ImGuiDir clip_dir, ImGuiNavMoveFlags move_flags, ImGuiScrollFlags scroll_flags)
 {
     ImGuiContext& g = *GImGui;
@@ -14013,6 +15620,7 @@ void ImGui::NavMoveRequestSubmit(ImGuiDir move_dir, ImGuiDir clip_dir, ImGuiNavM
     if (move_flags & ImGuiNavMoveFlags_IsTabbing)
         move_flags |= ImGuiNavMoveFlags_AllowCurrentNavId;
 
+    // g.NavMoveSubmittedを更新する。
     g.NavMoveSubmitted = g.NavMoveScoringItems = true;
     g.NavMoveDir = move_dir;
     g.NavMoveDirForDebug = move_dir;
@@ -14029,6 +15637,7 @@ void ImGui::NavMoveRequestSubmit(ImGuiDir move_dir, ImGuiDir clip_dir, ImGuiNavM
     NavUpdateAnyRequestFlag();
 }
 
+// g.NavMoveScoringItemsを更新する。Nav Apply アイテム To 結果を処理する。
 void ImGui::NavMoveRequestResolveWithLastItem(ImGuiNavItemData* result)
 {
     ImGuiContext& g = *GImGui;
@@ -14038,6 +15647,7 @@ void ImGui::NavMoveRequestResolveWithLastItem(ImGuiNavItemData* result)
 }
 
 // Called by TreePop() to implement ImGuiTreeNodeFlags_NavLeftJumpsToParent
+// g.NavMoveScoringItemsを更新する。g.LastItemData.IDを更新する。
 void ImGui::NavMoveRequestResolveWithPastTreeNode(ImGuiNavItemData* result, const ImGuiTreeNodeStackData* tree_node_data)
 {
     ImGuiContext& g = *GImGui;
@@ -14050,6 +15660,7 @@ void ImGui::NavMoveRequestResolveWithPastTreeNode(ImGuiNavItemData* result, cons
     NavUpdateAnyRequestFlag();
 }
 
+// g.NavMoveSubmittedを更新する。NavUpdateAnyRequestFlagを処理する。
 void ImGui::NavMoveRequestCancel()
 {
     ImGuiContext& g = *GImGui;
@@ -14058,6 +15669,7 @@ void ImGui::NavMoveRequestCancel()
 }
 
 // Forward will reuse the move request again on the next frame (generally with modifications done to it)
+// IM_ASSERTを処理する。NavMoveRequestCancelを処理する。
 void ImGui::NavMoveRequestForward(ImGuiDir move_dir, ImGuiDir clip_dir, ImGuiNavMoveFlags move_flags, ImGuiScrollFlags scroll_flags)
 {
     ImGuiContext& g = *GImGui;
@@ -14072,6 +15684,7 @@ void ImGui::NavMoveRequestForward(ImGuiDir move_dir, ImGuiDir clip_dir, ImGuiNav
 
 // Navigation wrap-around logic is delayed to the end of the frame because this operation is only valid after entire
 // popup is assembled and in case of appended popups it is not clear which EndPopup() call is final.
+// IM_ASSERTを処理する。g.NavMoveFlagsを更新する。
 void ImGui::NavMoveRequestTryWrapping(ImGuiWindow* window, ImGuiNavMoveFlags wrap_flags)
 {
     ImGuiContext& g = *GImGui;
@@ -14085,9 +15698,12 @@ void ImGui::NavMoveRequestTryWrapping(ImGuiWindow* window, ImGuiNavMoveFlags wra
 
 // FIXME: This could be replaced by updating a frame number in each window when (window == NavWindow) and (NavLayer == 0).
 // This way we could find the last focused window among our children. It would be much less confusing this way?
+// parentを更新する。parent->NavLastChildNavWindowを更新する。
 static void ImGui::NavSaveLastChildNavWindowIntoParent(ImGuiWindow* nav_window)
 {
+    // parent は parentを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* parent = nav_window;
+    // 条件 (parent && parent->RootWindow != parent && (parent->Flags & (ImGuiWindowFlags_Popu など を満たす間繰り返す。各回で parentを更新する。
     while (parent && parent->RootWindow != parent && (parent->Flags & (ImGuiWindowFlags_Popup | ImGuiWindowFlags_ChildMenu)) == 0)
         parent = parent->ParentWindow;
     if (parent && parent != nav_window)
@@ -14096,6 +15712,7 @@ static void ImGui::NavSaveLastChildNavWindowIntoParent(ImGuiWindow* nav_window)
 
 // Restore the last focused child.
 // Call when we are expected to land on the Main Layer (0) after FocusWindow()
+// Nav Restore Last Child Nav ウィンドウを処理する。
 static ImGuiWindow* ImGui::NavRestoreLastChildNavWindow(ImGuiWindow* window)
 {
     if (window->NavLastChildNavWindow && window->NavLastChildNavWindow->WasActive)
@@ -14106,17 +15723,20 @@ static ImGuiWindow* ImGui::NavRestoreLastChildNavWindow(ImGuiWindow* window)
     return window;
 }
 
+// g.NavWindowを更新する。g.NavLastValidSelectionUserDataを更新する。
 void ImGui::NavRestoreLayer(ImGuiNavLayer layer)
 {
     ImGuiContext& g = *GImGui;
     if (layer == ImGuiNavLayer_Main)
     {
+        // prev_nav_window は prev nav ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* prev_nav_window = g.NavWindow;
         g.NavWindow = NavRestoreLastChildNavWindow(g.NavWindow);    // FIXME-NAV: Should clear ongoing nav requests?
         g.NavLastValidSelectionUserData = ImGuiSelectionUserData_Invalid;
         if (prev_nav_window)
             IMGUI_DEBUG_LOG_FOCUS("[focus] NavRestoreLayer: from \"%s\" to SetNavWindow(\"%s\")\n", prev_nav_window->Name, g.NavWindow->Name);
     }
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.NavWindow;
     if (window->NavLastIds[layer] != 0)
     {
@@ -14129,6 +15749,7 @@ void ImGui::NavRestoreLayer(ImGuiNavLayer layer)
     }
 }
 
+// g.NavAnyRequestを更新する。IM_ASSERTを処理する。
 static inline void ImGui::NavUpdateAnyRequestFlag()
 {
     ImGuiContext& g = *GImGui;
@@ -14138,12 +15759,14 @@ static inline void ImGui::NavUpdateAnyRequestFlag()
 }
 
 // This needs to be called before we submit any widget (aka in or before Begin)
+// IM_ASSERTを処理する。g.NavIdを更新する。
 void ImGui::NavInitWindow(ImGuiWindow* window, bool force_reinit)
 {
     // FIXME: ChildWindow test here is wrong for docking
     ImGuiContext& g = *GImGui;
     IM_ASSERT(window == g.NavWindow);
 
+    // 条件 (window->Flags & ImGuiWindowFlags_NoNavInputs) を確認する。
     if (window->Flags & ImGuiWindowFlags_NoNavInputs)
     {
         g.NavId = 0;
@@ -14151,6 +15774,7 @@ void ImGui::NavInitWindow(ImGuiWindow* window, bool force_reinit)
         return;
     }
 
+    // init_for_navを用意する。
     bool init_for_nav = false;
     if (window == window->RootWindow || (window->Flags & ImGuiWindowFlags_Popup) || (window->NavLastIds[0] == 0) || force_reinit)
         init_for_nav = true;
@@ -14170,10 +15794,13 @@ void ImGui::NavInitWindow(ImGuiWindow* window, bool force_reinit)
     }
 }
 
+// Nav Calc Preferred Ref Pos 元を処理する。
 static ImGuiInputSource ImGui::NavCalcPreferredRefPosSource()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.NavWindow;
+    // activated_shortcut は activated_shortcutのフラグ。条件分岐の切り替えに使う。
     const bool activated_shortcut = g.ActiveId != 0 && g.ActiveIdFromShortcut && g.ActiveId == g.LastItemData.ID;
 
     // Testing for !activated_shortcut here could in theory be removed if we decided that activating a remote shortcut altered one of the g.NavDisableXXX flag.
@@ -14183,14 +15810,19 @@ static ImGuiInputSource ImGui::NavCalcPreferredRefPosSource()
         return ImGuiInputSource_Keyboard; // or Nav in general
 }
 
+// 元を更新する。ref_rectを更新する。
 static ImVec2 ImGui::NavCalcPreferredRefPos()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.NavWindow;
+    // source は NavCalcPreferredRefPosSource から取得した 元。後続処理を続けられるか判定するために使う。
     ImGuiInputSource source = NavCalcPreferredRefPosSource();
 
+    // activated_shortcutを用意する。
     const bool activated_shortcut = g.ActiveId != 0 && g.ActiveIdFromShortcut && g.ActiveId == g.LastItemData.ID;
 
+    // 条件 (source != ImGuiInputSource_Mouse && !activated_shortcut && window == NULL) を確認する。
     if (source != ImGuiInputSource_Mouse && !activated_shortcut && window == NULL)
         source = ImGuiInputSource_Mouse;
 
@@ -14215,9 +15847,11 @@ static ImVec2 ImGui::NavCalcPreferredRefPos()
         // Take account of upcoming scrolling (maybe set mouse pos should be done in EndFrame?)
         if (window != NULL && window->LastFrameActive != g.FrameCount && (window->ScrollTarget.x != FLT_MAX || window->ScrollTarget.y != FLT_MAX))
         {
+            // next_scroll は CalcNextScrollFromScrollTargetAndClamp から取得した 次 scroll。Translate に渡すときに使う。
             ImVec2 next_scroll = CalcNextScrollFromScrollTargetAndClamp(window);
             ref_rect.Translate(window->Scroll - next_scroll);
         }
+        // pos は ImVec2 から取得した 位置。処理結果として呼び出し元に返す。
         ImVec2 pos = ImVec2(ref_rect.Min.x + ImMin(g.Style.FramePadding.x * 4, ref_rect.GetWidth()), ref_rect.Max.y - ImMin(g.Style.FramePadding.y, ref_rect.GetHeight()));
         if (window != NULL)
             if (ImGuiViewport* viewport = window->Viewport)
@@ -14226,12 +15860,15 @@ static ImVec2 ImGui::NavCalcPreferredRefPos()
     }
 }
 
+// Nav_Tweak_Pressed_Amountを取得する。
 float ImGui::GetNavTweakPressedAmount(ImGuiAxis axis)
 {
     ImGuiContext& g = *GImGui;
+    // repeat_delay は repeat_delayを保持し、GetTypematicRepeatRate に渡すときに使う。 repeat_rate は repeat_rateを保持し、GetTypematicRepeatRate に渡すときに使う。
     float repeat_delay, repeat_rate;
     GetTypematicRepeatRate(ImGuiInputFlags_RepeatRateNavTweak, &repeat_delay, &repeat_rate);
 
+    // キー lessを用意する。
     ImGuiKey key_less, key_more;
     if (g.NavInputSource == ImGuiInputSource_Gamepad)
     {
@@ -14243,31 +15880,39 @@ float ImGui::GetNavTweakPressedAmount(ImGuiAxis axis)
         key_less = (axis == ImGuiAxis_X) ? ImGuiKey_LeftArrow : ImGuiKey_UpArrow;
         key_more = (axis == ImGuiAxis_X) ? ImGuiKey_RightArrow : ImGuiKey_DownArrow;
     }
+    // amount は amountを保持し、処理結果として呼び出し元へ返す。
     float amount = (float)GetKeyPressedAmount(key_more, repeat_delay, repeat_rate) - (float)GetKeyPressedAmount(key_less, repeat_delay, repeat_rate);
     if (amount != 0.0f && IsKeyDown(key_less) && IsKeyDown(key_more)) // Cancel when opposite directions are held, regardless of repeat phase
         amount = 0.0f;
     return amount;
 }
 
+// io.WantSetMousePosを更新する。g.NavInputSourceを更新する。
 static void ImGui::NavUpdate()
 {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = g.IO;
 
+    // io.WantSetMousePosを更新する。
     io.WantSetMousePos = false;
     //if (g.NavScoringDebugCount > 0) IMGUI_DEBUG_LOG_NAV("[nav] NavScoringDebugCount %d for '%s' layer %d (Init:%d, Move:%d)\n", g.NavScoringDebugCount, g.NavWindow ? g.NavWindow->Name : "NULL", g.NavLayer, g.NavInitRequest || g.NavInitResultId != 0, g.NavMoveRequest);
 
     // Set input source based on which keys are last pressed (as some features differs when used with Gamepad vs Keyboard)
     // FIXME-NAV: Now that keys are separated maybe we can get rid of NavInputSource?
     const bool nav_gamepad_active = (io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) != 0 && (io.BackendFlags & ImGuiBackendFlags_HasGamepad) != 0;
+    // nav_gamepad_keys_to_change_source は nav gamepad keys to change 元を保持し、関連する処理で状態や値を参照するために使う。
     const ImGuiKey nav_gamepad_keys_to_change_source[] = { ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadFaceLeft, ImGuiKey_GamepadFaceUp, ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown };
     if (nav_gamepad_active)
+        // nav gamepad keys to change 元の要素数分を順に処理する。各回で g.NavInputSourceを更新する。
         for (ImGuiKey key : nav_gamepad_keys_to_change_source)
             if (IsKeyDown(key))
                 g.NavInputSource = ImGuiInputSource_Gamepad;
+    // nav_keyboard_active は nav keyboard 有効のフラグ。条件分岐の切り替えに使う。
     const bool nav_keyboard_active = (io.ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard) != 0;
+    // nav_keyboard_keys_to_change_source は nav keyboard keys to change 元を保持し、関連する処理で状態や値を参照するために使う。
     const ImGuiKey nav_keyboard_keys_to_change_source[] = { ImGuiKey_Space, ImGuiKey_Enter, ImGuiKey_Escape, ImGuiKey_RightArrow, ImGuiKey_LeftArrow, ImGuiKey_UpArrow, ImGuiKey_DownArrow };
     if (nav_keyboard_active)
+        // nav keyboard keys to change 元の要素数分を順に処理する。各回で g.NavInputSourceを更新する。
         for (ImGuiKey key : nav_keyboard_keys_to_change_source)
             if (IsKeyDown(key))
                 g.NavInputSource = ImGuiInputSource_Keyboard;
@@ -14319,9 +15964,13 @@ static void ImGui::NavUpdate()
     g.NavActivateFlags = ImGuiActivateFlags_None;
     if (g.NavId != 0 && g.NavCursorVisible && !g.NavWindowingTarget && g.NavWindow && !(g.NavWindow->Flags & ImGuiWindowFlags_NoNavInputs))
     {
+        // activate_down は activate_downのフラグ。条件分岐の切り替えに使う。
         const bool activate_down = (nav_keyboard_active && IsKeyDown(ImGuiKey_Space, ImGuiKeyOwner_NoOwner)) || (nav_gamepad_active && IsKeyDown(ImGuiKey_NavGamepadActivate, ImGuiKeyOwner_NoOwner));
+        // activate_pressed は activate_pressedのフラグ。条件分岐の切り替えに使う。
         const bool activate_pressed = activate_down && ((nav_keyboard_active && IsKeyPressed(ImGuiKey_Space, 0, ImGuiKeyOwner_NoOwner)) || (nav_gamepad_active && IsKeyPressed(ImGuiKey_NavGamepadActivate, 0, ImGuiKeyOwner_NoOwner)));
+        // input_down は 入力 downのフラグ。条件分岐の切り替えに使う。
         const bool input_down = (nav_keyboard_active && (IsKeyDown(ImGuiKey_Enter, ImGuiKeyOwner_NoOwner) || IsKeyDown(ImGuiKey_KeypadEnter, ImGuiKeyOwner_NoOwner))) || (nav_gamepad_active && IsKeyDown(ImGuiKey_NavGamepadInput, ImGuiKeyOwner_NoOwner));
+        // input_pressed は 入力 pressedのフラグ。条件分岐の切り替えに使う。
         const bool input_pressed = input_down && ((nav_keyboard_active && (IsKeyPressed(ImGuiKey_Enter, 0, ImGuiKeyOwner_NoOwner) || IsKeyPressed(ImGuiKey_KeypadEnter, 0, ImGuiKeyOwner_NoOwner))) || (nav_gamepad_active && IsKeyPressed(ImGuiKey_NavGamepadInput, 0, ImGuiKeyOwner_NoOwner)));
         if (g.ActiveId == 0 && activate_pressed)
         {
@@ -14376,6 +16025,7 @@ static void ImGui::NavUpdate()
         // *Fallback* manual-scroll with Nav directional keys when window has no navigable item
         ImGuiWindow* window = g.NavWindow;
         const float scroll_speed = IM_ROUND(window->FontRefSize * 100 * io.DeltaTime); // We need round the scrolling speed because sub-pixel scroll isn't reliably supported.
+        // move_dir は 移動 dirを保持し、条件を満たすか判定するために使う。
         const ImGuiDir move_dir = g.NavMoveDir;
         if (window->DC.NavLayersActiveMask == 0x00 && window->DC.NavWindowHasScrollY && move_dir != ImGuiDir_None)
         {
@@ -14389,7 +16039,9 @@ static void ImGui::NavUpdate()
         // Next movement request will clamp the NavId reference rectangle to the visible area, so navigation will resume within those bounds.
         if (nav_gamepad_active)
         {
+            // scroll_dir は GetKeyMagnitude2d から取得した scroll_dir。後続処理を続けられるか判定するために使う。
             const ImVec2 scroll_dir = GetKeyMagnitude2d(ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight, ImGuiKey_GamepadLStickUp, ImGuiKey_GamepadLStickDown);
+            // tweak_factor は tweak_factorを保持し、ImTrunc に渡すときに使う。
             const float tweak_factor = IsKeyDown(ImGuiKey_NavGamepadTweakSlow) ? 1.0f / 10.0f : IsKeyDown(ImGuiKey_NavGamepadTweakFast) ? 10.0f : 1.0f;
             if (scroll_dir.x != 0.0f && window->ScrollbarX)
                 SetScrollX(window, ImTrunc(window->Scroll.x + scroll_dir.x * scroll_speed * tweak_factor));
@@ -14415,6 +16067,7 @@ static void ImGui::NavUpdate()
 #if IMGUI_DEBUG_NAV_RECTS
     if (ImGuiWindow* debug_window = g.NavWindow)
     {
+        // draw_list は GetForegroundDrawList から取得した draw 一覧。後続の計算や参照に使う。
         ImDrawList* draw_list = GetForegroundDrawList(debug_window);
         int layer = g.NavLayer; /* for (int layer = 0; layer < 2; layer++)*/ { ImRect r = WindowRectRelToAbs(debug_window, debug_window->NavRectRel[layer]); draw_list->AddRect(r.Min, r.Max, IM_COL32(255, 200, 0, 255)); }
         //if (1) { ImU32 col = (!debug_window->Hidden) ? IM_COL32(255,0,255,255) : IM_COL32(255,0,0,255); ImVec2 p = NavCalcPreferredRefPos(); char buf[32]; ImFormatString(buf, 32, "%d", g.NavLayer); draw_list->AddCircleFilled(p, 3.0f, col); draw_list->AddText(NULL, 13.0f, p + ImVec2(8,-4), col, buf); }
@@ -14422,6 +16075,7 @@ static void ImGui::NavUpdate()
 #endif
 }
 
+// g.NavJustMovedFromFocusScopeIdを更新する。g.NavJustMovedToIdを更新する。
 void ImGui::NavInitRequestApplyResult()
 {
     // In very rare cases g.NavWindow may be null (e.g. clearing focus after requesting an init request, which does happen when releasing Alt while clicking on void)
@@ -14429,6 +16083,7 @@ void ImGui::NavInitRequestApplyResult()
     if (!g.NavWindow)
         return;
 
+    // * resultを用意する。
     ImGuiNavItemData* result = &g.NavInitResult;
     if (g.NavId != result->ID)
     {
@@ -14452,10 +16107,12 @@ void ImGui::NavInitRequestApplyResult()
 }
 
 // Bias scoring rect ahead of scoring + update preferred pos (if missing) using source position
+// preferred_pos_rel.xを更新する。preferred_pos_rel.yを更新する。
 static void NavBiasScoringRect(ImRect& r, ImVec2& preferred_pos_rel, ImGuiDir move_dir, ImGuiNavMoveFlags move_flags)
 {
     // Bias initial rect
     ImGuiContext& g = *GImGui;
+    // rel_to_abs_offset は rel to abs オフセットを保持し、関連する処理で状態や値を参照するために使う。
     const ImVec2 rel_to_abs_offset = g.NavWindow->DC.CursorStartPos;
 
     // Initialize bias on departure if we don't have any. So mouse-click + arrow will record bias.
@@ -14476,14 +16133,19 @@ static void NavBiasScoringRect(ImRect& r, ImVec2& preferred_pos_rel, ImGuiDir mo
         r.Min.y = r.Max.y = preferred_pos_rel.y + rel_to_abs_offset.y;
 }
 
+// IM_ASSERTを処理する。IMGUI デバッグ LOG NAVを処理する。
 void ImGui::NavUpdateCreateMoveRequest()
 {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = g.IO;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.NavWindow;
+    // nav_gamepad_active は nav gamepad 有効のフラグ。条件分岐の切り替えに使う。
     const bool nav_gamepad_active = (io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) != 0 && (io.BackendFlags & ImGuiBackendFlags_HasGamepad) != 0;
+    // nav_keyboard_active は nav keyboard 有効のフラグ。条件分岐の切り替えに使う。
     const bool nav_keyboard_active = (io.ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard) != 0;
 
+    // 条件 (g.NavMoveForwardToNextFrame && window != NULL) を確認する。
     if (g.NavMoveForwardToNextFrame && window != NULL)
     {
         // Forwarding previous request (which has been modified, e.g. wrap around menus rewrite the requests with a starting rectangle at the other side of the window)
@@ -14500,6 +16162,7 @@ void ImGui::NavUpdateCreateMoveRequest()
         g.NavMoveScrollFlags = ImGuiScrollFlags_None;
         if (window && !g.NavWindowingTarget && !(window->Flags & ImGuiWindowFlags_NoNavInputs))
         {
+            // repeat_mode は repeat モードを保持し、IsKeyPressed に渡すときに使う。
             const ImGuiInputFlags repeat_mode = ImGuiInputFlags_Repeat | (ImGuiInputFlags)ImGuiInputFlags_RepeatRateNavMove;
             if (!IsActiveIdUsingNavDir(ImGuiDir_Left)  && ((nav_gamepad_active && IsKeyPressed(ImGuiKey_GamepadDpadLeft,  repeat_mode, ImGuiKeyOwner_NoOwner)) || (nav_keyboard_active && IsKeyPressed(ImGuiKey_LeftArrow,  repeat_mode, ImGuiKeyOwner_NoOwner)))) { g.NavMoveDir = ImGuiDir_Left; }
             if (!IsActiveIdUsingNavDir(ImGuiDir_Right) && ((nav_gamepad_active && IsKeyPressed(ImGuiKey_GamepadDpadRight, repeat_mode, ImGuiKeyOwner_NoOwner)) || (nav_keyboard_active && IsKeyPressed(ImGuiKey_RightArrow, repeat_mode, ImGuiKeyOwner_NoOwner)))) { g.NavMoveDir = ImGuiDir_Right; }
@@ -14554,17 +16217,22 @@ void ImGui::NavUpdateCreateMoveRequest()
     // since with gamepad all movements are relative (can't focus a visible object like we can with the mouse).
     if (g.NavMoveSubmitted && g.NavInputSource == ImGuiInputSource_Gamepad && g.NavLayer == ImGuiNavLayer_Main && window != NULL)// && (g.NavMoveFlags & ImGuiNavMoveFlags_Forwarded))
     {
+        // clamp_x は clamp X座標のフラグ。条件分岐の切り替えに使う。
         bool clamp_x = (g.NavMoveFlags & (ImGuiNavMoveFlags_LoopX | ImGuiNavMoveFlags_WrapX)) == 0;
+        // clamp_y は clamp Y座標のフラグ。条件分岐の切り替えに使う。
         bool clamp_y = (g.NavMoveFlags & (ImGuiNavMoveFlags_LoopY | ImGuiNavMoveFlags_WrapY)) == 0;
+        // inner_rect_rel は WindowRectAbsToRel から取得した inner_rect_rel。後続処理を続けられるか判定するために使う。
         ImRect inner_rect_rel = WindowRectAbsToRel(window, ImRect(window->InnerRect.Min - ImVec2(1, 1), window->InnerRect.Max + ImVec2(1, 1)));
 
         // Take account of changing scroll to handle triggering a new move request on a scrolling frame. (#6171)
         // Otherwise 'inner_rect_rel' would be off on the move result frame.
         inner_rect_rel.Translate(CalcNextScrollFromScrollTargetAndClamp(window) - window->Scroll);
 
+        // 条件 ((clamp_x || clamp_y) && !inner_rect_rel.Contains(window->NavRectRel[g.NavLayer])) を確認する。
         if ((clamp_x || clamp_y) && !inner_rect_rel.Contains(window->NavRectRel[g.NavLayer]))
         {
             IMGUI_DEBUG_LOG_NAV("[nav] NavMoveRequest: clamp NavRectRel for gamepad move\n");
+            // pad_x は ImMin から取得した pad X座標。後続の計算や参照に使う。
             float pad_x = ImMin(inner_rect_rel.GetWidth(), window->FontRefSize * 0.5f);
             float pad_y = ImMin(inner_rect_rel.GetHeight(), window->FontRefSize * 0.5f); // Terrible approximation for the intent of starting navigation from first fully visible item
             inner_rect_rel.Min.x = clamp_x ? (inner_rect_rel.Min.x + pad_x) : -FLT_MAX;
@@ -14581,6 +16249,7 @@ void ImGui::NavUpdateCreateMoveRequest()
     ImRect scoring_rect;
     if (window != NULL)
     {
+        // nav_rect_rel は nav_rect_relを保持し、WindowRectRelToAbs に渡すときに使う。
         ImRect nav_rect_rel = !window->NavRectRel[g.NavLayer].IsInverted() ? window->NavRectRel[g.NavLayer] : ImRect(0, 0, 0, 0);
         scoring_rect = WindowRectRelToAbs(window, nav_rect_rel);
         scoring_rect.TranslateY(scoring_rect_offset_y);
@@ -14594,14 +16263,17 @@ void ImGui::NavUpdateCreateMoveRequest()
     //g.NavScoringNoClipRect.Add(scoring_rect);
 }
 
+// IM_ASSERTを処理する。g.NavTabbingDirを更新する。
 void ImGui::NavUpdateCreateTabbingRequest()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.NavWindow;
     IM_ASSERT(g.NavMoveDir == ImGuiDir_None);
     if (window == NULL || g.NavWindowingTarget != NULL || (window->Flags & ImGuiWindowFlags_NoNavInputs))
         return;
 
+    // タブ pressedを用意する。
     const bool tab_pressed = IsKeyPressed(ImGuiKey_Tab, ImGuiInputFlags_Repeat, ImGuiKeyOwner_NoOwner) && !g.IO.KeyCtrl && !g.IO.KeyAlt;
     if (!tab_pressed)
         return;
@@ -14614,14 +16286,18 @@ void ImGui::NavUpdateCreateTabbingRequest()
         g.NavTabbingDir = g.IO.KeyShift ? -1 : (g.NavCursorVisible == false && g.ActiveId == 0) ? 0 : +1;
     else
         g.NavTabbingDir = g.IO.KeyShift ? -1 : (g.ActiveId == 0) ? 0 : +1;
+    // move_flags は 移動 フラグを保持し、NavMoveRequestSubmit に渡すときに使う。
     ImGuiNavMoveFlags move_flags = ImGuiNavMoveFlags_IsTabbing | ImGuiNavMoveFlags_Activate;
+    // scroll_flags は scroll フラグを保持し、NavMoveRequestSubmit に渡すときに使う。
     ImGuiScrollFlags scroll_flags = window->Appearing ? ImGuiScrollFlags_KeepVisibleEdgeX | ImGuiScrollFlags_AlwaysCenterY : ImGuiScrollFlags_KeepVisibleEdgeX | ImGuiScrollFlags_KeepVisibleEdgeY;
+    // clip_dir は clip_dirを保持し、NavMoveRequestSubmit に渡すときに使う。
     ImGuiDir clip_dir = (g.NavTabbingDir < 0) ? ImGuiDir_Up : ImGuiDir_Down;
     NavMoveRequestSubmit(ImGuiDir_None, clip_dir, move_flags, scroll_flags); // FIXME-NAV: Once we refactor tabbing, add LegacyApi flag to not activate non-inputable.
     g.NavTabbingCounter = -1;
 }
 
 // Apply result from previous frame navigation directional move request. Always called from NavUpdate()
+// 結果を更新する。g.NavMoveFlagsを更新する。
 void ImGui::NavMoveRequestApplyResult()
 {
     ImGuiContext& g = *GImGui;
@@ -14665,9 +16341,11 @@ void ImGui::NavMoveRequestApplyResult()
     // Scroll to keep newly navigated item fully into view.
     if (g.NavLayer == ImGuiNavLayer_Main)
     {
+        // rect_abs は WindowRectRelToAbs から取得した rect_abs。ScrollToRectEx に渡すときに使う。
         ImRect rect_abs = WindowRectRelToAbs(result->Window, result->RectRel);
         ScrollToRectEx(result->Window, rect_abs, g.NavMoveScrollFlags);
 
+        // 条件 (g.NavMoveFlags & ImGuiNavMoveFlags_ScrollToEdgeY) を確認する。
         if (g.NavMoveFlags & ImGuiNavMoveFlags_ScrollToEdgeY)
         {
             // FIXME: Should remove this? Or make more precise: use ScrollToRectEx() with edge?
@@ -14676,6 +16354,7 @@ void ImGui::NavMoveRequestApplyResult()
         }
     }
 
+    // 条件 (g.NavWindow != result->Window) を確認する。
     if (g.NavWindow != result->Window)
     {
         IMGUI_DEBUG_LOG_FOCUS("[focus] NavMoveRequest: SetNavWindow(\"%s\")\n", result->Window->Name);
@@ -14704,6 +16383,7 @@ void ImGui::NavMoveRequestApplyResult()
 
     // Apply new NavID/Focus
     IMGUI_DEBUG_LOG_NAV("[nav] NavMoveRequest: result NavID 0x%08X in Layer %d Window \"%s\"\n", result->ID, g.NavLayer, g.NavWindow->Name);
+    // preferred_scoring_pos_rel は preferred scoring 位置 relを作業値として保持し、処理中に更新する。
     ImVec2 preferred_scoring_pos_rel = g.NavWindow->RootWindowForNav->NavPreferredScoringPosRel[g.NavLayer];
     SetNavID(result->ID, g.NavLayer, result->FocusScopeId, result->RectRel);
     if (result->SelectionUserData != ImGuiSelectionUserData_Invalid)
@@ -14741,14 +16421,18 @@ void ImGui::NavMoveRequestApplyResult()
 // FIXME: In order to support e.g. Escape to clear a selection we'll need:
 // - either to store the equivalent of ActiveIdUsingKeyInputMask for a FocusScope and test for it.
 // - either to move most/all of those tests to the epilogue/end functions of the scope they are dealing with (e.g. exit child window in EndChild()) or in EndFrame(), to allow an earlier intercept
+// IMGUI デバッグ LOG NAVを処理する。有効 IDを空にする。
 static void ImGui::NavUpdateCancelRequest()
 {
     ImGuiContext& g = *GImGui;
+    // nav_gamepad_active は nav gamepad 有効のフラグ。条件分岐の切り替えに使う。
     const bool nav_gamepad_active = (g.IO.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) != 0 && (g.IO.BackendFlags & ImGuiBackendFlags_HasGamepad) != 0;
+    // nav_keyboard_active は nav keyboard 有効のフラグ。条件分岐の切り替えに使う。
     const bool nav_keyboard_active = (g.IO.ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard) != 0;
     if (!(nav_keyboard_active && IsKeyPressed(ImGuiKey_Escape, 0, ImGuiKeyOwner_NoOwner)) && !(nav_gamepad_active && IsKeyPressed(ImGuiKey_NavGamepadCancel, 0, ImGuiKeyOwner_NoOwner)))
         return;
 
+    // IMGUI デバッグ LOG NAVを処理する。
     IMGUI_DEBUG_LOG_NAV("[nav] NavUpdateCancelRequest()\n");
     if (g.ActiveId != 0)
     {
@@ -14764,6 +16448,7 @@ static void ImGui::NavUpdateCancelRequest()
     {
         // Exit child window
         ImGuiWindow* child_window = g.NavWindow->RootWindowForNav;
+        // parent_window は parent ウィンドウを保持し、FocusWindow に渡すときに使う。
         ImGuiWindow* parent_window = child_window->ParentWindow;
         IM_ASSERT(child_window->ChildId != 0);
         FocusWindow(parent_window);
@@ -14795,23 +16480,31 @@ static void ImGui::NavUpdateCancelRequest()
 // Called from NavUpdateCreateMoveRequest() which will use our output to create a move request
 // FIXME-NAV: This doesn't work properly with NavFlattened siblings as we use NavWindow rectangle for reference
 // FIXME-NAV: how to get Home/End to aim at the beginning/end of a 2D grid?
+// Nav Restore レイヤーを処理する。Scroll_Yを設定する。
 static float ImGui::NavUpdatePageUpPageDown()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.NavWindow;
     if ((window->Flags & ImGuiWindowFlags_NoNavInputs) || g.NavWindowingTarget != NULL)
         return 0.0f;
 
+    // page_up_heldを用意する。
     const bool page_up_held = IsKeyDown(ImGuiKey_PageUp, ImGuiKeyOwner_NoOwner);
+    // page_down_held は page_down_heldのフラグ。条件分岐の切り替えに使う。
     const bool page_down_held = IsKeyDown(ImGuiKey_PageDown, ImGuiKeyOwner_NoOwner);
+    // home_pressed は home_pressedのフラグ。条件分岐の切り替えに使う。
     const bool home_pressed = IsKeyPressed(ImGuiKey_Home, ImGuiInputFlags_Repeat, ImGuiKeyOwner_NoOwner);
+    // end_pressed は 終了 pressedのフラグ。条件分岐の切り替えに使う。
     const bool end_pressed = IsKeyPressed(ImGuiKey_End, ImGuiInputFlags_Repeat, ImGuiKeyOwner_NoOwner);
     if (page_up_held == page_down_held && home_pressed == end_pressed) // Proceed if either (not both) are pressed, otherwise early out
         return 0.0f;
 
+    // 条件 (g.NavLayer != ImGuiNavLayer_Main) を確認する。
     if (g.NavLayer != ImGuiNavLayer_Main)
         NavRestoreLayer(ImGuiNavLayer_Main);
 
+    // 条件 ((window->DC.NavLayersActiveMask & (1 << ImGuiNavLayer_Main)) == 0 && window->DC.N など を確認する。
     if ((window->DC.NavLayersActiveMask & (1 << ImGuiNavLayer_Main)) == 0 && window->DC.NavWindowHasScrollY)
     {
         // Fallback manual-scroll when window has no navigable item
@@ -14827,7 +16520,9 @@ static float ImGui::NavUpdatePageUpPageDown()
     else
     {
         ImRect& nav_rect_rel = window->NavRectRel[g.NavLayer];
+        // page_offset_y は ImMax から取得した page オフセット Y座標。後続の計算や参照に使う。
         const float page_offset_y = ImMax(0.0f, window->InnerRect.GetHeight() - window->FontRefSize * 1.0f + nav_rect_rel.GetHeight());
+        // nav_scoring_rect_offset_y は nav scoring rect オフセット Y座標を保持し、処理結果として呼び出し元へ返す。
         float nav_scoring_rect_offset_y = 0.0f;
         if (IsKeyPressed(ImGuiKey_PageUp, true))
         {
@@ -14869,6 +16564,7 @@ static float ImGui::NavUpdatePageUpPageDown()
     return 0.0f;
 }
 
+// NavUpdateWindowingOverlayを処理する。NavUpdateCreateWrappingRequestを処理する。
 static void ImGui::NavEndFrame()
 {
     ImGuiContext& g = *GImGui;
@@ -14884,15 +16580,21 @@ static void ImGui::NavEndFrame()
         NavUpdateCreateWrappingRequest();
 }
 
+// bb_rel.Min.xを更新する。TranslateYを処理する。
 static void ImGui::NavUpdateCreateWrappingRequest()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow* window = g.NavWindow;
 
+    // do_forwardを用意する。
     bool do_forward = false;
+    // bb_rel は bb_relを保持し、TranslateY に渡すときに使う。
     ImRect bb_rel = window->NavRectRel[g.NavLayer];
+    // clip_dir は clip_dirを保持し、NavMoveRequestForward に渡すときに使う。
     ImGuiDir clip_dir = g.NavMoveDir;
 
+    // move フラグを用意する。
     const ImGuiNavMoveFlags move_flags = g.NavMoveFlags;
     //const ImGuiAxis move_axis = (g.NavMoveDir == ImGuiDir_Up || g.NavMoveDir == ImGuiDir_Down) ? ImGuiAxis_Y : ImGuiAxis_X;
     if (g.NavMoveDir == ImGuiDir_Left && (move_flags & (ImGuiNavMoveFlags_WrapX | ImGuiNavMoveFlags_LoopX)))
@@ -14946,20 +16648,24 @@ static void ImGui::NavUpdateCreateWrappingRequest()
 // Can we focus this window with CTRL+TAB (or PadMenu + PadFocusPrev/PadFocusNext)
 // Note that NoNavFocus makes the window not reachable with CTRL+TAB but it can still be focused with mouse or programmatically.
 // If you want a window to never be focused, you may use the e.g. NoInputs flag.
+// ウィンドウ Nav Focusableに該当するか判定する。
 bool ImGui::IsWindowNavFocusable(ImGuiWindow* window)
 {
     return window->WasActive && window == window->RootWindow && !(window->Flags & ImGuiWindowFlags_NoNavFocus);
 }
 
+// ウィンドウ Nav Focusableを検索する。
 static ImGuiWindow* FindWindowNavFocusable(int i_start, int i_stop, int dir) // FIXME-OPT O(N)
 {
     ImGuiContext& g = *GImGui;
+    // 継続条件 i >= 0 && i < g.WindowsFocusOrder.Size && i != i_stop を満たす間繰り返す。
     for (int i = i_start; i >= 0 && i < g.WindowsFocusOrder.Size && i != i_stop; i += dir)
         if (ImGui::IsWindowNavFocusable(g.WindowsFocusOrder[i]))
             return g.WindowsFocusOrder[i];
     return NULL;
 }
 
+// IM_ASSERTを処理する。ウィンドウ 対象を更新する。
 static void NavUpdateWindowingTarget(int focus_change_dir)
 {
     ImGuiContext& g = *GImGui;
@@ -14967,7 +16673,9 @@ static void NavUpdateWindowingTarget(int focus_change_dir)
     if (g.NavWindowingTarget->Flags & ImGuiWindowFlags_Modal)
         return;
 
+    // i 現在を用意する。
     const int i_current = ImGui::FindWindowFocusIndex(g.NavWindowingTarget);
+    // window_target は FindWindowNavFocusable から取得した ウィンドウ 対象。後続処理を続けられるか判定するために使う。
     ImGuiWindow* window_target = FindWindowNavFocusable(i_current + focus_change_dir, -INT_MAX, focus_change_dir);
     if (!window_target)
         window_target = FindWindowNavFocusable((focus_change_dir < 0) ? (g.WindowsFocusOrder.Size - 1) : 0, i_current, focus_change_dir);
@@ -14980,6 +16688,7 @@ static void NavUpdateWindowingTarget(int focus_change_dir)
 }
 
 // Apply focus and close overlay
+// 有効 IDを空にする。Nav Cursor 可視 After Moveを設定する。
 static void ImGui::NavUpdateWindowingApplyFocus(ImGuiWindow* apply_focus_window)
 {
     // FIXME: Many actions here could be part of a higher-level/reused function. Why aren't they in FocusWindow() ?
@@ -14987,6 +16696,7 @@ static void ImGui::NavUpdateWindowingApplyFocus(ImGuiWindow* apply_focus_window)
     ImGuiContext& g = *GImGui;
     if (g.NavWindow == NULL || apply_focus_window != g.NavWindow->RootWindow)
     {
+        // previous_viewport は 直前 viewportを保持し、条件を満たすか判定するために使う。
         ImGuiViewport* previous_viewport = g.NavWindow ? g.NavWindow->Viewport : NULL;
         ClearActiveID();
         SetNavCursorVisibleAfterMove();
@@ -15017,14 +16727,18 @@ static void ImGui::NavUpdateWindowingApplyFocus(ImGuiWindow* apply_focus_window)
 // Windowing management mode
 // Keyboard: CTRL+Tab (change focus/move/resize), Alt (toggle menu layer)
 // Gamepad:  Hold Menu/Square (change focus/move/resize), Tap Menu/Square (toggle menu layer)
+// g.NavWindowingTargetを更新する。g.NavWindowingHighlightAlphaを更新する。
 static void ImGui::NavUpdateWindowing()
 {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = g.IO;
 
+    // * apply_focus_windowを用意する。
     ImGuiWindow* apply_focus_window = NULL;
+    // apply_toggle_layer は apply toggle レイヤーのフラグ。条件分岐の切り替えに使う。
     bool apply_toggle_layer = false;
 
+    // * modal_windowを用意する。
     ImGuiWindow* modal_window = GetTopMostPopupModal();
     bool allow_windowing = (modal_window == NULL); // FIXME: This prevent CTRL+TAB from being usable with windows that are inside the Begin-stack of that modal.
     if (!allow_windowing)
@@ -15041,13 +16755,20 @@ static void ImGui::NavUpdateWindowing()
     // Start CTRL+Tab or Square+L/R window selection
     // (g.ConfigNavWindowingKeyNext/g.ConfigNavWindowingKeyPrev defaults are ImGuiMod_Ctrl|ImGuiKey_Tab and ImGuiMod_Ctrl|ImGuiMod_Shift|ImGuiKey_Tab)
     const ImGuiID owner_id = ImHashStr("##NavUpdateWindowing");
+    // nav_gamepad_active は nav gamepad 有効のフラグ。対象の状態を表すために使う。
     const bool nav_gamepad_active = (io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) != 0 && (io.BackendFlags & ImGuiBackendFlags_HasGamepad) != 0;
+    // nav_keyboard_active は nav keyboard 有効のフラグ。条件分岐の切り替えに使う。
     const bool nav_keyboard_active = (io.ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard) != 0;
+    // keyboard_next_window は keyboard 次 ウィンドウのフラグ。条件分岐の切り替えに使う。
     const bool keyboard_next_window = allow_windowing && g.ConfigNavWindowingKeyNext && Shortcut(g.ConfigNavWindowingKeyNext, ImGuiInputFlags_Repeat | ImGuiInputFlags_RouteAlways, owner_id);
+    // keyboard_prev_window は keyboard prev ウィンドウのフラグ。条件分岐の切り替えに使う。
     const bool keyboard_prev_window = allow_windowing && g.ConfigNavWindowingKeyPrev && Shortcut(g.ConfigNavWindowingKeyPrev, ImGuiInputFlags_Repeat | ImGuiInputFlags_RouteAlways, owner_id);
+    // start_toggling_with_gamepad は 開始 toggling with gamepadのフラグ。条件分岐の切り替えに使う。
     const bool start_toggling_with_gamepad = nav_gamepad_active && !g.NavWindowingTarget && Shortcut(ImGuiKey_NavGamepadMenu, ImGuiInputFlags_RouteAlways, owner_id);
+    // start_windowing_with_gamepad は 開始 windowing with gamepadのフラグ。条件分岐の切り替えに使う。
     const bool start_windowing_with_gamepad = allow_windowing && start_toggling_with_gamepad;
     const bool start_windowing_with_keyboard = allow_windowing && !g.NavWindowingTarget && (keyboard_next_window || keyboard_prev_window); // Note: enabled even without NavEnableKeyboard!
+    // just_started_windowing_from_null_focus は just_started_windowing_from_null_focusのフラグ。条件分岐の切り替えに使う。
     bool just_started_windowing_from_null_focus = false;
     if (start_toggling_with_gamepad)
     {
@@ -15119,8 +16840,10 @@ static void ImGui::NavUpdateWindowing()
 
     // Keyboard: Press and Release ALT to toggle menu layer
     const ImGuiKey windowing_toggle_keys[] = { ImGuiKey_LeftAlt, ImGuiKey_RightAlt };
+    // windowing_toggle_layer_start は windowing toggle レイヤー 開始のフラグ。条件分岐の切り替えに使う。
     bool windowing_toggle_layer_start = false;
     if (g.NavWindow != NULL && !(g.NavWindow->Flags & ImGuiWindowFlags_NoNavInputs))
+        // windowing_toggle_keysの要素数分を順に処理する。各回で windowing toggle レイヤー 開始を更新する。g.NavWindowingToggleLayerを更新する。
         for (ImGuiKey windowing_toggle_key : windowing_toggle_keys)
             if (nav_keyboard_active && IsKeyPressed(windowing_toggle_key, 0, ImGuiKeyOwner_NoOwner))
             {
@@ -15156,6 +16879,7 @@ static void ImGui::NavUpdateWindowing()
     // Move window
     if (g.NavWindowingTarget && !(g.NavWindowingTarget->Flags & ImGuiWindowFlags_NoMove))
     {
+        // nav_move_dir は nav 移動 dirを保持し、条件を満たすか判定するために使う。
         ImVec2 nav_move_dir;
         if (g.NavInputSource == ImGuiInputSource_Keyboard && !io.KeyShift)
             nav_move_dir = GetKeyMagnitude2d(ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_UpArrow, ImGuiKey_DownArrow);
@@ -15163,13 +16887,17 @@ static void ImGui::NavUpdateWindowing()
             nav_move_dir = GetKeyMagnitude2d(ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight, ImGuiKey_GamepadLStickUp, ImGuiKey_GamepadLStickDown);
         if (nav_move_dir.x != 0.0f || nav_move_dir.y != 0.0f)
         {
+            // NAV_MOVE_SPEED は NAV 移動 速度を保持し、関連する処理で状態や値を参照するために使う。
             const float NAV_MOVE_SPEED = 800.0f;
+            // move_step は 移動 ステップを保持し、関連する処理で状態や値を参照するために使う。
             const float move_step = NAV_MOVE_SPEED * io.DeltaTime * ImMin(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
             g.NavWindowingAccumDeltaPos += nav_move_dir * move_step;
             g.NavHighlightItemUnderNav = true;
+            // accum_floored は ImTrunc から取得した accum_floored。後続処理を続けられるか判定するために使う。
             ImVec2 accum_floored = ImTrunc(g.NavWindowingAccumDeltaPos);
             if (accum_floored.x != 0.0f || accum_floored.y != 0.0f)
             {
+                // moving_window は moving ウィンドウを保持し、SetWindowPos に渡すときに使う。
                 ImGuiWindow* moving_window = g.NavWindowingTarget->RootWindowDockTree;
                 SetWindowPos(moving_window, moving_window->Pos + accum_floored, ImGuiCond_Always);
                 g.NavWindowingAccumDeltaPos -= accum_floored;
@@ -15188,6 +16916,7 @@ static void ImGui::NavUpdateWindowing()
 
         // Move to parent menu if necessary
         ImGuiWindow* new_nav_window = g.NavWindow;
+        // 条件 (new_nav_window->ParentWindow && (new_nav_window->DC.NavLayersActiveMask & (1 << I など を満たす間繰り返す。各回で new nav ウィンドウを更新する。
         while (new_nav_window->ParentWindow
             && (new_nav_window->DC.NavLayersActiveMask & (1 << ImGuiNavLayer_Menu)) == 0
             && (new_nav_window->Flags & ImGuiWindowFlags_ChildWindow) != 0
@@ -15195,6 +16924,7 @@ static void ImGui::NavUpdateWindowing()
             new_nav_window = new_nav_window->ParentWindow;
         if (new_nav_window != g.NavWindow)
         {
+            // old_nav_window は old nav ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
             ImGuiWindow* old_nav_window = g.NavWindow;
             FocusWindow(new_nav_window);
             new_nav_window->NavLastChildNavWindow = old_nav_window;
@@ -15215,6 +16945,7 @@ static void ImGui::NavUpdateWindowing()
 }
 
 // Window has already passed the IsWindowNavFocusable()
+// Fallback ウィンドウ Name For Windowing 一覧を取得する。
 static const char* GetFallbackWindowNameForWindowingList(ImGuiWindow* window)
 {
     if (window->Flags & ImGuiWindowFlags_Popup)
@@ -15227,16 +16958,20 @@ static const char* GetFallbackWindowNameForWindowingList(ImGuiWindow* window)
 }
 
 // Overlay displayed when using CTRL+TAB. Called by EndFrame().
+// IM_ASSERTを処理する。g.NavWindowingListWindowを更新する。
 void ImGui::NavUpdateWindowingOverlay()
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(g.NavWindowingTarget != NULL);
 
+    // 条件 (g.NavWindowingTimer < NAV_WINDOWING_LIST_APPEAR_DELAY) を確認する。
     if (g.NavWindowingTimer < NAV_WINDOWING_LIST_APPEAR_DELAY)
         return;
 
+    // 条件 (g.NavWindowingListWindow == NULL) を確認する。
     if (g.NavWindowingListWindow == NULL)
         g.NavWindowingListWindow = FindWindowByName("##NavWindowingOverlay");
+    // viewport は GetMainViewport から取得した viewport。ImVec2 に渡すときに使う。
     const ImGuiViewport* viewport = /*g.NavWindow ? g.NavWindow->Viewport :*/ GetMainViewport();
     SetNextWindowSizeConstraints(ImVec2(viewport->Size.x * 0.20f, viewport->Size.y * 0.20f), ImVec2(FLT_MAX, FLT_MAX));
     SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -15244,12 +16979,15 @@ void ImGui::NavUpdateWindowingOverlay()
     Begin("##NavWindowingOverlay", NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
     if (g.ContextName[0] != 0)
         SeparatorText(g.ContextName);
+    // 継続条件 n >= 0 を満たす間繰り返す。各回で IM_ASSERTを処理する。labelを更新する。
     for (int n = g.WindowsFocusOrder.Size - 1; n >= 0; n--)
     {
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = g.WindowsFocusOrder[n];
         IM_ASSERT(window != NULL); // Fix static analyzers
         if (!IsWindowNavFocusable(window))
             continue;
+        // label は labelを保持し、条件を満たすか判定するために使う。
         const char* label = window->Name;
         if (label == FindRenderedTextEnd(label))
             label = GetFallbackWindowNameForWindowingList(window);
@@ -15263,12 +17001,14 @@ void ImGui::NavUpdateWindowingOverlay()
 // [SECTION] DRAG AND DROP
 //-----------------------------------------------------------------------------
 
+// Drag Drop 有効に該当するか判定する。
 bool ImGui::IsDragDropActive()
 {
     ImGuiContext& g = *GImGui;
     return g.DragDropActive;
 }
 
+// Drag_Dropを空にする。
 void ImGui::ClearDragDrop()
 {
     ImGuiContext& g = *GImGui;
@@ -15281,13 +17021,16 @@ void ImGui::ClearDragDrop()
     g.DragDropAcceptIdCurrRectSurface = FLT_MAX;
     g.DragDropAcceptFrameCount = -1;
 
+    // clearを処理する。
     g.DragDropPayloadBufHeap.clear();
     memset(&g.DragDropPayloadBufLocal, 0, sizeof(g.DragDropPayloadBufLocal));
 }
 
+// Tooltip_Hiddenを開始する。
 bool ImGui::BeginTooltipHidden()
 {
     ImGuiContext& g = *GImGui;
+    // ret は retのフラグ。判定結果として呼び出し元に返す。
     bool ret = Begin("##Tooltip_Hidden", NULL, ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
     SetWindowHiddenAndSkipItemsForCurrentFrame(g.CurrentWindow);
     return ret;
@@ -15300,17 +17043,22 @@ bool ImGui::BeginTooltipHidden()
 // - We then pull and use the mouse button that was used to activate the item and use it to carry on the drag.
 // If the item has no identifier:
 // - Currently always assume left mouse button.
+// Drag Drop 元を開始する。
 bool ImGui::BeginDragDropSource(ImGuiDragDropFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
     // FIXME-DRAGDROP: While in the common-most "drag from non-zero active id" case we can tell the mouse button,
     // in both SourceExtern and id==0 cases we may requires something else (explicit flags or some heuristic).
     ImGuiMouseButton mouse_button = ImGuiMouseButton_Left;
 
+    // 元 drag 有効を用意する。
     bool source_drag_active = false;
+    // source_id は 元 IDを保持し、条件を満たすか判定するために使う。
     ImGuiID source_id = 0;
+    // source_parent_id は 元 parent IDを作業値として保持し、処理中に更新する。
     ImGuiID source_parent_id = 0;
     if ((flags & ImGuiDragDropFlags_SourceExtern) == 0)
     {
@@ -15349,6 +17097,7 @@ bool ImGui::BeginDragDropSource(ImGuiDragDropFlags flags)
             // Rely on keeping other window->LastItemXXX fields intact.
             source_id = g.LastItemData.ID = window->GetIDFromRectangle(g.LastItemData.Rect);
             KeepAliveID(source_id);
+            // is_hovered は is_hoveredのフラグ。条件分岐の切り替えに使う。
             bool is_hovered = ItemHoverable(g.LastItemData.Rect, source_id, g.LastItemData.ItemFlags);
             if (is_hovered && g.IO.MouseClicked[mouse_button])
             {
@@ -15377,6 +17126,7 @@ bool ImGui::BeginDragDropSource(ImGuiDragDropFlags flags)
         SetActiveID(source_id, NULL);
     }
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(g.DragDropWithinTarget == false); // Can't nest BeginDragDropSource() and BeginDragDropTarget()
     if (!source_drag_active)
         return false;
@@ -15400,6 +17150,7 @@ bool ImGui::BeginDragDropSource(ImGuiDragDropFlags flags)
     g.DragDropSourceFrameCount = g.FrameCount;
     g.DragDropWithinSource = true;
 
+    // 条件 (!(flags & ImGuiDragDropFlags_SourceNoPreviewTooltip)) を確認する。
     if (!(flags & ImGuiDragDropFlags_SourceNoPreviewTooltip))
     {
         // Target can request the Source to not display its tooltip (we use a dedicated flag to make this request explicit)
@@ -15413,18 +17164,22 @@ bool ImGui::BeginDragDropSource(ImGuiDragDropFlags flags)
         IM_UNUSED(ret);
     }
 
+    // 条件 (!(flags & ImGuiDragDropFlags_SourceNoDisableHover) && !(flags & ImGuiDragDropFlag など を確認する。
     if (!(flags & ImGuiDragDropFlags_SourceNoDisableHover) && !(flags & ImGuiDragDropFlags_SourceExtern))
         g.LastItemData.StatusFlags &= ~ImGuiItemStatusFlags_HoveredRect;
 
+    // trueを返す。
     return true;
 }
 
+// Drag Drop 元を終える。
 void ImGui::EndDragDropSource()
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(g.DragDropActive);
     IM_ASSERT(g.DragDropWithinSource && "Not after a BeginDragDropSource()?");
 
+    // 条件 (!(g.DragDropSourceFlags & ImGuiDragDropFlags_SourceNoPreviewTooltip)) を確認する。
     if (!(g.DragDropSourceFlags & ImGuiDragDropFlags_SourceNoPreviewTooltip))
         EndTooltip();
 
@@ -15435,6 +17190,7 @@ void ImGui::EndDragDropSource()
 }
 
 // Use 'cond' to choose to submit payload on drag start or every frame
+// Drag_Drop_Payloadを設定する。
 bool ImGui::SetDragDropPayload(const char* type, const void* data, size_t data_size, ImGuiCond cond)
 {
     ImGuiContext& g = *GImGui;
@@ -15442,6 +17198,7 @@ bool ImGui::SetDragDropPayload(const char* type, const void* data, size_t data_s
     if (cond == 0)
         cond = ImGuiCond_Always;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(type != NULL);
     IM_ASSERT(ImStrlen(type) < IM_ARRAYSIZE(payload.DataType) && "Payload type can be at most 32 characters long");
     IM_ASSERT((data != NULL && data_size > 0) || (data == NULL && data_size == 0));
@@ -15479,13 +17236,16 @@ bool ImGui::SetDragDropPayload(const char* type, const void* data, size_t data_s
     return (g.DragDropAcceptFrameCount == g.FrameCount) || (g.DragDropAcceptFrameCount == g.FrameCount - 1);
 }
 
+// Drag Drop 対象 Customを開始する。
 bool ImGui::BeginDragDropTargetCustom(const ImRect& bb, ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
     if (!g.DragDropActive)
         return false;
 
+    // * windowを用意する。
     ImGuiWindow* window = g.CurrentWindow;
+    // hovered_window は hovered ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* hovered_window = g.HoveredWindowUnderMovingWindow;
     if (hovered_window == NULL || window->RootWindowDockTree != hovered_window->RootWindowDockTree)
         return false;
@@ -15495,6 +17255,7 @@ bool ImGui::BeginDragDropTargetCustom(const ImRect& bb, ImGuiID id)
     if (window->SkipItems)
         return false;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(g.DragDropWithinTarget == false && g.DragDropWithinSource == false); // Can't nest BeginDragDropSource() and BeginDragDropTarget()
     g.DragDropTargetRect = bb;
     g.DragDropTargetClipRect = window->ClipRect; // May want to be overridden by user depending on use case?
@@ -15508,17 +17269,21 @@ bool ImGui::BeginDragDropTargetCustom(const ImRect& bb, ImGuiID id)
 //   if (!ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
 //       if (ImGui::BeginDragDropTargetViewport(ImGui::GetMainViewport(), NULL))
 // But we are leaving the hover test to the caller for maximum flexibility.
+// Drag Drop 対象 Viewportを開始する。
 bool ImGui::BeginDragDropTargetViewport(ImGuiViewport* viewport, const ImRect* p_bb)
 {
     ImGuiContext& g = *GImGui;
     if (!g.DragDropActive)
         return false;
 
+    // bbを用意する。
     ImRect bb = p_bb ? *p_bb : ((ImGuiViewportP*)viewport)->GetWorkRect();
+    // id は IDを保持し、条件を満たすか判定するために使う。
     ImGuiID id = viewport->ID;
     if (g.MouseViewport != viewport || !IsMouseHoveringRect(bb.Min, bb.Max, false) || (id == g.DragDropPayload.SourceId))
         return false;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(g.DragDropWithinTarget == false && g.DragDropWithinSource == false); // Can't nest BeginDragDropSource() and BeginDragDropTarget()
     g.DragDropTargetRect = bb;
     g.DragDropTargetClipRect = bb;
@@ -15532,20 +17297,25 @@ bool ImGui::BeginDragDropTargetViewport(ImGuiViewport* viewport, const ImRect* p
 // 1) we use LastItemData's ImGuiItemStatusFlags_HoveredRect which handles items that push a temporarily clip rectangle in their code. Calling BeginDragDropTargetCustom(LastItemRect) would not handle them.
 // 2) and it's faster. as this code may be very frequently called, we want to early out as fast as we can.
 // Also note how the HoveredWindow test is positioned differently in both functions (in both functions we optimize for the cheapest early out case)
+// Drag Drop 対象を開始する。
 bool ImGui::BeginDragDropTarget()
 {
     ImGuiContext& g = *GImGui;
     if (!g.DragDropActive)
         return false;
 
+    // * windowを用意する。
     ImGuiWindow* window = g.CurrentWindow;
     if (!(g.LastItemData.StatusFlags & ImGuiItemStatusFlags_HoveredRect))
         return false;
+    // hovered_window は hovered ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* hovered_window = g.HoveredWindowUnderMovingWindow;
     if (hovered_window == NULL || window->RootWindowDockTree != hovered_window->RootWindowDockTree || window->SkipItems)
         return false;
 
+    // & display_rectを用意する。
     const ImRect& display_rect = (g.LastItemData.StatusFlags & ImGuiItemStatusFlags_HasDisplayRect) ? g.LastItemData.DisplayRect : g.LastItemData.Rect;
+    // id は IDを保持し、条件を満たすか判定するために使う。
     ImGuiID id = g.LastItemData.ID;
     if (id == 0)
     {
@@ -15555,6 +17325,7 @@ bool ImGui::BeginDragDropTarget()
     if (g.DragDropPayload.SourceId == id)
         return false;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(g.DragDropWithinTarget == false && g.DragDropWithinSource == false); // Can't nest BeginDragDropSource() and BeginDragDropTarget()
     g.DragDropTargetRect = display_rect;
     g.DragDropTargetClipRect = (g.LastItemData.StatusFlags & ImGuiItemStatusFlags_HasClipRect) ? g.LastItemData.ClipRect : window->ClipRect;
@@ -15563,12 +17334,14 @@ bool ImGui::BeginDragDropTarget()
     return true;
 }
 
+// Drag_Drop_Payload_Being_Acceptedに該当するか判定する。
 bool ImGui::IsDragDropPayloadBeingAccepted()
 {
     ImGuiContext& g = *GImGui;
     return g.DragDropActive && g.DragDropAcceptIdPrev != 0;
 }
 
+// IM_ASSERTを処理する。g.DragDropAcceptFlagsCurrを更新する。
 const ImGuiPayload* ImGui::AcceptDragDropPayload(const char* type, ImGuiDragDropFlags flags)
 {
     ImGuiContext& g = *GImGui;
@@ -15581,11 +17354,14 @@ const ImGuiPayload* ImGui::AcceptDragDropPayload(const char* type, ImGuiDragDrop
     // Accept smallest drag target bounding box, this allows us to nest drag targets conveniently without ordering constraints.
     // NB: We currently accept NULL id as target. However, overlapping targets requires a unique ID to function!
     const bool was_accepted_previously = (g.DragDropAcceptIdPrev == g.DragDropTargetId);
+    // r は rを保持し、RenderDragDropTargetRectForItem に渡すときに使う。
     ImRect r = g.DragDropTargetRect;
+    // r_surface は r_surfaceを保持し、条件を満たすか判定するために使う。
     float r_surface = r.GetWidth() * r.GetHeight();
     if (r_surface > g.DragDropAcceptIdCurrRectSurface)
         return NULL;
 
+    // g.DragDropAcceptFlagsCurrを更新する。
     g.DragDropAcceptFlagsCurr = flags;
     g.DragDropAcceptIdCurr = g.DragDropTargetId;
     g.DragDropAcceptIdCurrRectSurface = r_surface;
@@ -15594,11 +17370,14 @@ const ImGuiPayload* ImGui::AcceptDragDropPayload(const char* type, ImGuiDragDrop
     // Render default drop visuals
     payload.Preview = was_accepted_previously;
     flags |= (g.DragDropSourceFlags & ImGuiDragDropFlags_AcceptNoDrawDefaultRect); // Source can also inhibit the preview (useful for external sources that live for 1 frame)
+    // draw_target_rect は draw 対象 rectのフラグ。条件分岐の切り替えに使う。
     const bool draw_target_rect = payload.Preview && !(flags & ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
     if (draw_target_rect && g.DragDropTargetFullViewport != 0)
     {
+        // viewport は FindViewportByID から取得した viewport。IM_ASSERT に渡すときに使う。
         ImGuiViewport* viewport = FindViewportByID(g.DragDropTargetFullViewport);
         IM_ASSERT(viewport != NULL);
+        // bb は bbを保持し、RenderDragDropTargetRectEx に渡すときに使う。
         ImRect bb = g.DragDropTargetRect;
         bb.Expand(-3.5f);
         RenderDragDropTargetRectEx(GetForegroundDrawList(viewport), bb);
@@ -15608,6 +17387,7 @@ const ImGuiPayload* ImGui::AcceptDragDropPayload(const char* type, ImGuiDragDrop
         RenderDragDropTargetRectForItem(r);
     }
 
+    // g.DragDropAcceptFrameCountを更新する。
     g.DragDropAcceptFrameCount = g.FrameCount;
     if ((g.DragDropSourceFlags & ImGuiDragDropFlags_SourceExtern) && g.DragDropMouseButton == -1)
         payload.Delivery = was_accepted_previously && (g.DragDropSourceFrameCount < g.FrameCount);
@@ -15616,19 +17396,24 @@ const ImGuiPayload* ImGui::AcceptDragDropPayload(const char* type, ImGuiDragDrop
     if (!payload.Delivery && !(flags & ImGuiDragDropFlags_AcceptBeforeDelivery))
         return NULL;
 
+    // 条件 (payload.Delivery) を確認する。
     if (payload.Delivery)
         IMGUI_DEBUG_LOG_ACTIVEID("[dragdrop] AcceptDragDropPayload(): 0x%08X: payload delivery\n", g.DragDropTargetId);
     return &payload;
 }
 
 // FIXME-STYLE FIXME-DRAGDROP: Settle on a proper default visuals for drop target.
+// Drag Drop 対象 Rect For アイテムを描画する。
 void ImGui::RenderDragDropTargetRectForItem(const ImRect& bb)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、RenderDragDropTargetRectEx に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // bb_display は bb_displayを保持し、Contains に渡すときに使う。
     ImRect bb_display = bb;
     bb_display.ClipWith(g.DragDropTargetClipRect); // Clip THEN expand so we have a way to visualize that target is not entirely visible.
     bb_display.Expand(g.Style.DragDropTargetPadding);
+    // push_clip_rect は push_clip_rectのフラグ。条件分岐の切り替えに使う。
     bool push_clip_rect = !window->ClipRect.Contains(bb_display);
     if (push_clip_rect)
         window->DrawList->PushClipRectFullScreen();
@@ -15637,6 +17422,7 @@ void ImGui::RenderDragDropTargetRectForItem(const ImRect& bb)
         window->DrawList->PopClipRect();
 }
 
+// Drag Drop 対象 Rect Exを描画する。
 void ImGui::RenderDragDropTargetRectEx(ImDrawList* draw_list, const ImRect& bb)
 {
     ImGuiContext& g = *GImGui;
@@ -15644,12 +17430,14 @@ void ImGui::RenderDragDropTargetRectEx(ImDrawList* draw_list, const ImRect& bb)
     draw_list->AddRect(bb.Min, bb.Max, GetColorU32(ImGuiCol_DragDropTarget), g.Style.DragDropTargetRounding, 0, g.Style.DragDropTargetBorderSize);
 }
 
+// Drag_Drop_Payloadを取得する。
 const ImGuiPayload* ImGui::GetDragDropPayload()
 {
     ImGuiContext& g = *GImGui;
     return (g.DragDropActive && g.DragDropPayload.DataFrameCount != -1) ? &g.DragDropPayload : NULL;
 }
 
+// Drag Drop 対象を終える。
 void ImGui::EndDragDropTarget()
 {
     ImGuiContext& g = *GImGui;
@@ -15670,6 +17458,7 @@ void ImGui::EndDragDropTarget()
 //-----------------------------------------------------------------------------
 
 // Pass text data straight to log (without being displayed)
+// resizeを処理する。appendfvを処理する。
 static inline void LogTextV(ImGuiContext& g, const char* fmt, va_list args)
 {
     if (g.LogFile)
@@ -15684,42 +17473,52 @@ static inline void LogTextV(ImGuiContext& g, const char* fmt, va_list args)
     }
 }
 
+// va 開始を処理する。LogTextVを処理する。
 void ImGui::LogText(const char* fmt, ...)
 {
     ImGuiContext& g = *GImGui;
     if (!g.LogEnabled)
         return;
 
+    // argsを用意する。
     va_list args;
     va_start(args, fmt);
     LogTextV(g, fmt, args);
     va_end(args);
 }
 
+// LogTextVを処理する。
 void ImGui::LogTextV(const char* fmt, va_list args)
 {
     ImGuiContext& g = *GImGui;
     if (!g.LogEnabled)
         return;
 
+    // LogTextVを処理する。
     LogTextV(g, fmt, args);
 }
 
 // Internal version that takes a position to decide on newline placement and pad items according to their depth.
 // We split text into individual lines to add current tree level padding
 // FIXME: This code is a little complicated perhaps, considering simplifying the whole system.
+// g.LogNextPrefixを更新する。text_endを更新する。
 void ImGui::LogRenderedText(const ImVec2* ref_pos, const char* text, const char* text_end)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
+    // * prefixを用意する。
     const char* prefix = g.LogNextPrefix;
+    // suffix は suffixを保持し、条件を満たすか判定するために使う。
     const char* suffix = g.LogNextSuffix;
     g.LogNextPrefix = g.LogNextSuffix = NULL;
 
+    // 条件 (!text_end) を確認する。
     if (!text_end)
         text_end = FindRenderedTextEnd(text, text_end);
 
+    // log new 線を用意する。
     const bool log_new_line = ref_pos && (ref_pos->y > g.LogLinePosY + g.Style.FramePadding.y + 1);
     if (ref_pos)
         g.LogLinePosY = ref_pos->y;
@@ -15729,25 +17528,33 @@ void ImGui::LogRenderedText(const ImVec2* ref_pos, const char* text, const char*
         g.LogLineFirstItem = true;
     }
 
+    // 条件 (prefix) を確認する。
     if (prefix)
         LogRenderedText(ref_pos, prefix, prefix + ImStrlen(prefix)); // Calculate end ourself to ensure "##" are included here.
 
     // Re-adjust padding if we have popped out of our starting depth
     if (g.LogDepthRef > window->DC.TreeDepth)
         g.LogDepthRef = window->DC.TreeDepth;
+    // tree_depth は tree 深度を保持し、関連する処理で状態や値を参照するために使う。
     const int tree_depth = (window->DC.TreeDepth - g.LogDepthRef);
 
+    // * text_remainingを用意する。
     const char* text_remaining = text;
+    // 終了条件に達するまで繰り返す。各回で LogTextを処理する。g.LogLineFirstItemを更新する。
     for (;;)
     {
         // Split the string. Each new line (after a '\n') is followed by indentation corresponding to the current depth of our log entry.
         // We don't add a trailing \n yet to allow a subsequent item on the same line to be captured.
         const char* line_start = text_remaining;
+        // line_end は ImStreolRange から取得した line 終了。後続処理を続けられるか判定するために使う。
         const char* line_end = ImStreolRange(line_start, text_end);
+        // is_last_line は is 末尾 lineのフラグ。条件分岐の切り替えに使う。
         const bool is_last_line = (line_end == text_end);
         if (line_start != line_end || !is_last_line)
         {
+            // line_length は line 長さを保持し、LogText に渡すときに使う。
             const int line_length = (int)(line_end - line_start);
+            // indentation は indentationを保持し、LogText に渡すときに使う。
             const int indentation = g.LogLineFirstItem ? tree_depth * 4 : 1;
             LogText("%*s%.*s", indentation, "", line_length, line_start);
             g.LogLineFirstItem = false;
@@ -15762,14 +17569,17 @@ void ImGui::LogRenderedText(const ImVec2* ref_pos, const char* text, const char*
         text_remaining = line_end + 1;
     }
 
+    // 条件 (suffix) を確認する。
     if (suffix)
         LogRenderedText(ref_pos, suffix, suffix + ImStrlen(suffix));
 }
 
 // Start logging/capturing text output
+// IM_ASSERTを処理する。g.LogEnabledを更新する。
 void ImGui::LogBegin(ImGuiLogFlags flags, int auto_open_depth)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT(g.LogEnabled == false);
     IM_ASSERT(g.LogFile == NULL && g.LogBuffer.empty());
@@ -15786,6 +17596,7 @@ void ImGui::LogBegin(ImGuiLogFlags flags, int auto_open_depth)
 }
 
 // Important: doesn't copy underlying data, use carefully (prefix/suffix must be in scope at the time of the next LogRenderedText)
+// g.LogNextPrefixを更新する。g.LogNextSuffixを更新する。
 void ImGui::LogSetNextTextDecoration(const char* prefix, const char* suffix)
 {
     ImGuiContext& g = *GImGui;
@@ -15793,6 +17604,7 @@ void ImGui::LogSetNextTextDecoration(const char* prefix, const char* suffix)
     g.LogNextSuffix = suffix;
 }
 
+// IM_UNUSEDを処理する。LogBeginを処理する。
 void ImGui::LogToTTY(int auto_open_depth)
 {
     ImGuiContext& g = *GImGui;
@@ -15806,6 +17618,7 @@ void ImGui::LogToTTY(int auto_open_depth)
 }
 
 // Start logging/capturing text output to given file
+// filenameを更新する。IM_ASSERTを処理する。
 void ImGui::LogToFile(int auto_open_depth, const char* filename)
 {
     ImGuiContext& g = *GImGui;
@@ -15819,6 +17632,7 @@ void ImGui::LogToFile(int auto_open_depth, const char* filename)
         filename = g.IO.LogFilename;
     if (!filename || !filename[0])
         return;
+    // f は ImFileOpen から取得した f。後続処理を続けられるか判定するために使う。
     ImFileHandle f = ImFileOpen(filename, "ab");
     if (!f)
     {
@@ -15826,11 +17640,13 @@ void ImGui::LogToFile(int auto_open_depth, const char* filename)
         return;
     }
 
+    // LogBeginを処理する。
     LogBegin(ImGuiLogFlags_OutputFile, auto_open_depth);
     g.LogFile = f;
 }
 
 // Start logging/capturing text output to clipboard
+// LogBeginを処理する。
 void ImGui::LogToClipboard(int auto_open_depth)
 {
     ImGuiContext& g = *GImGui;
@@ -15839,6 +17655,7 @@ void ImGui::LogToClipboard(int auto_open_depth)
     LogBegin(ImGuiLogFlags_OutputClipboard, auto_open_depth);
 }
 
+// LogBeginを処理する。
 void ImGui::LogToBuffer(int auto_open_depth)
 {
     ImGuiContext& g = *GImGui;
@@ -15847,13 +17664,16 @@ void ImGui::LogToBuffer(int auto_open_depth)
     LogBegin(ImGuiLogFlags_OutputBuffer, auto_open_depth);
 }
 
+// LogTextを処理する。fflushを処理する。
 void ImGui::LogFinish()
 {
     ImGuiContext& g = *GImGui;
     if (!g.LogEnabled)
         return;
 
+    // LogTextを処理する。
     LogText(IM_NEWLINE);
+    // (g.LogFlags & ImGuiLogFlags_OutputMask_) に応じて Im Gui Log フラグ Output TTY と Im Gui Log フラグ Output ファイル と Im Gui Log フラグ Output バッファ と Im Gui Log フラグ Output Clipboard と 既定値 などの処理を振り分ける。
     switch (g.LogFlags & ImGuiLogFlags_OutputMask_)
     {
     case ImGuiLogFlags_OutputTTY:
@@ -15875,6 +17695,7 @@ void ImGui::LogFinish()
         break;
     }
 
+    // g.LogEnabledを更新する。
     g.LogEnabled = g.ItemUnclipByLog = false;
     g.LogFlags = ImGuiLogFlags_None;
     g.LogFile = NULL;
@@ -15883,17 +17704,23 @@ void ImGui::LogFinish()
 
 // Helper to display logging buttons
 // FIXME-OBSOLETE: We should probably obsolete this and let the user have their own helper (this is one of the oldest function alive!)
+// IDを積む。Same 線を処理する。
 void ImGui::LogButtons()
 {
     ImGuiContext& g = *GImGui;
 
+    // IDを積む。
     PushID("LogButtons");
 #ifndef IMGUI_DISABLE_TTY_FUNCTIONS
+    // log_to_tty は ログ to ttyのフラグ。条件分岐の切り替えに使う。
     const bool log_to_tty = Button("Log To TTY"); SameLine();
 #else
+    // log_to_tty は ログ to ttyのフラグ。条件分岐の切り替えに使う。
     const bool log_to_tty = false;
 #endif
+    // log_to_file は ログ to ファイルのフラグ。条件分岐の切り替えに使う。
     const bool log_to_file = Button("Log To File"); SameLine();
+    // log_to_clipboard は ログ to clipboardのフラグ。条件分岐の切り替えに使う。
     const bool log_to_clipboard = Button("Log To Clipboard"); SameLine();
     PushItemFlag(ImGuiItemFlags_NoTabStop, true);
     SetNextItemWidth(80.0f);
@@ -15930,6 +17757,7 @@ void ImGui::LogButtons()
 //-----------------------------------------------------------------------------
 
 // Called by NewFrame()
+// 設定の状態を進める。
 void ImGui::UpdateSettings()
 {
     // Load settings on first frame (if not explicitly loaded manually before)
@@ -15957,6 +17785,7 @@ void ImGui::UpdateSettings()
     }
 }
 
+// g.SettingsDirtyTimerを更新する。
 void ImGui::MarkIniSettingsDirty()
 {
     ImGuiContext& g = *GImGui;
@@ -15964,6 +17793,7 @@ void ImGui::MarkIniSettingsDirty()
         g.SettingsDirtyTimer = g.IO.IniSavingRate;
 }
 
+// g.SettingsDirtyTimerを更新する。
 void ImGui::MarkIniSettingsDirty(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -15972,6 +17802,7 @@ void ImGui::MarkIniSettingsDirty(ImGuiWindow* window)
             g.SettingsDirtyTimer = g.IO.IniSavingRate;
 }
 
+// 設定 Handlerを加える。
 void ImGui::AddSettingsHandler(const ImGuiSettingsHandler* handler)
 {
     ImGuiContext& g = *GImGui;
@@ -15979,6 +17810,7 @@ void ImGui::AddSettingsHandler(const ImGuiSettingsHandler* handler)
     g.SettingsHandlers.push_back(*handler);
 }
 
+// 設定 Handlerを取り除く。
 void ImGui::RemoveSettingsHandler(const char* type_name)
 {
     ImGuiContext& g = *GImGui;
@@ -15986,10 +17818,13 @@ void ImGui::RemoveSettingsHandler(const char* type_name)
         g.SettingsHandlers.erase(handler);
 }
 
+// 設定 Handlerを検索する。
 ImGuiSettingsHandler* ImGui::FindSettingsHandler(const char* type_name)
 {
     ImGuiContext& g = *GImGui;
+    // type_hash は ImHashStr から取得した type_hash。後続処理を続けられるか判定するために使う。
     const ImGuiID type_hash = ImHashStr(type_name);
+    // g.SettingsHandlersの要素数分を順に処理する。
     for (ImGuiSettingsHandler& handler : g.SettingsHandlers)
         if (handler.TypeHash == type_hash)
             return &handler;
@@ -15997,18 +17832,23 @@ ImGuiSettingsHandler* ImGui::FindSettingsHandler(const char* type_name)
 }
 
 // Clear all settings (windows, tables, docking etc.)
+// Ini 設定を空にする。
 void ImGui::ClearIniSettings()
 {
     ImGuiContext& g = *GImGui;
     g.SettingsIniData.clear();
+    // g.SettingsHandlersの要素数分を順に処理する。各回で All_Fnを空にする。
     for (ImGuiSettingsHandler& handler : g.SettingsHandlers)
         if (handler.ClearAllFn != NULL)
             handler.ClearAllFn(&g, &handler);
 }
 
+// Ini 設定 From Diskを読み込む。
 void ImGui::LoadIniSettingsFromDisk(const char* ini_filename)
 {
+    // file_data_size は ファイル データ サイズを保持し、条件を満たすか判定するために使う。
     size_t file_data_size = 0;
+    // file_data は ファイル データを保持し、条件を満たすか判定するために使う。
     char* file_data = (char*)ImFileLoadToMemory(ini_filename, "rb", &file_data_size);
     if (!file_data)
         return;
@@ -16019,6 +17859,7 @@ void ImGui::LoadIniSettingsFromDisk(const char* ini_filename)
 
 // Zero-tolerance, no error reporting, cheap .ini parsing
 // Set ini_size==0 to let us use strlen(ini_data). Do not call this function with a 0 if your buffer is actually empty!
+// Ini 設定 From Memoryを読み込む。
 void ImGui::LoadIniSettingsFromMemory(const char* ini_data, size_t ini_size)
 {
     ImGuiContext& g = *GImGui;
@@ -16031,27 +17872,36 @@ void ImGui::LoadIniSettingsFromMemory(const char* ini_data, size_t ini_size)
     if (ini_size == 0)
         ini_size = ImStrlen(ini_data);
     g.SettingsIniData.Buf.resize((int)ini_size + 1);
+    // buf は bufを保持し、memcpy に渡すときに使う。
     char* const buf = g.SettingsIniData.Buf.Data;
+    // buf_end は buf 終了を保持し、条件を満たすか判定するために使う。
     char* const buf_end = buf + ini_size;
     memcpy(buf, ini_data, ini_size);
     buf_end[0] = 0;
 
     // Call pre-read handlers
     // Some types will clear their data (e.g. dock information) some types will allow merge/override (window)
+    // g.SettingsHandlersの要素数分を順に処理する。各回で Init_Fnを読み取る。
     for (ImGuiSettingsHandler& handler : g.SettingsHandlers)
         if (handler.ReadInitFn != NULL)
             handler.ReadInitFn(&g, &handler);
 
+    // * entry_dataを用意する。
     void* entry_data = NULL;
+    // entry_handler は entry_handlerを保持し、条件を満たすか判定するために使う。
     ImGuiSettingsHandler* entry_handler = NULL;
 
+    // * line_endを用意する。
     char* line_end = NULL;
+    // lineがbuf_end未満の範囲を順に処理する。各回で 線 endを更新する。line_end[0]を更新する。
     for (char* line = buf; line < buf_end; line = line_end + 1)
     {
         // Skip new lines markers, then find end of the line
+        // 条件 (*line == '\n' || *line == '\r') を満たす間繰り返す。
         while (*line == '\n' || *line == '\r')
             line++;
         line_end = line;
+        // 条件 (line_end < buf_end && *line_end != '\n' && *line_end != '\r') を満たす間繰り返す。
         while (line_end < buf_end && *line_end != '\n' && *line_end != '\r')
             line_end++;
         line_end[0] = 0;
@@ -16061,9 +17911,13 @@ void ImGui::LoadIniSettingsFromMemory(const char* ini_data, size_t ini_size)
         {
             // Parse "[Type][Name]". Note that 'Name' can itself contains [] characters, which is acceptable with the current format and parsing code.
             line_end[-1] = 0;
+            // name_end は 名前 終了を保持し、ImStrchrRange に渡すときに使う。
             const char* name_end = line_end - 1;
+            // type_start は type 開始を保持し、ImStrchrRange に渡すときに使う。
             const char* type_start = line + 1;
+            // type_end は type 終了を保持し、条件を満たすか判定するために使う。
             char* type_end = (char*)(void*)ImStrchrRange(type_start, name_end, ']');
+            // name_start は 名前 開始を保持し、条件を満たすか判定するために使う。
             const char* name_start = type_end ? ImStrchrRange(type_end + 1, name_end, '[') : NULL;
             if (!type_end || !name_start)
                 continue;
@@ -16084,11 +17938,13 @@ void ImGui::LoadIniSettingsFromMemory(const char* ini_data, size_t ini_size)
     memcpy(buf, ini_data, ini_size);
 
     // Call post-read handlers
+    // g.SettingsHandlersの要素数分を順に処理する。各回で All_Fnを反映する。
     for (ImGuiSettingsHandler& handler : g.SettingsHandlers)
         if (handler.ApplyAllFn != NULL)
             handler.ApplyAllFn(&g, &handler);
 }
 
+// Ini 設定 To Diskを保存する。
 void ImGui::SaveIniSettingsToDisk(const char* ini_filename)
 {
     ImGuiContext& g = *GImGui;
@@ -16096,8 +17952,11 @@ void ImGui::SaveIniSettingsToDisk(const char* ini_filename)
     if (!ini_filename)
         return;
 
+    // ini データ サイズを用意する。
     size_t ini_data_size = 0;
+    // ini_data は SaveIniSettingsToMemory から取得した ini データ。ImFileWrite に渡すときに使う。
     const char* ini_data = SaveIniSettingsToMemory(&ini_data_size);
+    // f は ImFileOpen から取得した f。後続処理を続けられるか判定するために使う。
     ImFileHandle f = ImFileOpen(ini_filename, "wt");
     if (!f)
         return;
@@ -16106,12 +17965,14 @@ void ImGui::SaveIniSettingsToDisk(const char* ini_filename)
 }
 
 // Call registered handlers (e.g. SettingsHandlerWindow_WriteAll() + custom handlers) to write their stuff into a text buffer
+// Ini 設定 To Memoryを保存する。
 const char* ImGui::SaveIniSettingsToMemory(size_t* out_size)
 {
     ImGuiContext& g = *GImGui;
     g.SettingsDirtyTimer = 0.0f;
     g.SettingsIniData.Buf.resize(0);
     g.SettingsIniData.Buf.push_back(0);
+    // g.SettingsHandlersの要素数分を順に処理する。各回で All_Fnを書き出す。
     for (ImGuiSettingsHandler& handler : g.SettingsHandlers)
         handler.WriteAllFn(&g, &handler, &g.SettingsIniData);
     if (out_size)
@@ -16119,6 +17980,7 @@ const char* ImGui::SaveIniSettingsToMemory(size_t* out_size)
     return g.SettingsIniData.c_str();
 }
 
+// New ウィンドウ 設定を作成する。
 ImGuiWindowSettings* ImGui::CreateNewWindowSettings(const char* name)
 {
     ImGuiContext& g = *GImGui;
@@ -16126,10 +17988,12 @@ ImGuiWindowSettings* ImGui::CreateNewWindowSettings(const char* name)
     // Preserve the full string when ConfigDebugVerboseIniSettings is set to make .ini inspection easier.
     if (g.IO.ConfigDebugIniSettings == false)
         name = ImHashSkipUncontributingPrefix(name);
+    // name_len は ImStrlen から取得した 名前 len。ImHashStr に渡すときに使う。
     const size_t name_len = ImStrlen(name);
 
     // Allocate chunk
     const size_t chunk_size = sizeof(ImGuiWindowSettings) + name_len + 1;
+    // settings は alloc_chunk から取得した settings。処理結果として呼び出し元に返す。
     ImGuiWindowSettings* settings = g.SettingsWindows.alloc_chunk(chunk_size);
     IM_PLACEMENT_NEW(settings) ImGuiWindowSettings();
     settings->ID = ImHashStr(name, name_len);
@@ -16140,9 +18004,11 @@ ImGuiWindowSettings* ImGui::CreateNewWindowSettings(const char* name)
 
 // We don't provide a FindWindowSettingsByName() because Docking system doesn't always hold on names.
 // This is called once per window .ini entry + once per newly instantiated window.
+// ウィンドウ 設定 By IDを検索する。
 ImGuiWindowSettings* ImGui::FindWindowSettingsByID(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
+    // 継続条件 settings != NULL を満たす間繰り返す。
     for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
         if (settings->ID == id && !settings->WantDelete)
             return settings;
@@ -16150,6 +18016,7 @@ ImGuiWindowSettings* ImGui::FindWindowSettingsByID(ImGuiID id)
 }
 
 // This is faster if you are holding on a Window already as we don't need to perform a search.
+// ウィンドウ 設定 By ウィンドウを検索する。
 ImGuiWindowSettings* ImGui::FindWindowSettingsByWindow(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -16159,10 +18026,12 @@ ImGuiWindowSettings* ImGui::FindWindowSettingsByWindow(ImGuiWindow* window)
 }
 
 // This will revert window to its initial state, including enabling the ImGuiCond_FirstUseEver/ImGuiCond_Once conditions once more.
+// ウィンドウ 設定を空にする。
 void ImGui::ClearWindowSettings(const char* name)
 {
     //IMGUI_DEBUG_LOG("ClearWindowSettings('%s')\n", name);
     ImGuiContext& g = *GImGui;
+    // window は FindWindowByName から取得した ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* window = FindWindowByName(name);
     if (window != NULL)
     {
@@ -16175,17 +18044,22 @@ void ImGui::ClearWindowSettings(const char* name)
         settings->WantDelete = true;
 }
 
+// window->SettingsOffsetを更新する。clearを処理する。
 static void WindowSettingsHandler_ClearAll(ImGuiContext* ctx, ImGuiSettingsHandler*)
 {
     ImGuiContext& g = *ctx;
+    // g.Windowsの要素数分を順に処理する。各回で window->SettingsOffsetを更新する。
     for (ImGuiWindow* window : g.Windows)
         window->SettingsOffset = -1;
     g.SettingsWindows.clear();
 }
 
+// *settingsを更新する。設定を更新する。
 static void* WindowSettingsHandler_ReadOpen(ImGuiContext*, ImGuiSettingsHandler*, const char* name)
 {
+    // id は ImHashStr から取得した ID。FindWindowSettingsByID に渡すときに使う。
     ImGuiID id = ImHashStr(name);
+    // settings は FindWindowSettingsByID から取得した settings。処理結果として呼び出し元に返す。
     ImGuiWindowSettings* settings = ImGui::FindWindowSettingsByID(id);
     if (settings)
         *settings = ImGuiWindowSettings(); // Clear existing if recycling previous entry
@@ -16196,11 +18070,16 @@ static void* WindowSettingsHandler_ReadOpen(ImGuiContext*, ImGuiSettingsHandler*
     return (void*)settings;
 }
 
+// settings->Posを更新する。settings->Sizeを更新する。
 static void WindowSettingsHandler_ReadLine(ImGuiContext*, ImGuiSettingsHandler*, void* entry, const char* line)
 {
+    // settings は settingsを作業値として保持し、処理中に更新する。
     ImGuiWindowSettings* settings = (ImGuiWindowSettings*)entry;
+    // x は X座標を保持し、条件を満たすか判定するために使う。 y は Y座標を保持し、条件を満たすか判定するために使う。
     int x, y;
+    // i は iを保持し、条件を満たすか判定するために使う。
     int i;
+    // u1 は u1を保持し、条件を満たすか判定するために使う。
     ImU32 u1;
     if (sscanf(line, "Pos=%i,%i", &x, &y) == 2)             { settings->Pos = ImVec2ih((short)x, (short)y); }
     else if (sscanf(line, "Size=%i,%i", &x, &y) == 2)       { settings->Size = ImVec2ih((short)x, (short)y); }
@@ -16214,9 +18093,11 @@ static void WindowSettingsHandler_ReadLine(ImGuiContext*, ImGuiSettingsHandler*,
 }
 
 // Apply to existing windows (if any)
+// ウィンドウ 設定を反映する。settings->WantApplyを更新する。
 static void WindowSettingsHandler_ApplyAll(ImGuiContext* ctx, ImGuiSettingsHandler*)
 {
     ImGuiContext& g = *ctx;
+    // 継続条件 settings != NULL を満たす間繰り返す。各回で ウィンドウ 設定を反映する。settings->WantApplyを更新する。
     for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
         if (settings->WantApply)
         {
@@ -16226,16 +18107,19 @@ static void WindowSettingsHandler_ApplyAll(ImGuiContext* ctx, ImGuiSettingsHandl
         }
 }
 
+// 設定を更新する。window->SettingsOffsetを更新する。
 static void WindowSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettingsHandler* handler, ImGuiTextBuffer* buf)
 {
     // Gather data from windows that were active during this session
     // (if a window wasn't opened in this session we preserve its settings)
     ImGuiContext& g = *ctx;
+    // g.Windowsの要素数分を順に処理する。各回で 設定を更新する。window->SettingsOffsetを更新する。
     for (ImGuiWindow* window : g.Windows)
     {
         if (window->Flags & ImGuiWindowFlags_NoSavedSettings)
             continue;
 
+        // * settingsを用意する。
         ImGuiWindowSettings* settings = ImGui::FindWindowSettingsByWindow(window);
         if (!settings)
         {
@@ -16258,10 +18142,12 @@ static void WindowSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettingsHandl
 
     // Write to text buffer
     buf->reserve(buf->size() + g.SettingsWindows.size() * 6); // ballpark reserve
+    // 継続条件 settings != NULL を満たす間繰り返す。各回で appendfを処理する。appendを処理する。
     for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
     {
         if (settings->WantDelete)
             continue;
+        // settings_name は GetName から取得した settings 名前。appendf に渡すときに使う。
         const char* settings_name = settings->GetName();
         buf->appendf("[%s][%s]\n", handler->TypeName, settings_name);
         if (settings->IsChild)
@@ -16300,9 +18186,11 @@ static void WindowSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettingsHandl
 // [SECTION] LOCALIZATION
 //-----------------------------------------------------------------------------
 
+// g.LocalizationTable[entries[n].Key]を更新する。
 void ImGui::LocalizeRegisterEntries(const ImGuiLocEntry* entries, int count)
 {
     ImGuiContext& g = *GImGui;
+    // nがcount未満の範囲を順に処理する。各回で g.LocalizationTable[entries[n].Key]を更新する。
     for (int n = 0; n < count; n++)
         g.LocalizationTable[entries[n].Key] = entries[n].Text;
 }
@@ -16335,6 +18223,7 @@ void ImGui::LocalizeRegisterEntries(const ImGuiLocEntry* entries, int count)
 // - DestroyPlatformWindows()
 //-----------------------------------------------------------------------------
 
+// Platform_Handlersを空にする。
 void ImGuiPlatformIO::ClearPlatformHandlers()
 {
     Platform_GetClipboardTextFn = NULL;
@@ -16357,6 +18246,7 @@ void ImGuiPlatformIO::ClearPlatformHandlers()
     Platform_CreateVkSurface = NULL;
 }
 
+// Renderer_Handlersを空にする。
 void ImGuiPlatformIO::ClearRendererHandlers()
 {
     Renderer_TextureMaxWidth = Renderer_TextureMaxHeight = 0;
@@ -16366,6 +18256,7 @@ void ImGuiPlatformIO::ClearRendererHandlers()
     Renderer_RenderWindow = Renderer_SwapBuffers = NULL;
 }
 
+// Main_Viewportを取得する。
 ImGuiViewport* ImGui::GetMainViewport()
 {
     ImGuiContext& g = *GImGui;
@@ -16373,29 +18264,35 @@ ImGuiViewport* ImGui::GetMainViewport()
 }
 
 // FIXME: This leaks access to viewports not listed in PlatformIO.Viewports[]. Problematic? (#4236)
+// Viewport By IDを検索する。
 ImGuiViewport* ImGui::FindViewportByID(ImGuiID viewport_id)
 {
     ImGuiContext& g = *GImGui;
+    // g.Viewportsの要素数分を順に処理する。
     for (ImGuiViewportP* viewport : g.Viewports)
         if (viewport->ID == viewport_id)
             return viewport;
     return NULL;
 }
 
+// Viewport_By_Platform_Handleを検索する。
 ImGuiViewport* ImGui::FindViewportByPlatformHandle(void* platform_handle)
 {
     ImGuiContext& g = *GImGui;
+    // g.Viewportsの要素数分を順に処理する。
     for (ImGuiViewportP* viewport : g.Viewports)
         if (viewport->PlatformHandle == platform_handle)
             return viewport;
     return NULL;
 }
 
+// 現在 Viewportを設定する。
 void ImGui::SetCurrentViewport(ImGuiWindow* current_window, ImGuiViewportP* viewport)
 {
     ImGuiContext& g = *GImGui;
     (void)current_window;
 
+    // 条件 (viewport) を確認する。
     if (viewport)
         viewport->LastFrameActive = g.FrameCount;
     if (g.CurrentViewport == viewport)
@@ -16413,17 +18310,20 @@ void ImGui::SetCurrentViewport(ImGuiWindow* current_window, ImGuiViewportP* view
         g.PlatformIO.Platform_OnChangedViewport(g.CurrentViewport);
 }
 
+// ウィンドウ Viewportを設定する。
 void ImGui::SetWindowViewport(ImGuiWindow* window, ImGuiViewportP* viewport)
 {
     // Abandon viewport
     if (window->ViewportOwned && window->Viewport->Window == window)
         window->Viewport->Size = ImVec2(0.0f, 0.0f);
 
+    // window->Viewportを更新する。
     window->Viewport = viewport;
     window->ViewportId = viewport->ID;
     window->ViewportOwned = (viewport->Window == window);
 }
 
+// ウィンドウ Always Want Own Viewportを取得する。
 static bool ImGui::GetWindowAlwaysWantOwnViewport(ImGuiWindow* window)
 {
     // Tooltips and menus are not automatically forced into their own viewport when the NoMerge flag is set, however the multiplication of viewports makes them more likely to protrude and create their own.
@@ -16439,12 +18339,14 @@ static bool ImGui::GetWindowAlwaysWantOwnViewport(ImGuiWindow* window)
 
 
 // Heuristic, see #8948: depends on how backends handle OS-level parenting.
+// Viewport_Aboveに該当するか判定する。
 static bool IsViewportAbove(ImGuiViewportP* potential_above, ImGuiViewportP* potential_below)
 {
     // If ImGuiBackendFlags_HasParentViewport if set, ->ParentViewport chain should be accurate.
     ImGuiContext& g = *GImGui;
     if (g.IO.BackendFlags & ImGuiBackendFlags_HasParentViewport)
     {
+        // 継続条件 v != NULL && v->ParentViewport を満たす間繰り返す。
         for (ImGuiViewport* v = potential_above; v != NULL && v->ParentViewport; v = v->ParentViewport)
             if (v->ParentViewport == potential_below)
                 return true;
@@ -16455,11 +18357,13 @@ static bool IsViewportAbove(ImGuiViewportP* potential_above, ImGuiViewportP* pot
             return true;
     }
 
+    // 条件 (potential_above->LastFocusedStampCount > potential_below->LastFocusedStampCount) を確認する。
     if (potential_above->LastFocusedStampCount > potential_below->LastFocusedStampCount)
         return true;
     return false;
 }
 
+// Try Merge ウィンドウ Into Host Viewportの状態を進める。
 static bool ImGui::UpdateTryMergeWindowIntoHostViewport(ImGuiWindow* window, ImGuiViewportP* viewport)
 {
     ImGuiContext& g = *GImGui;
@@ -16474,6 +18378,7 @@ static bool ImGui::UpdateTryMergeWindowIntoHostViewport(ImGuiWindow* window, ImG
     if (GetWindowAlwaysWantOwnViewport(window))
         return false;
 
+    // g.Viewportsの要素数分を順に処理する。
     for (ImGuiViewportP* viewport_2 : g.Viewports)
     {
         if (viewport_2 == viewport || viewport_2 == window->Viewport)
@@ -16487,6 +18392,7 @@ static bool ImGui::UpdateTryMergeWindowIntoHostViewport(ImGuiWindow* window, ImG
     // Move to the existing viewport, Move child/hosted windows as well (FIXME-OPT: iterate child)
     ImGuiViewportP* old_viewport = window->Viewport;
     if (window->ViewportOwned)
+        // nがg.Windows.Size未満の範囲を順に処理する。各回で ウィンドウ Viewportを設定する。
         for (int n = 0; n < g.Windows.Size; n++)
             if (g.Windows[n]->Viewport == old_viewport)
                 SetWindowViewport(g.Windows[n], viewport);
@@ -16494,10 +18400,12 @@ static bool ImGui::UpdateTryMergeWindowIntoHostViewport(ImGuiWindow* window, ImG
     if ((window->Flags & ImGuiWindowFlags_NoBringToFrontOnFocus) == 0)
         BringWindowToDisplayFront(window);
 
+    // trueを返す。
     return true;
 }
 
 // FIXME: handle 0 to N host viewports
+// Try Merge ウィンドウ Into Host Viewportsの状態を進める。
 static bool ImGui::UpdateTryMergeWindowIntoHostViewports(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -16506,6 +18414,7 @@ static bool ImGui::UpdateTryMergeWindowIntoHostViewports(ImGuiWindow* window)
 
 // Translate Dear ImGui windows when a Host Viewport has been moved
 // (This additionally keeps windows at the same place when ImGuiConfigFlags_ViewportsEnable is toggled!)
+// IM_ASSERTを処理する。Translate ウィンドウを処理する。
 void ImGui::TranslateWindowsInViewport(ImGuiViewportP* viewport, const ImVec2& old_pos, const ImVec2& new_pos, const ImVec2& old_size, const ImVec2& new_size)
 {
     ImGuiContext& g = *GImGui;
@@ -16518,14 +18427,18 @@ void ImGui::TranslateWindowsInViewport(ImGuiViewportP* viewport, const ImVec2& o
     // One problem with this is that most Win32 applications doesn't update their render while dragging,
     // and so the window will appear to teleport when releasing the mouse.
     const bool translate_all_windows = (g.ConfigFlagsCurrFrame & ImGuiConfigFlags_ViewportsEnable) != (g.ConfigFlagsLastFrame & ImGuiConfigFlags_ViewportsEnable);
+    // test_still_fit_rect は テスト still fit rectを保持し、関連する処理で状態や値を参照するために使う。
     ImRect test_still_fit_rect(old_pos, old_pos + old_size);
+    // delta_pos は 差分 位置を保持し、TranslateWindow に渡すときに使う。
     ImVec2 delta_pos = new_pos - old_pos;
+    // g.Windowsの要素数分を順に処理する。各回で Translate ウィンドウを処理する。
     for (ImGuiWindow* window : g.Windows) // FIXME-OPT
         if (translate_all_windows || (window->Viewport == viewport && (old_size == new_size || test_still_fit_rect.Contains(window->Rect()))))
             TranslateWindow(window, delta_pos);
 }
 
 // Scale all windows (position, size). Use when e.g. changing DPI. (This is a lossy operation!)
+// Scale ウィンドウを処理する。
 void ImGui::ScaleWindowsInViewport(ImGuiViewportP* viewport, float scale)
 {
     ImGuiContext& g = *GImGui;
@@ -16536,6 +18449,7 @@ void ImGui::ScaleWindowsInViewport(ImGuiViewportP* viewport, float scale)
     }
     else
     {
+        // g.Windowsの要素数分を順に処理する。各回で Scale ウィンドウを処理する。
         for (ImGuiWindow* window : g.Windows)
             if (window->Viewport == viewport)
                 ScaleWindow(window, scale);
@@ -16545,10 +18459,13 @@ void ImGui::ScaleWindowsInViewport(ImGuiViewportP* viewport, float scale)
 // If the backend doesn't set MouseLastHoveredViewport or doesn't honor ImGuiViewportFlags_NoInputs, we do a search ourselves.
 // A) It won't take account of the possibility that non-imgui windows may be in-between our dragged window and our target window.
 // B) It requires Platform_GetWindowFocus to be implemented by backend.
+// Hovered Viewport From Platform ウィンドウ Stackを検索する。
 ImGuiViewportP* ImGui::FindHoveredViewportFromPlatformWindowStack(const ImVec2& mouse_platform_pos)
 {
     ImGuiContext& g = *GImGui;
+    // best_candidate は best_candidateを保持し、処理結果として呼び出し元へ返す。
     ImGuiViewportP* best_candidate = NULL;
+    // g.Viewportsの要素数分を順に処理する。各回で best_candidateを更新する。
     for (ImGuiViewportP* viewport : g.Viewports)
         if (!(viewport->Flags & (ImGuiViewportFlags_NoInputs | ImGuiViewportFlags_IsMinimized)) && viewport->GetMainRect().Contains(mouse_platform_pos))
             if (best_candidate == NULL || best_candidate->LastFocusedStampCount < viewport->LastFocusedStampCount)
@@ -16558,6 +18475,7 @@ ImGuiViewportP* ImGui::FindHoveredViewportFromPlatformWindowStack(const ImVec2& 
 
 // Update viewports and monitor infos
 // Note that this is running even if 'ImGuiConfigFlags_ViewportsEnable' is not set, in order to clear unused viewports (if any) and update monitor info.
+// Viewports New フレームの状態を進める。
 static void ImGui::UpdateViewportsNewFrame()
 {
     ImGuiContext& g = *GImGui;
@@ -16568,12 +18486,16 @@ static void ImGui::UpdateViewportsNewFrame()
     const bool viewports_enabled = (g.ConfigFlagsCurrFrame & ImGuiConfigFlags_ViewportsEnable) != 0;
     if (viewports_enabled)
     {
+        // focused_viewport は focused_viewportを保持し、条件を満たすか判定するために使う。
         ImGuiViewportP* focused_viewport = NULL;
+        // g.Viewportsの要素数分を順に処理する。各回で viewport->Flagsを更新する。focused_viewportを更新する。
         for (ImGuiViewportP* viewport : g.Viewports)
         {
+            // platform_funcs_available は platform_funcs_availableのフラグ。条件分岐の切り替えに使う。
             const bool platform_funcs_available = viewport->PlatformWindowCreated;
             if (g.PlatformIO.Platform_GetWindowMinimized && platform_funcs_available)
             {
+                // is_minimized は is_minimizedのフラグ。条件分岐の切り替えに使う。
                 bool is_minimized = g.PlatformIO.Platform_GetWindowMinimized(viewport);
                 if (is_minimized)
                     viewport->Flags |= ImGuiViewportFlags_IsMinimized;
@@ -16585,6 +18507,7 @@ static void ImGui::UpdateViewportsNewFrame()
             // When setting Platform_GetWindowFocus, it is expected that the platform backend can handle calls without crashing if it doesn't have data stored.
             if (g.PlatformIO.Platform_GetWindowFocus && platform_funcs_available)
             {
+                // is_focused は is_focusedのフラグ。条件分岐の切り替えに使う。
                 bool is_focused = g.PlatformIO.Platform_GetWindowFocus(viewport);
                 if (is_focused)
                     viewport->Flags |= ImGuiViewportFlags_IsFocused;
@@ -16599,7 +18522,9 @@ static void ImGui::UpdateViewportsNewFrame()
         if (focused_viewport && g.PlatformLastFocusedViewportId != focused_viewport->ID)
         {
             IMGUI_DEBUG_LOG_VIEWPORT("[viewport] Focused viewport changed %08X -> %08X '%s', attempting to apply our focus.\n", g.PlatformLastFocusedViewportId, focused_viewport->ID, focused_viewport->Window ? focused_viewport->Window->Name : "n/a");
+            // prev_focused_viewport は FindViewportByID から取得した prev_focused_viewport。後続の計算や参照に使う。
             const ImGuiViewport* prev_focused_viewport = FindViewportByID(g.PlatformLastFocusedViewportId);
+            // prev_focused_has_been_destroyed は prev_focused_has_been_destroyedのフラグ。対象の状態を表すために使う。
             const bool prev_focused_has_been_destroyed = (prev_focused_viewport == NULL) || (prev_focused_viewport->PlatformWindowCreated == false);
 
             // Store a tag so we can infer z-order easily from all our windows
@@ -16617,6 +18542,7 @@ static void ImGui::UpdateViewportsNewFrame()
             if (apply_imgui_focus_on_focused_viewport && g.IO.ConfigViewportsPlatformFocusSetsImGuiFocus)
             {
                 focused_viewport->LastFocusedHadNavWindow |= (g.NavWindow != NULL) && (g.NavWindow->Viewport == focused_viewport); // Update so a window changing viewport won't lose focus.
+                // focus_request_flags は focus request フラグを保持し、FocusWindow に渡すときに使う。
                 ImGuiFocusRequestFlags focus_request_flags = ImGuiFocusRequestFlags_UnlessBelowModal | ImGuiFocusRequestFlags_RestoreFocusedChild;
                 if (focused_viewport->Window != NULL)
                     FocusWindow(focused_viewport->Window, focus_request_flags);
@@ -16635,8 +18561,11 @@ static void ImGui::UpdateViewportsNewFrame()
     ImGuiViewportP* main_viewport = g.Viewports[0];
     IM_ASSERT(main_viewport->ID == IMGUI_VIEWPORT_DEFAULT_ID);
     IM_ASSERT(main_viewport->Window == NULL);
+    // main_viewport_pos は main viewport 位置を保持し、AddUpdateViewport に渡すときに使う。
     ImVec2 main_viewport_pos = viewports_enabled ? g.PlatformIO.Platform_GetWindowPos(main_viewport) : ImVec2(0.0f, 0.0f);
+    // main_viewport_size は main viewport サイズを保持し、AddUpdateViewport に渡すときに使う。
     ImVec2 main_viewport_size = g.IO.DisplaySize;
+    // main_viewport_framebuffer_scale は main viewport framebuffer 倍率を作業値として保持し、処理中に更新する。
     ImVec2 main_viewport_framebuffer_scale = g.IO.DisplayFramebufferScale;
     if (viewports_enabled && (main_viewport->Flags & ImGuiViewportFlags_IsMinimized))
     {
@@ -16646,11 +18575,14 @@ static void ImGui::UpdateViewportsNewFrame()
     }
     AddUpdateViewport(NULL, IMGUI_VIEWPORT_DEFAULT_ID, main_viewport_pos, main_viewport_size, ImGuiViewportFlags_OwnedByApp | ImGuiViewportFlags_CanHostOtherWindows);
 
+    // g.CurrentDpiScaleを更新する。
     g.CurrentDpiScale = 0.0f;
     g.CurrentViewport = NULL;
     g.MouseViewport = NULL;
+    // nがg.Viewports.Size未満の範囲を順に処理する。各回で viewport->Idxを更新する。DestroyViewportを処理する。
     for (int n = 0; n < g.Viewports.Size; n++)
     {
+        // viewport は viewportを保持し、配列や一覧の参照位置を指定する。
         ImGuiViewportP* viewport = g.Viewports[n];
         viewport->Idx = n;
 
@@ -16662,6 +18594,7 @@ static void ImGui::UpdateViewportsNewFrame()
             continue;
         }
 
+        // platform_funcs_availableを用意する。
         const bool platform_funcs_available = viewport->PlatformWindowCreated;
         if (viewports_enabled)
         {
@@ -16689,6 +18622,7 @@ static void ImGui::UpdateViewportsNewFrame()
         viewport->BuildWorkInsetMin = viewport->BuildWorkInsetMax = ImVec2(0.0f, 0.0f);
         if (g.PlatformIO.Platform_GetWindowWorkAreaInsets != NULL && platform_funcs_available)
         {
+            // insets は Platform_GetWindowWorkAreaInsets から取得した insets。IM_ASSERT に渡すときに使う。
             ImVec4 insets = g.PlatformIO.Platform_GetWindowWorkAreaInsets(viewport);
             IM_ASSERT(insets.x >= 0.0f && insets.y >= 0.0f && insets.z >= 0.0f && insets.w >= 0.0f);
             viewport->BuildWorkInsetMin = ImVec2(insets.x, insets.y);
@@ -16716,6 +18650,7 @@ static void ImGui::UpdateViewportsNewFrame()
         IM_ASSERT(new_dpi_scale > 0.0f && new_dpi_scale < 99.0f); // Typical correct values would be between 1.0f and 4.0f
         if (viewport->DpiScale != 0.0f && new_dpi_scale != viewport->DpiScale)
         {
+            // scale_factor は 倍率 factorを保持し、ScaleWindowsInViewport に渡すときに使う。
             float scale_factor = new_dpi_scale / viewport->DpiScale;
             if (g.IO.ConfigDpiScaleViewports)
                 ScaleWindowsInViewport(viewport, scale_factor);
@@ -16735,6 +18670,7 @@ static void ImGui::UpdateViewportsNewFrame()
     g.PlatformMonitorsFullWorkRect = ImRect(+FLT_MAX, +FLT_MAX, -FLT_MAX, -FLT_MAX);
     if (g.PlatformIO.Monitors.Size == 0)
     {
+        // monitor は monitorを保持し、Add に渡すときに使う。
         ImGuiPlatformMonitor* monitor = &g.FallbackMonitor;
         monitor->MainPos = main_viewport->Pos;
         monitor->MainSize = main_viewport->Size;
@@ -16748,12 +18684,14 @@ static void ImGui::UpdateViewportsNewFrame()
     {
         g.FallbackMonitor = g.PlatformIO.Monitors[0];
     }
+    // g.PlatformIO.Monitorsの要素数分を順に処理する。各回で Addを処理する。
     for (ImGuiPlatformMonitor& monitor : g.PlatformIO.Monitors)
     {
         g.PlatformMonitorsFullWorkRect.Add(monitor.WorkPos);
         g.PlatformMonitorsFullWorkRect.Add(monitor.WorkPos + monitor.WorkSize);
     }
 
+    // 条件 (!viewports_enabled) を確認する。
     if (!viewports_enabled)
     {
         g.MouseViewport = main_viewport;
@@ -16802,16 +18740,20 @@ static void ImGui::UpdateViewportsNewFrame()
         if (viewport_hovered != NULL && viewport_hovered != g.MouseViewport && !(viewport_hovered->Flags & ImGuiViewportFlags_NoInputs))
             g.MouseViewport = viewport_hovered;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(g.MouseViewport != NULL);
 }
 
 // Update user-facing viewport list (g.Viewports -> g.PlatformIO.Viewports after filtering out some)
+// Viewports End フレームの状態を進める。
 static void ImGui::UpdateViewportsEndFrame()
 {
     ImGuiContext& g = *GImGui;
     g.PlatformIO.Viewports.resize(0);
+    // iがg.Viewports.Size未満の範囲を順に処理する。各回で viewport->LastPosを更新する。viewport->LastSizeを更新する。
     for (int i = 0; i < g.Viewports.Size; i++)
     {
+        // viewport は viewportを保持し、条件を満たすか判定するために使う。
         ImGuiViewportP* viewport = g.Viewports[i];
         viewport->LastPos = viewport->Pos;
         viewport->LastSize = viewport->Size;
@@ -16828,14 +18770,17 @@ static void ImGui::UpdateViewportsEndFrame()
 }
 
 // FIXME: We should ideally refactor the system to call this every frame (we currently don't)
+// Update_Viewportを加える。
 ImGuiViewportP* ImGui::AddUpdateViewport(ImGuiWindow* window, ImGuiID id, const ImVec2& pos, const ImVec2& size, ImGuiViewportFlags flags)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(id != 0);
 
+    // フラグを更新する。
     flags |= ImGuiViewportFlags_IsPlatformWindow;
     if (window != NULL)
     {
+        // window_can_use_inputs は ウィンドウ can use inputsのフラグ。条件分岐の切り替えに使う。
         const bool window_can_use_inputs = ((window->Flags & ImGuiWindowFlags_NoMouseInputs) && (window->Flags & ImGuiWindowFlags_NoNavInputs)) == false;
         if (g.MovingWindow && g.MovingWindow->RootWindowDockTree == window)
             flags |= ImGuiViewportFlags_NoInputs | ImGuiViewportFlags_NoFocusOnAppearing;
@@ -16845,11 +18790,13 @@ ImGuiViewportP* ImGui::AddUpdateViewport(ImGuiWindow* window, ImGuiID id, const 
             flags |= ImGuiViewportFlags_NoFocusOnAppearing;
     }
 
+    // * viewportを用意する。
     ImGuiViewportP* viewport = (ImGuiViewportP*)FindViewportByID(id);
     if (viewport)
     {
         // Always update for main viewport as we are already pulling correct platform pos/size (see #4900)
         ImVec2 prev_pos = viewport->Pos;
+        // prev_size は prev サイズを保持し、条件を満たすか判定するために使う。
         ImVec2 prev_size = viewport->Size;
         if (!viewport->PlatformRequestMove || viewport->ID == IMGUI_VIEWPORT_DEFAULT_ID)
             viewport->Pos = pos;
@@ -16885,21 +18832,26 @@ ImGuiViewportP* ImGui::AddUpdateViewport(ImGuiWindow* window, ImGuiID id, const 
         viewport->DpiScale = GetViewportPlatformMonitor(viewport)->DpiScale;
     }
 
+    // viewport->Windowを更新する。
     viewport->Window = window;
     viewport->LastFrameActive = g.FrameCount;
     viewport->UpdateWorkRect();
     IM_ASSERT(window == NULL || viewport->ID == window->ID);
 
+    // 条件 (window != NULL) を確認する。
     if (window != NULL)
         window->ViewportOwned = true;
 
+    // viewportを返す。
     return viewport;
 }
 
+// window->Viewportを更新する。window->ViewportOwnedを更新する。
 static void ImGui::DestroyViewport(ImGuiViewportP* viewport)
 {
     // Clear references to this viewport in windows (window->ViewportId becomes the master data)
     ImGuiContext& g = *GImGui;
+    // g.Windowsの要素数分を順に処理する。各回で window->Viewportを更新する。window->ViewportOwnedを更新する。
     for (ImGuiWindow* window : g.Windows)
     {
         if (window->Viewport != viewport)
@@ -16920,9 +18872,11 @@ static void ImGui::DestroyViewport(ImGuiViewportP* viewport)
 }
 
 // FIXME-VIEWPORT: This is all super messy and ought to be clarified or rewritten.
+// window->ViewportAllowPlatformMonitorExtendを更新する。ウィンドウ Viewportを設定する。
 static void ImGui::WindowSelectViewport(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
+    // flags は フラグを保持し、条件を満たすか判定するために使う。
     ImGuiWindowFlags flags = window->Flags;
     window->ViewportAllowPlatformMonitorExtend = -1;
 
@@ -16942,6 +18896,7 @@ static void ImGui::WindowSelectViewport(ImGuiWindow* window)
         window->ViewportId = 0;
     }
 
+    // 条件 ((g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasViewport) == 0) を確認する。
     if ((g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasViewport) == 0)
     {
         // By default inherit from parent window
@@ -16957,6 +18912,7 @@ static void ImGui::WindowSelectViewport(ImGuiWindow* window)
         }
     }
 
+    // lock_viewportを用意する。
     bool lock_viewport = false;
     if (g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasViewport)
     {
@@ -17018,7 +18974,9 @@ static void ImGui::WindowSelectViewport(ImGuiWindow* window)
             // We need to take account of the possibility that mouse may become invalid.
             // Popups/Tooltip always set ViewportAllowPlatformMonitorExtend so GetWindowAllowedExtentRect() will return full monitor bounds.
             ImVec2 mouse_ref = (flags & ImGuiWindowFlags_Tooltip) ? g.IO.MousePos : g.BeginPopupStack.back().OpenMousePos;
+            // use_mouse_ref は use_mouse_refのフラグ。条件分岐の切り替えに使う。
             bool use_mouse_ref = (!g.NavCursorVisible || !g.NavHighlightItemUnderNav || !g.NavWindow);
+            // mouse_valid は mouse 有効のフラグ。条件分岐の切り替えに使う。
             bool mouse_valid = IsMousePosValid(&mouse_ref);
             if ((window->Appearing || (flags & (ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_ChildMenu))) && (!use_mouse_ref || mouse_valid))
                 window->ViewportAllowPlatformMonitorExtend = FindPlatformMonitorForPos((use_mouse_ref && mouse_valid) ? mouse_ref : NavCalcPreferredRefPos());
@@ -17060,10 +19018,12 @@ static void ImGui::WindowSelectViewport(ImGuiWindow* window)
     //    window->Flags |= ImGuiWindowFlags_NoTitleBar;
 }
 
+// window->Posを更新する。Mark Ini 設定 Dirtyを処理する。
 void ImGui::WindowSyncOwnedViewport(ImGuiWindow* window, ImGuiWindow* parent_window_in_stack)
 {
     ImGuiContext& g = *GImGui;
 
+    // viewport_rect_changedを用意する。
     bool viewport_rect_changed = false;
 
     // Synchronize window --> viewport in most situations
@@ -17079,6 +19039,7 @@ void ImGui::WindowSyncOwnedViewport(ImGuiWindow* window, ImGuiWindow* parent_win
         window->Viewport->Pos = window->Pos;
     }
 
+    // 条件 (window->Viewport->PlatformRequestResize) を確認する。
     if (window->Viewport->PlatformRequestResize)
     {
         window->Size = window->SizeFull = window->Viewport->Size;
@@ -17098,9 +19059,13 @@ void ImGui::WindowSyncOwnedViewport(ImGuiWindow* window, ImGuiWindow* parent_win
 
     // Update common viewport flags
     const ImGuiViewportFlags viewport_flags_to_clear = ImGuiViewportFlags_TopMost | ImGuiViewportFlags_NoTaskBarIcon | ImGuiViewportFlags_NoDecoration | ImGuiViewportFlags_NoRendererClear;
+    // viewport_flags は viewport フラグを作業値として保持し、処理中に更新する。
     ImGuiViewportFlags viewport_flags = window->Viewport->Flags & ~viewport_flags_to_clear;
+    // window_flags は ウィンドウ フラグを保持し、条件を満たすか判定するために使う。
     ImGuiWindowFlags window_flags = window->Flags;
+    // is_modal は is_modalのフラグ。条件分岐の切り替えに使う。
     const bool is_modal = (window_flags & ImGuiWindowFlags_Modal) != 0;
+    // is_short_lived_floating_window は is short lived floating ウィンドウのフラグ。条件分岐の切り替えに使う。
     const bool is_short_lived_floating_window = (window_flags & (ImGuiWindowFlags_ChildMenu | ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_Popup)) != 0;
     if (window_flags & ImGuiWindowFlags_Tooltip)
         viewport_flags |= ImGuiViewportFlags_TopMost;
@@ -17134,12 +19099,14 @@ void ImGui::WindowSyncOwnedViewport(ImGuiWindow* window, ImGuiWindow* parent_win
     if (!(window_flags & ImGuiWindowFlags_NoBackground))
         viewport_flags |= ImGuiViewportFlags_NoRendererClear;
 
+    // window->Viewport->Flagsを更新する。
     window->Viewport->Flags = viewport_flags;
 
     // Update parent viewport ID
     // (the !IsFallbackWindow test mimic the one done in WindowSelectViewport())
     if (window->WindowClass.ParentViewportId != (ImGuiID)-1)
     {
+        // old_parent_viewport_id は old parent viewport IDを保持し、条件を満たすか判定するために使う。
         ImGuiID old_parent_viewport_id = window->Viewport->ParentViewportId;
         window->Viewport->ParentViewportId = window->WindowClass.ParentViewportId;
         if (window->Viewport->ParentViewportId != old_parent_viewport_id)
@@ -17159,6 +19126,7 @@ void ImGui::WindowSyncOwnedViewport(ImGuiWindow* window, ImGuiWindow* parent_win
 
 // Called by user at the end of the main loop, after EndFrame()
 // This will handle the creation/update of all OS windows via function defined in the ImGuiPlatformIO api.
+// Platform_Windowsの状態を進める。
 void ImGui::UpdatePlatformWindows()
 {
     ImGuiContext& g = *GImGui;
@@ -17170,8 +19138,10 @@ void ImGui::UpdatePlatformWindows()
 
     // Create/resize/destroy platform windows to match each active viewport.
     // Skip the main viewport (index 0), which is always fully handled by the application!
+    // iがg.Viewports.Size未満の範囲を順に処理する。各回で destroy platform ウィンドウを更新する。Destroy Platform ウィンドウを処理する。
     for (int i = 1; i < g.Viewports.Size; i++)
     {
+        // viewport は viewportを保持し、条件を満たすか判定するために使う。
         ImGuiViewportP* viewport = g.Viewports[i];
 
         // Destroy platform window if the viewport hasn't been submitted or if it is hosting a hidden window
@@ -17217,11 +19187,15 @@ void ImGui::UpdatePlatformWindows()
         // Update title bar (if it changed)
         if (ImGuiWindow* window_for_title = GetWindowForTitleDisplay(viewport->Window))
         {
+            // title_begin は title_beginを保持し、FindRenderedTextEnd に渡すときに使う。
             const char* title_begin = window_for_title->Name;
+            // title_end は title 終了を保持し、ImHashStr に渡すときに使う。
             char* title_end = (char*)(intptr_t)FindRenderedTextEnd(title_begin);
+            // title_hash は ImHashStr から取得した title_hash。後続処理を続けられるか判定するために使う。
             const ImGuiID title_hash = ImHashStr(title_begin, title_end - title_begin);
             if (viewport->LastNameHash != title_hash)
             {
+                // title_end_backup_c は title 終了 backup cを保持し、関連する処理で状態や値を参照するために使う。
                 char title_end_backup_c = *title_end;
                 *title_end = 0; // Cut existing buffer short instead of doing an alloc/free, no small gain.
                 g.PlatformIO.Platform_SetWindowTitle(viewport, title_begin);
@@ -17239,6 +19213,7 @@ void ImGui::UpdatePlatformWindows()
         if (g.PlatformIO.Platform_UpdateWindow)
             g.PlatformIO.Platform_UpdateWindow(viewport);
 
+        // 条件 (is_new_platform_window) を確認する。
         if (is_new_platform_window)
         {
             // On startup ensure new platform window don't steal focus (give it a few frames, as nested contents may lead to viewport being created a few frames late)
@@ -17271,20 +19246,25 @@ void ImGui::UpdatePlatformWindows()
 //        if ((platform_io.Viewports[i]->Flags & ImGuiViewportFlags_Minimized) == 0)
 //            MySwapBufferFunction(platform_io.Viewports[i], my_args);
 //
+// Platform Windows 既定を描画する。
 void ImGui::RenderPlatformWindowsDefault(void* platform_render_arg, void* renderer_render_arg)
 {
     // Skip the main viewport (index 0), which is always fully handled by the application!
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
+    // iがplatform_io.Viewports.Size未満の範囲を順に処理する。各回で Platform 描画 ウィンドウを処理する。Renderer 描画 ウィンドウを処理する。
     for (int i = 1; i < platform_io.Viewports.Size; i++)
     {
+        // viewport は viewportを保持し、条件を満たすか判定するために使う。
         ImGuiViewport* viewport = platform_io.Viewports[i];
         if (viewport->Flags & ImGuiViewportFlags_IsMinimized)
             continue;
         if (platform_io.Platform_RenderWindow) platform_io.Platform_RenderWindow(viewport, platform_render_arg);
         if (platform_io.Renderer_RenderWindow) platform_io.Renderer_RenderWindow(viewport, renderer_render_arg);
     }
+    // iがplatform_io.Viewports.Size未満の範囲を順に処理する。各回で Platform_SwapBuffersを処理する。Renderer_SwapBuffersを処理する。
     for (int i = 1; i < platform_io.Viewports.Size; i++)
     {
+        // viewport は viewportを保持し、条件を満たすか判定するために使う。
         ImGuiViewport* viewport = platform_io.Viewports[i];
         if (viewport->Flags & ImGuiViewportFlags_IsMinimized)
             continue;
@@ -17293,9 +19273,11 @@ void ImGui::RenderPlatformWindowsDefault(void* platform_render_arg, void* render
     }
 }
 
+// Platform_Monitor_For_Posを検索する。
 static int ImGui::FindPlatformMonitorForPos(const ImVec2& pos)
 {
     ImGuiContext& g = *GImGui;
+    // monitor_nがg.PlatformIO.Monitors.Size未満の範囲を順に処理する。
     for (int monitor_n = 0; monitor_n < g.PlatformIO.Monitors.Size; monitor_n++)
     {
         const ImGuiPlatformMonitor& monitor = g.PlatformIO.Monitors[monitor_n];
@@ -17308,10 +19290,12 @@ static int ImGui::FindPlatformMonitorForPos(const ImVec2& pos)
 // Search for the monitor with the largest intersection area with the given rectangle
 // We generally try to avoid searching loops but the monitor count should be very small here
 // FIXME-OPT: We could test the last monitor used for that viewport first, and early
+// Platform_Monitor_For_Rectを検索する。
 static int ImGui::FindPlatformMonitorForRect(const ImRect& rect)
 {
     ImGuiContext& g = *GImGui;
 
+    // monitor 件数を用意する。
     const int monitor_count = g.PlatformIO.Monitors.Size;
     if (monitor_count <= 1)
         return monitor_count - 1;
@@ -17320,16 +19304,20 @@ static int ImGui::FindPlatformMonitorForRect(const ImRect& rect)
     // This is necessary for tooltips which always resize down to zero at first.
     const float surface_threshold = ImMax(rect.GetWidth() * rect.GetHeight() * 0.5f, 1.0f);
     int best_monitor_n = 0; // Default to the first monitor as fallback
+    // best_monitor_surface は best_monitor_surfaceを保持し、条件を満たすか判定するために使う。
     float best_monitor_surface = 0.001f;
 
+    // 継続条件 monitor_n < g.PlatformIO.Monitors.Size && best_monitor_surface < surface_threshold を満たす間繰り返す。各回で ClipWithFullを処理する。best monitor 地表を更新する。
     for (int monitor_n = 0; monitor_n < g.PlatformIO.Monitors.Size && best_monitor_surface < surface_threshold; monitor_n++)
     {
         const ImGuiPlatformMonitor& monitor = g.PlatformIO.Monitors[monitor_n];
+        // monitor_rect は ImRect から取得した monitor_rect。後続処理を続けられるか判定するために使う。
         const ImRect monitor_rect = ImRect(monitor.MainPos, monitor.MainPos + monitor.MainSize);
         if (monitor_rect.Contains(rect))
             return monitor_n;
         ImRect overlapping_rect = rect;
         overlapping_rect.ClipWithFull(monitor_rect);
+        // overlapping_surface は overlapping_surfaceを保持し、条件を満たすか判定するために使う。
         float overlapping_surface = overlapping_rect.GetWidth() * overlapping_rect.GetHeight();
         if (overlapping_surface < best_monitor_surface)
             continue;
@@ -17340,22 +19328,26 @@ static int ImGui::FindPlatformMonitorForRect(const ImRect& rect)
 }
 
 // Update monitor from viewport rectangle (we'll use this info to clamp windows and save windows lost in a removed monitor)
+// Viewport_Platform_Monitorの状態を進める。
 static void ImGui::UpdateViewportPlatformMonitor(ImGuiViewportP* viewport)
 {
     viewport->PlatformMonitor = (short)FindPlatformMonitorForRect(viewport->GetMainRect());
 }
 
 // Return value is always != NULL, but don't hold on it across frames.
+// Viewport_Platform_Monitorを取得する。
 const ImGuiPlatformMonitor* ImGui::GetViewportPlatformMonitor(ImGuiViewport* viewport_p)
 {
     ImGuiContext& g = *GImGui;
     ImGuiViewportP* viewport = (ImGuiViewportP*)(void*)viewport_p;
+    // monitor_idx は monitor_idxを保持し、配列や一覧の参照位置を指定する。
     int monitor_idx = viewport->PlatformMonitor;
     if (monitor_idx >= 0 && monitor_idx < g.PlatformIO.Monitors.Size)
         return &g.PlatformIO.Monitors[monitor_idx];
     return &g.FallbackMonitor;
 }
 
+// IMGUI デバッグ LOG VIEWPORTを処理する。Renderer Destroy ウィンドウを処理する。
 void ImGui::DestroyPlatformWindow(ImGuiViewportP* viewport)
 {
     ImGuiContext& g = *GImGui;
@@ -17381,6 +19373,7 @@ void ImGui::DestroyPlatformWindow(ImGuiViewportP* viewport)
     viewport->ClearRequestFlags();
 }
 
+// Destroy Platform ウィンドウを処理する。
 void ImGui::DestroyPlatformWindows()
 {
     // We call the destroy window on every viewport (including the main viewport, index 0) to give a chance to the backend
@@ -17390,6 +19383,7 @@ void ImGui::DestroyPlatformWindows()
     // It is expected that the backend can handle calls to Renderer_DestroyWindow/Platform_DestroyWindow without
     // crashing if it doesn't have data stored.
     ImGuiContext& g = *GImGui;
+    // g.Viewportsの要素数分を順に処理する。各回で Destroy Platform ウィンドウを処理する。
     for (ImGuiViewportP* viewport : g.Viewports)
         DestroyPlatformWindow(viewport);
 }
@@ -17477,16 +19471,23 @@ enum ImGuiDockRequestType
 
 struct ImGuiDockRequest
 {
+    /// Type は Typeを保持し、条件を満たすか判定するために使う。
     ImGuiDockRequestType    Type;
     ImGuiWindow*            DockTargetWindow;   // Destination/Target Window to dock into (may be a loose window or a DockNode, might be NULL in which case DockTargetNode cannot be NULL)
     ImGuiDockNode*          DockTargetNode;     // Destination/Target Node to dock into
     ImGuiWindow*            DockPayload;        // Source/Payload window to dock (may be a loose window or a DockNode), [Optional]
+    /// DockSplitDir は DockSplitDirを保持し、IMGUI_DEBUG_LOG_DOCKING に渡すときに使う。
     ImGuiDir                DockSplitDir;
+    /// DockSplitRatio は Dock Split 比率を作業値として保持し、処理中に更新する。
     float                   DockSplitRatio;
+    /// DockSplitOuter は DockSplitOuterのフラグ。対象の状態を表すために使う。
     bool                    DockSplitOuter;
+    /// UndockTargetWindow は Undock 対象 ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow*            UndockTargetWindow;
+    /// UndockTargetNode は Undock 対象 Nodeを保持し、条件を満たすか判定するために使う。
     ImGuiDockNode*          UndockTargetNode;
 
+    // Typeを更新する。Dock 対象 ウィンドウを更新する。
     ImGuiDockRequest()
     {
         Type = ImGuiDockRequestType_None;
@@ -17500,32 +19501,49 @@ struct ImGuiDockRequest
 
 struct ImGuiDockPreviewData
 {
+    /// FutureNode は FutureNodeを保持し、条件を満たすか判定するために使う。
     ImGuiDockNode   FutureNode;
+    /// IsDropAllowed は IsDropAllowedのフラグ。条件分岐の切り替えに使う。
     bool            IsDropAllowed;
+    /// IsCenterAvailable は Is 中心 Availableのフラグ。条件分岐の切り替えに使う。
     bool            IsCenterAvailable;
     bool            IsSidesAvailable;           // Hold your breath, grammar freaks..
     bool            IsSplitDirExplicit;         // Set when hovered the drop rect (vs. implicit SplitDir==None when hovered the window)
+    /// SplitNode は SplitNodeを保持し、DockContextQueueDock に渡すときに使う。
     ImGuiDockNode*  SplitNode;
+    /// SplitDir は SplitDirを保持し、条件を満たすか判定するために使う。
     ImGuiDir        SplitDir;
+    /// SplitRatio は Split 比率を保持し、DockContextQueueDock に渡すときに使う。
     float           SplitRatio;
     ImRect          DropRectsDraw[ImGuiDir_COUNT + 1];  // May be slightly different from hit-testing drop rects used in DockNodeCalcDropRects()
 
+    // IsDropAllowedを更新する。SplitNodeを更新する。
     ImGuiDockPreviewData() : FutureNode(0) { IsDropAllowed = IsCenterAvailable = IsSidesAvailable = IsSplitDirExplicit = false; SplitNode = NULL; SplitDir = ImGuiDir_None; SplitRatio = 0.f; for (int n = 0; n < IM_ARRAYSIZE(DropRectsDraw); n++) DropRectsDraw[n] = ImRect(+FLT_MAX, +FLT_MAX, -FLT_MAX, -FLT_MAX); }
 };
 
 // Persistent Settings data, stored contiguously in SettingsNodes (sizeof() ~32 bytes)
 struct ImGuiDockNodeSettings
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID             ID;
+    /// ParentNodeId は Parent Node IDを保持し、条件を満たすか判定するために使う。
     ImGuiID             ParentNodeId;
+    /// ParentWindowId は Parent ウィンドウ IDを保持し、条件を満たすか判定するために使う。
     ImGuiID             ParentWindowId;
+    /// SelectedTabId は 選択 Tab IDを保持し、条件を満たすか判定するために使う。
     ImGuiID             SelectedTabId;
+    /// SplitAxis は Split 軸を保持し、条件を満たすか判定するために使う。
     signed char         SplitAxis;
+    /// Depth は 深度を保持し、ImMax に渡すときに使う。
     char                Depth;
     ImGuiDockNodeFlags  Flags;                  // NB: We save individual flags one by one in ascii format (ImGuiDockNodeFlags_SavedFlagsMask_)
+    /// Pos は 位置を保持し、処理結果として呼び出し元へ返す。
     ImVec2ih            Pos;
+    /// Size は サイズを保持し、配列や一覧の参照位置を指定する。
     ImVec2ih            Size;
+    /// SizeRef は サイズ Refを保持し、条件を満たすか判定するために使う。
     ImVec2ih            SizeRef;
+    // memsetを処理する。Split 軸を更新する。
     ImGuiDockNodeSettings() { memset(this, 0, sizeof(*this)); SplitAxis = ImGuiAxis_None; }
 };
 
@@ -17569,6 +19587,7 @@ namespace ImGui
     static void             DockNodeCalcTabBarLayout(const ImGuiDockNode* node, ImRect* out_title_rect, ImRect* out_tab_bar_rect, ImVec2* out_window_menu_button_pos, ImVec2* out_close_button_pos);
     static void             DockNodeCalcSplitRects(ImVec2& pos_old, ImVec2& size_old, ImVec2& pos_new, ImVec2& size_new, ImGuiDir dir, ImVec2 size_new_desired);
     static bool             DockNodeCalcDropRectsAndTestMousePos(const ImRect& parent, ImGuiDir dir, ImRect& out_draw, bool outer_docking, ImVec2* test_mouse_pos);
+    // Im 形式 Stringを処理する。
     static const char*      DockNodeGetHostWindowTitle(ImGuiDockNode* node, char* buf, int buf_size) { ImFormatString(buf, buf_size, "##DockNode_%02X", node->ID); return buf; }
     static int              DockNodeGetTabOrder(ImGuiWindow* window);
 
@@ -17619,6 +19638,7 @@ namespace ImGui
 // - DockContextBuildAddWindowsToNodes()
 //-----------------------------------------------------------------------------
 
+// ini_handler.TypeNameを更新する。ini_handler.TypeHashを更新する。
 void ImGui::DockContextInitialize(ImGuiContext* ctx)
 {
     ImGuiContext& g = *ctx;
@@ -17635,17 +19655,21 @@ void ImGui::DockContextInitialize(ImGuiContext* ctx)
     ini_handler.WriteAllFn = DockSettingsHandler_WriteAll;
     g.SettingsHandlers.push_back(ini_handler);
 
+    // g.DockNodeWindowMenuHandlerを更新する。
     g.DockNodeWindowMenuHandler = &DockNodeWindowMenuHandler_Default;
 }
 
+// IM_DELETEを処理する。
 void ImGui::DockContextShutdown(ImGuiContext* ctx)
 {
     ImGuiDockContext* dc = &ctx->DockContext;
+    // nがdc->Nodes.Data.Size未満の範囲を順に処理する。各回で IM_DELETEを処理する。
     for (int n = 0; n < dc->Nodes.Data.Size; n++)
         if (ImGuiDockNode* node = (ImGuiDockNode*)dc->Nodes.Data[n].val_p)
             IM_DELETE(node);
 }
 
+// IM_UNUSEDを処理する。IM_ASSERTを処理する。
 void ImGui::DockContextClearNodes(ImGuiContext* ctx, ImGuiID root_id, bool clear_settings_refs)
 {
     IM_UNUSED(ctx);
@@ -17656,9 +19680,11 @@ void ImGui::DockContextClearNodes(ImGuiContext* ctx, ImGuiID root_id, bool clear
 
 // [DEBUG] This function also acts as a defacto test to make sure we can rebuild from scratch without a glitch
 // (Different from DockSettingsHandler_ClearAll() + DockSettingsHandler_ApplyAll() because this reuses current settings!)
+// IMGUI デバッグ LOG DOCKINGを処理する。Ini 設定 To Memoryを保存する。
 void ImGui::DockContextRebuildNodes(ImGuiContext* ctx)
 {
     ImGuiContext& g = *ctx;
+    // dc は dcを保持し、DockContextBuildNodesFromSettings に渡すときに使う。
     ImGuiDockContext* dc = &ctx->DockContext;
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockContextRebuildNodes\n");
     SaveIniSettingsToMemory();
@@ -17669,9 +19695,11 @@ void ImGui::DockContextRebuildNodes(ImGuiContext* ctx)
 }
 
 // Docking context update function, called by NewFrame()
+// Dock コンテキスト Clear Nodesを処理する。DockBuilderRemoveNodeChildNodesを処理する。
 void ImGui::DockContextNewFrameUpdateUndocking(ImGuiContext* ctx)
 {
     ImGuiContext& g = *ctx;
+    // dc は dcを保持し、条件を満たすか判定するために使う。
     ImGuiDockContext* dc = &ctx->DockContext;
     if (!(g.IO.ConfigFlags & ImGuiConfigFlags_DockingEnable))
     {
@@ -17682,6 +19710,7 @@ void ImGui::DockContextNewFrameUpdateUndocking(ImGuiContext* ctx)
 
     // Setting NoSplit at runtime merges all nodes
     if (g.IO.ConfigDockingNoSplit)
+        // nがdc->Nodes.Data.Size未満の範囲を順に処理する。各回で DockBuilderRemoveNodeChildNodesを処理する。
         for (int n = 0; n < dc->Nodes.Data.Size; n++)
             if (ImGuiDockNode* node = (ImGuiDockNode*)dc->Nodes.Data[n].val_p)
                 if (node->IsRootNode() && node->IsSplitNode())
@@ -17702,6 +19731,7 @@ void ImGui::DockContextNewFrameUpdateUndocking(ImGuiContext* ctx)
     }
 
     // Process Undocking requests (we need to process them _before_ the UpdateMouseMovingWindowNewFrame call in NewFrame)
+    // dc->Requestsの要素数分を順に処理する。各回で Dock コンテキスト Process Undock ウィンドウを処理する。Dock コンテキスト Process Undock Nodeを処理する。
     for (ImGuiDockRequest& req : dc->Requests)
     {
         if (req.Type == ImGuiDockRequestType_Undock && req.UndockTargetWindow)
@@ -17712,6 +19742,7 @@ void ImGui::DockContextNewFrameUpdateUndocking(ImGuiContext* ctx)
 }
 
 // Docking context update function, called by NewFrame()
+// g.DebugHoveredDockNodeを更新する。Dock コンテキスト Process Dockを処理する。
 void ImGui::DockContextNewFrameUpdateDocking(ImGuiContext* ctx)
 {
     ImGuiContext& g = *ctx;
@@ -17732,6 +19763,7 @@ void ImGui::DockContextNewFrameUpdateDocking(ImGuiContext* ctx)
     }
 
     // Process Docking requests
+    // dc->Requestsの要素数分を順に処理する。各回で Dock コンテキスト Process Dockを処理する。
     for (ImGuiDockRequest& req : dc->Requests)
         if (req.Type == ImGuiDockRequestType_Dock)
             DockContextProcessDock(ctx, &req);
@@ -17739,44 +19771,53 @@ void ImGui::DockContextNewFrameUpdateDocking(ImGuiContext* ctx)
 
     // Create windows for each automatic docking nodes
     // We can have NULL pointers when we delete nodes, but because ID are recycled this should amortize nicely (and our node count will never be very high)
+    // nがdc->Nodes.Data.Size未満の範囲を順に処理する。各回で DockNodeUpdateを処理する。
     for (int n = 0; n < dc->Nodes.Data.Size; n++)
         if (ImGuiDockNode* node = (ImGuiDockNode*)dc->Nodes.Data[n].val_p)
             if (node->IsFloatingNode())
                 DockNodeUpdate(node);
 }
 
+// Channels Set 現在を処理する。Rect_Filledを加える。
 void ImGui::DockContextEndFrame(ImGuiContext* ctx)
 {
     // Draw backgrounds of node missing their window
     ImGuiContext& g = *ctx;
     ImGuiDockContext* dc = &g.DockContext;
+    // nがdc->Nodes.Data.Size未満の範囲を順に処理する。各回で Channels Set 現在を処理する。Rect_Filledを加える。
     for (int n = 0; n < dc->Nodes.Data.Size; n++)
         if (ImGuiDockNode* node = (ImGuiDockNode*)dc->Nodes.Data[n].val_p)
             if (node->LastFrameActive == g.FrameCount && node->IsVisible && node->HostWindow && node->IsLeafNode() && !node->IsBgDrawnThisFrame)
             {
+                // bg_rect は bg_rectを保持し、CalcRoundingFlagsForRectInRect に渡すときに使う。
                 ImRect bg_rect(node->Pos + ImVec2(0.0f, GetFrameHeight()), node->Pos + node->Size);
+                // bg_rounding_flags は CalcRoundingFlagsForRectInRect から取得した bg rounding フラグ。AddRectFilled に渡すときに使う。
                 ImDrawFlags bg_rounding_flags = CalcRoundingFlagsForRectInRect(bg_rect, node->HostWindow->Rect(), g.Style.DockingSeparatorSize);
                 node->HostWindow->DrawList->ChannelsSetCurrent(DOCKING_HOST_DRAW_CHANNEL_BG);
                 node->HostWindow->DrawList->AddRectFilled(bg_rect.Min, bg_rect.Max, node->LastBgColor, node->HostWindow->WindowRounding, bg_rounding_flags);
             }
 }
 
+// Dock コンテキスト Find Node By IDを処理する。
 ImGuiDockNode* ImGui::DockContextFindNodeByID(ImGuiContext* ctx, ImGuiID id)
 {
     return (ImGuiDockNode*)ctx->DockContext.Nodes.GetVoidPtr(id);
 }
 
+// Dock コンテキスト Gen Node IDを処理する。
 ImGuiID ImGui::DockContextGenNodeID(ImGuiContext* ctx)
 {
     // Generate an ID for new node (the exact ID value doesn't matter as long as it is not already used)
     // FIXME-OPT FIXME-DOCK: This is suboptimal, even if the node count is small enough not to be a worry.0
     // We should poke in ctx->Nodes to find a suitable ID faster. Even more so trivial that ctx->Nodes lookup is already sorted.
     ImGuiID id = 0x0001;
+    // 条件 (DockContextFindNodeByID(ctx, id) != NULL) を満たす間繰り返す。
     while (DockContextFindNodeByID(ctx, id) != NULL)
         id++;
     return id;
 }
 
+// IDを更新する。IM_ASSERTを処理する。
 static ImGuiDockNode* ImGui::DockContextAddNode(ImGuiContext* ctx, ImGuiID id)
 {
     // Generate an ID for the new node (the exact ID value doesn't matter as long as it is not already used) and add the first window.
@@ -17788,34 +19829,42 @@ static ImGuiDockNode* ImGui::DockContextAddNode(ImGuiContext* ctx, ImGuiID id)
 
     // We don't set node->LastFrameAlive on construction. Nodes are always created at all time to reflect .ini settings!
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockContextAddNode 0x%08X\n", id);
+    // node は nodeを保持し、処理結果として呼び出し元へ返す。
     ImGuiDockNode* node = IM_NEW(ImGuiDockNode)(id);
     ctx->DockContext.Nodes.SetVoidPtr(node->ID, node);
     return node;
 }
 
+// IMGUI デバッグ LOG DOCKINGを処理する。IM_ASSERTを処理する。
 static void ImGui::DockContextRemoveNode(ImGuiContext* ctx, ImGuiDockNode* node, bool merge_sibling_into_parent_node)
 {
     ImGuiContext& g = *ctx;
     ImGuiDockContext* dc = &ctx->DockContext;
 
+    // IMGUI デバッグ LOG DOCKINGを処理する。
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockContextRemoveNode 0x%08X\n", node->ID);
     IM_ASSERT(DockContextFindNodeByID(ctx, node->ID) == node);
     IM_ASSERT(node->ChildNodes[0] == NULL && node->ChildNodes[1] == NULL);
     IM_ASSERT(node->Windows.Size == 0);
 
+    // 条件 (node->HostWindow) を確認する。
     if (node->HostWindow)
         node->HostWindow->DockNodeAsHost = NULL;
 
+    // * parent_nodeを用意する。
     ImGuiDockNode* parent_node = node->ParentNode;
+    // merge は mergeのフラグ。条件分岐の切り替えに使う。
     const bool merge = (merge_sibling_into_parent_node && parent_node != NULL);
     if (merge)
     {
         IM_ASSERT(parent_node->ChildNodes[0] == node || parent_node->ChildNodes[1] == node);
+        // sibling_node は sibling_nodeを保持し、DockNodeTreeMerge に渡すときに使う。
         ImGuiDockNode* sibling_node = (parent_node->ChildNodes[0] == node ? parent_node->ChildNodes[1] : parent_node->ChildNodes[0]);
         DockNodeTreeMerge(&g, parent_node, sibling_node);
     }
     else
     {
+        // 継続条件 parent_node && n < IM_ARRAYSIZE(parent_node->ChildNodes) を満たす間繰り返す。各回で node->ParentNode->ChildNodes[n]を更新する。
         for (int n = 0; parent_node && n < IM_ARRAYSIZE(parent_node->ChildNodes); n++)
             if (parent_node->ChildNodes[n] == node)
                 node->ParentNode->ChildNodes[n] = NULL;
@@ -17824,9 +19873,12 @@ static void ImGui::DockContextRemoveNode(ImGuiContext* ctx, ImGuiDockNode* node,
     }
 }
 
+// IMGUI CDECL Dock Node Comparer 深度 Most Firstを処理する。
 static int IMGUI_CDECL DockNodeComparerDepthMostFirst(const void* lhs, const void* rhs)
 {
+    // a は aを保持し、処理結果として呼び出し元へ返す。
     const ImGuiDockNode* a = *(const ImGuiDockNode* const*)lhs;
+    // b は bを保持し、処理結果として呼び出し元へ返す。
     const ImGuiDockNode* b = *(const ImGuiDockNode* const*)rhs;
     return ImGui::DockNodeGetDepth(b) - ImGui::DockNodeGetDepth(a);
 }
@@ -17834,25 +19886,34 @@ static int IMGUI_CDECL DockNodeComparerDepthMostFirst(const void* lhs, const voi
 // Pre C++0x doesn't allow us to use a function-local type (without linkage) as template parameter, so we moved this here.
 struct ImGuiDockContextPruneNodeData
 {
+    /// CountWindows は 件数 Windowsを保持し、条件を満たすか判定するために使う。 CountChildWindows は 件数 Child Windowsを作業値として保持し、処理中に更新する。 CountChildNodes は 件数 Child Nodesを作業値として保持し、処理中に更新する。
     int         CountWindows, CountChildWindows, CountChildNodes;
+    /// RootId は Root IDを保持し、条件を満たすか判定するために使う。
     ImGuiID     RootId;
+    // 件数 Windowsを更新する。Root IDを更新する。
     ImGuiDockContextPruneNodeData() { CountWindows = CountChildWindows = CountChildNodes = 0; RootId = 0; }
 };
 
 // Garbage collect unused nodes (run once at init time)
+// IM_ASSERTを処理する。Reserveを処理する。
 static void ImGui::DockContextPruneUnusedSettingsNodes(ImGuiContext* ctx)
 {
     ImGuiContext& g = *ctx;
+    // dc は dcを保持し、Reserve に渡すときに使う。
     ImGuiDockContext* dc = &ctx->DockContext;
     IM_ASSERT(g.Windows.Size == 0);
 
+    // poolを用意する。
     ImPool<ImGuiDockContextPruneNodeData> pool;
     pool.Reserve(dc->NodesSettings.Size);
 
     // Count child nodes and compute RootID
+    // settings_nがdc->NodesSettings.Size未満の範囲を順に処理する。各回で pool.GetOrAddByKey(settings->ID)->RootIdを更新する。
     for (int settings_n = 0; settings_n < dc->NodesSettings.Size; settings_n++)
     {
+        // settings は settingsを保持し、条件を満たすか判定するために使う。
         ImGuiDockNodeSettings* settings = &dc->NodesSettings[settings_n];
+        // parent_data は parent データを保持し、関連する処理で状態や値を参照するために使う。
         ImGuiDockContextPruneNodeData* parent_data = settings->ParentNodeId ? pool.GetByKey(settings->ParentNodeId) : 0;
         pool.GetOrAddByKey(settings->ID)->RootId = parent_data ? parent_data->RootId : settings->ID;
         if (settings->ParentNodeId)
@@ -17861,8 +19922,10 @@ static void ImGui::DockContextPruneUnusedSettingsNodes(ImGuiContext* ctx)
 
     // Count reference to dock ids from dockspaces
     // We track the 'auto-DockNode <- manual-Window <- manual-DockSpace' in order to avoid 'auto-DockNode' being ditched by DockContextPruneUnusedSettingsNodes()
+    // settings_nがdc->NodesSettings.Size未満の範囲を順に処理する。
     for (int settings_n = 0; settings_n < dc->NodesSettings.Size; settings_n++)
     {
+        // settings は settingsを保持し、条件を満たすか判定するために使う。
         ImGuiDockNodeSettings* settings = &dc->NodesSettings[settings_n];
         if (settings->ParentWindowId != 0)
             if (ImGuiWindowSettings* window_settings = FindWindowSettingsByID(settings->ParentWindowId))
@@ -17873,6 +19936,7 @@ static void ImGui::DockContextPruneUnusedSettingsNodes(ImGuiContext* ctx)
 
     // Count reference to dock ids from window settings
     // We guard against the possibility of an invalid .ini file (RootID may point to a missing node)
+    // 継続条件 settings != NULL を満たす間繰り返す。
     for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
         if (ImGuiID dock_id = settings->DockId)
             if (ImGuiDockContextPruneNodeData* data = pool.GetByKey(dock_id))
@@ -17883,14 +19947,19 @@ static void ImGui::DockContextPruneUnusedSettingsNodes(ImGuiContext* ctx)
             }
 
     // Prune
+    // settings_nがdc->NodesSettings.Size未満の範囲を順に処理する。各回で removeを更新する。IMGUI デバッグ LOG DOCKINGを処理する。
     for (int settings_n = 0; settings_n < dc->NodesSettings.Size; settings_n++)
     {
+        // settings は settingsを保持し、条件を満たすか判定するために使う。
         ImGuiDockNodeSettings* settings = &dc->NodesSettings[settings_n];
+        // data は GetByKey から取得した データ。後続処理を続けられるか判定するために使う。
         ImGuiDockContextPruneNodeData* data = pool.GetByKey(settings->ID);
         if (data == NULL || data->CountWindows > 1)
             continue;
+        // data_root は データ rootを保持し、条件を満たすか判定するために使う。
         ImGuiDockContextPruneNodeData* data_root = (data->RootId == settings->ID) ? data : pool.GetByKey(data->RootId);
 
+        // removeを用意する。
         bool remove = false;
         remove |= (data->CountWindows == 1 && settings->ParentNodeId == 0 && data->CountChildNodes == 0 && !(settings->Flags & ImGuiDockNodeFlags_CentralNode));  // Floating root node with only 1 window
         remove |= (data->CountWindows == 0 && settings->ParentNodeId == 0 && data->CountChildNodes == 0); // Leaf nodes with 0 window
@@ -17904,14 +19973,18 @@ static void ImGui::DockContextPruneUnusedSettingsNodes(ImGuiContext* ctx)
     }
 }
 
+// node->ParentNodeを更新する。node->Posを更新する。
 static void ImGui::DockContextBuildNodesFromSettings(ImGuiContext* ctx, ImGuiDockNodeSettings* node_settings_array, int node_settings_count)
 {
     // Build nodes
+    // node_nがnode_settings_count未満の範囲を順に処理する。各回で node->ParentNodeを更新する。node->Posを更新する。
     for (int node_n = 0; node_n < node_settings_count; node_n++)
     {
+        // settings は settingsを保持し、条件を満たすか判定するために使う。
         ImGuiDockNodeSettings* settings = &node_settings_array[node_n];
         if (settings->ID == 0)
             continue;
+        // node は DockContextAddNode から取得した node。後続処理を続けられるか判定するために使う。
         ImGuiDockNode* node = DockContextAddNode(ctx, settings->ID);
         node->ParentNode = settings->ParentNodeId ? DockContextFindNodeByID(ctx, settings->ParentNodeId) : NULL;
         node->Pos = ImVec2(settings->Pos.x, settings->Pos.y);
@@ -17929,15 +20002,18 @@ static void ImGui::DockContextBuildNodesFromSettings(ImGuiContext* ctx, ImGuiDoc
         // Bind host window immediately if it already exist (in case of a rebuild)
         // This is useful as the RootWindowForTitleBarHighlight links necessary to highlight the currently focused node requires node->HostWindow to be set.
         char host_window_title[20];
+        // root_node は DockNodeGetRootNode から取得した root_node。DockNodeGetHostWindowTitle に渡すときに使う。
         ImGuiDockNode* root_node = DockNodeGetRootNode(node);
         node->HostWindow = FindWindowByName(DockNodeGetHostWindowTitle(root_node, host_window_title, IM_ARRAYSIZE(host_window_title)));
     }
 }
 
+// IM_ASSERTを処理する。Dock Node Add ウィンドウを処理する。
 void ImGui::DockContextBuildAddWindowsToNodes(ImGuiContext* ctx, ImGuiID root_id)
 {
     // Rebind all windows to nodes (they can also lazily rebind but we'll have a visible glitch during the first frame)
     ImGuiContext& g = *ctx;
+    // g.Windowsの要素数分を順に処理する。各回で IM_ASSERTを処理する。Dock Node Add ウィンドウを処理する。
     for (ImGuiWindow* window : g.Windows)
     {
         if (window->DockId == 0 || window->LastFrameActive < g.FrameCount - 1)
@@ -17945,6 +20021,7 @@ void ImGui::DockContextBuildAddWindowsToNodes(ImGuiContext* ctx, ImGuiID root_id
         if (window->DockNode != NULL)
             continue;
 
+        // * nodeを用意する。
         ImGuiDockNode* node = DockContextFindNodeByID(ctx, window->DockId);
         IM_ASSERT(node != NULL);   // This should have been called after DockContextBuildNodesFromSettings()
         if (root_id == 0 || DockNodeGetRootNode(node)->ID == root_id)
@@ -17965,9 +20042,11 @@ void ImGui::DockContextBuildAddWindowsToNodes(ImGuiContext* ctx, ImGuiID root_id
 // - DockContextCalcDropPosForDocking()
 //-----------------------------------------------------------------------------
 
+// IM_ASSERTを処理する。req.Typeを更新する。
 void ImGui::DockContextQueueDock(ImGuiContext* ctx, ImGuiWindow* target, ImGuiDockNode* target_node, ImGuiWindow* payload, ImGuiDir split_dir, float split_ratio, bool split_outer)
 {
     IM_ASSERT(target != payload);
+    // req は reqを作業値として保持し、処理中に更新する。
     ImGuiDockRequest req;
     req.Type = ImGuiDockRequestType_Dock;
     req.DockTargetWindow = target;
@@ -17979,40 +20058,51 @@ void ImGui::DockContextQueueDock(ImGuiContext* ctx, ImGuiWindow* target, ImGuiDo
     ctx->DockContext.Requests.push_back(req);
 }
 
+// req.Typeを更新する。req.UndockTargetWindowを更新する。
 void ImGui::DockContextQueueUndockWindow(ImGuiContext* ctx, ImGuiWindow* window)
 {
+    // req は reqを作業値として保持し、処理中に更新する。
     ImGuiDockRequest req;
     req.Type = ImGuiDockRequestType_Undock;
     req.UndockTargetWindow = window;
     ctx->DockContext.Requests.push_back(req);
 }
 
+// req.Typeを更新する。req.UndockTargetNodeを更新する。
 void ImGui::DockContextQueueUndockNode(ImGuiContext* ctx, ImGuiDockNode* node)
 {
+    // req は reqを作業値として保持し、処理中に更新する。
     ImGuiDockRequest req;
     req.Type = ImGuiDockRequestType_Undock;
     req.UndockTargetNode = node;
     ctx->DockContext.Requests.push_back(req);
 }
 
+// req.Typeを更新する。
 void ImGui::DockContextQueueNotifyRemovedNode(ImGuiContext* ctx, ImGuiDockNode* node)
 {
     ImGuiDockContext* dc = &ctx->DockContext;
+    // dc->Requestsの要素数分を順に処理する。各回で req.Typeを更新する。
     for (ImGuiDockRequest& req : dc->Requests)
         if (req.DockTargetNode == node)
             req.Type = ImGuiDockRequestType_None;
 }
 
+// IM_ASSERTを処理する。IM_UNUSEDを処理する。
 void ImGui::DockContextProcessDock(ImGuiContext* ctx, ImGuiDockRequest* req)
 {
     IM_ASSERT((req->Type == ImGuiDockRequestType_Dock && req->DockPayload != NULL) || (req->Type == ImGuiDockRequestType_Split && req->DockPayload == NULL));
     IM_ASSERT(req->DockTargetWindow != NULL || req->DockTargetNode != NULL);
 
+    // & gを用意する。
     ImGuiContext& g = *ctx;
     IM_UNUSED(g);
 
+    // * payload_windowを用意する。
     ImGuiWindow* payload_window = req->DockPayload;     // Optional
+    // target_window は 対象 ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* target_window = req->DockTargetWindow;
+    // node は nodeを保持し、条件を満たすか判定するために使う。
     ImGuiDockNode* node = req->DockTargetNode;
     if (payload_window)
         IMGUI_DEBUG_LOG_DOCKING("[docking] DockContextProcessDock node 0x%08X target '%s' dock window '%s', split_dir %d\n", node ? node->ID : 0, target_window ? target_window->Name : "NULL", payload_window->Name, req->DockSplitDir);
@@ -18021,6 +20111,7 @@ void ImGui::DockContextProcessDock(ImGuiContext* ctx, ImGuiDockRequest* req)
 
     // Decide which Tab will be selected at the end of the operation
     ImGuiID next_selected_id = 0;
+    // payload_node は payload_nodeを保持し、条件を満たすか判定するために使う。
     ImGuiDockNode* payload_node = NULL;
     if (payload_window)
     {
@@ -18053,30 +20144,36 @@ void ImGui::DockContextProcessDock(ImGuiContext* ctx, ImGuiDockRequest* req)
         }
     }
 
+    // split_dirを用意する。
     ImGuiDir split_dir = req->DockSplitDir;
     if (split_dir != ImGuiDir_None)
     {
         // Split into two, one side will be our payload node unless we are dropping a loose window
         const ImGuiAxis split_axis = (split_dir == ImGuiDir_Left || split_dir == ImGuiDir_Right) ? ImGuiAxis_X : ImGuiAxis_Y;
         const int split_inheritor_child_idx = (split_dir == ImGuiDir_Left || split_dir == ImGuiDir_Up) ? 1 : 0; // Current contents will be moved to the opposite side
+        // split_ratio は split 比率を保持し、DockNodeTreeSplit に渡すときに使う。
         const float split_ratio = req->DockSplitRatio;
         DockNodeTreeSplit(ctx, node, split_axis, split_inheritor_child_idx, split_ratio, payload_node);  // payload_node may be NULL here!
+        // new_node は new_nodeを作業値として保持し、処理中に更新する。
         ImGuiDockNode* new_node = node->ChildNodes[split_inheritor_child_idx ^ 1];
         new_node->HostWindow = node->HostWindow;
         node = new_node;
     }
     node->SetLocalFlags(node->LocalFlags & ~ImGuiDockNodeFlags_HiddenTabBar);
 
+    // 条件 (node != payload_node) を確認する。
     if (node != payload_node)
     {
         // Create tab bar before we call DockNodeMoveWindows (which would attempt to move the old tab-bar, which would lead us to payload tabs wrongly appearing before target tabs!)
         if (node->Windows.Size > 0 && node->TabBar == NULL)
         {
             DockNodeAddTabBar(node);
+            // nがnode->Windows.Size未満の範囲を順に処理する。各回で タブ Bar Add タブを処理する。
             for (int n = 0; n < node->Windows.Size; n++)
                 TabBarAddTab(node->TabBar, ImGuiTabItemFlags_None, node->Windows[n]);
         }
 
+        // 条件 (payload_node != NULL) を確認する。
         if (payload_node != NULL)
         {
             // Transfer full payload node (with 1+ child windows or child nodes)
@@ -18088,6 +20185,7 @@ void ImGui::DockContextProcessDock(ImGuiContext* ctx, ImGuiDockRequest* req)
                     // In this situation, we move the windows of the target node into the currently visible node of the payload.
                     // This allows us to preserve some of the underlying dock tree settings nicely.
                     IM_ASSERT(payload_node->OnlyNodeWithWindows != NULL); // The docking should have been blocked by DockNodePreviewDockSetup() early on and never submitted.
+                    // visible_node は 表示 nodeを保持し、条件を満たすか判定するために使う。
                     ImGuiDockNode* visible_node = payload_node->OnlyNodeWithWindows;
                     if (visible_node->TabBar)
                         IM_ASSERT(visible_node->TabBar->Tabs.Size > 0);
@@ -18101,6 +20199,7 @@ void ImGui::DockContextProcessDock(ImGuiContext* ctx, ImGuiDockRequest* req)
                     // FIXME-DOCK: If we had to transfer other flags here, what would the policy be?
                     ImGuiDockNode* last_focused_node = DockContextFindNodeByID(ctx, payload_node->LastFocusedNodeId);
                     IM_ASSERT(last_focused_node != NULL);
+                    // last_focused_root_node は DockNodeGetRootNode から取得した 末尾 focused root node。IM_ASSERT に渡すときに使う。
                     ImGuiDockNode* last_focused_root_node = DockNodeGetRootNode(last_focused_node);
                     IM_ASSERT(last_focused_root_node == DockNodeGetRootNode(payload_node));
                     last_focused_node->SetLocalFlags(last_focused_node->LocalFlags | ImGuiDockNodeFlags_CentralNode);
@@ -18108,11 +20207,13 @@ void ImGui::DockContextProcessDock(ImGuiContext* ctx, ImGuiDockRequest* req)
                     last_focused_root_node->CentralNode = last_focused_node;
                 }
 
+                // IM_ASSERTを処理する。
                 IM_ASSERT(node->Windows.Size == 0);
                 DockNodeMoveChildNodes(node, payload_node);
             }
             else
             {
+                // payload_dock_id は payload dock IDを保持し、条件を満たすか判定するために使う。
                 const ImGuiID payload_dock_id = payload_node->ID;
                 DockNodeMoveWindows(node, payload_node);
                 DockSettingsRenameNodeReferences(payload_dock_id, node->ID);
@@ -18149,21 +20250,26 @@ void ImGui::DockContextProcessDock(ImGuiContext* ctx, ImGuiDockRequest* req)
 // Solution:
 //   When undocking a window we currently force its maximum size to 90% of the host viewport or monitor.
 // Reevaluate this when we implement preserving docked/undocked size ("docking_wip/undocked_size" branch).
+// 最大 サイズを更新する。
 static ImVec2 FixLargeWindowsWhenUndocking(const ImVec2& size, ImGuiViewport* ref_viewport)
 {
     if (ref_viewport == NULL)
         return size;
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
+    // max_size は ImTrunc から取得した 最大 サイズ。処理結果として呼び出し元に返す。
     ImVec2 max_size = ImTrunc(ref_viewport->WorkSize * 0.90f);
     if (g.ConfigFlagsCurrFrame & ImGuiConfigFlags_ViewportsEnable)
     {
+        // monitor は GetViewportPlatformMonitor から取得した monitor。ImTrunc に渡すときに使う。
         const ImGuiPlatformMonitor* monitor = ImGui::GetViewportPlatformMonitor(ref_viewport);
         max_size = ImTrunc(monitor->WorkSize * 0.90f);
     }
     return ImMin(size, max_size);
 }
 
+// IMGUI デバッグ LOG DOCKINGを処理する。Dock Node Remove ウィンドウを処理する。
 void ImGui::DockContextProcessUndockWindow(ImGuiContext* ctx, ImGuiWindow* window, bool clear_persistent_docking_ref)
 {
     ImGuiContext& g = *ctx;
@@ -18177,9 +20283,11 @@ void ImGui::DockContextProcessUndockWindow(ImGuiContext* ctx, ImGuiWindow* windo
     window->DockNodeIsVisible = window->DockTabIsVisible = false;
     window->Size = window->SizeFull = FixLargeWindowsWhenUndocking(window->SizeFull, window->Viewport);
 
+    // Mark Ini 設定 Dirtyを処理する。
     MarkIniSettingsDirty();
 }
 
+// IMGUI デバッグ LOG DOCKINGを処理する。IM_ASSERTを処理する。
 void ImGui::DockContextProcessUndockNode(ImGuiContext* ctx, ImGuiDockNode* node)
 {
     ImGuiContext& g = *ctx;
@@ -18187,6 +20295,7 @@ void ImGui::DockContextProcessUndockNode(ImGuiContext* ctx, ImGuiDockNode* node)
     IM_ASSERT(node->IsLeafNode());
     IM_ASSERT(node->Windows.Size >= 1);
 
+    // 条件 (node->IsRootNode() || node->IsCentralNode()) を確認する。
     if (node->IsRootNode() || node->IsCentralNode())
     {
         // In the case of a root node or central node, the node will have to stay in place. Create a new node to receive the payload.
@@ -18202,12 +20311,14 @@ void ImGui::DockContextProcessUndockNode(ImGuiContext* ctx, ImGuiDockNode* node)
     {
         // Otherwise extract our node and merge our sibling back into the parent node.
         IM_ASSERT(node->ParentNode->ChildNodes[0] == node || node->ParentNode->ChildNodes[1] == node);
+        // index_in_parent は インデックス in parentを保持し、配列や一覧の参照位置を指定する。
         int index_in_parent = (node->ParentNode->ChildNodes[0] == node) ? 0 : 1;
         node->ParentNode->ChildNodes[index_in_parent] = NULL;
         DockNodeTreeMerge(ctx, node->ParentNode, node->ParentNode->ChildNodes[index_in_parent ^ 1]);
         node->ParentNode->AuthorityForViewport = ImGuiDataAuthority_Window; // The node that stays in place keeps the viewport, so our newly dragged out node will create a new viewport
         node->ParentNode = NULL;
     }
+    // node->Windowsの要素数分を順に処理する。各回で window->Flagsを更新する。find_eraseを処理する。
     for (ImGuiWindow* window : node->Windows)
     {
         window->Flags &= ~ImGuiWindowFlags_ChildWindow;
@@ -18222,6 +20333,7 @@ void ImGui::DockContextProcessUndockNode(ImGuiContext* ctx, ImGuiDockNode* node)
 }
 
 // This is mostly used for automation.
+// DockContextCalcDropPosForDocking の条件を判定して結果を返す。
 bool ImGui::DockContextCalcDropPosForDocking(ImGuiWindow* target, ImGuiDockNode* target_node, ImGuiWindow* payload_window, ImGuiDockNode* payload_node, ImGuiDir split_dir, bool split_outer, ImVec2* out_pos)
 {
     if (target != NULL && target_node == NULL)
@@ -18231,6 +20343,7 @@ bool ImGui::DockContextCalcDropPosForDocking(ImGuiWindow* target, ImGuiDockNode*
     // (which would be functionally identical) we only show the outer one. Reflect this here.
     if (target_node && target_node->ParentNode == NULL && target_node->IsCentralNode() && split_dir != ImGuiDir_None)
         split_outer = true;
+    // split_data は split データを保持し、条件を満たすか判定するために使う。
     ImGuiDockPreviewData split_data;
     DockNodePreviewDockSetup(target, target_node, payload_window, payload_node, &split_data, false, split_outer);
     if (split_data.DropRectsDraw[split_dir+1].IsInverted())
@@ -18272,6 +20385,7 @@ bool ImGui::DockContextCalcDropPosForDocking(ImGuiWindow* target, ImGuiDockNode*
 // - DockNodePreviewDockRender()
 //-----------------------------------------------------------------------------
 
+// ImGuiDockNode のインスタンスを初期化する。
 ImGuiDockNode::ImGuiDockNode(ImGuiID id)
 {
     ID = id;
@@ -18280,6 +20394,7 @@ ImGuiDockNode::ImGuiDockNode(ImGuiID id)
     TabBar = NULL;
     SplitAxis = ImGuiAxis_None;
 
+    // 状態を更新する。
     State = ImGuiDockNodeState_Unknown;
     LastBgColor = IM_COL32_WHITE;
     HostWindow = VisibleWindow = NULL;
@@ -18298,6 +20413,7 @@ ImGuiDockNode::ImGuiDockNode(ImGuiID id)
     WantCloseAll = WantLockSizeOnce = WantMouseMove = WantHiddenTabBarUpdate = WantHiddenTabBarToggle = false;
 }
 
+// ImGuiDockNode が破棄されるときに保持している状態を終了する。
 ImGuiDockNode::~ImGuiDockNode()
 {
     IM_DELETE(TabBar);
@@ -18305,21 +20421,26 @@ ImGuiDockNode::~ImGuiDockNode()
     ChildNodes[0] = ChildNodes[1] = NULL;
 }
 
+// Dock Node Get タブ Orderを処理する。
 int ImGui::DockNodeGetTabOrder(ImGuiWindow* window)
 {
+    // tab_bar は tab_barを保持し、処理結果として呼び出し元へ返す。
     ImGuiTabBar* tab_bar = window->DockNode->TabBar;
     if (tab_bar == NULL)
         return -1;
+    // tab は TabBarFindTabByID から取得した tab。処理結果として呼び出し元に返す。
     ImGuiTabItem* tab = TabBarFindTabByID(tab_bar, window->TabId);
     return tab ? TabBarGetTabOrder(tab_bar, tab) : -1;
 }
 
+// window->Hiddenを更新する。window->HiddenFramesCanSkipItemsを更新する。
 static void DockNodeHideWindowDuringHostWindowCreation(ImGuiWindow* window)
 {
     window->Hidden = true;
     window->HiddenFramesCanSkipItems = window->Active ? 1 : 2;
 }
 
+// IM_ASSERTを処理する。Dock Node Remove ウィンドウを処理する。
 static void ImGui::DockNodeAddWindow(ImGuiDockNode* node, ImGuiWindow* window, bool add_to_tab_bar)
 {
     ImGuiContext& g = *GImGui; (void)g;
@@ -18338,6 +20459,7 @@ static void ImGui::DockNodeAddWindow(ImGuiDockNode* node, ImGuiWindow* window, b
     if (node->HostWindow == NULL && node->Windows.Size == 1 && node->Windows[0]->WasActive == false)
         DockNodeHideWindowDuringHostWindowCreation(node->Windows[0]);
 
+    // push_backを処理する。
     node->Windows.push_back(window);
     node->WantHiddenTabBarUpdate = true;
     window->DockNode = node;
@@ -18366,12 +20488,14 @@ static void ImGui::DockNodeAddWindow(ImGuiDockNode* node, ImGuiWindow* window, b
             node->TabBar->SelectedTabId = node->TabBar->NextSelectedTabId = node->SelectedTabId;
 
             // Add existing windows
+            // nがnode->Windows.Size - 1未満の範囲を順に処理する。各回で タブ Bar Add タブを処理する。
             for (int n = 0; n < node->Windows.Size - 1; n++)
                 TabBarAddTab(node->TabBar, ImGuiTabItemFlags_None, node->Windows[n]);
         }
         TabBarAddTab(node->TabBar, ImGuiTabItemFlags_Unsorted, window);
     }
 
+    // Dock Node Update 可視 Flagを処理する。
     DockNodeUpdateVisibleFlag(node);
 
     // Update this without waiting for the next time we Begin() in the window, so our host window will have the proper title bar color on its first frame.
@@ -18379,6 +20503,7 @@ static void ImGui::DockNodeAddWindow(ImGuiDockNode* node, ImGuiWindow* window, b
         UpdateWindowParentAndRootLinks(window, window->Flags | ImGuiWindowFlags_ChildWindow, node->HostWindow);
 }
 
+// IM_ASSERTを処理する。IMGUI デバッグ LOG DOCKINGを処理する。
 static void ImGui::DockNodeRemoveWindow(ImGuiDockNode* node, ImGuiWindow* window, ImGuiID save_dock_id)
 {
     ImGuiContext& g = *GImGui;
@@ -18388,6 +20513,7 @@ static void ImGui::DockNodeRemoveWindow(ImGuiDockNode* node, ImGuiWindow* window
     IM_ASSERT(save_dock_id == 0 || save_dock_id == node->ID);
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockNodeRemoveWindow node 0x%08X window '%s'\n", node->ID, window->Name);
 
+    // window->DockNodeを更新する。
     window->DockNode = NULL;
     window->DockIsActive = window->DockTabWantClose = false;
     window->DockId = save_dock_id;
@@ -18408,6 +20534,7 @@ static void ImGui::DockNodeRemoveWindow(ImGuiDockNode* node, ImGuiWindow* window
 
     // Remove window
     bool erased = false;
+    // nがnode->Windows.Size未満の範囲を順に処理する。各回で eraseを処理する。erasedを更新する。
     for (int n = 0; n < node->Windows.Size; n++)
         if (node->Windows[n] == window)
         {
@@ -18425,11 +20552,13 @@ static void ImGui::DockNodeRemoveWindow(ImGuiDockNode* node, ImGuiWindow* window
     if (node->TabBar)
     {
         TabBarRemoveTab(node->TabBar, window->TabId);
+        // tab_count_threshold_for_tab_bar は tab 件数 閾値 for tab barを保持し、条件を満たすか判定するために使う。
         const int tab_count_threshold_for_tab_bar = node->IsCentralNode() ? 1 : 2;
         if (node->Windows.Size < tab_count_threshold_for_tab_bar)
             DockNodeRemoveTabBar(node);
     }
 
+    // 条件 (node->Windows.Size == 0 && !node->IsCentralNode() && !node->IsDockSpace() && wind など を確認する。
     if (node->Windows.Size == 0 && !node->IsCentralNode() && !node->IsDockSpace() && window->DockId != node->ID)
     {
         // Automatic dock node delete themselves if they are not holding at least one tab
@@ -18437,8 +20566,10 @@ static void ImGui::DockNodeRemoveWindow(ImGuiDockNode* node, ImGuiWindow* window
         return;
     }
 
+    // 条件 (node->Windows.Size == 1 && !node->IsCentralNode() && node->HostWindow) を確認する。
     if (node->Windows.Size == 1 && !node->IsCentralNode() && node->HostWindow)
     {
+        // remaining_window は remaining ウィンドウを作業値として保持し、処理中に更新する。
         ImGuiWindow* remaining_window = node->Windows[0];
         // Note: we used to transport viewport ownership here.
         remaining_window->Collapsed = node->HostWindow->Collapsed;
@@ -18448,6 +20579,7 @@ static void ImGui::DockNodeRemoveWindow(ImGuiDockNode* node, ImGuiWindow* window
     DockNodeUpdateVisibleFlag(node);
 }
 
+// IM_ASSERTを処理する。dst_node->ChildNodes[0]を更新する。
 static void ImGui::DockNodeMoveChildNodes(ImGuiDockNode* dst_node, ImGuiDockNode* src_node)
 {
     IM_ASSERT(dst_node->Windows.Size == 0);
@@ -18462,10 +20594,12 @@ static void ImGui::DockNodeMoveChildNodes(ImGuiDockNode* dst_node, ImGuiDockNode
     src_node->ChildNodes[0] = src_node->ChildNodes[1] = NULL;
 }
 
+// IM_ASSERTを処理する。dst_node->TabBarを更新する。
 static void ImGui::DockNodeMoveWindows(ImGuiDockNode* dst_node, ImGuiDockNode* src_node)
 {
     // Insert tabs in the same orders as currently ordered (node->Windows isn't ordered)
     IM_ASSERT(src_node && dst_node && dst_node != src_node);
+    // src_tab_bar は src_tab_barを保持し、条件を満たすか判定するために使う。
     ImGuiTabBar* src_tab_bar = src_node->TabBar;
     if (src_tab_bar != NULL)
         IM_ASSERT(src_node->Windows.Size <= src_node->TabBar->Tabs.Size);
@@ -18479,6 +20613,7 @@ static void ImGui::DockNodeMoveWindows(ImGuiDockNode* dst_node, ImGuiDockNode* s
     }
 
     // Tab order is not important here, it is preserved by sorting in DockNodeUpdateTabBar().
+    // src_node->Windowsの要素数分を順に処理する。各回で window->DockNodeを更新する。window->DockIsActiveを更新する。
     for (ImGuiWindow* window : src_node->Windows)
     {
         window->DockNode = NULL;
@@ -18487,6 +20622,7 @@ static void ImGui::DockNodeMoveWindows(ImGuiDockNode* dst_node, ImGuiDockNode* s
     }
     src_node->Windows.clear();
 
+    // 条件 (!move_tab_bar && src_node->TabBar) を確認する。
     if (!move_tab_bar && src_node->TabBar)
     {
         if (dst_node->TabBar)
@@ -18495,8 +20631,10 @@ static void ImGui::DockNodeMoveWindows(ImGuiDockNode* dst_node, ImGuiDockNode* s
     }
 }
 
+// ウィンドウ Posを設定する。ウィンドウ サイズを設定する。
 static void ImGui::DockNodeApplyPosSizeToWindows(ImGuiDockNode* node)
 {
+    // node->Windowsの要素数分を順に処理する。各回で ウィンドウ Posを設定する。ウィンドウ サイズを設定する。
     for (ImGuiWindow* window : node->Windows)
     {
         SetWindowPos(window, node->Pos, ImGuiCond_Always); // We don't assign directly to Pos because it can break the calculation of SizeContents on next frame
@@ -18504,6 +20642,7 @@ static void ImGui::DockNodeApplyPosSizeToWindows(ImGuiDockNode* node)
     }
 }
 
+// node->HostWindow->DockNodeAsHostを更新する。node->HostWindowを更新する。
 static void ImGui::DockNodeHideHostWindow(ImGuiDockNode* node)
 {
     if (node->HostWindow)
@@ -18513,12 +20652,14 @@ static void ImGui::DockNodeHideHostWindow(ImGuiDockNode* node)
         node->HostWindow = NULL;
     }
 
+    // 条件 (node->Windows.Size == 1) を確認する。
     if (node->Windows.Size == 1)
     {
         node->VisibleWindow = node->Windows[0];
         node->Windows[0]->DockIsActive = false;
     }
 
+    // 条件 (node->TabBar) を確認する。
     if (node->TabBar)
         DockNodeRemoveTabBar(node);
 }
@@ -18526,14 +20667,19 @@ static void ImGui::DockNodeHideHostWindow(ImGuiDockNode* node)
 // Search function called once by root node in DockNodeUpdate()
 struct ImGuiDockNodeTreeInfo
 {
+    /// CentralNode は CentralNodeを保持し、条件を満たすか判定するために使う。
     ImGuiDockNode*      CentralNode;
+    /// FirstNodeWithWindows は 先頭 Node With Windowsを保持し、条件を満たすか判定するために使う。
     ImGuiDockNode*      FirstNodeWithWindows;
+    /// CountNodesWithWindows は 件数 Nodes With Windowsを保持し、条件を満たすか判定するために使う。
     int                 CountNodesWithWindows;
     //ImGuiWindowClass  WindowClassForMerges;
 
+    // memsetを処理する。
     ImGuiDockNodeTreeInfo() { memset(this, 0, sizeof(*this)); }
 };
 
+// info->FirstNodeWithWindowsを更新する。IM_ASSERTを処理する。
 static void DockNodeFindInfo(ImGuiDockNode* node, ImGuiDockNodeTreeInfo* info)
 {
     if (node->Windows.Size > 0)
@@ -18556,9 +20702,11 @@ static void DockNodeFindInfo(ImGuiDockNode* node, ImGuiDockNodeTreeInfo* info)
         DockNodeFindInfo(node->ChildNodes[1], info);
 }
 
+// IM_ASSERTを処理する。
 static ImGuiWindow* ImGui::DockNodeFindWindowByID(ImGuiDockNode* node, ImGuiID id)
 {
     IM_ASSERT(id != 0);
+    // node->Windowsの要素数分を順に処理する。
     for (ImGuiWindow* window : node->Windows)
         if (window->ID == id)
             return window;
@@ -18567,6 +20715,7 @@ static ImGuiWindow* ImGui::DockNodeFindWindowByID(ImGuiDockNode* node, ImGuiID i
 
 // - Remove inactive windows/nodes.
 // - Update visibility flag.
+// IM_ASSERTを処理する。node->SharedFlagsを更新する。
 static void ImGui::DockNodeUpdateFlagsAndCollapse(ImGuiDockNode* node)
 {
     ImGuiContext& g = *GImGui;
@@ -18589,12 +20738,16 @@ static void ImGui::DockNodeUpdateFlagsAndCollapse(ImGuiDockNode* node)
     // Remove inactive windows, collapse nodes
     // Merge node flags overrides stored in windows
     node->LocalFlagsInWindows = ImGuiDockNodeFlags_None;
+    // window_nがnode->Windows.Size未満の範囲を順に処理する。各回で IM_ASSERTを処理する。removeを更新する。
     for (int window_n = 0; window_n < node->Windows.Size; window_n++)
     {
+        // window は ウィンドウを保持し、IM_ASSERT に渡すときに使う。
         ImGuiWindow* window = node->Windows[window_n];
         IM_ASSERT(window->DockNode == node);
 
+        // node was 有効を用意する。
         bool node_was_active = (node->LastFrameActive + 1 == g.FrameCount);
+        // remove は removeのフラグ。条件分岐の切り替えに使う。
         bool remove = false;
         remove |= node_was_active && (window->LastFrameActive + 1 < g.FrameCount);
         remove |= node_was_active && (node->WantCloseAll || node->WantCloseTabId == window->TabId) && window->HasCloseButton && !(window->Flags & ImGuiWindowFlags_UnsavedDocument);  // Submit all _expected_ closure from last frame
@@ -18637,10 +20790,12 @@ static void ImGui::DockNodeUpdateFlagsAndCollapse(ImGuiDockNode* node)
         node->SetLocalFlags(node->LocalFlags ^ ImGuiDockNodeFlags_HiddenTabBar);
     node->WantHiddenTabBarToggle = false;
 
+    // Dock Node Update 可視 Flagを処理する。
     DockNodeUpdateVisibleFlag(node);
 }
 
 // This is rarely called as DockNodeUpdateForRootNode() generally does it most frames.
+// node->HasCentralNodeChildを更新する。DockNodeUpdateHasCentralNodeChildを処理する。
 static void ImGui::DockNodeUpdateHasCentralNodeChild(ImGuiDockNode* node)
 {
     node->HasCentralNodeChild = false;
@@ -18650,7 +20805,9 @@ static void ImGui::DockNodeUpdateHasCentralNodeChild(ImGuiDockNode* node)
         DockNodeUpdateHasCentralNodeChild(node->ChildNodes[1]);
     if (node->IsRootNode())
     {
+        // mark_node は mark_nodeを保持し、条件を満たすか判定するために使う。
         ImGuiDockNode* mark_node = node->CentralNode;
+        // 条件 (mark_node) を満たす間繰り返す。各回で mark_node->HasCentralNodeChildを更新する。mark_nodeを更新する。
         while (mark_node)
         {
             mark_node->HasCentralNodeChild = true;
@@ -18659,6 +20816,7 @@ static void ImGui::DockNodeUpdateHasCentralNodeChild(ImGuiDockNode* node)
     }
 }
 
+// is 可視を更新する。node->IsVisibleを更新する。
 static void ImGui::DockNodeUpdateVisibleFlag(ImGuiDockNode* node)
 {
     // Update visibility flag
@@ -18669,6 +20827,7 @@ static void ImGui::DockNodeUpdateVisibleFlag(ImGuiDockNode* node)
     node->IsVisible = is_visible;
 }
 
+// IM_ASSERTを処理する。Mouse Moving ウィンドウを開始する。
 static void ImGui::DockNodeStartMouseMovingWindow(ImGuiDockNode* node, ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -18680,6 +20839,7 @@ static void ImGui::DockNodeStartMouseMovingWindow(ImGuiDockNode* node, ImGuiWind
 }
 
 // Update CentralNode, OnlyNodeWithWindows, LastFocusedNodeID. Copy window class.
+// Dock Node Update フラグ And Collapseを処理する。Dock Node Find 情報を処理する。
 static void ImGui::DockNodeUpdateForRootNode(ImGuiDockNode* node)
 {
     DockNodeUpdateFlagsAndCollapse(node);
@@ -18701,6 +20861,7 @@ static void ImGui::DockNodeUpdateForRootNode(ImGuiDockNode* node)
     if (ImGuiDockNode* first_node_with_windows = info.FirstNodeWithWindows)
     {
         node->WindowClass = first_node_with_windows->Windows[0]->WindowClass;
+        // nがfirst_node_with_windows->Windows.Size未満の範囲を順に処理する。各回で node->WindowClassを更新する。
         for (int n = 1; n < first_node_with_windows->Windows.Size; n++)
             if (first_node_with_windows->Windows[n]->WindowClass.DockingAllowUnclassed == false)
             {
@@ -18709,7 +20870,9 @@ static void ImGui::DockNodeUpdateForRootNode(ImGuiDockNode* node)
             }
     }
 
+    // * mark_nodeを用意する。
     ImGuiDockNode* mark_node = node->CentralNode;
+    // 条件 (mark_node) を満たす間繰り返す。各回で mark_node->HasCentralNodeChildを更新する。mark_nodeを更新する。
     while (mark_node)
     {
         mark_node->HasCentralNodeChild = true;
@@ -18717,6 +20880,7 @@ static void ImGui::DockNodeUpdateForRootNode(ImGuiDockNode* node)
     }
 }
 
+// node->HostWindow->DockNodeAsHostを更新する。host_window->DockNodeAsHostを更新する。
 static void DockNodeSetupHostWindow(ImGuiDockNode* node, ImGuiWindow* host_window)
 {
     // Remove ourselves from any previous different host window
@@ -18727,10 +20891,12 @@ static void DockNodeSetupHostWindow(ImGuiDockNode* node, ImGuiWindow* host_windo
     if (node->HostWindow && node->HostWindow != host_window && node->HostWindow->DockNodeAsHost == node)
         node->HostWindow->DockNodeAsHost = NULL;
 
+    // host_window->DockNodeAsHostを更新する。
     host_window->DockNodeAsHost = node;
     node->HostWindow = host_window;
 }
 
+// IM_ASSERTを処理する。node->LastFrameAliveを更新する。
 static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
 {
     ImGuiContext& g = *GImGui;
@@ -18738,6 +20904,7 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
     node->LastFrameAlive = g.FrameCount;
     node->IsBgDrawnThisFrame = false;
 
+    // node->CentralNodeを更新する。
     node->CentralNode = node->OnlyNodeWithWindows = NULL;
     if (node->IsRootNode())
         DockNodeUpdateForRootNode(node);
@@ -18784,6 +20951,7 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
             node->RefViewportId = single_window->ViewportId;
         }
 
+        // Dock Node Hide Host ウィンドウを処理する。
         DockNodeHideHostWindow(node);
         node->State = ImGuiDockNodeState_HostWindowHiddenBecauseSingleWindow;
         node->WantCloseAll = false;
@@ -18791,6 +20959,7 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
         node->HasCloseButton = node->HasWindowMenuButton = false;
         node->LastFrameActive = g.FrameCount;
 
+        // 条件 (node->WantMouseMove && node->Windows.Size == 1) を確認する。
         if (node->WantMouseMove && node->Windows.Size == 1)
             DockNodeStartMouseMovingWindow(node, node->Windows[0]);
         return;
@@ -18809,6 +20978,7 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
     if (node->IsVisible && node->HostWindow == NULL && node->IsFloatingNode() && node->IsLeafNode())
     {
         IM_ASSERT(node->Windows.Size > 0);
+        // ref_window は ref ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* ref_window = NULL;
         if (node->SelectedTabId != 0) // Note that we prune single-window-node settings on .ini loading, so this is generally 0 for them!
             ref_window = DockNodeFindWindowByID(node, node->SelectedTabId);
@@ -18821,11 +20991,13 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
         }
     }
 
+    // node フラグを用意する。
     const ImGuiDockNodeFlags node_flags = node->MergedFlags;
 
     // Decide if the node will have a close button and a window menu button
     node->HasWindowMenuButton = (node->Windows.Size > 0) && (node_flags & ImGuiDockNodeFlags_NoWindowMenuButton) == 0;
     node->HasCloseButton = false;
+    // node->Windowsの要素数分を順に処理する。各回で node->HasCloseButtonを更新する。window->DockIsActiveを更新する。
     for (ImGuiWindow* window : node->Windows)
     {
         // FIXME-DOCK: Setting DockIsActive here means that for single active window in a leaf node, DockIsActive will be cleared until the next Begin() call.
@@ -18837,6 +21009,7 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
 
     // Bind or create host window
     ImGuiWindow* host_window = NULL;
+    // beginned_into_host_window は beginned into host ウィンドウのフラグ。条件分岐の切り替えに使う。
     bool beginned_into_host_window = false;
     if (node->IsDockSpace())
     {
@@ -18849,6 +21022,7 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
         // [Automatic root or child nodes]
         if (node->IsRootNode() && node->IsVisible)
         {
+            // ref_window は ref ウィンドウを保持し、条件を満たすか判定するために使う。
             ImGuiWindow* ref_window = (node->Windows.Size > 0) ? node->Windows[0] : NULL;
 
             // Sync Pos
@@ -18873,22 +21047,26 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
             else if (node->AuthorityForViewport == ImGuiDataAuthority_Window && node->RefViewportId != 0)
                 SetNextWindowViewport(node->RefViewportId);
 
+            // Next ウィンドウ Classを設定する。
             SetNextWindowClass(&node->WindowClass);
 
             // Begin into the host window
             char window_label[20];
             DockNodeGetHostWindowTitle(node, window_label, IM_ARRAYSIZE(window_label));
+            // window_flags は ウィンドウ フラグを保持し、Begin に渡すときに使う。
             ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_DockNodeHost;
             window_flags |= ImGuiWindowFlags_NoFocusOnAppearing;
             window_flags |= ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoCollapse;
             window_flags |= ImGuiWindowFlags_NoTitleBar;
 
+            // Next ウィンドウ Bg Alphaを設定する。
             SetNextWindowBgAlpha(0.0f); // Don't set ImGuiWindowFlags_NoBackground because it disables borders
             PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
             Begin(window_label, NULL, window_flags);
             PopStyleVar();
             beginned_into_host_window = true;
 
+            // host ウィンドウを更新する。
             host_window = g.CurrentWindow;
             DockNodeSetupHostWindow(node, host_window);
             host_window->DC.CursorPos = host_window->Pos;
@@ -18904,6 +21082,7 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
             if (node->HostWindow->Appearing)
                 BringWindowToDisplayFront(node->HostWindow);
 
+            // node->AuthorityForPosを更新する。
             node->AuthorityForPos = node->AuthorityForSize = node->AuthorityForViewport = ImGuiDataAuthority_Auto;
         }
         else if (node->ParentNode)
@@ -18921,8 +21100,10 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
         IM_ASSERT(node->TabBar == NULL);
     if (node->IsRootNode())
         if (ImGuiWindow* p_window = g.NavWindow ? g.NavWindow->RootWindow : NULL)
+            // 条件 (p_window != NULL && p_window->DockNode != NULL) を満たす間繰り返す。各回で node->LastFocusedNodeIdを更新する。ウィンドウを更新する。
             while (p_window != NULL && p_window->DockNode != NULL)
             {
+                // p_node は DockNodeGetRootNode から取得した p_node。後続処理を続けられるか判定するために使う。
                 ImGuiDockNode* p_node = DockNodeGetRootNode(p_window->DockNode);
                 if (p_node == node)
                 {
@@ -18934,7 +21115,9 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
 
     // Register a hit-test hole in the window unless we are currently dragging a window that is compatible with our dockspace
     ImGuiDockNode* central_node = node->CentralNode;
+    // central_node_hole は central_node_holeのフラグ。条件分岐の切り替えに使う。
     const bool central_node_hole = node->IsRootNode() && host_window && (node_flags & ImGuiDockNodeFlags_PassthruCentralNode) != 0 && central_node != NULL && central_node->IsEmpty();
+    // central_node_hole_register_hit_test_hole は central node hole register 命中 テスト holeのフラグ。条件分岐の切り替えに使う。
     bool central_node_hole_register_hit_test_hole = central_node_hole;
     if (central_node_hole)
         if (const ImGuiPayload* payload = ImGui::GetDragDropPayload())
@@ -18946,8 +21129,11 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
         // (But we only add it if there's something else on the other side of the hole, otherwise for e.g. fullscreen
         // covering passthru node we'd have a gap on the edge not covered by the hole)
         IM_ASSERT(node->IsDockSpace()); // We cannot pass this flag without the DockSpace() api. Testing this because we also setup the hole in host_window->ParentNode
+        // root_node は DockNodeGetRootNode から取得した root_node。後続の計算や参照に使う。
         ImGuiDockNode* root_node = DockNodeGetRootNode(central_node);
+        // root_rect は root_rectを保持し、条件を満たすか判定するために使う。
         ImRect root_rect(root_node->Pos, root_node->Pos + root_node->Size);
+        // hole_rect は hole_rectを保持し、条件を満たすか判定するために使う。
         ImRect hole_rect(central_node->Pos, central_node->Pos + central_node->Size);
         if (hole_rect.Min.x > root_rect.Min.x) { hole_rect.Min.x += g.WindowsBorderHoverPadding; }
         if (hole_rect.Max.x < root_rect.Max.x) { hole_rect.Max.x -= g.WindowsBorderHoverPadding; }
@@ -19042,9 +21228,12 @@ static void ImGui::DockNodeUpdate(ImGuiDockNode* node)
 }
 
 // Compare TabItem nodes given the last known DockOrder (will persist in .ini file as hint), used to sort tabs when multiple tabs are added on the same frame.
+// IMGUI CDECL タブ アイテム Comparer By Dock Orderを処理する。
 static int IMGUI_CDECL TabItemComparerByDockOrder(const void* lhs, const void* rhs)
 {
+    // a は aを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* a = ((const ImGuiTabItem*)lhs)->Window;
+    // b は bを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* b = ((const ImGuiTabItem*)rhs)->Window;
     if (int d = ((a->DockOrder == -1) ? INT_MAX : a->DockOrder) - ((b->DockOrder == -1) ? INT_MAX : b->DockOrder))
         return d;
@@ -19056,6 +21245,7 @@ static int IMGUI_CDECL TabItemComparerByDockOrder(const void* lhs, const void* r
 // Custom overrides may want to decorate, group, sort entries.
 // Please note those are internal structures: if you copy this expect occasional breakage.
 // (if you don't need to modify the "Tabs.Size == 1" behavior/path it is recommend you call this function in your handler)
+// IM_UNUSEDを処理する。node->WantHiddenTabBarToggleを更新する。
 void ImGui::DockNodeWindowMenuHandler_Default(ImGuiContext* ctx, ImGuiDockNode* node, ImGuiTabBar* tab_bar)
 {
     IM_UNUSED(ctx);
@@ -19068,8 +21258,10 @@ void ImGui::DockNodeWindowMenuHandler_Default(ImGuiContext* ctx, ImGuiDockNode* 
     else
     {
         // Display a selectable list of windows in this docking node
+        // tab_nがtab_bar->Tabs.Size未満の範囲を順に処理する。各回で タブ Bar Queue Focusを処理する。Same 線を処理する。
         for (int tab_n = 0; tab_n < tab_bar->Tabs.Size; tab_n++)
         {
+            // tab は tabを保持し、条件を満たすか判定するために使う。
             ImGuiTabItem* tab = &tab_bar->Tabs[tab_n];
             if (tab->Flags & ImGuiTabItemFlags_Button)
                 continue;
@@ -19081,6 +21273,7 @@ void ImGui::DockNodeWindowMenuHandler_Default(ImGuiContext* ctx, ImGuiDockNode* 
     }
 }
 
+// Next ウィンドウ Posを設定する。node->IsFocusedを更新する。
 static void ImGui::DockNodeWindowMenuUpdate(ImGuiDockNode* node, ImGuiTabBar* tab_bar)
 {
     // Try to position the menu so it is more likely to stays within the same viewport
@@ -19098,6 +21291,7 @@ static void ImGui::DockNodeWindowMenuUpdate(ImGuiDockNode* node, ImGuiTabBar* ta
 }
 
 // User helper to append/amend into a dock node tab bar. Most commonly used to add e.g. a "+" button.
+// DockNodeBeginAmendTabBar の条件を判定して結果を返す。
 bool ImGui::DockNodeBeginAmendTabBar(ImGuiDockNode* node)
 {
     if (node->TabBar == NULL || node->HostWindow == NULL)
@@ -19108,12 +21302,14 @@ bool ImGui::DockNodeBeginAmendTabBar(ImGuiDockNode* node)
         return false;
     Begin(node->HostWindow->Name);
     PushOverrideID(node->ID);
+    // ret は retのフラグ。IM_UNUSED に渡す判定値として使う。
     bool ret = BeginTabBarEx(node->TabBar, node->TabBar->BarRect, node->TabBar->Flags);
     IM_UNUSED(ret);
     IM_ASSERT(ret);
     return true;
 }
 
+// タブ Barを終える。IDを取り出す。
 void ImGui::DockNodeEndAmendTabBar()
 {
     EndTabBar();
@@ -19121,6 +21317,7 @@ void ImGui::DockNodeEndAmendTabBar()
     End();
 }
 
+// Dock Node タイトル Bar Highlightedに該当するか判定する。
 static bool IsDockNodeTitleBarHighlighted(ImGuiDockNode* node, ImGuiDockNode* root_node)
 {
     // CTRL+Tab highlight (only highlighting leaf node, not whole hierarchy)
@@ -19133,9 +21330,12 @@ static bool IsDockNodeTitleBarHighlighted(ImGuiDockNode* node, ImGuiDockNode* ro
     {
         // FIXME: This could all be backed in RootWindowForTitleBarHighlight? Probably need to reorganize for both dock nodes + other RootWindowForTitleBarHighlight users (not-node)
         ImGuiWindow* parent_window = g.NavWindow->RootWindow;
+        // 条件 (parent_window->Flags & ImGuiWindowFlags_ChildMenu) を満たす間繰り返す。各回で parent ウィンドウを更新する。
         while (parent_window->Flags & ImGuiWindowFlags_ChildMenu)
             parent_window = parent_window->ParentWindow->RootWindow;
+        // start_parent_node は 開始 parent nodeを保持し、関連する処理で状態や値を参照するために使う。
         ImGuiDockNode* start_parent_node = parent_window->DockNodeAsHost ? parent_window->DockNodeAsHost : parent_window->DockNode;
+        // 継続条件 parent_node != NULL を満たす間繰り返す。
         for (ImGuiDockNode* parent_node = start_parent_node; parent_node != NULL; parent_node = parent_node->HostWindow ? parent_node->HostWindow->RootWindow->DockNode : NULL)
             if ((parent_node = ImGui::DockNodeGetRootNode(parent_node)) == root_node)
                 return true;
@@ -19144,17 +21344,20 @@ static bool IsDockNodeTitleBarHighlighted(ImGuiDockNode* node, ImGuiDockNode* ro
 }
 
 // Submit the tab bar corresponding to a dock node and various housekeeping details.
+// node->WantCloseAllを更新する。node->WantCloseTabIdを更新する。
 static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_window)
 {
     ImGuiContext& g = *GImGui;
     ImGuiStyle& style = g.Style;
 
+    // node was 有効を用意する。
     const bool node_was_active = (node->LastFrameActive + 1 == g.FrameCount);
     node->WantCloseAll = false;
     node->WantCloseTabId = 0;
 
     // Decide if we should use a focused title bar color
     bool is_focused = false;
+    // root_node は DockNodeGetRootNode から取得した root_node。後続処理を続けられるか判定するために使う。
     ImGuiDockNode* root_node = DockNodeGetRootNode(node);
     if (IsDockNodeTitleBarHighlighted(node, root_node))
         is_focused = true;
@@ -19189,6 +21392,7 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
     // This is to facilitate computing those ID from the outside, and will affect more or less only the ID of the collapse button, popup and tabs,
     // as docked windows themselves will override the stack with their own root ID.
     PushOverrideID(node->ID);
+    // tab_bar は tab_barを保持し、条件を満たすか判定するために使う。
     ImGuiTabBar* tab_bar = node->TabBar;
     bool tab_bar_is_recreated = (tab_bar == NULL); // Tab bar are automatically destroyed when a node gets hidden
     if (tab_bar == NULL)
@@ -19197,16 +21401,20 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
         tab_bar = node->TabBar;
     }
 
+    // focus タブ IDを用意する。
     ImGuiID focus_tab_id = 0;
     node->IsFocused = is_focused;
 
+    // node フラグを用意する。
     const ImGuiDockNodeFlags node_flags = node->MergedFlags;
+    // has_window_menu_button は has ウィンドウ menu ボタンのフラグ。条件分岐の切り替えに使う。
     const bool has_window_menu_button = (node_flags & ImGuiDockNodeFlags_NoWindowMenuButton) == 0 && (style.WindowMenuButtonPosition != ImGuiDir_None);
 
     // In a dock node, the Collapse Button turns into the Window Menu button.
     // FIXME-DOCK FIXME-OPT: Could we recycle popups id across multiple dock nodes?
     if (has_window_menu_button && IsPopupOpen("#WindowMenu"))
     {
+        // next_selected_tab_id は 次 選択 tab IDを保持し、条件を満たすか判定するために使う。
         ImGuiID next_selected_tab_id = tab_bar->NextSelectedTabId;
         DockNodeWindowMenuUpdate(node, tab_bar);
         if (tab_bar->NextSelectedTabId != 0 && tab_bar->NextSelectedTabId != next_selected_tab_id)
@@ -19216,14 +21424,18 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
 
     // Layout
     ImRect title_bar_rect, tab_bar_rect;
+    // window_menu_button_pos は ウィンドウ menu ボタン 位置を保持し、条件を満たすか判定するために使う。
     ImVec2 window_menu_button_pos;
+    // close_button_pos は close ボタン 位置を保持し、条件を満たすか判定するために使う。
     ImVec2 close_button_pos;
     DockNodeCalcTabBarLayout(node, &title_bar_rect, &tab_bar_rect, &window_menu_button_pos, &close_button_pos);
 
     // Submit new tabs, they will be added as Unsorted and sorted below based on relative DockOrder value.
     const int tabs_count_old = tab_bar->Tabs.Size;
+    // window_nがnode->Windows.Size未満の範囲を順に処理する。各回で タブ Bar Add タブを処理する。
     for (int window_n = 0; window_n < node->Windows.Size; window_n++)
     {
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = node->Windows[window_n];
         if (TabBarFindTabByID(tab_bar, window->TabId) == NULL)
             TabBarAddTab(tab_bar, ImGuiTabItemFlags_Unsorted, window);
@@ -19232,7 +21444,9 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
     // Title bar
     if (is_focused)
         node->LastFrameFocused = g.FrameCount;
+    // title_bar_col は GetColorU32 から取得した title bar 列。AddRectFilled に渡すときに使う。
     ImU32 title_bar_col = GetColorU32(host_window->Collapsed ? ImGuiCol_TitleBgCollapsed : is_focused ? ImGuiCol_TitleBgActive : ImGuiCol_TitleBg);
+    // rounding_flags は CalcRoundingFlagsForRectInRect から取得した rounding フラグ。AddRectFilled に渡すときに使う。
     ImDrawFlags rounding_flags = CalcRoundingFlagsForRectInRect(title_bar_rect, host_window->Rect(), g.Style.DockingSeparatorSize);
     host_window->DrawList->AddRectFilled(title_bar_rect.Min, title_bar_rect.Max, title_bar_col, host_window->WindowRounding, rounding_flags);
 
@@ -19249,6 +21463,7 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
 
     // If multiple tabs are appearing on the same frame, sort them based on their persistent DockOrder value
     int tabs_unsorted_start = tab_bar->Tabs.Size;
+    // 継続条件 tab_n >= 0 && (tab_bar->Tabs[tab_n].Flags & ImGuiTabItemFlags_Unsorted) を満たす間繰り返す。各回で tab_bar->Tabs[tab_n].Flagsを更新する。tabs unsorted 開始を更新する。
     for (int tab_n = tab_bar->Tabs.Size - 1; tab_n >= 0 && (tab_bar->Tabs[tab_n].Flags & ImGuiTabItemFlags_Unsorted); tab_n--)
     {
         // FIXME-DOCK: Consider only clearing the flag after the tab has been alive for a few consecutive frames, allowing late comers to not break sorting?
@@ -19258,8 +21473,10 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
     if (tab_bar->Tabs.Size > tabs_unsorted_start)
     {
         IMGUI_DEBUG_LOG_DOCKING("[docking] In node 0x%08X: %d new appearing tabs:%s\n", node->ID, tab_bar->Tabs.Size - tabs_unsorted_start, (tab_bar->Tabs.Size > tabs_unsorted_start + 1) ? " (will sort)" : "");
+        // tab_nがtab_bar->Tabs.Size未満の範囲を順に処理する。各回で IM_UNUSEDを処理する。IMGUI デバッグ LOG DOCKINGを処理する。
         for (int tab_n = tabs_unsorted_start; tab_n < tab_bar->Tabs.Size; tab_n++)
         {
+            // tab は tabを保持し、条件を満たすか判定するために使う。
             ImGuiTabItem* tab = &tab_bar->Tabs[tab_n];
             IM_UNUSED(tab);
             IMGUI_DEBUG_LOG_DOCKING("[docking] - Tab 0x%08X '%s' Order %d\n", tab->ID, TabBarGetTabName(tab_bar, tab), tab->Window ? tab->Window->DockOrder : -1);
@@ -19294,17 +21511,21 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
 
     // Backup style colors
     ImVec4 backup_style_cols[ImGuiWindowDockStyleCol_COUNT];
+    // color_nがImGuiWindowDockStyleCol_COUNT未満の範囲を順に処理する。各回で backup_style_cols[color_n]を更新する。
     for (int color_n = 0; color_n < ImGuiWindowDockStyleCol_COUNT; color_n++)
         backup_style_cols[color_n] = g.Style.Colors[GWindowDockStyleColors[color_n]];
 
     // Submit actual tabs
     node->VisibleWindow = NULL;
+    // window_nがnode->Windows.Size未満の範囲を順に処理する。各回で タブ アイテム フラグを更新する。g.Style.Colors[GWindowDockStyleColors[color_n]]を更新する。
     for (int window_n = 0; window_n < node->Windows.Size; window_n++)
     {
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = node->Windows[window_n];
         if (window->LastFrameActive + 1 < g.FrameCount && node_was_active)
             continue; // FIXME: Not sure if that's still taken/useful.
 
+        // tab_item_flags は tab アイテム フラグを保持し、TabItemEx に渡すときに使う。
         ImGuiTabItemFlags tab_item_flags = 0;
         tab_item_flags |= window->WindowClass.TabItemFlagsOverrideSet;
         if (window->Flags & ImGuiWindowFlags_UnsavedDocument)
@@ -19313,6 +21534,7 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
             tab_item_flags |= ImGuiTabItemFlags_NoCloseWithMiddleMouseButton;
 
         // Apply stored style overrides for the window
+        // color_nがImGuiWindowDockStyleCol_COUNT未満の範囲を順に処理する。各回で g.Style.Colors[GWindowDockStyleColors[color_n]]を更新する。
         for (int color_n = 0; color_n < ImGuiWindowDockStyleCol_COUNT; color_n++)
             g.Style.Colors[GWindowDockStyleColors[color_n]] = ColorConvertU32ToFloat4(window->DockStyle.Colors[color_n]);
 
@@ -19334,6 +21556,7 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
     }
 
     // Restore style colors
+    // color_nがImGuiWindowDockStyleCol_COUNT未満の範囲を順に処理する。各回で g.Style.Colors[GWindowDockStyleColors[color_n]]を更新する。
     for (int color_n = 0; color_n < ImGuiWindowDockStyleCol_COUNT; color_n++)
         g.Style.Colors[GWindowDockStyleColors[color_n]] = backup_style_cols[color_n];
 
@@ -19345,6 +21568,7 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
     // Close button (after VisibleWindow was updated)
     // Note that VisibleWindow may have been overrided by CTRL+Tabbing, so VisibleWindow->TabId may be != from tab_bar->SelectedTabId
     const bool close_button_is_enabled = node->HasCloseButton && node->VisibleWindow && node->VisibleWindow->HasCloseButton;
+    // close_button_is_visible は close ボタン is 表示のフラグ。条件分岐の切り替えに使う。
     const bool close_button_is_visible = node->HasCloseButton;
     //const bool close_button_is_visible = close_button_is_enabled; // Most people would expect this behavior of not even showing the button (leaving a hole since we can't claim that space as other windows in the tba bar have one)
     if (close_button_is_visible)
@@ -19357,6 +21581,7 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
         if (CloseButton(host_window->GetID("#CLOSE"), close_button_pos))
         {
             node->WantCloseAll = true;
+            // nがtab_bar->Tabs.Size未満の範囲を順に処理する。各回で タブ Bar Close タブを処理する。
             for (int n = 0; n < tab_bar->Tabs.Size; n++)
                 TabBarCloseTab(tab_bar, &tab_bar->Tabs[n]);
         }
@@ -19413,6 +21638,7 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
                     NavInitWindow(tab->Window, false);
             }
 
+    // タブ Barを終える。
     EndTabBar();
     PopID();
 
@@ -19424,12 +21650,14 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
     }
 }
 
+// IM_ASSERTを処理する。node->TabBarを更新する。
 static void ImGui::DockNodeAddTabBar(ImGuiDockNode* node)
 {
     IM_ASSERT(node->TabBar == NULL);
     node->TabBar = IM_NEW(ImGuiTabBar);
 }
 
+// IM_DELETEを処理する。node->TabBarを更新する。
 static void ImGui::DockNodeRemoveTabBar(ImGuiDockNode* node)
 {
     if (node->TabBar == NULL)
@@ -19438,15 +21666,19 @@ static void ImGui::DockNodeRemoveTabBar(ImGuiDockNode* node)
     node->TabBar = NULL;
 }
 
+// DockNodeIsDropAllowedOne の条件を判定して結果を返す。
 static bool DockNodeIsDropAllowedOne(ImGuiWindow* payload, ImGuiWindow* host_window)
 {
     if (host_window->DockNodeAsHost && host_window->DockNodeAsHost->IsDockSpace() && payload->BeginOrderWithinContext < host_window->BeginOrderWithinContext)
         return false;
 
+    // * host_classを用意する。
     ImGuiWindowClass* host_class = host_window->DockNodeAsHost ? &host_window->DockNodeAsHost->WindowClass : &host_window->WindowClass;
+    // payload_class は payload_classを保持し、条件を満たすか判定するために使う。
     ImGuiWindowClass* payload_class = &payload->WindowClass;
     if (host_class->ClassId != payload_class->ClassId)
     {
+        // pass は passのフラグ。条件分岐の切り替えに使う。
         bool pass = false;
         if (host_class->ClassId != 0 && host_class->DockingAllowUnclassed && payload_class->ClassId == 0)
             pass = true;
@@ -19462,22 +21694,28 @@ static bool DockNodeIsDropAllowedOne(ImGuiWindow* payload, ImGuiWindow* host_win
     // But it would requires more work on our end because the dock host windows is technically created in NewFrame()
     // and our ->ParentXXX and ->RootXXX pointers inside windows are currently mislading or lacking.
     ImGuiContext& g = *GImGui;
+    // 継続条件 i >= 0 を満たす間繰り返す。
     for (int i = g.OpenPopupStack.Size - 1; i >= 0; i--)
         if (ImGuiWindow* popup_window = g.OpenPopupStack[i].Window)
             if (ImGui::IsWindowWithinBeginStackOf(payload, popup_window))   // Payload is created from within a popup begin stack.
                 return false;
 
+    // trueを返す。
     return true;
 }
 
+// DockNodeIsDropAllowed の条件を判定して結果を返す。
 static bool ImGui::DockNodeIsDropAllowed(ImGuiWindow* host_window, ImGuiWindow* root_payload)
 {
     if (root_payload->DockNodeAsHost && root_payload->DockNodeAsHost->IsSplitNode()) // FIXME-DOCK: Missing filtering
         return true;
 
+    // payload 件数を用意する。
     const int payload_count = root_payload->DockNodeAsHost ? root_payload->DockNodeAsHost->Windows.Size : 1;
+    // payload_nがpayload_count未満の範囲を順に処理する。
     for (int payload_n = 0; payload_n < payload_count; payload_n++)
     {
+        // payload は payloadを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* payload = root_payload->DockNodeAsHost ? root_payload->DockNodeAsHost->Windows[payload_n] : root_payload;
         if (DockNodeIsDropAllowedOne(payload, host_window))
             return true;
@@ -19487,20 +21725,25 @@ static bool ImGui::DockNodeIsDropAllowed(ImGuiWindow* host_window, ImGuiWindow* 
 
 // window menu button == collapse button when not in a dock node.
 // FIXME: This is similar to RenderWindowTitleBarContents(), may want to share code.
+// *out_title_rectを更新する。r.Min.xを更新する。
 static void ImGui::DockNodeCalcTabBarLayout(const ImGuiDockNode* node, ImRect* out_title_rect, ImRect* out_tab_bar_rect, ImVec2* out_window_menu_button_pos, ImVec2* out_close_button_pos)
 {
     ImGuiContext& g = *GImGui;
     ImGuiStyle& style = g.Style;
 
+    // rを用意する。
     ImRect r = ImRect(node->Pos.x, node->Pos.y, node->Pos.x + node->Size.x, node->Pos.y + g.FontSize + g.Style.FramePadding.y * 2.0f);
     if (out_title_rect) { *out_title_rect = r; }
 
+    // r.Min.xを更新する。
     r.Min.x += style.WindowBorderSize;
     r.Max.x -= style.WindowBorderSize;
 
+    // ボタン szを用意する。
     float button_sz = g.FontSize;
     r.Min.x += style.FramePadding.x;
     r.Max.x -= style.FramePadding.x;
+    // window_menu_button_pos は ImVec2 から取得した ウィンドウ menu ボタン 位置。処理に合わせて更新する。
     ImVec2 window_menu_button_pos = ImVec2(r.Min.x, r.Min.y + style.FramePadding.y);
     if (node->HasCloseButton)
     {
@@ -19520,10 +21763,12 @@ static void ImGui::DockNodeCalcTabBarLayout(const ImGuiDockNode* node, ImRect* o
     if (out_window_menu_button_pos) { *out_window_menu_button_pos = window_menu_button_pos; }
 }
 
+// pos_new[axis ^ 1]を更新する。size_new[axis ^ 1]を更新する。
 void ImGui::DockNodeCalcSplitRects(ImVec2& pos_old, ImVec2& size_old, ImVec2& pos_new, ImVec2& size_new, ImGuiDir dir, ImVec2 size_new_desired)
 {
     ImGuiContext& g = *GImGui;
     const float dock_spacing = g.Style.ItemInnerSpacing.x;
+    // axis は 軸を保持し、配列や一覧の参照位置を指定する。
     const ImGuiAxis axis = (dir == ImGuiDir_Left || dir == ImGuiDir_Right) ? ImGuiAxis_X : ImGuiAxis_Y;
     pos_new[axis ^ 1] = pos_old[axis ^ 1];
     size_new[axis ^ 1] = size_old[axis ^ 1];
@@ -19554,11 +21799,14 @@ void ImGui::DockNodeCalcSplitRects(ImVec2& pos_old, ImVec2& size_old, ImVec2& po
 }
 
 // Retrieve the drop rectangles for a given direction or for the center + perform hit testing.
+// DockNodeCalcDropRectsAndTestMousePos の条件を判定して結果を返す。
 bool ImGui::DockNodeCalcDropRectsAndTestMousePos(const ImRect& parent, ImGuiDir dir, ImRect& out_r, bool outer_docking, ImVec2* test_mouse_pos)
 {
     ImGuiContext& g = *GImGui;
 
+    // parent smaller 軸を用意する。
     const float parent_smaller_axis = ImMin(parent.GetWidth(), parent.GetHeight());
+    // hs_for_central_nodes は ImMin から取得した hs_for_central_nodes。ImTrunc に渡すときに使う。
     const float hs_for_central_nodes = ImMin(g.FontSize * 1.5f, ImMax(g.FontSize * 0.5f, parent_smaller_axis / 8.0f));
     float hs_w; // Half-size, longer axis
     float hs_h; // Half-size, smaller axis
@@ -19579,6 +21827,7 @@ bool ImGui::DockNodeCalcDropRectsAndTestMousePos(const ImRect& parent, ImGuiDir 
         off = ImTrunc(ImVec2(hs_w * 2.40f, hs_w * 2.40f));
     }
 
+    // cを用意する。
     ImVec2 c = ImTrunc(parent.GetCenter());
     if      (dir == ImGuiDir_None)  { out_r = ImRect(c.x - hs_w, c.y - hs_w,         c.x + hs_w, c.y + hs_w);         }
     else if (dir == ImGuiDir_Up)    { out_r = ImRect(c.x - hs_w, c.y - off.y - hs_h, c.x + hs_w, c.y - off.y + hs_h); }
@@ -19586,17 +21835,23 @@ bool ImGui::DockNodeCalcDropRectsAndTestMousePos(const ImRect& parent, ImGuiDir 
     else if (dir == ImGuiDir_Left)  { out_r = ImRect(c.x - off.x - hs_h, c.y - hs_w, c.x - off.x + hs_h, c.y + hs_w); }
     else if (dir == ImGuiDir_Right) { out_r = ImRect(c.x + off.x - hs_h, c.y - hs_w, c.x + off.x + hs_h, c.y + hs_w); }
 
+    // 条件 (test_mouse_pos == NULL) を確認する。
     if (test_mouse_pos == NULL)
         return false;
 
+    // 命中 rを用意する。
     ImRect hit_r = out_r;
     if (!outer_docking)
     {
         // Custom hit testing for the 5-way selection, designed to reduce flickering when moving diagonally between sides
         hit_r.Expand(ImTrunc(hs_w * 0.30f));
+        // mouse_delta は mouse 差分を保持し、処理結果として呼び出し元へ返す。
         ImVec2 mouse_delta = (*test_mouse_pos - c);
+        // mouse_delta_len2 は ImLengthSqr から取得した mouse 差分 len2。後続処理を続けられるか判定するために使う。
         float mouse_delta_len2 = ImLengthSqr(mouse_delta);
+        // r_threshold_center は r 閾値 中心を保持し、条件を満たすか判定するために使う。
         float r_threshold_center = hs_w * 1.4f;
+        // r_threshold_sides は r 閾値 sidesを保持し、条件を満たすか判定するために使う。
         float r_threshold_sides = hs_w * (1.4f + 1.2f);
         if (mouse_delta_len2 < r_threshold_center * r_threshold_center)
             return (dir == ImGuiDir_None);
@@ -19608,6 +21863,7 @@ bool ImGui::DockNodeCalcDropRectsAndTestMousePos(const ImRect& parent, ImGuiDir 
 
 // host_node may be NULL if the window doesn't have a DockNode already.
 // FIXME-DOCK: This is misnamed since it's also doing the filtering.
+// payload_nodeを更新する。IM_ASSERTを処理する。
 static void ImGui::DockNodePreviewDockSetup(ImGuiWindow* host_window, ImGuiDockNode* host_node, ImGuiWindow* payload_window, ImGuiDockNode* payload_node, ImGuiDockPreviewData* data, bool is_explicit_target, bool is_outer_docking)
 {
     ImGuiContext& g = *GImGui;
@@ -19617,12 +21873,14 @@ static void ImGui::DockNodePreviewDockSetup(ImGuiWindow* host_window, ImGuiDockN
     // Because the inactive leaf node doesn't have proper pos/size yet, we'll use the root node as reference.
     if (payload_node == NULL)
         payload_node = payload_window->DockNodeAsHost;
+    // ref_node_for_rect は ref_node_for_rectを保持し、条件を満たすか判定するために使う。
     ImGuiDockNode* ref_node_for_rect = (host_node && !host_node->IsVisible) ? DockNodeGetRootNode(host_node) : host_node;
     if (ref_node_for_rect)
         IM_ASSERT(ref_node_for_rect->IsVisible == true);
 
     // Filter, figure out where we are allowed to dock
     ImGuiDockNodeFlags src_node_flags = payload_node ? payload_node->MergedFlags : payload_window->WindowClass.DockNodeFlagsOverrideSet;
+    // dst_node_flags は dst node フラグを保持し、条件を満たすか判定するために使う。
     ImGuiDockNodeFlags dst_node_flags = host_node ? host_node->MergedFlags : host_window->WindowClass.DockNodeFlagsOverrideSet;
     data->IsCenterAvailable = true;
     if (is_outer_docking)
@@ -19638,6 +21896,7 @@ static void ImGui::DockNodePreviewDockSetup(ImGuiWindow* host_window, ImGuiDockN
     else if ((src_node_flags & ImGuiDockNodeFlags_NoDockingOverEmpty) && host_node && host_node->IsEmpty())
         data->IsCenterAvailable = false;
 
+    // data->IsSidesAvailableを更新する。
     data->IsSidesAvailable = true;
     if ((dst_node_flags & ImGuiDockNodeFlags_NoDockingSplit) || g.IO.ConfigDockingNoSplit)
         data->IsSidesAvailable = false;
@@ -19658,6 +21917,7 @@ static void ImGui::DockNodePreviewDockSetup(ImGuiWindow* host_window, ImGuiDockN
     data->SplitDir = ImGuiDir_None;
     data->IsSplitDirExplicit = false;
     if (!host_window->Collapsed)
+        // dirがImGuiDir_COUNT未満の範囲を順に処理する。各回で data->SplitDirを更新する。data->IsSplitDirExplicitを更新する。
         for (int dir = ImGuiDir_None; dir < ImGuiDir_COUNT; dir++)
         {
             if (dir == ImGuiDir_None && !data->IsCenterAvailable)
@@ -19680,9 +21940,13 @@ static void ImGui::DockNodePreviewDockSetup(ImGuiWindow* host_window, ImGuiDockN
     data->SplitRatio = 0.0f;
     if (data->SplitDir != ImGuiDir_None)
     {
+        // split_dir は split_dirを保持し、DockNodeCalcSplitRects に渡すときに使う。
         ImGuiDir split_dir = data->SplitDir;
+        // split_axis は split 軸を保持し、配列や一覧の参照位置を指定する。
         ImGuiAxis split_axis = (split_dir == ImGuiDir_Left || split_dir == ImGuiDir_Right) ? ImGuiAxis_X : ImGuiAxis_Y;
+        // pos_new は 位置 newを保持し、DockNodeCalcSplitRects に渡すときに使う。 pos_old は 位置 oldを保持し、DockNodeCalcSplitRects に渡すときに使う。
         ImVec2 pos_new, pos_old = data->FutureNode.Pos;
+        // size_new は サイズ newを保持し、DockNodeCalcSplitRects に渡すときに使う。 size_old は サイズ oldを保持し、DockNodeCalcSplitRects に渡すときに使う。
         ImVec2 size_new, size_old = data->FutureNode.Size;
         DockNodeCalcSplitRects(pos_old, size_old, pos_new, size_new, split_dir, payload_window->Size);
 
@@ -19694,6 +21958,7 @@ static void ImGui::DockNodePreviewDockSetup(ImGuiWindow* host_window, ImGuiDockN
     }
 }
 
+// IM_ASSERTを処理する。overlay_draw_lists[overlay_draw_lists_count++]を更新する。
 static void ImGui::DockNodePreviewDockRender(ImGuiWindow* host_window, ImGuiDockNode* host_node, ImGuiWindow* root_payload, const ImGuiDockPreviewData* data)
 {
     ImGuiContext& g = *GImGui;
@@ -19705,6 +21970,7 @@ static void ImGui::DockNodePreviewDockRender(ImGuiWindow* host_window, ImGuiDock
 
     // In case the two windows involved are on different viewports, we will draw the overlay on each of them.
     int overlay_draw_lists_count = 0;
+    // overlay_draw_lists は overlay_draw_listsを保持し、TabItemBackground に渡すときに使う。
     ImDrawList* overlay_draw_lists[2];
     overlay_draw_lists[overlay_draw_lists_count++] = GetForegroundDrawList(host_window->Viewport);
     if (host_window->Viewport != root_payload->Viewport && !is_transparent_payload)
@@ -19712,18 +21978,23 @@ static void ImGui::DockNodePreviewDockRender(ImGuiWindow* host_window, ImGuiDock
 
     // Draw main preview rectangle
     const ImU32 overlay_col_main = GetColorU32(ImGuiCol_DockingPreview, is_transparent_payload ? 0.60f : 0.40f);
+    // overlay_col_drop は GetColorU32 から取得した overlay 列 drop。後続の計算や参照に使う。
     const ImU32 overlay_col_drop = GetColorU32(ImGuiCol_DockingPreview, is_transparent_payload ? 0.90f : 0.70f);
+    // overlay_col_drop_hovered は GetColorU32 から取得した overlay 列 drop hovered。後続の計算や参照に使う。
     const ImU32 overlay_col_drop_hovered = GetColorU32(ImGuiCol_DockingPreview, is_transparent_payload ? 1.20f : 1.00f);
+    // overlay_col_lines は GetColorU32 から取得した overlay 列 lines。AddRect に渡すときに使う。
     const ImU32 overlay_col_lines = GetColorU32(ImGuiCol_NavWindowingHighlight, is_transparent_payload ? 0.80f : 0.60f);
 
     // Display area preview
     const bool can_preview_tabs = (root_payload->DockNodeAsHost == NULL || root_payload->DockNodeAsHost->Windows.Size > 0);
     if (data->IsDropAllowed)
     {
+        // overlay_rect は Rect から取得した overlay_rect。AddRectFilled に渡すときに使う。
         ImRect overlay_rect = data->FutureNode.Rect();
         if (data->SplitDir == ImGuiDir_None && can_preview_tabs)
             overlay_rect.Min.y += GetFrameHeight();
         if (data->SplitDir != ImGuiDir_None || data->IsCenterAvailable)
+            // overlay_nがoverlay_draw_lists_count未満の範囲を順に処理する。各回で Rect_Filledを加える。
             for (int overlay_n = 0; overlay_n < overlay_draw_lists_count; overlay_n++)
                 overlay_draw_lists[overlay_n]->AddRectFilled(overlay_rect.Min, overlay_rect.Max, overlay_col_main, host_window->WindowRounding, CalcRoundingFlagsForRectInRect(overlay_rect, host_window->Rect(), g.Style.DockingSeparatorSize));
     }
@@ -19734,6 +22005,7 @@ static void ImGui::DockNodePreviewDockRender(ImGuiWindow* host_window, ImGuiDock
         // Compute target tab bar geometry so we can locate our preview tabs
         ImRect tab_bar_rect;
         DockNodeCalcTabBarLayout(&data->FutureNode, NULL, &tab_bar_rect, NULL, NULL);
+        // tab_pos は tab 位置を作業値として保持し、処理中に更新する。
         ImVec2 tab_pos = tab_bar_rect.Min;
         if (host_node && host_node->TabBar)
         {
@@ -19750,8 +22022,11 @@ static void ImGui::DockNodePreviewDockRender(ImGuiWindow* host_window, ImGuiDock
         // Draw tab shape/label preview (payload may be a loose window or a host window carrying multiple tabbed windows)
         if (root_payload->DockNodeAsHost)
             IM_ASSERT(root_payload->DockNodeAsHost->Windows.Size <= root_payload->DockNodeAsHost->TabBar->Tabs.Size);
+        // tab_bar_with_payload は tab_bar_with_payloadを保持し、条件を満たすか判定するために使う。
         ImGuiTabBar* tab_bar_with_payload = root_payload->DockNodeAsHost ? root_payload->DockNodeAsHost->TabBar : NULL;
+        // payload_count は payload 件数を保持し、処理対象の数や範囲を決めるために使う。
         const int payload_count = tab_bar_with_payload ? tab_bar_with_payload->Tabs.Size : 1;
+        // payload_nがpayload_count未満の範囲を順に処理する。各回で tab_pos.xを更新する。Style 色を積む。
         for (int payload_n = 0; payload_n < payload_count; payload_n++)
         {
             // DockNode's TabBar may have non-window Tabs manually appended by user
@@ -19763,13 +22038,18 @@ static void ImGui::DockNodePreviewDockRender(ImGuiWindow* host_window, ImGuiDock
 
             // Calculate the tab bounding box for each payload window
             ImVec2 tab_size = TabItemCalcSize(payload_window);
+            // tab_bb は tab_bbを保持し、条件を満たすか判定するために使う。
             ImRect tab_bb(tab_pos.x, tab_pos.y, tab_pos.x + tab_size.x, tab_pos.y + tab_size.y);
             tab_pos.x += tab_size.x + g.Style.ItemInnerSpacing.x;
+            // overlay_col_text は GetColorU32 から取得した overlay 列 テキスト。PushStyleColor に渡すときに使う。
             const ImU32 overlay_col_text = GetColorU32(payload_window->DockStyle.Colors[ImGuiWindowDockStyleCol_Text]);
+            // overlay_col_tabs は GetColorU32 から取得した overlay 列 tabs。TabItemBackground に渡すときに使う。
             const ImU32 overlay_col_tabs = GetColorU32(payload_window->DockStyle.Colors[ImGuiWindowDockStyleCol_TabSelected]);
             PushStyleColor(ImGuiCol_Text, overlay_col_text);
+            // overlay_nがoverlay_draw_lists_count未満の範囲を順に処理する。各回で Clip_Rectを積む。タブ アイテム Backgroundを処理する。
             for (int overlay_n = 0; overlay_n < overlay_draw_lists_count; overlay_n++)
             {
+                // tab_flags は tab フラグを保持し、TabItemBackground に渡すときに使う。
                 ImGuiTabItemFlags tab_flags = (payload_window->Flags & ImGuiWindowFlags_UnsavedDocument) ? ImGuiTabItemFlags_UnsavedDocument : 0;
                 if (!tab_bar_rect.Contains(tab_bb))
                     overlay_draw_lists[overlay_n]->PushClipRect(tab_bar_rect.Min, tab_bar_rect.Max);
@@ -19784,16 +22064,22 @@ static void ImGui::DockNodePreviewDockRender(ImGuiWindow* host_window, ImGuiDock
 
     // Display drop boxes
     const float overlay_rounding = ImMax(3.0f, g.Style.FrameRounding);
+    // dirがImGuiDir_COUNT未満の範囲を順に処理する。各回で Expandを処理する。Rect_Filledを加える。
     for (int dir = ImGuiDir_None; dir < ImGuiDir_COUNT; dir++)
     {
         if (!data->DropRectsDraw[dir + 1].IsInverted())
         {
+            // draw_r は draw_rを保持し、AddRectFilled に渡すときに使う。
             ImRect draw_r = data->DropRectsDraw[dir + 1];
+            // draw_r_in は draw_r_inを保持し、ImFloor に渡すときに使う。
             ImRect draw_r_in = draw_r;
             draw_r_in.Expand(-2.0f);
+            // overlay_col は overlay 列を保持し、AddRectFilled に渡すときに使う。
             ImU32 overlay_col = (data->SplitDir == (ImGuiDir)dir && data->IsSplitDirExplicit) ? overlay_col_drop_hovered : overlay_col_drop;
+            // overlay_nがoverlay_draw_lists_count未満の範囲を順に処理する。各回で Rect_Filledを加える。Rectを加える。
             for (int overlay_n = 0; overlay_n < overlay_draw_lists_count; overlay_n++)
             {
+                // center は ImFloor から取得した 中心。ImVec2 に渡すときに使う。
                 ImVec2 center = ImFloor(draw_r_in.GetCenter());
                 overlay_draw_lists[overlay_n]->AddRectFilled(draw_r.Min, draw_r.Max, overlay_col, overlay_rounding);
                 overlay_draw_lists[overlay_n]->AddRect(draw_r_in.Min, draw_r_in.Max, overlay_col_lines, overlay_rounding);
@@ -19822,17 +22108,21 @@ static void ImGui::DockNodePreviewDockRender(ImGuiWindow* host_window, ImGuiDock
 // - DockNodeTreeFindNodeByPos()
 //-----------------------------------------------------------------------------
 
+// IM_ASSERTを処理する。child_0->ParentNodeを更新する。
 void ImGui::DockNodeTreeSplit(ImGuiContext* ctx, ImGuiDockNode* parent_node, ImGuiAxis split_axis, int split_inheritor_child_idx, float split_ratio, ImGuiDockNode* new_node)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(split_axis != ImGuiAxis_None);
 
+    // * child_0を用意する。
     ImGuiDockNode* child_0 = (new_node && split_inheritor_child_idx != 0) ? new_node : DockContextAddNode(ctx, 0);
     child_0->ParentNode = parent_node;
 
+    // * child_1を用意する。
     ImGuiDockNode* child_1 = (new_node && split_inheritor_child_idx != 1) ? new_node : DockContextAddNode(ctx, 0);
     child_1->ParentNode = parent_node;
 
+    // * child_inheritorを用意する。
     ImGuiDockNode* child_inheritor = (split_inheritor_child_idx == 0) ? child_0 : child_1;
     DockNodeMoveChildNodes(child_inheritor, parent_node);
     parent_node->ChildNodes[0] = child_0;
@@ -19842,6 +22132,7 @@ void ImGui::DockNodeTreeSplit(ImGuiContext* ctx, ImGuiDockNode* parent_node, ImG
     parent_node->VisibleWindow = NULL;
     parent_node->AuthorityForPos = parent_node->AuthorityForSize = ImGuiDataAuthority_DockNode;
 
+    // サイズ availを用意する。
     float size_avail = (parent_node->Size[split_axis] - g.Style.DockingSeparatorSize);
     size_avail = ImMax(size_avail, g.Style.WindowMinSize[split_axis] * 2.0f);
     IM_ASSERT(size_avail > 0.0f); // If you created a node manually with DockBuilderAddNode(), you need to also call DockBuilderSetNodeSize() before splitting.
@@ -19849,6 +22140,7 @@ void ImGui::DockNodeTreeSplit(ImGuiContext* ctx, ImGuiDockNode* parent_node, ImG
     child_0->SizeRef[split_axis] = ImTrunc(size_avail * split_ratio);
     child_1->SizeRef[split_axis] = ImTrunc(size_avail - child_0->SizeRef[split_axis]);
 
+    // DockNodeMoveWindowsを処理する。
     DockNodeMoveWindows(parent_node->ChildNodes[split_inheritor_child_idx], parent_node);
     DockSettingsRenameNodeReferences(parent_node->ID, parent_node->ChildNodes[split_inheritor_child_idx]->ID);
     DockNodeUpdateHasCentralNodeChild(DockNodeGetRootNode(parent_node));
@@ -19866,11 +22158,14 @@ void ImGui::DockNodeTreeSplit(ImGuiContext* ctx, ImGuiDockNode* parent_node, ImG
         DockNodeGetRootNode(parent_node)->CentralNode = child_inheritor;
 }
 
+// IM_ASSERTを処理する。IMGUI デバッグ LOG DOCKINGを処理する。
 void ImGui::DockNodeTreeMerge(ImGuiContext* ctx, ImGuiDockNode* parent_node, ImGuiDockNode* merge_lead_child)
 {
     // When called from DockContextProcessUndockNode() it is possible that one of the child is NULL.
     ImGuiContext& g = *GImGui;
+    // child_0 は child_0を保持し、条件を満たすか判定するために使う。
     ImGuiDockNode* child_0 = parent_node->ChildNodes[0];
+    // child_1 は child_1を保持し、条件を満たすか判定するために使う。
     ImGuiDockNode* child_1 = parent_node->ChildNodes[1];
     IM_ASSERT(child_0 || child_1);
     IM_ASSERT(merge_lead_child == child_0 || merge_lead_child == child_1);
@@ -19881,6 +22176,7 @@ void ImGui::DockNodeTreeMerge(ImGuiContext* ctx, ImGuiDockNode* parent_node, ImG
     }
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockNodeTreeMerge: 0x%08X + 0x%08X back into parent 0x%08X\n", child_0 ? child_0->ID : 0, child_1 ? child_1->ID : 0, parent_node->ID);
 
+    // backup last explicit サイズを用意する。
     ImVec2 backup_last_explicit_size = parent_node->SizeRef;
     DockNodeMoveChildNodes(parent_node, merge_lead_child);
     if (child_0)
@@ -19905,6 +22201,7 @@ void ImGui::DockNodeTreeMerge(ImGuiContext* ctx, ImGuiDockNode* parent_node, ImG
     parent_node->LocalFlagsInWindows = (child_0 ? child_0->LocalFlagsInWindows : 0) | (child_1 ? child_1->LocalFlagsInWindows : 0); // FIXME: Would be more consistent to update from actual windows
     parent_node->UpdateMergedFlags();
 
+    // 条件 (child_0) を確認する。
     if (child_0)
     {
         ctx->DockContext.Nodes.SetVoidPtr(child_0->ID, NULL);
@@ -19919,11 +22216,13 @@ void ImGui::DockNodeTreeMerge(ImGuiContext* ctx, ImGuiDockNode* parent_node, ImG
 
 // Update Pos/Size for a node hierarchy (don't affect child Windows yet)
 // (Depth-first, Pre-Order)
+// node->Posを更新する。node->Sizeを更新する。
 void ImGui::DockNodeTreeUpdatePosSize(ImGuiDockNode* node, ImVec2 pos, ImVec2 size, ImGuiDockNode* only_write_to_single_node)
 {
     // During the regular dock node update we write to all nodes.
     // 'only_write_to_single_node' is only set when turning a node visible mid-frame and we need its size right-away.
     ImGuiContext& g = *GImGui;
+    // write_to_node は write_to_nodeのフラグ。条件分岐の切り替えに使う。
     const bool write_to_node = only_write_to_single_node == NULL || only_write_to_single_node == node;
     if (write_to_node)
     {
@@ -19931,23 +22230,36 @@ void ImGui::DockNodeTreeUpdatePosSize(ImGuiDockNode* node, ImVec2 pos, ImVec2 si
         node->Size = size;
     }
 
+    // 条件 (node->IsLeafNode()) を確認する。
     if (node->IsLeafNode())
         return;
 
+    // * child_0を用意する。
     ImGuiDockNode* child_0 = node->ChildNodes[0];
+    // child_1 は child_1を保持し、条件を満たすか判定するために使う。
     ImGuiDockNode* child_1 = node->ChildNodes[1];
+    // child_0_pos は child 0 位置を保持し、DockNodeTreeUpdatePosSize に渡すときに使う。 child_1_pos は child 1 位置を保持し、DockNodeTreeUpdatePosSize に渡すときに使う。
     ImVec2 child_0_pos = pos, child_1_pos = pos;
+    // child_0_size は child 0 サイズを保持し、DockNodeTreeUpdatePosSize に渡すときに使う。 child_1_size は child 1 サイズを保持し、DockNodeTreeUpdatePosSize に渡すときに使う。
     ImVec2 child_0_size = size, child_1_size = size;
 
+    // child_0_is_toward_single_nodeを用意する。
     const bool child_0_is_toward_single_node = (only_write_to_single_node != NULL && DockNodeIsInHierarchyOf(only_write_to_single_node, child_0));
+    // child_1_is_toward_single_node は child_1_is_toward_single_nodeのフラグ。対象の状態を表すために使う。
     const bool child_1_is_toward_single_node = (only_write_to_single_node != NULL && DockNodeIsInHierarchyOf(only_write_to_single_node, child_1));
+    // child_0_is_or_will_be_visible は child 0 is or will be 表示のフラグ。条件分岐の切り替えに使う。
     const bool child_0_is_or_will_be_visible = child_0->IsVisible || child_0_is_toward_single_node;
+    // child_1_is_or_will_be_visible は child 1 is or will be 表示のフラグ。条件分岐の切り替えに使う。
     const bool child_1_is_or_will_be_visible = child_1->IsVisible || child_1_is_toward_single_node;
 
+    // 条件 (child_0_is_or_will_be_visible && child_1_is_or_will_be_visible) を確認する。
     if (child_0_is_or_will_be_visible && child_1_is_or_will_be_visible)
     {
+        // spacing は spacingを保持し、ImMax に渡すときに使う。
         const float spacing = g.Style.DockingSeparatorSize;
+        // axis は 軸を保持し、配列や一覧の参照位置を指定する。
         const ImGuiAxis axis = (ImGuiAxis)node->SplitAxis;
+        // size_avail は ImMax から取得した サイズ avail。ImMin に渡すときに使う。
         const float size_avail = ImMax(size[axis] - spacing, 0.0f);
 
         // Size allocation policy
@@ -20000,13 +22312,17 @@ void ImGui::DockNodeTreeUpdatePosSize(ImGuiDockNode* node, ImVec2 pos, ImVec2 si
             child_1_size[axis] = (size_avail - child_0_size[axis]);
         }
 
+        // child_1_pos[axis]を更新する。
         child_1_pos[axis] += spacing + child_0_size[axis];
     }
 
+    // 条件 (only_write_to_single_node == NULL) を確認する。
     if (only_write_to_single_node == NULL)
         child_0->WantLockSizeOnce = child_1->WantLockSizeOnce = false;
 
+    // child_0_recurseを用意する。
     const bool child_0_recurse = only_write_to_single_node ? child_0_is_toward_single_node : child_0->IsVisible;
+    // child_1_recurse は child_1_recurseのフラグ。条件分岐の切り替えに使う。
     const bool child_1_recurse = only_write_to_single_node ? child_1_is_toward_single_node : child_1->IsVisible;
     if (child_0_recurse)
         DockNodeTreeUpdatePosSize(child_0, child_0_pos, child_0_size);
@@ -20014,6 +22330,7 @@ void ImGui::DockNodeTreeUpdatePosSize(ImGuiDockNode* node, ImVec2 pos, ImVec2 si
         DockNodeTreeUpdatePosSize(child_1, child_1_pos, child_1_size);
 }
 
+// push_backを処理する。DockNodeTreeUpdateSplitterFindTouchingNodeを処理する。
 static void DockNodeTreeUpdateSplitterFindTouchingNode(ImGuiDockNode* node, ImGuiAxis axis, int side, ImVector<ImGuiDockNode*>* touching_nodes)
 {
     if (node->IsLeafNode())
@@ -20030,20 +22347,25 @@ static void DockNodeTreeUpdateSplitterFindTouchingNode(ImGuiDockNode* node, ImGu
 }
 
 // (Depth-First, Pre-Order)
+// IM_ASSERTを処理する。bb.Minを更新する。
 void ImGui::DockNodeTreeUpdateSplitter(ImGuiDockNode* node)
 {
     if (node->IsLeafNode())
         return;
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
 
+    // * child_0を用意する。
     ImGuiDockNode* child_0 = node->ChildNodes[0];
+    // child_1 は child_1を保持し、条件を満たすか判定するために使う。
     ImGuiDockNode* child_1 = node->ChildNodes[1];
     if (child_0->IsVisible && child_1->IsVisible)
     {
         // Bounding box of the splitter cover the space between both nodes (w = Spacing, h = Size[xy^1] for when splitting horizontally)
         const ImGuiAxis axis = (ImGuiAxis)node->SplitAxis;
         IM_ASSERT(axis != ImGuiAxis_None);
+        // bb は bbを保持し、条件を満たすか判定するために使う。
         ImRect bb;
         bb.Min = child_0->Pos;
         bb.Max = child_1->Pos;
@@ -20052,9 +22374,11 @@ void ImGui::DockNodeTreeUpdateSplitter(ImGuiDockNode* node)
         //if (g.IO.KeyCtrl) GetForegroundDrawList(g.CurrentWindow->Viewport)->AddRect(bb.Min, bb.Max, IM_COL32(255,0,255,255));
 
         const ImGuiDockNodeFlags merged_flags = child_0->MergedFlags | child_1->MergedFlags; // Merged flags for BOTH childs
+        // no_resize_axis_flag は no resize 軸 flagを保持し、条件を満たすか判定するために使う。
         const ImGuiDockNodeFlags no_resize_axis_flag = (axis == ImGuiAxis_X) ? ImGuiDockNodeFlags_NoResizeX : ImGuiDockNodeFlags_NoResizeY;
         if ((merged_flags & ImGuiDockNodeFlags_NoResize) || (merged_flags & no_resize_axis_flag))
         {
+            // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
             ImGuiWindow* window = g.CurrentWindow;
             window->DrawList->AddRectFilled(bb.Min, bb.Max, GetColorU32(ImGuiCol_Separator), g.Style.FrameRounding);
         }
@@ -20066,18 +22390,23 @@ void ImGui::DockNodeTreeUpdateSplitter(ImGuiDockNode* node)
 
             // Find resizing limits by gathering list of nodes that are touching the splitter line.
             ImVector<ImGuiDockNode*> touching_nodes[2];
+            // min_size は 最小 サイズを保持し、ImMax に渡すときに使う。
             float min_size = g.Style.WindowMinSize[axis];
+            // resize_limits は resize_limitsを保持し、ImMax に渡すときに使う。
             float resize_limits[2];
             resize_limits[0] = node->ChildNodes[0]->Pos[axis] + min_size;
             resize_limits[1] = node->ChildNodes[1]->Pos[axis] + node->ChildNodes[1]->Size[axis] - min_size;
 
+            // splitter IDを用意する。
             ImGuiID splitter_id = GetID("##Splitter");
             if (g.ActiveId == splitter_id) // Only process when splitter is active
             {
                 DockNodeTreeUpdateSplitterFindTouchingNode(child_0, axis, 1, &touching_nodes[0]);
                 DockNodeTreeUpdateSplitterFindTouchingNode(child_1, axis, 0, &touching_nodes[1]);
+                // touching_node_nがtouching_nodes[0].Size未満の範囲を順に処理する。各回で resize_limits[0]を更新する。
                 for (int touching_node_n = 0; touching_node_n < touching_nodes[0].Size; touching_node_n++)
                     resize_limits[0] = ImMax(resize_limits[0], touching_nodes[0][touching_node_n]->Rect().Min[axis] + min_size);
+                // touching_node_nがtouching_nodes[1].Size未満の範囲を順に処理する。各回で resize_limits[1]を更新する。
                 for (int touching_node_n = 0; touching_node_n < touching_nodes[1].Size; touching_node_n++)
                     resize_limits[1] = ImMin(resize_limits[1], touching_nodes[1][touching_node_n]->Rect().Max[axis] - min_size);
 
@@ -20098,9 +22427,13 @@ void ImGui::DockNodeTreeUpdateSplitter(ImGuiDockNode* node)
 
             // Use a short delay before highlighting the splitter (and changing the mouse cursor) in order for regular mouse movement to not highlight many splitters
             float cur_size_0 = child_0->Size[axis];
+            // cur_size_1 は cur サイズ 1を保持し、条件を満たすか判定するために使う。
             float cur_size_1 = child_1->Size[axis];
+            // min_size_0 は 最小 サイズ 0を保持し、条件を満たすか判定するために使う。
             float min_size_0 = resize_limits[0] - child_0->Pos[axis];
+            // min_size_1 は 最小 サイズ 1を保持し、条件を満たすか判定するために使う。
             float min_size_1 = child_1->Pos[axis] + child_1->Size[axis] - resize_limits[1];
+            // bg_col は GetColorU32 から取得した bg 列。後続処理を続けられるか判定するために使う。
             ImU32 bg_col = GetColorU32(ImGuiCol_WindowBg);
             if (SplitterBehavior(bb, GetID("##Splitter"), axis, &cur_size_0, &cur_size_1, min_size_0, min_size_1, g.WindowsBorderHoverPadding, WINDOWS_RESIZE_FROM_EDGES_FEEDBACK_TIMER, bg_col))
             {
@@ -20112,12 +22445,16 @@ void ImGui::DockNodeTreeUpdateSplitter(ImGuiDockNode* node)
 
                     // Lock the size of every node that is a sibling of the node we are touching
                     // This might be less desirable if we can merge sibling of a same axis into the same parental level.
+                    // side_nが2未満の範囲を順に処理する。各回で node_to_preserve->WantLockSizeOnceを更新する。touching_nodeを更新する。
                     for (int side_n = 0; side_n < 2; side_n++)
+                        // touching_node_nがtouching_nodes[side_n].Size未満の範囲を順に処理する。各回で node_to_preserve->WantLockSizeOnceを更新する。touching_nodeを更新する。
                         for (int touching_node_n = 0; touching_node_n < touching_nodes[side_n].Size; touching_node_n++)
                         {
+                            // touching_node は touching_nodeを保持し、条件を満たすか判定するために使う。
                             ImGuiDockNode* touching_node = touching_nodes[side_n][touching_node_n];
                             //ImDrawList* draw_list = node->HostWindow ? GetForegroundDrawList(node->HostWindow) : GetForegroundDrawList(GetMainViewport());
                             //draw_list->AddRect(touching_node->Pos, touching_node->Pos + touching_node->Size, IM_COL32(255, 128, 0, 255));
+                            // 条件 (touching_node->ParentNode != node) を満たす間繰り返す。各回で node_to_preserve->WantLockSizeOnceを更新する。touching_nodeを更新する。
                             while (touching_node->ParentNode != node)
                             {
                                 if (touching_node->ParentNode->SplitAxis == axis)
@@ -20132,6 +22469,7 @@ void ImGui::DockNodeTreeUpdateSplitter(ImGuiDockNode* node)
                             }
                         }
 
+                    // Dock Node Tree Update Pos サイズを処理する。
                     DockNodeTreeUpdatePosSize(child_0, child_0->Pos, child_0->Size);
                     DockNodeTreeUpdatePosSize(child_1, child_1->Pos, child_1->Size);
                     MarkIniSettingsDirty();
@@ -20141,12 +22479,14 @@ void ImGui::DockNodeTreeUpdateSplitter(ImGuiDockNode* node)
         }
     }
 
+    // 条件 (child_0->IsVisible) を確認する。
     if (child_0->IsVisible)
         DockNodeTreeUpdateSplitter(child_0);
     if (child_1->IsVisible)
         DockNodeTreeUpdateSplitter(child_1);
 }
 
+// DockNodeTreeFindFallbackLeafNodeを処理する。
 ImGuiDockNode* ImGui::DockNodeTreeFindFallbackLeafNode(ImGuiDockNode* node)
 {
     if (node->IsLeafNode())
@@ -20158,18 +22498,22 @@ ImGuiDockNode* ImGui::DockNodeTreeFindFallbackLeafNode(ImGuiDockNode* node)
     return NULL;
 }
 
+// Expandを処理する。
 ImGuiDockNode* ImGui::DockNodeTreeFindVisibleNodeByPos(ImGuiDockNode* node, ImVec2 pos)
 {
     if (!node->IsVisible)
         return NULL;
 
+    // dock_spacingを用意する。
     const float dock_spacing = 0.0f;// g.Style.ItemInnerSpacing.x; // FIXME: Relation to DOCKING_SPLITTER_SIZE?
     ImRect r(node->Pos, node->Pos + node->Size);
     r.Expand(dock_spacing * 0.5f);
+    // inside は insideのフラグ。条件分岐の切り替えに使う。
     bool inside = r.Contains(pos);
     if (!inside)
         return NULL;
 
+    // 条件 (node->IsLeafNode()) を確認する。
     if (node->IsLeafNode())
         return node;
     if (ImGuiDockNode* hovered_node = DockNodeTreeFindVisibleNodeByPos(node->ChildNodes[0], pos))
@@ -20190,6 +22534,7 @@ ImGuiDockNode* ImGui::DockNodeTreeFindVisibleNodeByPos(ImGuiDockNode* node, ImVe
 //-----------------------------------------------------------------------------
 
 // [Internal] Called via SetNextWindowDockID()
+// ウィンドウ Dockを設定する。
 void ImGui::SetWindowDock(ImGuiWindow* window, ImGuiID dock_id, ImGuiCond cond)
 {
     // Test condition (NB: bit 0 is always true) and clear flags for next time
@@ -20197,6 +22542,7 @@ void ImGui::SetWindowDock(ImGuiWindow* window, ImGuiID dock_id, ImGuiCond cond)
         return;
     window->SetWindowDockAllowFlags &= ~(ImGuiCond_Once | ImGuiCond_FirstUseEver | ImGuiCond_Appearing);
 
+    // 条件 (window->DockId == dock_id) を確認する。
     if (window->DockId == dock_id)
         return;
 
@@ -20218,9 +22564,11 @@ void ImGui::SetWindowDock(ImGuiWindow* window, ImGuiID dock_id, ImGuiCond cond)
             }
         }
 
+    // 条件 (window->DockId == dock_id) を確認する。
     if (window->DockId == dock_id)
         return;
 
+    // 条件 (window->DockNode) を確認する。
     if (window->DockNode)
         DockNodeRemoveWindow(window->DockNode, window, 0);
     window->DockId = dock_id;
@@ -20230,9 +22578,11 @@ void ImGui::SetWindowDock(ImGuiWindow* window, ImGuiID dock_id, ImGuiCond cond)
 // The Central Node is always displayed even when empty and shrink/extend according to the requested size of its neighbors.
 // DockSpace() needs to be submitted _before_ any window they can host. If you use a dockspace, submit it early in your app.
 // When ImGuiDockNodeFlags_KeepAliveOnly is set, nothing is submitted in the current window (function may be called from any location).
+// フラグを更新する。ウィンドウを更新する。
 ImGuiID ImGui::DockSpace(ImGuiID dockspace_id, const ImVec2& size_arg, ImGuiDockNodeFlags flags, const ImGuiWindowClass* window_class)
 {
     ImGuiContext& g = *GImGui;
+    // window は GetCurrentWindowRead から取得した ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* window = GetCurrentWindowRead();
     if (!(g.IO.ConfigFlags & ImGuiConfigFlags_DockingEnable))
         return 0;
@@ -20249,6 +22599,7 @@ ImGuiID ImGui::DockSpace(ImGuiID dockspace_id, const ImVec2& size_arg, ImGuiDock
     IM_ASSERT((flags & ImGuiDockNodeFlags_CentralNode) == 0); // Flag is automatically set by DockSpace() as LocalFlags, not SharedFlags! (#8145)
 
     IM_ASSERT(dockspace_id != 0);
+    // node は DockContextFindNodeByID から取得した node。後続処理を続けられるか判定するために使う。
     ImGuiDockNode* node = DockContextFindNodeByID(&g, dockspace_id);
     if (node == NULL)
     {
@@ -20278,7 +22629,9 @@ ImGuiID ImGui::DockSpace(ImGuiID dockspace_id, const ImVec2& size_arg, ImGuiDock
         return dockspace_id;
     }
 
+    // content_availを用意する。
     const ImVec2 content_avail = GetContentRegionAvail();
+    // size は ImTrunc から取得した サイズ。後続処理を続けられるか判定するために使う。
     ImVec2 size = ImTrunc(size_arg);
     if (size.x <= 0.0f)
         size.x = ImMax(content_avail.x + size.x, 4.0f); // Arbitrary minimum child size (0.0f causing too much issues)
@@ -20286,6 +22639,7 @@ ImGuiID ImGui::DockSpace(ImGuiID dockspace_id, const ImVec2& size_arg, ImGuiDock
         size.y = ImMax(content_avail.y + size.y, 4.0f);
     IM_ASSERT(size.x > 0.0f && size.y > 0.0f);
 
+    // node->Posを更新する。
     node->Pos = window->DC.CursorPos;
     node->Size = node->SizeRef = size;
     SetNextWindowPos(node->Pos);
@@ -20299,18 +22653,22 @@ ImGuiID ImGui::DockSpace(ImGuiID dockspace_id, const ImVec2& size_arg, ImGuiDock
     window_flags |= ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
     window_flags |= ImGuiWindowFlags_NoBackground;
 
+    // タイトルを用意する。
     char title[256];
     ImFormatString(title, IM_ARRAYSIZE(title), "%s/DockSpace_%08X", window->Name, dockspace_id);
 
+    // Style_Varを積む。
     PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
     Begin(title, NULL, window_flags);
     PopStyleVar();
 
+    // * host_windowを用意する。
     ImGuiWindow* host_window = g.CurrentWindow;
     DockNodeSetupHostWindow(node, host_window);
     host_window->ChildId = window->GetID(title);
     node->OnlyNodeWithWindows = NULL;
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(node->IsRootNode());
 
     // We need to handle the rare case were a central node is missing.
@@ -20325,14 +22683,17 @@ ImGuiID ImGui::DockSpace(ImGuiID dockspace_id, const ImVec2& size_arg, ImGuiDock
     // Update the node
     DockNodeUpdate(node);
 
+    // Endを処理する。
     End();
 
+    // bbを用意する。
     ImRect bb(node->Pos, node->Pos + size);
     ItemSize(size);
     ItemAdd(bb, dockspace_id, NULL, ImGuiItemFlags_NoNav); // Not a nav point (could be, would need to draw the nav rect and replicate/refactor activation from BeginChild(), but seems like CTRL+Tab works better here?)
     if ((g.LastItemData.StatusFlags & ImGuiItemStatusFlags_HoveredRect) && IsWindowChildOf(g.HoveredWindow, host_window, false, true)) // To fullfill IsItemHovered(), similar to EndChild()
         g.LastItemData.StatusFlags |= ImGuiItemStatusFlags_HoveredWindow;
 
+    // dockspace IDを返す。
     return dockspace_id;
 }
 
@@ -20340,6 +22701,7 @@ ImGuiID ImGui::DockSpace(ImGuiID dockspace_id, const ImVec2& size_arg, ImGuiDock
 // The limitation with this call is that your window won't have a local menu bar, but you can also use BeginMainMenuBar().
 // Even though we could pass window flags, it would also require the user to be able to call BeginMenuBar() somehow meaning we can't Begin/End in a single function.
 // If you really want a menu bar inside the same window as the one hosting the dockspace, you will need to copy this code somewhere and tweak it.
+// viewportを更新する。Next ウィンドウ Posを設定する。
 ImGuiID ImGui::DockSpaceOverViewport(ImGuiID dockspace_id, const ImGuiViewport* viewport, ImGuiDockNodeFlags dockspace_flags, const ImGuiWindowClass* window_class)
 {
     if (viewport == NULL)
@@ -20350,6 +22712,7 @@ ImGuiID ImGui::DockSpaceOverViewport(ImGuiID dockspace_id, const ImGuiViewport* 
     SetNextWindowSize(viewport->WorkSize);
     SetNextWindowViewport(viewport->ID);
 
+    // host ウィンドウ フラグを用意する。
     ImGuiWindowFlags host_window_flags = 0;
     host_window_flags |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking;
     host_window_flags |= ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
@@ -20361,9 +22724,11 @@ ImGuiID ImGui::DockSpaceOverViewport(ImGuiID dockspace_id, const ImGuiViewport* 
     if (dockspace_flags & ImGuiDockNodeFlags_KeepAliveOnly)
         host_window_flags |= ImGuiWindowFlags_NoMouseInputs;
 
+    // labelを用意する。
     char label[32];
     ImFormatString(label, IM_ARRAYSIZE(label), "WindowOverViewport_%08X", viewport->ID);
 
+    // Style_Varを積む。
     PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
@@ -20375,8 +22740,10 @@ ImGuiID ImGui::DockSpaceOverViewport(ImGuiID dockspace_id, const ImGuiViewport* 
         dockspace_id = GetID("DockSpace");
     DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), dockspace_flags, window_class);
 
+    // Endを処理する。
     End();
 
+    // dockspace IDを返す。
     return dockspace_id;
 }
 
@@ -20403,11 +22770,13 @@ ImGuiID ImGui::DockSpaceOverViewport(ImGuiID dockspace_id, const ImGuiViewport* 
 // - DockBuilderFinish()
 //-----------------------------------------------------------------------------
 
+// IM_UNUSEDを処理する。IMGUI デバッグ LOG DOCKINGを処理する。
 void ImGui::DockBuilderDockWindow(const char* window_name, ImGuiID node_id)
 {
     // We don't preserve relative order of multiple docked windows (by clearing DockOrder back to -1)
     ImGuiContext& g = *GImGui; IM_UNUSED(g);
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockBuilderDockWindow '%s' to node 0x%08X\n", window_name, node_id);
+    // window_id は ImHashStr から取得した ウィンドウ ID。後続処理を続けられるか判定するために使う。
     ImGuiID window_id = ImHashStr(window_name);
     if (ImGuiWindow* window = FindWindowByID(window_id))
     {
@@ -20429,15 +22798,18 @@ void ImGui::DockBuilderDockWindow(const char* window_name, ImGuiID node_id)
     }
 }
 
+// DockBuilderGetNodeを処理する。
 ImGuiDockNode* ImGui::DockBuilderGetNode(ImGuiID node_id)
 {
     ImGuiContext& g = *GImGui;
     return DockContextFindNodeByID(&g, node_id);
 }
 
+// node->Posを更新する。node->AuthorityForPosを更新する。
 void ImGui::DockBuilderSetNodePos(ImGuiID node_id, ImVec2 pos)
 {
     ImGuiContext& g = *GImGui;
+    // node は DockContextFindNodeByID から取得した node。後続処理を続けられるか判定するために使う。
     ImGuiDockNode* node = DockContextFindNodeByID(&g, node_id);
     if (node == NULL)
         return;
@@ -20445,9 +22817,11 @@ void ImGui::DockBuilderSetNodePos(ImGuiID node_id, ImVec2 pos)
     node->AuthorityForPos = ImGuiDataAuthority_DockNode;
 }
 
+// IM_ASSERTを処理する。node->Sizeを更新する。
 void ImGui::DockBuilderSetNodeSize(ImGuiID node_id, ImVec2 size)
 {
     ImGuiContext& g = *GImGui;
+    // node は DockContextFindNodeByID から取得した node。後続処理を続けられるか判定するために使う。
     ImGuiDockNode* node = DockContextFindNodeByID(&g, node_id);
     if (node == NULL)
         return;
@@ -20463,14 +22837,17 @@ void ImGui::DockBuilderSetNodeSize(ImGuiID node_id, ImVec2 size)
 //   For various reason, the splitting code currently needs a base size otherwise space may not be allocated as precisely as you would expect.
 // - Use (id == 0) to let the system allocate a node identifier.
 // - Existing node with a same id will be removed.
+// IM_UNUSEDを処理する。IMGUI デバッグ LOG DOCKINGを処理する。
 ImGuiID ImGui::DockBuilderAddNode(ImGuiID node_id, ImGuiDockNodeFlags flags)
 {
     ImGuiContext& g = *GImGui; IM_UNUSED(g);
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockBuilderAddNode 0x%08X flags=%08X\n", node_id, flags);
 
+    // 条件 (node_id != 0) を確認する。
     if (node_id != 0)
         DockBuilderRemoveNode(node_id);
 
+    // * nodeを用意する。
     ImGuiDockNode* node = NULL;
     if (flags & ImGuiDockNodeFlags_DockSpace)
     {
@@ -20486,11 +22863,13 @@ ImGuiID ImGui::DockBuilderAddNode(ImGuiID node_id, ImGuiDockNodeFlags flags)
     return node->ID;
 }
 
+// IM_UNUSEDを処理する。IMGUI デバッグ LOG DOCKINGを処理する。
 void ImGui::DockBuilderRemoveNode(ImGuiID node_id)
 {
     ImGuiContext& g = *GImGui; IM_UNUSED(g);
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockBuilderRemoveNode 0x%08X\n", node_id);
 
+    // * nodeを用意する。
     ImGuiDockNode* node = DockContextFindNodeByID(&g, node_id);
     if (node == NULL)
         return;
@@ -20506,24 +22885,31 @@ void ImGui::DockBuilderRemoveNode(ImGuiID node_id)
 }
 
 // root_id = 0 to remove all, root_id != 0 to remove child of given node.
+// has_central_nodeを更新する。Dock コンテキスト Queue Notify Removed Nodeを処理する。
 void ImGui::DockBuilderRemoveNodeChildNodes(ImGuiID root_id)
 {
     ImGuiContext& g = *GImGui;
     ImGuiDockContext* dc = &g.DockContext;
 
+    // * root_nodeを用意する。
     ImGuiDockNode* root_node = root_id ? DockContextFindNodeByID(&g, root_id) : NULL;
     if (root_id && root_node == NULL)
         return;
+    // has_central_node は has_central_nodeのフラグ。条件分岐の切り替えに使う。
     bool has_central_node = false;
 
+    // backup_root_node_authority_for_posを用意する。
     ImGuiDataAuthority backup_root_node_authority_for_pos = root_node ? root_node->AuthorityForPos : ImGuiDataAuthority_Auto;
+    // backup_root_node_authority_for_size は backup root node authority for サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImGuiDataAuthority backup_root_node_authority_for_size = root_node ? root_node->AuthorityForSize : ImGuiDataAuthority_Auto;
 
     // Process active windows
     ImVector<ImGuiDockNode*> nodes_to_remove;
+    // nがdc->Nodes.Data.Size未満の範囲を順に処理する。各回で has_central_nodeを更新する。Dock コンテキスト Queue Notify Removed Nodeを処理する。
     for (int n = 0; n < dc->Nodes.Data.Size; n++)
         if (ImGuiDockNode* node = (ImGuiDockNode*)dc->Nodes.Data[n].val_p)
         {
+            // want_removal は want_removalのフラグ。条件分岐の切り替えに使う。
             bool want_removal = (root_id == 0) || (node->ID != root_id && DockNodeGetRootNode(node)->ID == root_id);
             if (want_removal)
             {
@@ -20549,8 +22935,10 @@ void ImGui::DockBuilderRemoveNodeChildNodes(ImGuiID root_id)
     }
 
     // Apply to settings
+    // 継続条件 settings != NULL を満たす間繰り返す。各回で settings->DockIdを更新する。
     for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
         if (ImGuiID window_settings_dock_id = settings->DockId)
+            // nがnodes_to_remove.Size未満の範囲を順に処理する。各回で settings->DockIdを更新する。
             for (int n = 0; n < nodes_to_remove.Size; n++)
                 if (nodes_to_remove[n]->ID == window_settings_dock_id)
                 {
@@ -20561,9 +22949,11 @@ void ImGui::DockBuilderRemoveNodeChildNodes(ImGuiID root_id)
     // Not really efficient, but easier to destroy a whole hierarchy considering DockContextRemoveNode is attempting to merge nodes
     if (nodes_to_remove.Size > 1)
         ImQsort(nodes_to_remove.Data, nodes_to_remove.Size, sizeof(ImGuiDockNode*), DockNodeComparerDepthMostFirst);
+    // nがnodes_to_remove.Size未満の範囲を順に処理する。各回で Dock コンテキスト Remove Nodeを処理する。
     for (int n = 0; n < nodes_to_remove.Size; n++)
         DockContextRemoveNode(&g, nodes_to_remove[n], false);
 
+    // 条件 (root_id == 0) を確認する。
     if (root_id == 0)
     {
         dc->Nodes.Clear();
@@ -20576,14 +22966,17 @@ void ImGui::DockBuilderRemoveNodeChildNodes(ImGuiID root_id)
     }
 }
 
+// want_removalを更新する。settings->DockIdを更新する。
 void ImGui::DockBuilderRemoveNodeDockedWindows(ImGuiID root_id, bool clear_settings_refs)
 {
     // Clear references in settings
     ImGuiContext& g = *GImGui;
     if (clear_settings_refs)
     {
+        // 継続条件 settings != NULL を満たす間繰り返す。各回で want_removalを更新する。settings->DockIdを更新する。
         for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
         {
+            // want_removal は want_removalのフラグ。条件分岐の切り替えに使う。
             bool want_removal = (root_id == 0) || (settings->DockId == root_id);
             if (!want_removal && settings->DockId != 0)
                 if (ImGuiDockNode* node = DockContextFindNodeByID(&g, settings->DockId))
@@ -20595,12 +22988,16 @@ void ImGui::DockBuilderRemoveNodeDockedWindows(ImGuiID root_id, bool clear_setti
     }
 
     // Clear references in windows
+    // nがg.Windows.Size未満の範囲を順に処理する。各回で IM_UNUSEDを処理する。Dock コンテキスト Process Undock ウィンドウを処理する。
     for (int n = 0; n < g.Windows.Size; n++)
     {
+        // window は ウィンドウを保持し、DockNodeGetRootNode に渡すときに使う。
         ImGuiWindow* window = g.Windows[n];
+        // want_removal は want_removalのフラグ。条件分岐の切り替えに使う。
         bool want_removal = (root_id == 0) || (window->DockNode && DockNodeGetRootNode(window->DockNode)->ID == root_id) || (window->DockNodeAsHost && window->DockNodeAsHost->ID == root_id);
         if (want_removal)
         {
+            // backup_dock_id は backup dock IDを保持し、IM_UNUSED に渡すときに使う。
             const ImGuiID backup_dock_id = window->DockId;
             IM_UNUSED(backup_dock_id);
             DockContextProcessUndockWindow(&g, window, clear_settings_refs);
@@ -20613,12 +23010,14 @@ void ImGui::DockBuilderRemoveNodeDockedWindows(ImGuiID root_id, bool clear_setti
 // If 'out_id_at_dir' or 'out_id_at_opposite_dir' are non NULL, the function will write out the ID of the two new nodes created.
 // Return value is ID of the node at the specified direction, so same as (*out_id_at_dir) if that pointer is set.
 // FIXME-DOCK: We are not exposing nor using split_outer.
+// IM_ASSERTを処理する。IMGUI デバッグ LOG DOCKINGを処理する。
 ImGuiID ImGui::DockBuilderSplitNode(ImGuiID id, ImGuiDir split_dir, float size_ratio_for_node_at_dir, ImGuiID* out_id_at_dir, ImGuiID* out_id_at_opposite_dir)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(split_dir != ImGuiDir_None);
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockBuilderSplitNode: node 0x%08X, split_dir %d\n", id, split_dir);
 
+    // * nodeを用意する。
     ImGuiDockNode* node = DockContextFindNodeByID(&g, id);
     if (node == NULL)
     {
@@ -20626,6 +23025,7 @@ ImGuiID ImGui::DockBuilderSplitNode(ImGuiID id, ImGuiDir split_dir, float size_r
         return 0;
     }
 
+    // reqを用意する。
     ImGuiDockRequest req;
     req.Type = ImGuiDockRequestType_Split;
     req.DockTargetWindow = NULL;
@@ -20636,7 +23036,9 @@ ImGuiID ImGui::DockBuilderSplitNode(ImGuiID id, ImGuiDir split_dir, float size_r
     req.DockSplitOuter = false;
     DockContextProcessDock(&g, &req);
 
+    // ID at dirを用意する。
     ImGuiID id_at_dir = node->ChildNodes[(split_dir == ImGuiDir_Left || split_dir == ImGuiDir_Up) ? 0 : 1]->ID;
+    // id_at_opposite_dir は ID at opposite dirを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID id_at_opposite_dir = node->ChildNodes[(split_dir == ImGuiDir_Left || split_dir == ImGuiDir_Up) ? 1 : 0]->ID;
     if (out_id_at_dir)
         *out_id_at_dir = id_at_dir;
@@ -20645,9 +23047,11 @@ ImGuiID ImGui::DockBuilderSplitNode(ImGuiID id, ImGuiDir split_dir, float size_r
     return id_at_dir;
 }
 
+// dst_node->SharedFlagsを更新する。dst_node->LocalFlagsを更新する。
 static ImGuiDockNode* DockBuilderCopyNodeRec(ImGuiDockNode* src_node, ImGuiID dst_node_id_if_known, ImVector<ImGuiID>* out_node_remap_pairs)
 {
     ImGuiContext& g = *GImGui;
+    // dst_node は DockContextAddNode から取得した dst_node。処理結果として呼び出し元に返す。
     ImGuiDockNode* dst_node = ImGui::DockContextAddNode(&g, dst_node_id_if_known);
     dst_node->SharedFlags = src_node->SharedFlags;
     dst_node->LocalFlags = src_node->LocalFlags;
@@ -20658,9 +23062,11 @@ static ImGuiDockNode* DockBuilderCopyNodeRec(ImGuiDockNode* src_node, ImGuiID ds
     dst_node->SplitAxis = src_node->SplitAxis;
     dst_node->UpdateMergedFlags();
 
+    // push_backを処理する。
     out_node_remap_pairs->push_back(src_node->ID);
     out_node_remap_pairs->push_back(dst_node->ID);
 
+    // child_nがIM_ARRAYSIZE(src_node->ChildNodes)未満の範囲を順に処理する。各回で dst_node->ChildNodes[child_n]を更新する。dst_node->ChildNodes[child_n]->ParentNodeを更新する。
     for (int child_n = 0; child_n < IM_ARRAYSIZE(src_node->ChildNodes); child_n++)
         if (src_node->ChildNodes[child_n])
         {
@@ -20668,10 +23074,12 @@ static ImGuiDockNode* DockBuilderCopyNodeRec(ImGuiDockNode* src_node, ImGuiID ds
             dst_node->ChildNodes[child_n]->ParentNode = dst_node;
         }
 
+    // IMGUI デバッグ LOG DOCKINGを処理する。
     IMGUI_DEBUG_LOG_DOCKING("[docking] Fork node %08X -> %08X (%d childs)\n", src_node->ID, dst_node->ID, dst_node->IsSplitNode() ? 2 : 0);
     return dst_node;
 }
 
+// IM_ASSERTを処理する。DockBuilderRemoveNodeを処理する。
 void ImGui::DockBuilderCopyNode(ImGuiID src_node_id, ImGuiID dst_node_id, ImVector<ImGuiID>* out_node_remap_pairs)
 {
     ImGuiContext& g = *GImGui;
@@ -20679,19 +23087,25 @@ void ImGui::DockBuilderCopyNode(ImGuiID src_node_id, ImGuiID dst_node_id, ImVect
     IM_ASSERT(dst_node_id != 0);
     IM_ASSERT(out_node_remap_pairs != NULL);
 
+    // DockBuilderRemoveNodeを処理する。
     DockBuilderRemoveNode(dst_node_id);
 
+    // * src_nodeを用意する。
     ImGuiDockNode* src_node = DockContextFindNodeByID(&g, src_node_id);
     IM_ASSERT(src_node != NULL);
 
+    // clearを処理する。
     out_node_remap_pairs->clear();
     DockBuilderCopyNodeRec(src_node, dst_node_id, out_node_remap_pairs);
 
+    // IM_ASSERTを処理する。
     IM_ASSERT((out_node_remap_pairs->Size % 2) == 0);
 }
 
+// dst_window->Posを更新する。dst_window->Sizeを更新する。
 void ImGui::DockBuilderCopyWindowSettings(const char* src_name, const char* dst_name)
 {
+    // src_window は FindWindowByName から取得した src ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* src_window = FindWindowByName(src_name);
     if (src_window == NULL)
         return;
@@ -20704,9 +23118,11 @@ void ImGui::DockBuilderCopyWindowSettings(const char* src_name, const char* dst_
     }
     else
     {
+        // dst_settings は FindWindowSettingsByID から取得した dst_settings。後続処理を続けられるか判定するために使う。
         ImGuiWindowSettings* dst_settings = FindWindowSettingsByID(ImHashStr(dst_name));
         if (!dst_settings)
             dst_settings = CreateNewWindowSettings(dst_name);
+        // window_pos_2ih は ImVec2ih から取得した ウィンドウ 位置 2ih。後続の計算や参照に使う。
         ImVec2ih window_pos_2ih = ImVec2ih(src_window->Pos);
         if (src_window->ViewportId != 0 && src_window->ViewportId != IMGUI_VIEWPORT_DEFAULT_ID)
         {
@@ -20724,6 +23140,7 @@ void ImGui::DockBuilderCopyWindowSettings(const char* src_name, const char* dst_
 }
 
 // FIXME: Will probably want to change this signature, in particular how the window remapping pairs are passed.
+// IM_ASSERTを処理する。DockBuilderCopyNodeを処理する。
 void ImGui::DockBuilderCopyDockSpace(ImGuiID src_dockspace_id, ImGuiID dst_dockspace_id, ImVector<const char*>* in_window_remap_pairs)
 {
     ImGuiContext& g = *GImGui;
@@ -20741,10 +23158,14 @@ void ImGui::DockBuilderCopyDockSpace(ImGuiID src_dockspace_id, ImGuiID dst_docks
     // Attempt to transition all the upcoming windows associated to dst_dockspace_id into the newly created hierarchy of dock nodes
     // (The windows associated to src_dockspace_id are staying in place)
     ImVector<ImGuiID> src_windows;
+    // remap_window_nがin_window_remap_pairs->Size未満の範囲を順に処理する。各回で push_backを処理する。src dock IDを更新する。
     for (int remap_window_n = 0; remap_window_n < in_window_remap_pairs->Size; remap_window_n += 2)
     {
+        // src_window_name は src ウィンドウ 名前を保持し、ImHashStr に渡すときに使う。
         const char* src_window_name = (*in_window_remap_pairs)[remap_window_n];
+        // dst_window_name は dst ウィンドウ 名前を保持し、IMGUI_DEBUG_LOG_DOCKING に渡すときに使う。
         const char* dst_window_name = (*in_window_remap_pairs)[remap_window_n + 1];
+        // src_window_id は ImHashStr から取得した src ウィンドウ ID。後続処理を続けられるか判定するために使う。
         ImGuiID src_window_id = ImHashStr(src_window_name);
         src_windows.push_back(src_window_id);
 
@@ -20754,7 +23175,9 @@ void ImGui::DockBuilderCopyDockSpace(ImGuiID src_dockspace_id, ImGuiID dst_docks
             src_dock_id = src_window->DockId;
         else if (ImGuiWindowSettings* src_window_settings = FindWindowSettingsByID(src_window_id))
             src_dock_id = src_window_settings->DockId;
+        // dst_dock_id は dst dock IDを保持し、条件を満たすか判定するために使う。
         ImGuiID dst_dock_id = 0;
+        // dock_remap_nがnode_remap_pairs.Size未満の範囲を順に処理する。各回で dst dock IDを更新する。
         for (int dock_remap_n = 0; dock_remap_n < node_remap_pairs.Size; dock_remap_n += 2)
             if (node_remap_pairs[dock_remap_n] == src_dock_id)
             {
@@ -20763,6 +23186,7 @@ void ImGui::DockBuilderCopyDockSpace(ImGuiID src_dockspace_id, ImGuiID dst_docks
                 break;
             }
 
+        // 条件 (dst_dock_id != 0) を確認する。
         if (dst_dock_id != 0)
         {
             // Docked windows gets redocked into the new node hierarchy.
@@ -20783,13 +23207,18 @@ void ImGui::DockBuilderCopyDockSpace(ImGuiID src_dockspace_id, ImGuiID dst_docks
     // Dock those are a second step as undocking would invalidate source dock nodes.
     struct DockRemainingWindowTask { ImGuiWindow* Window; ImGuiID DockId; DockRemainingWindowTask(ImGuiWindow* window, ImGuiID dock_id) { Window = window; DockId = dock_id; } };
     ImVector<DockRemainingWindowTask> dock_remaining_windows;
+    // dock_remap_nがnode_remap_pairs.Size未満の範囲を順に処理する。各回で IMGUI デバッグ LOG DOCKINGを処理する。push_backを処理する。
     for (int dock_remap_n = 0; dock_remap_n < node_remap_pairs.Size; dock_remap_n += 2)
         if (ImGuiID src_dock_id = node_remap_pairs[dock_remap_n])
         {
+            // dst_dock_id は dst dock IDを保持し、条件を満たすか判定するために使う。
             ImGuiID dst_dock_id = node_remap_pairs[dock_remap_n + 1];
+            // node は DockBuilderGetNode から取得した node。後続の計算や参照に使う。
             ImGuiDockNode* node = DockBuilderGetNode(src_dock_id);
+            // window_nがnode->Windows.Size未満の範囲を順に処理する。各回で IMGUI デバッグ LOG DOCKINGを処理する。push_backを処理する。
             for (int window_n = 0; window_n < node->Windows.Size; window_n++)
             {
+                // window は ウィンドウを保持し、条件を満たすか判定するために使う。
                 ImGuiWindow* window = node->Windows[window_n];
                 if (src_windows.contains(window->ID))
                     continue;
@@ -20799,11 +23228,13 @@ void ImGui::DockBuilderCopyDockSpace(ImGuiID src_dockspace_id, ImGuiID dst_docks
                 dock_remaining_windows.push_back(DockRemainingWindowTask(window, dst_dock_id));
             }
         }
+    // dock_remaining_windowsの要素数分を順に処理する。各回で Dock Builder Dock ウィンドウを処理する。
     for (const DockRemainingWindowTask& task : dock_remaining_windows)
         DockBuilderDockWindow(task.Window->Name, task.DockId);
 }
 
 // FIXME-DOCK: This is awkward because in series of split user is likely to loose access to its root node.
+// Dock コンテキスト Build Add Windows To Nodesを処理する。
 void ImGui::DockBuilderFinish(ImGuiID root_id)
 {
     ImGuiContext& g = *GImGui;
@@ -20821,6 +23252,7 @@ void ImGui::DockBuilderFinish(ImGuiID root_id)
 // - BeginDockableDragDropTarget()
 //-----------------------------------------------------------------------------
 
+// ウィンドウ Always Want Own タブ Barを取得する。
 bool ImGui::GetWindowAlwaysWantOwnTabBar(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -20831,9 +23263,11 @@ bool ImGui::GetWindowAlwaysWantOwnTabBar(ImGuiWindow* window)
     return false;
 }
 
+// IM_ASSERTを処理する。Dock コンテキスト Process Undock ウィンドウを処理する。
 static ImGuiDockNode* ImGui::DockContextBindNodeToWindow(ImGuiContext* ctx, ImGuiWindow* window)
 {
     ImGuiContext& g = *ctx;
+    // node は DockContextFindNodeByID から取得した node。処理結果として呼び出し元に返す。
     ImGuiDockNode* node = DockContextFindNodeByID(ctx, window->DockId);
     IM_ASSERT(window->DockNode == NULL);
 
@@ -20858,7 +23292,9 @@ static ImGuiDockNode* ImGui::DockContextBindNodeToWindow(ImGuiContext* ctx, ImGu
     // This is a little wonky because we don't normally update the Pos/Size of visible node mid-frame.
     if (!node->IsVisible)
     {
+        // ancestor_node は ancestor_nodeを保持し、条件を満たすか判定するために使う。
         ImGuiDockNode* ancestor_node = node;
+        // 条件 (!ancestor_node->IsVisible && ancestor_node->ParentNode) を満たす間繰り返す。各回で ancestor_nodeを更新する。
         while (!ancestor_node->IsVisible && ancestor_node->ParentNode)
             ancestor_node = ancestor_node->ParentNode;
         IM_ASSERT(ancestor_node->Size.x > 0.0f && ancestor_node->Size.y > 0.0f);
@@ -20874,13 +23310,16 @@ static ImGuiDockNode* ImGui::DockContextBindNodeToWindow(ImGuiContext* ctx, ImGu
     return node;
 }
 
+// window->DockStyle.Colors[color_n]を更新する。
 static void StoreDockStyleForWindow(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
+    // color_nがImGuiWindowDockStyleCol_COUNT未満の範囲を順に処理する。各回で window->DockStyle.Colors[color_n]を更新する。
     for (int color_n = 0; color_n < ImGuiWindowDockStyleCol_COUNT; color_n++)
         window->DockStyle.Colors[color_n] = ImGui::ColorConvertFloat4ToU32(g.Style.Colors[GWindowDockStyleColors[color_n]]);
 }
 
+// Dockedを開始する。
 void ImGui::BeginDocked(ImGuiWindow* window, bool* p_open)
 {
     ImGuiContext& g = *GImGui;
@@ -20888,6 +23327,7 @@ void ImGui::BeginDocked(ImGuiWindow* window, bool* p_open)
     // Clear fields ahead so most early-out paths don't have to do it
     window->DockIsActive = window->DockNodeIsVisible = window->DockTabIsVisible = false;
 
+    // auto_dock_nodeを用意する。
     const bool auto_dock_node = GetWindowAlwaysWantOwnTabBar(window);
     if (auto_dock_node)
     {
@@ -20999,6 +23439,7 @@ void ImGui::BeginDocked(ImGuiWindow* window, bool* p_open)
     if (node->TabBar && window->WasActive)
         window->DockOrder = (short)DockNodeGetTabOrder(window);
 
+    // 条件 ((node->WantCloseAll || node->WantCloseTabId == window->TabId) && p_open != NULL) を確認する。
     if ((node->WantCloseAll || node->WantCloseTabId == window->TabId) && p_open != NULL)
         *p_open = false;
 
@@ -21007,6 +23448,7 @@ void ImGui::BeginDocked(ImGuiWindow* window, bool* p_open)
     window->ChildId = parent_window->GetID(window->Name);
 }
 
+// Dockable Drag Drop 元を開始する。
 void ImGui::BeginDockableDragDropSource(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -21026,10 +23468,12 @@ void ImGui::BeginDockableDragDropSource(ImGuiWindow* window)
         return;
     }
 
+    // g.LastItemData.IDを更新する。
     g.LastItemData.ID = window->MoveId;
     window = window->RootWindowDockTree;
     IM_ASSERT((window->Flags & ImGuiWindowFlags_NoDocking) == 0);
     bool is_drag_docking = (g.IO.ConfigDockingWithShift) || ImRect(0, 0, window->SizeFull.x, GetFrameHeight()).Contains(g.ActiveIdClickOffset); // FIXME-DOCKING: Need to make this stateful and explicit
+    // drag_drop_flags は drag drop フラグを保持し、条件を満たすか判定するために使う。
     ImGuiDragDropFlags drag_drop_flags = ImGuiDragDropFlags_SourceNoPreviewTooltip | ImGuiDragDropFlags_SourceNoHoldToOpenOthers | ImGuiDragDropFlags_PayloadAutoExpire | ImGuiDragDropFlags_PayloadNoCrossContext | ImGuiDragDropFlags_PayloadNoCrossProcess;
     if (is_drag_docking && BeginDragDropSource(drag_drop_flags))
     {
@@ -21039,6 +23483,7 @@ void ImGui::BeginDockableDragDropSource(ImGuiWindow* window)
     }
 }
 
+// Dockable Drag Drop 対象を開始する。
 void ImGui::BeginDockableDragDropTarget(ImGuiWindow* window)
 {
     ImGuiContext& g = *GImGui;
@@ -21060,12 +23505,14 @@ void ImGui::BeginDockableDragDropTarget(ImGuiWindow* window)
         return;
     }
 
+    // * payload_windowを用意する。
     ImGuiWindow* payload_window = *(ImGuiWindow**)payload->Data;
     if (AcceptDragDropPayload(IMGUI_PAYLOAD_TYPE_WINDOW, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect))
     {
         // Select target node
         // (Important: we cannot use g.HoveredDockNode here! Because each of our target node have filters based on payload, each candidate drop target will do its own evaluation)
         bool dock_into_floating_window = false;
+        // node は nodeを保持し、条件を満たすか判定するために使う。
         ImGuiDockNode* node = NULL;
         if (window->DockNodeAsHost)
         {
@@ -21086,7 +23533,9 @@ void ImGui::BeginDockableDragDropTarget(ImGuiWindow* window)
                 dock_into_floating_window = true; // Dock into a regular window
         }
 
+        // explicit 対象 rectを用意する。
         const ImRect explicit_target_rect = (node && node->TabBar && !node->IsHiddenTabBar() && !node->IsNoTabBar()) ? node->TabBar->BarRect : ImRect(window->Pos, window->Pos + ImVec2(window->Size.x, GetFrameHeight()));
+        // is_explicit_target は is explicit 対象のフラグ。DockNodePreviewDockSetup に渡す判定値として使う。
         const bool is_explicit_target = g.IO.ConfigDockingWithShift || IsMouseHoveringRect(explicit_target_rect.Min, explicit_target_rect.Max);
 
         // Preview docking request and find out split direction/ratio
@@ -21096,7 +23545,9 @@ void ImGui::BeginDockableDragDropTarget(ImGuiWindow* window)
         {
             // If we have a non-leaf node it means we are hovering the border of a parent node, in which case only outer markers will appear.
             ImGuiDockPreviewData split_inner;
+            // split_outer は split_outerを保持し、条件を満たすか判定するために使う。
             ImGuiDockPreviewData split_outer;
+            // split_data は split データを保持し、条件を満たすか判定するために使う。
             ImGuiDockPreviewData* split_data = &split_inner;
             if (node && (node->ParentNode || node->IsCentralNode() || !node->IsLeafNode()))
                 if (ImGuiDockNode* root_node = DockNodeGetRootNode(node))
@@ -21135,29 +23586,37 @@ void ImGui::BeginDockableDragDropTarget(ImGuiWindow* window)
 // - DockSettingsHandler_WriteAll()
 //-----------------------------------------------------------------------------
 
+// IMGUI デバッグ LOG DOCKINGを処理する。window->DockIdを更新する。
 static void ImGui::DockSettingsRenameNodeReferences(ImGuiID old_node_id, ImGuiID new_node_id)
 {
     ImGuiContext& g = *GImGui;
     IMGUI_DEBUG_LOG_DOCKING("[docking] DockSettingsRenameNodeReferences: from 0x%08X -> to 0x%08X\n", old_node_id, new_node_id);
+    // window_nがg.Windows.Size未満の範囲を順に処理する。各回で window->DockIdを更新する。
     for (int window_n = 0; window_n < g.Windows.Size; window_n++)
     {
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = g.Windows[window_n];
         if (window->DockId == old_node_id && window->DockNode == NULL)
             window->DockId = new_node_id;
     }
     //// FIXME-OPT: We could remove this loop by storing the index in the map
+    // 継続条件 settings != NULL を満たす間繰り返す。各回で settings->DockIdを更新する。
     for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
         if (settings->DockId == old_node_id)
             settings->DockId = new_node_id;
 }
 
 // Remove references stored in ImGuiWindowSettings to the given ImGuiDockNodeSettings
+// settings->DockIdを更新する。settings->DockOrderを更新する。
 static void ImGui::DockSettingsRemoveNodeReferences(ImGuiID* node_ids, int node_ids_count)
 {
     ImGuiContext& g = *GImGui;
+    // found は foundを保持し、条件を満たすか判定するために使う。
     int found = 0;
     //// FIXME-OPT: We could remove this loop by storing the index in the map
+    // 継続条件 settings != NULL を満たす間繰り返す。各回で settings->DockIdを更新する。settings->DockOrderを更新する。
     for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
+        // node_nがnode_ids_count未満の範囲を順に処理する。各回で settings->DockIdを更新する。settings->DockOrderを更新する。
         for (int node_n = 0; node_n < node_ids_count; node_n++)
             if (settings->DockId == node_ids[node_n])
             {
@@ -21169,10 +23628,12 @@ static void ImGui::DockSettingsRemoveNodeReferences(ImGuiID* node_ids, int node_
             }
 }
 
+// Dock 設定 Find Node 設定を処理する。
 static ImGuiDockNodeSettings* ImGui::DockSettingsFindNodeSettings(ImGuiContext* ctx, ImGuiID id)
 {
     // FIXME-OPT
     ImGuiDockContext* dc = &ctx->DockContext;
+    // nがdc->NodesSettings.Size未満の範囲を順に処理する。
     for (int n = 0; n < dc->NodesSettings.Size; n++)
         if (dc->NodesSettings[n].ID == id)
             return &dc->NodesSettings[n];
@@ -21180,6 +23641,7 @@ static ImGuiDockNodeSettings* ImGui::DockSettingsFindNodeSettings(ImGuiContext* 
 }
 
 // Clear settings data
+// clearを処理する。Dock コンテキスト Clear Nodesを処理する。
 static void ImGui::DockSettingsHandler_ClearAll(ImGuiContext* ctx, ImGuiSettingsHandler*)
 {
     ImGuiDockContext* dc = &ctx->DockContext;
@@ -21188,6 +23650,7 @@ static void ImGui::DockSettingsHandler_ClearAll(ImGuiContext* ctx, ImGuiSettings
 }
 
 // Recreate nodes based on settings data
+// Dock コンテキスト Prune Unused 設定 Nodesを処理する。Dock コンテキスト Build Nodes From 設定を処理する。
 static void ImGui::DockSettingsHandler_ApplyAll(ImGuiContext* ctx, ImGuiSettingsHandler*)
 {
     // Prune settings at boot time only
@@ -21198,6 +23661,7 @@ static void ImGui::DockSettingsHandler_ApplyAll(ImGuiContext* ctx, ImGuiSettings
     DockContextBuildAddWindowsToNodes(ctx, 0);
 }
 
+// Dock 設定 Handler Read Openを処理する。
 static void* ImGui::DockSettingsHandler_ReadOpen(ImGuiContext*, ImGuiSettingsHandler*, const char* name)
 {
     if (strcmp(name, "Data") != 0)
@@ -21205,10 +23669,14 @@ static void* ImGui::DockSettingsHandler_ReadOpen(ImGuiContext*, ImGuiSettingsHan
     return (void*)1;
 }
 
+// 線を更新する。node.Flagsを更新する。
 static void ImGui::DockSettingsHandler_ReadLine(ImGuiContext* ctx, ImGuiSettingsHandler*, void*, const char* line)
 {
+    // c は cを保持し、条件を満たすか判定するために使う。
     char c = 0;
+    // x は X座標を保持し、条件を満たすか判定するために使う。 y は Y座標を保持し、条件を満たすか判定するために使う。
     int x = 0, y = 0;
+    // r は rを保持し、条件を満たすか判定するために使う。
     int r = 0;
 
     // Parsing, e.g.
@@ -21246,8 +23714,10 @@ static void ImGui::DockSettingsHandler_ReadLine(ImGuiContext* ctx, ImGuiSettings
     ctx->DockContext.NodesSettings.push_back(node);
 }
 
+// IM_ASSERTを処理する。node_settings.IDを更新する。
 static void DockSettingsHandler_DockNodeToSettings(ImGuiDockContext* dc, ImGuiDockNode* node, int depth)
 {
+    // node_settings は node_settingsを作業値として保持し、処理中に更新する。
     ImGuiDockNodeSettings node_settings;
     IM_ASSERT(depth < (1 << (sizeof(node_settings.Depth) << 3)));
     node_settings.ID = node->ID;
@@ -21267,9 +23737,11 @@ static void DockSettingsHandler_DockNodeToSettings(ImGuiDockContext* dc, ImGuiDo
         DockSettingsHandler_DockNodeToSettings(dc, node->ChildNodes[1], depth + 1);
 }
 
+// resizeを処理する。reserveを処理する。
 static void ImGui::DockSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettingsHandler* handler, ImGuiTextBuffer* buf)
 {
     ImGuiContext& g = *ctx;
+    // dc は dcを保持し、reserve に渡すときに使う。
     ImGuiDockContext* dc = &ctx->DockContext;
     if (!(g.IO.ConfigFlags & ImGuiConfigFlags_DockingEnable))
         return;
@@ -21278,20 +23750,26 @@ static void ImGui::DockSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettings
     // (unlike our windows settings, because nodes are always built we can do a full rewrite of the SettingsNode buffer)
     dc->NodesSettings.resize(0);
     dc->NodesSettings.reserve(dc->Nodes.Data.Size);
+    // nがdc->Nodes.Data.Size未満の範囲を順に処理する。各回で Dock 設定 Handler Dock Node To 設定を処理する。
     for (int n = 0; n < dc->Nodes.Data.Size; n++)
         if (ImGuiDockNode* node = (ImGuiDockNode*)dc->Nodes.Data[n].val_p)
             if (node->IsRootNode())
                 DockSettingsHandler_DockNodeToSettings(dc, node, 0);
 
+    // 最大 深度を用意する。
     int max_depth = 0;
+    // node_nがdc->NodesSettings.Size未満の範囲を順に処理する。各回で 最大 深度を更新する。
     for (int node_n = 0; node_n < dc->NodesSettings.Size; node_n++)
         max_depth = ImMax((int)dc->NodesSettings[node_n].Depth, max_depth);
 
     // Write to text buffer
     buf->appendf("[%s][Data]\n", handler->TypeName);
+    // node_nがdc->NodesSettings.Size未満の範囲を順に処理する。各回で appendfを処理する。
     for (int node_n = 0; node_n < dc->NodesSettings.Size; node_n++)
     {
+        // line_start_pos は line 開始 位置を保持し、ImMax に渡すときに使う。
         const int line_start_pos = buf->size(); (void)line_start_pos;
+        // node_settings は node_settingsを保持し、条件を満たすか判定するために使う。
         const ImGuiDockNodeSettings* node_settings = &dc->NodesSettings[node_n];
         buf->appendf("%*s%s%*s", node_settings->Depth * 2, "", (node_settings->Flags & ImGuiDockNodeFlags_DockSpace) ? "DockSpace" : "DockNode ", (max_depth - node_settings->Depth) * 2, "");  // Text align nodes to facilitate looking at .ini file
         buf->appendf(" ID=0x%08X", node_settings->ID);
@@ -21331,6 +23809,7 @@ static void ImGui::DockSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettings
                     buf->appendf(" ; in '%s'", node->HostWindow->ParentWindow->Name);
                 // Iterate settings so we can give info about windows that didn't exist during the session.
                 int contains_window = 0;
+                // 継続条件 settings != NULL を満たす間繰り返す。各回で appendfを処理する。
                 for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
                     if (settings->DockId == node_settings->ID)
                     {
@@ -21340,6 +23819,7 @@ static void ImGui::DockSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettings
                     }
             }
 
+        // appendfを処理する。
         buf->appendf("\n");
     }
     buf->appendf("\n");
@@ -21363,12 +23843,14 @@ static void ImGui::DockSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettings
 
 // Win32 clipboard implementation
 // We use g.ClipboardHandlerData for temporary storage to ensure it is freed on Shutdown()
+// clearを処理する。Clipboardを閉じる。
 static const char* Platform_GetClipboardTextFn_DefaultImpl(ImGuiContext* ctx)
 {
     ImGuiContext& g = *ctx;
     g.ClipboardHandlerData.clear();
     if (!::OpenClipboard(NULL))
         return NULL;
+    // wbuf_handle は GetClipboardData から取得した wbuf_handle。後続処理を続けられるか判定するために使う。
     HANDLE wbuf_handle = ::GetClipboardData(CF_UNICODETEXT);
     if (wbuf_handle == NULL)
     {
@@ -21377,6 +23859,7 @@ static const char* Platform_GetClipboardTextFn_DefaultImpl(ImGuiContext* ctx)
     }
     if (const WCHAR* wbuf_global = (const WCHAR*)::GlobalLock(wbuf_handle))
     {
+        // buf_len は WideCharToMultiByte から取得した buf_len。resize に渡すときに使う。
         int buf_len = ::WideCharToMultiByte(CP_UTF8, 0, wbuf_global, -1, NULL, 0, NULL, NULL);
         g.ClipboardHandlerData.resize(buf_len);
         ::WideCharToMultiByte(CP_UTF8, 0, wbuf_global, -1, g.ClipboardHandlerData.Data, buf_len, NULL, NULL);
@@ -21386,17 +23869,21 @@ static const char* Platform_GetClipboardTextFn_DefaultImpl(ImGuiContext* ctx)
     return g.ClipboardHandlerData.Data;
 }
 
+// Clipboardを閉じる。MultiByteToWideCharを処理する。
 static void Platform_SetClipboardTextFn_DefaultImpl(ImGuiContext*, const char* text)
 {
     if (!::OpenClipboard(NULL))
         return;
+    // wbuf_length は MultiByteToWideChar から取得した wbuf 長さ。GlobalAlloc に渡すときに使う。
     const int wbuf_length = ::MultiByteToWideChar(CP_UTF8, 0, text, -1, NULL, 0);
+    // wbuf_handle は GlobalAlloc から取得した wbuf_handle。後続処理を続けられるか判定するために使う。
     HGLOBAL wbuf_handle = ::GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)wbuf_length * sizeof(WCHAR));
     if (wbuf_handle == NULL)
     {
         ::CloseClipboard();
         return;
     }
+    // wbuf_global は wbuf_globalを保持し、MultiByteToWideChar に渡すときに使う。
     WCHAR* wbuf_global = (WCHAR*)::GlobalLock(wbuf_handle);
     ::MultiByteToWideChar(CP_UTF8, 0, text, -1, wbuf_global, wbuf_length);
     ::GlobalUnlock(wbuf_handle);
@@ -21409,15 +23896,18 @@ static void Platform_SetClipboardTextFn_DefaultImpl(ImGuiContext*, const char* t
 #elif defined(__APPLE__) && TARGET_OS_OSX && defined(IMGUI_ENABLE_OSX_DEFAULT_CLIPBOARD_FUNCTIONS)
 
 #include <Carbon/Carbon.h>  // Use old API to avoid need for separate .mm file
+// main_clipboard は main_clipboardを保持し、条件を満たすか判定するために使う。
 static PasteboardRef main_clipboard = 0;
 
 // OSX clipboard implementation
 // If you enable this you will need to add '-framework ApplicationServices' to your linker command-line!
+// PasteboardCreateを処理する。PasteboardClearを処理する。
 static void Platform_SetClipboardTextFn_DefaultImpl(ImGuiContext*, const char* text)
 {
     if (!main_clipboard)
         PasteboardCreate(kPasteboardClipboard, &main_clipboard);
     PasteboardClear(main_clipboard);
+    // cf_data は CFDataCreate から取得した cf データ。後続処理を続けられるか判定するために使う。
     CFDataRef cf_data = CFDataCreate(kCFAllocatorDefault, (const UInt8*)text, ImStrlen(text));
     if (cf_data)
     {
@@ -21426,6 +23916,7 @@ static void Platform_SetClipboardTextFn_DefaultImpl(ImGuiContext*, const char* t
     }
 }
 
+// PasteboardCreateを処理する。PasteboardSynchronizeを処理する。
 static const char* Platform_GetClipboardTextFn_DefaultImpl(ImGuiContext* ctx)
 {
     ImGuiContext& g = *ctx;
@@ -21433,20 +23924,27 @@ static const char* Platform_GetClipboardTextFn_DefaultImpl(ImGuiContext* ctx)
         PasteboardCreate(kPasteboardClipboard, &main_clipboard);
     PasteboardSynchronize(main_clipboard);
 
+    // アイテム 件数を用意する。
     ItemCount item_count = 0;
     PasteboardGetItemCount(main_clipboard, &item_count);
+    // iがitem_count未満の範囲を順に処理する。各回で Pasteboard Get アイテム Identifierを処理する。Pasteboard Copy アイテム Flavorsを処理する。
     for (ItemCount i = 0; i < item_count; i++)
     {
+        // item_id は アイテム IDを保持し、条件を満たすか判定するために使う。
         PasteboardItemID item_id = 0;
         PasteboardGetItemIdentifier(main_clipboard, i + 1, &item_id);
+        // flavor_type_array は flavor_type_arrayを保持し、PasteboardCopyItemFlavors に渡すときに使う。
         CFArrayRef flavor_type_array = 0;
         PasteboardCopyItemFlavors(main_clipboard, item_id, &flavor_type_array);
+        // jがnj未満の範囲を順に処理する。各回で clearを処理する。resizeを処理する。
         for (CFIndex j = 0, nj = CFArrayGetCount(flavor_type_array); j < nj; j++)
         {
+            // cf_data は cf データを保持し、条件を満たすか判定するために使う。
             CFDataRef cf_data;
             if (PasteboardCopyItemFlavorData(main_clipboard, item_id, CFSTR("public.utf8-plain-text"), &cf_data) == noErr)
             {
                 g.ClipboardHandlerData.clear();
+                // length は 長さを保持し、配列や一覧の参照位置を指定する。
                 int length = (int)CFDataGetLength(cf_data);
                 g.ClipboardHandlerData.resize(length + 1);
                 CFDataGetBytes(cf_data, CFRangeMake(0, length), (UInt8*)g.ClipboardHandlerData.Data);
@@ -21462,16 +23960,19 @@ static const char* Platform_GetClipboardTextFn_DefaultImpl(ImGuiContext* ctx)
 #else
 
 // Local Dear ImGui-only clipboard implementation, if user hasn't defined better clipboard handlers.
+// Platform Get Clipboard Text Fn 既定 Implを処理する。
 static const char* Platform_GetClipboardTextFn_DefaultImpl(ImGuiContext* ctx)
 {
     ImGuiContext& g = *ctx;
     return g.ClipboardHandlerData.empty() ? NULL : g.ClipboardHandlerData.begin();
 }
 
+// clearを処理する。resizeを処理する。
 static void Platform_SetClipboardTextFn_DefaultImpl(ImGuiContext* ctx, const char* text)
 {
     ImGuiContext& g = *ctx;
     g.ClipboardHandlerData.clear();
+    // text_end は テキスト 終了を保持し、配列や一覧の参照位置を指定する。
     const char* text_end = text + ImStrlen(text);
     g.ClipboardHandlerData.resize((int)(text_end - text) + 1);
     memcpy(&g.ClipboardHandlerData[0], text, (size_t)(text_end - text));
@@ -21500,9 +24001,12 @@ static void Platform_SetClipboardTextFn_DefaultImpl(ImGuiContext* ctx, const cha
 #ifdef _MSC_VER
 #pragma comment(lib, "shell32")
 #endif
+// Platform_OpenInShellFn_DefaultImpl の条件を判定して結果を返す。
 static bool Platform_OpenInShellFn_DefaultImpl(ImGuiContext*, const char* path)
 {
+    // path_wsize は MultiByteToWideChar から取得した パス wsize。resize に渡すときに使う。
     const int path_wsize = ::MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
+    // path_wbuf は パス wbufを保持し、処理結果として呼び出し元へ返す。
     ImVector<wchar_t> path_wbuf;
     path_wbuf.resize(path_wsize);
     ::MultiByteToWideChar(CP_UTF8, 0, path, -1, path_wbuf.Data, path_wsize);
@@ -21511,13 +24015,17 @@ static bool Platform_OpenInShellFn_DefaultImpl(ImGuiContext*, const char* path)
 #else
 #include <sys/wait.h>
 #include <unistd.h>
+// Platform_OpenInShellFn_DefaultImpl の条件を判定して結果を返す。
 static bool Platform_OpenInShellFn_DefaultImpl(ImGuiContext*, const char* path)
 {
 #if defined(__APPLE__)
+    // args は argsを保持し、execvp に渡すときに使う。
     const char* args[] { "open", "--", path, NULL };
 #else
+    // args は argsを保持し、execvp に渡すときに使う。
     const char* args[] { "xdg-open", path, NULL };
 #endif
+    // pid は fork から取得した pid。後続処理を続けられるか判定するために使う。
     pid_t pid = fork();
     if (pid < 0)
         return false;
@@ -21528,6 +24036,7 @@ static bool Platform_OpenInShellFn_DefaultImpl(ImGuiContext*, const char* path)
     }
     else
     {
+        // status は statusを保持し、処理結果として呼び出し元へ返す。
         int status;
         waitpid(pid, &status, 0);
         return WEXITSTATUS(status) == 0;
@@ -21535,6 +24044,7 @@ static bool Platform_OpenInShellFn_DefaultImpl(ImGuiContext*, const char* path)
 }
 #endif
 #else
+// Platform_OpenInShellFn_DefaultImpl の条件を判定して結果を返す。
 static bool Platform_OpenInShellFn_DefaultImpl(ImGuiContext*, const char*) { return false; }
 #endif // Default shell handlers
 
@@ -21548,6 +24058,7 @@ static bool Platform_OpenInShellFn_DefaultImpl(ImGuiContext*, const char*) { ret
 #pragma comment(lib, "imm32")
 #endif
 
+// composition_form.ptCurrentPos.xを更新する。composition_form.ptCurrentPos.yを更新する。
 static void Platform_SetImeDataFn_DefaultImpl(ImGuiContext*, ImGuiViewport* viewport, ImGuiPlatformImeData* data)
 {
     // Notify OS Input Method Editor of text input position
@@ -21558,11 +24069,13 @@ static void Platform_SetImeDataFn_DefaultImpl(ImGuiContext*, ImGuiViewport* view
     //::ImmAssociateContextEx(hwnd, NULL, data->WantVisible ? IACE_DEFAULT : 0);
     if (HIMC himc = ::ImmGetContext(hwnd))
     {
+        // composition_form は composition_formを保持し、ImmSetCompositionWindow に渡すときに使う。
         COMPOSITIONFORM composition_form = {};
         composition_form.ptCurrentPos.x = (LONG)(data->InputPos.x - viewport->Pos.x);
         composition_form.ptCurrentPos.y = (LONG)(data->InputPos.y - viewport->Pos.y);
         composition_form.dwStyle = CFS_FORCE_POSITION;
         ::ImmSetCompositionWindow(himc, &composition_form);
+        // candidate_form は candidate_formを保持し、ImmSetCandidateWindow に渡すときに使う。
         CANDIDATEFORM candidate_form = {};
         candidate_form.dwStyle = CFS_CANDIDATEPOS;
         candidate_form.ptCurrentPos.x = (LONG)(data->InputPos.x - viewport->Pos.x);
@@ -21574,6 +24087,7 @@ static void Platform_SetImeDataFn_DefaultImpl(ImGuiContext*, ImGuiViewport* view
 
 #else
 
+// Platform Set Ime データ Fn 既定 Implを処理する。
 static void Platform_SetImeDataFn_DefaultImpl(ImGuiContext*, ImGuiViewport*, ImGuiPlatformImeData*) {}
 
 #endif // Default IME handlers
@@ -21610,6 +24124,7 @@ static void Platform_SetImeDataFn_DefaultImpl(ImGuiContext*, ImGuiViewport*, ImG
 
 #if !defined(IMGUI_DISABLE_DEMO_WINDOWS) || !defined(IMGUI_DISABLE_DEBUG_TOOLS)
 // Avoid naming collision with imgui_demo.cpp's HelpMarker() for unity builds.
+// TextDisabledを処理する。Text_Wrap_Posを積む。
 static void MetricsHelpMarker(const char* desc)
 {
     ImGui::TextDisabled("(?)");
@@ -21625,15 +24140,21 @@ static void MetricsHelpMarker(const char* desc)
 
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
 
+// Rect_Filledを加える。thumb_rを更新する。
 void ImGui::DebugRenderViewportThumbnail(ImDrawList* draw_list, ImGuiViewportP* viewport, const ImRect& bb)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
 
+    // scaleを用意する。
     ImVec2 scale = bb.GetSize() / viewport->Size;
+    // off は offを保持し、ImTrunc に渡すときに使う。
     ImVec2 off = bb.Min - viewport->Pos * scale;
+    // alpha_mul は alpha_mulを保持し、GetColorU32 に渡すときに使う。
     float alpha_mul = (viewport->Flags & ImGuiViewportFlags_IsMinimized) ? 0.30f : 1.00f;
     window->DrawList->AddRectFilled(bb.Min, bb.Max, GetColorU32(ImGuiCol_Border, alpha_mul * 0.40f));
+    // g.Windowsの要素数分を順に処理する。各回で thumb_rを更新する。タイトル rを更新する。
     for (ImGuiWindow* thumb_window : g.Windows)
     {
         if (!thumb_window->WasActive || (thumb_window->Flags & ImGuiWindowFlags_ChildWindow))
@@ -21641,12 +24162,15 @@ void ImGui::DebugRenderViewportThumbnail(ImDrawList* draw_list, ImGuiViewportP* 
         if (thumb_window->Viewport != viewport)
             continue;
 
+        // thumb_rを用意する。
         ImRect thumb_r = thumb_window->Rect();
+        // title_r は TitleBarRect から取得した title_r。ImTrunc に渡すときに使う。
         ImRect title_r = thumb_window->TitleBarRect();
         thumb_r = ImRect(ImTrunc(off + thumb_r.Min * scale), ImTrunc(off +  thumb_r.Max * scale));
         title_r = ImRect(ImTrunc(off + title_r.Min * scale), ImTrunc(off +  ImVec2(title_r.Max.x, title_r.Min.y + title_r.GetHeight() * 3.0f) * scale)); // Exaggerate title bar height
         thumb_r.ClipWithFull(bb);
         title_r.ClipWithFull(bb);
+        // window_is_focused は ウィンドウ is focusedのフラグ。GetColorU32 に渡す判定値として使う。
         const bool window_is_focused = (g.NavWindow && thumb_window->RootWindowForTitleBarHighlight == g.NavWindow->RootWindowForTitleBarHighlight);
         window->DrawList->AddRectFilled(thumb_r.Min, thumb_r.Max, GetColorU32(ImGuiCol_WindowBg, alpha_mul));
         window->DrawList->AddRectFilled(title_r.Min, title_r.Max, GetColorU32(window_is_focused ? ImGuiCol_TitleBgActive : ImGuiCol_TitleBg, alpha_mul));
@@ -21658,59 +24182,84 @@ void ImGui::DebugRenderViewportThumbnail(ImDrawList* draw_list, ImGuiViewportP* 
         window->DrawList->AddRect(bb.Min, bb.Max, IM_COL32(255, 255, 0, 255));
 }
 
+// Viewports_Thumbnailsを描画する。
 static void RenderViewportsThumbnails()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、DebugRenderViewportThumbnail に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
 
     // Draw monitor and calculate their boundaries
     float SCALE = 1.0f / 8.0f;
+    // bb_full は bb_fullを保持し、Dummy に渡すときに使う。
     ImRect bb_full(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+    // g.PlatformIO.Monitorsの要素数分を順に処理する。各回で Addを処理する。
     for (ImGuiPlatformMonitor& monitor : g.PlatformIO.Monitors)
         bb_full.Add(ImRect(monitor.MainPos, monitor.MainPos + monitor.MainSize));
     ImVec2 p = window->DC.CursorPos;
     ImVec2 off = p - bb_full.Min * SCALE;
+    // g.PlatformIO.Monitorsの要素数分を順に処理する。各回で Rectを加える。Rect_Filledを加える。
     for (ImGuiPlatformMonitor& monitor : g.PlatformIO.Monitors)
     {
+        // monitor_draw_bb は monitor_draw_bbを保持し、AddRect に渡すときに使う。
         ImRect monitor_draw_bb(off + (monitor.MainPos) * SCALE, off + (monitor.MainPos + monitor.MainSize) * SCALE);
         window->DrawList->AddRect(monitor_draw_bb.Min, monitor_draw_bb.Max, (g.DebugMetricsConfig.HighlightMonitorIdx == g.PlatformIO.Monitors.index_from_ptr(&monitor)) ? IM_COL32(255, 255, 0, 255) : ImGui::GetColorU32(ImGuiCol_Border), 4.0f);
         window->DrawList->AddRectFilled(monitor_draw_bb.Min, monitor_draw_bb.Max, ImGui::GetColorU32(ImGuiCol_Border, 0.10f), 4.0f);
     }
 
     // Draw viewports
+    // g.Viewportsの要素数分を順に処理する。各回で デバッグ 描画 Viewport Thumbnailを処理する。
     for (ImGuiViewportP* viewport : g.Viewports)
     {
+        // viewport_draw_bb は viewport_draw_bbを保持し、DebugRenderViewportThumbnail に渡すときに使う。
         ImRect viewport_draw_bb(off + (viewport->Pos) * SCALE, off + (viewport->Pos + viewport->Size) * SCALE);
         ImGui::DebugRenderViewportThumbnail(window->DrawList, viewport, viewport_draw_bb);
     }
     ImGui::Dummy(bb_full.GetSize() * SCALE);
 }
 
+// IMGUI CDECL Viewport Comparer By Last Focused Stamp 件数を処理する。
 static int IMGUI_CDECL ViewportComparerByLastFocusedStampCount(const void* lhs, const void* rhs)
 {
+    // a は aを保持し、処理結果として呼び出し元へ返す。
     const ImGuiViewportP* a = *(const ImGuiViewportP* const*)lhs;
+    // b は bを保持し、処理結果として呼び出し元へ返す。
     const ImGuiViewportP* b = *(const ImGuiViewportP* const*)rhs;
     return b->LastFocusedStampCount - a->LastFocusedStampCount;
 }
 
 // Draw an arbitrary US keyboard layout to visualize translated keys
+// Dummyを処理する。Clip_Rectを積む。
 void ImGui::DebugRenderKeyboardPreview(ImDrawList* draw_list)
 {
+    // scale は 倍率を保持し、関連する処理で状態や値を参照するために使う。
     const float scale = ImGui::GetFontSize() / 13.0f;
+    // key_size は キー サイズを保持し、ImVec2 に渡すときに使う。
     const ImVec2 key_size = ImVec2(35.0f, 35.0f) * scale;
+    // key_rounding は キー roundingを保持し、AddRectFilled に渡すときに使う。
     const float  key_rounding = 3.0f * scale;
+    // key_face_size は キー 面 サイズを保持し、ImVec2 に渡すときに使う。
     const ImVec2 key_face_size = ImVec2(25.0f, 25.0f) * scale;
+    // key_face_pos は キー 面 位置を保持し、ImVec2 に渡すときに使う。
     const ImVec2 key_face_pos = ImVec2(5.0f, 3.0f) * scale;
+    // key_face_rounding は キー 面 roundingを保持し、AddRect に渡すときに使う。
     const float  key_face_rounding = 2.0f * scale;
+    // key_label_pos は キー label 位置を保持し、ImVec2 に渡すときに使う。
     const ImVec2 key_label_pos = ImVec2(7.0f, 4.0f) * scale;
+    // key_step は ImVec2 から取得した キー ステップ。ImVec2 に渡すときに使う。
     const ImVec2 key_step = ImVec2(key_size.x - 1.0f, key_size.y - 1.0f);
+    // key_row_offset は キー 行 オフセットを保持し、ImVec2 に渡すときに使う。
     const float  key_row_offset = 9.0f * scale;
 
+    // board 最小を用意する。
     ImVec2 board_min = GetCursorScreenPos();
+    // board_max は ImVec2 から取得した board 最大。Dummy に渡すときに使う。
     ImVec2 board_max = ImVec2(board_min.x + 3 * key_step.x + 2 * key_row_offset + 10.0f, board_min.y + 3 * key_step.y + 10.0f);
+    // start_pos は ImVec2 から取得した 開始 位置。ImVec2 に渡すときに使う。
     ImVec2 start_pos = ImVec2(board_min.x + 5.0f - key_step.x, board_min.y);
 
     struct KeyLayoutData { int Row, Col; const char* Label; ImGuiKey Key; };
+    // keys_to_display は keys_to_displayを保持し、IM_ARRAYSIZE に渡すときに使う。
     const KeyLayoutData keys_to_display[] =
     {
         { 0, 0, "", ImGuiKey_Tab },      { 0, 1, "Q", ImGuiKey_Q }, { 0, 2, "W", ImGuiKey_W }, { 0, 3, "E", ImGuiKey_E }, { 0, 4, "R", ImGuiKey_R },
@@ -21724,17 +24273,24 @@ void ImGui::DebugRenderKeyboardPreview(ImDrawList* draw_list)
     if (!IsItemVisible())
         return;
     draw_list->PushClipRect(board_min, board_max, true);
+    // nがIM_ARRAYSIZE(keys_to_display)未満の範囲を順に処理する。各回で Rect_Filledを加える。Rectを加える。
     for (int n = 0; n < IM_ARRAYSIZE(keys_to_display); n++)
     {
+        // key_data は キー データを保持し、条件を満たすか判定するために使う。
         const KeyLayoutData* key_data = &keys_to_display[n];
+        // key_min は ImVec2 から取得した キー 最小。AddRectFilled に渡すときに使う。
         ImVec2 key_min = ImVec2(start_pos.x + key_data->Col * key_step.x + key_data->Row * key_row_offset, start_pos.y + key_data->Row * key_step.y);
+        // key_max は キー 最大を保持し、AddRectFilled に渡すときに使う。
         ImVec2 key_max = key_min + key_size;
         draw_list->AddRectFilled(key_min, key_max, IM_COL32(204, 204, 204, 255), key_rounding);
         draw_list->AddRect(key_min, key_max, IM_COL32(24, 24, 24, 255), key_rounding);
+        // face_min は ImVec2 から取得した 面 最小。ImVec2 に渡すときに使う。
         ImVec2 face_min = ImVec2(key_min.x + key_face_pos.x, key_min.y + key_face_pos.y);
+        // face_max は ImVec2 から取得した 面 最大。AddRect に渡すときに使う。
         ImVec2 face_max = ImVec2(face_min.x + key_face_size.x, face_min.y + key_face_size.y);
         draw_list->AddRect(face_min, face_max, IM_COL32(193, 193, 193, 255), key_face_rounding, ImDrawFlags_None, 2.0f);
         draw_list->AddRectFilled(face_min, face_max, IM_COL32(252, 252, 252, 255), key_face_rounding);
+        // label_min は ImVec2 から取得した label 最小。AddText に渡すときに使う。
         ImVec2 label_min = ImVec2(key_min.x + key_label_pos.x, key_min.y + key_label_pos.y);
         draw_list->AddText(label_min, IM_COL32(64, 64, 64, 255), key_data->Label);
         if (IsKeyDown(key_data->Key))
@@ -21744,6 +24300,7 @@ void ImGui::DebugRenderKeyboardPreview(ImDrawList* draw_list)
 }
 
 // Helper tool to diagnose between text encoding issues and font loading issues. Pass your UTF-8 string and verify that there are correct.
+// Textを処理する。TableSetupColumnを処理する。
 void ImGui::DebugTextEncoding(const char* str)
 {
     Text("Text: \"%s\"", str);
@@ -21755,13 +24312,17 @@ void ImGui::DebugTextEncoding(const char* str)
     TableSetupColumn("Codepoint");
     TableHeadersRow();
     const char* str_end = str + strlen(str); // As we may receive malformed UTF-8, pass an explicit end instead of relying on ImTextCharFromUtf8() assuming enough space.
+    // 継続条件 *p != 0 を満たす間繰り返す。各回で TableNextColumnを処理する。Textを処理する。
     for (const char* p = str; *p != 0; )
     {
+        // c は cを保持し、条件を満たすか判定するために使う。
         unsigned int c;
+        // c_utf8_len は ImTextCharFromUtf8 から取得した c_utf8_len。TextUnformatted に渡すときに使う。
         const int c_utf8_len = ImTextCharFromUtf8(&c, p, str_end);
         TableNextColumn();
         Text("%d", (int)(p - str));
         TableNextColumn();
+        // byte_indexがc_utf8_len未満の範囲を順に処理する。各回で Same 線を処理する。Textを処理する。
         for (int byte_index = 0; byte_index < c_utf8_len; byte_index++)
         {
             if (byte_index > 0)
@@ -21782,6 +24343,7 @@ void ImGui::DebugTextEncoding(const char* str)
     EndTable();
 }
 
+// g.Style.Colors[g.DebugFlashStyleColorIdx]を更新する。g.DebugFlashStyleColorIdxを更新する。
 static void DebugFlashStyleColorStop()
 {
     ImGuiContext& g = *GImGui;
@@ -21791,6 +24353,7 @@ static void DebugFlashStyleColorStop()
 }
 
 // Flash a given style color for some + inhibit modifications of this color via PushStyleColor() calls.
+// デバッグ Flash Style 色 Stopを処理する。g.DebugFlashStyleColorTimeを更新する。
 void ImGui::DebugFlashStyleColor(ImGuiCol idx)
 {
     ImGuiContext& g = *GImGui;
@@ -21800,6 +24363,7 @@ void ImGui::DebugFlashStyleColor(ImGuiCol idx)
     g.DebugFlashStyleColorBackup = g.Style.Colors[idx];
 }
 
+// デバッグ Tool Flash Style 色の状態を進める。
 void ImGui::UpdateDebugToolFlashStyleColor()
 {
     ImGuiContext& g = *GImGui;
@@ -21811,8 +24375,10 @@ void ImGui::UpdateDebugToolFlashStyleColor()
         DebugFlashStyleColorStop();
 }
 
+// テクスチャ ID For デバッグ Displayを表示用に整形する。
 static const char* FormatTextureIDForDebugDisplay(char* buf, int buf_size, ImTextureID tex_id)
 {
+    // tex_id_opaque は tex ID opaqueを保持し、memcpy に渡すときに使う。
     union { void* ptr; int integer; } tex_id_opaque;
     memcpy(&tex_id_opaque, &tex_id, ImMin(sizeof(void*), sizeof(tex_id)));
     if (sizeof(tex_id) >= sizeof(void*))
@@ -21822,8 +24388,10 @@ static const char* FormatTextureIDForDebugDisplay(char* buf, int buf_size, ImTex
     return buf;
 }
 
+// テクスチャ Ref For デバッグ Displayを表示用に整形する。
 static const char* FormatTextureRefForDebugDisplay(char* buf, int buf_size, ImTextureRef tex_ref)
 {
+    // buf_end は buf 終了を保持し、処理結果として呼び出し元へ返す。
     char* buf_end = buf + buf_size;
     if (tex_ref._TexData != NULL)
         buf += ImFormatString(buf, buf_end - buf, "#%03d: ", tex_ref._TexData->UniqueID);
@@ -21835,12 +24403,14 @@ namespace ImGuiFreeType { IMGUI_API const ImFontLoader* GetFontLoader(); IMGUI_A
 #endif
 
 // [DEBUG] List fonts in a font atlas and display its texture
+// Disabledを開始する。Checkbox フラグを処理する。
 void ImGui::ShowFontAtlas(ImFontAtlas* atlas)
 {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = g.IO;
     ImGuiStyle& style = g.Style;
 
+    // Disabledを開始する。
     BeginDisabled();
     CheckboxFlags("io.BackendFlags: RendererHasTextures", &io.BackendFlags, ImGuiBackendFlags_RendererHasTextures);
     EndDisabled();
@@ -21871,15 +24441,18 @@ void ImGui::ShowFontAtlas(ImFontAtlas* atlas)
 
     SeparatorText("Font List");
 
+    // * cfgを用意する。
     ImGuiMetricsConfig* cfg = &g.DebugMetricsConfig;
     Checkbox("Show font preview", &cfg->ShowFontPreview);
 
     // Font loaders
     if (TreeNode("Loader", "Loader: \'%s\'", atlas->FontLoaderName ? atlas->FontLoaderName : "NULL"))
     {
+        // loader_current は loader 現在を保持し、条件を満たすか判定するために使う。
         const ImFontLoader* loader_current = atlas->FontLoader;
         BeginDisabled(!atlas->RendererHasTextures);
 #ifdef IMGUI_ENABLE_STB_TRUETYPE
+        // loader_stbtruetype は ImFontAtlasGetFontLoaderForStbTruetype から取得した loader_stbtruetype。後続処理を続けられるか判定するために使う。
         const ImFontLoader* loader_stbtruetype = ImFontAtlasGetFontLoaderForStbTruetype();
         if (RadioButton("stb_truetype", loader_current == loader_stbtruetype))
             atlas->SetFontLoader(loader_stbtruetype);
@@ -21891,18 +24464,22 @@ void ImGui::ShowFontAtlas(ImFontAtlas* atlas)
 #endif
         SameLine();
 #ifdef IMGUI_ENABLE_FREETYPE
+        // loader_freetype は GetFontLoader から取得した loader_freetype。後続処理を続けられるか判定するために使う。
         const ImFontLoader* loader_freetype = ImGuiFreeType::GetFontLoader();
         if (RadioButton("FreeType", loader_current == loader_freetype))
             atlas->SetFontLoader(loader_freetype);
         if (loader_current == loader_freetype)
         {
+            // loader_flags は loader フラグを保持し、条件を満たすか判定するために使う。
             unsigned int loader_flags = atlas->FontLoaderFlags;
             Text("Shared FreeType Loader Flags:  0x%08X", loader_flags);
             if (ImGuiFreeType::DebugEditFontLoaderFlags(&loader_flags))
             {
+                // atlas->Fontsの要素数分を順に処理する。各回で ImFontAtlasFontDestroyOutputを処理する。
                 for (ImFont* font : atlas->Fonts)
                     ImFontAtlasFontDestroyOutput(atlas, font);
                 atlas->FontLoaderFlags = loader_flags;
+                // atlas->Fontsの要素数分を順に処理する。各回で ImFontAtlasFontInitOutputを処理する。
                 for (ImFont* font : atlas->Fonts)
                     ImFontAtlasFontInitOutput(atlas, font);
             }
@@ -21918,6 +24495,7 @@ void ImGui::ShowFontAtlas(ImFontAtlas* atlas)
     }
 
     // Font list
+    // atlas->Fontsの要素数分を順に処理する。各回で IDを積む。デバッグ Node Fontを処理する。
     for (ImFont* font : atlas->Fonts)
     {
         PushID(font);
@@ -21925,6 +24503,7 @@ void ImGui::ShowFontAtlas(ImFontAtlas* atlas)
         PopID();
     }
 
+    // SeparatorTextを処理する。
     SeparatorText("Font Atlas");
     if (Button("Compact"))
         atlas->CompactCache();
@@ -21936,30 +24515,39 @@ void ImGui::ShowFontAtlas(ImFontAtlas* atlas)
         ImFontAtlasBuildClear(atlas);
     SetItemTooltip("Destroy cache and custom rectangles.");
 
+    // tex_nがatlas->TexList.Size未満の範囲を順に処理する。各回で Same 線を処理する。Textを処理する。
     for (int tex_n = 0; tex_n < atlas->TexList.Size; tex_n++)
     {
+        // tex は texを保持し、Text に渡すときに使う。
         ImTextureData* tex = atlas->TexList[tex_n];
         if (tex_n > 0)
             SameLine();
         Text("Tex: %dx%d", tex->Width, tex->Height);
     }
+    // packed_surface_sqrt は packed_surface_sqrtを保持し、Text に渡すときに使う。
     const int packed_surface_sqrt = (int)sqrtf((float)atlas->Builder->RectsPackedSurface);
+    // discarded_surface_sqrt は discarded_surface_sqrtを保持し、Text に渡すときに使う。
     const int discarded_surface_sqrt = (int)sqrtf((float)atlas->Builder->RectsDiscardedSurface);
     Text("Packed rects: %d, area: about %d px ~%dx%d px", atlas->Builder->RectsPackedCount, atlas->Builder->RectsPackedSurface, packed_surface_sqrt, packed_surface_sqrt);
     Text("incl. Discarded rects: %d, area: about %d px ~%dx%d px", atlas->Builder->RectsDiscardedCount, atlas->Builder->RectsDiscardedSurface, discarded_surface_sqrt, discarded_surface_sqrt);
 
+    // highlight r IDを用意する。
     ImFontAtlasRectId highlight_r_id = ImFontAtlasRectId_Invalid;
     if (TreeNode("Rects Index", "Rects Index (%d)", atlas->Builder->RectsPackedCount)) // <-- Use count of used rectangles
     {
         PushStyleVar(ImGuiStyleVar_ImageBorderSize, 1.0f);
         if (BeginTable("##table", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY, ImVec2(0.0f, GetTextLineHeightWithSpacing() * 12)))
         {
+            // atlas->Builder->RectsIndexの要素数分を順に処理する。各回で Custom_Rectを取得する。Im 形式 String To Temp バッファを処理する。
             for (const ImFontAtlasRectEntry& entry : atlas->Builder->RectsIndex)
                 if (entry.IsUsed)
                 {
+                    // id は ImFontAtlasRectId_Make から取得した ID。GetCustomRect に渡すときに使う。
                     ImFontAtlasRectId id = ImFontAtlasRectId_Make(atlas->Builder->RectsIndex.index_from_ptr(&entry), entry.Generation);
+                    // r は rを保持し、GetCustomRect に渡すときに使う。
                     ImFontAtlasRect r = {};
                     atlas->GetCustomRect(id, &r);
+                    // buf は bufを保持し、ImFormatStringToTempBuffer に渡すときに使う。
                     const char* buf;
                     ImFormatStringToTempBuffer(&buf, NULL, "ID:%08X, used:%d, { w:%3d, h:%3d } { x:%4d, y:%4d }", id, entry.IsUsed, r.w, r.h, r.x, r.y);
                     TableNextColumn();
@@ -21980,6 +24568,7 @@ void ImGui::ShowFontAtlas(ImFontAtlas* atlas)
     ImFontAtlasRect highlight_r;
     if (highlight_r_id != ImFontAtlasRectId_Invalid)
         atlas->GetCustomRect(highlight_r_id, &highlight_r);
+    // tex_nがatlas->TexList.Size未満の範囲を順に処理する。各回で Next アイテム Openを設定する。デバッグ Node テクスチャを処理する。
     for (int tex_n = 0; tex_n < atlas->TexList.Size; tex_n++)
     {
         if (tex_n == atlas->TexList.Size - 1)
@@ -21988,15 +24577,18 @@ void ImGui::ShowFontAtlas(ImFontAtlas* atlas)
     }
 }
 
+// IDを積む。Checkboxを処理する。
 void ImGui::DebugNodeTexture(ImTextureData* tex, int int_id, const ImFontAtlasRect* highlight_rect)
 {
     ImGuiContext& g = *GImGui;
     PushID(int_id);
     if (TreeNode("", "Texture #%03d (%dx%d pixels)", tex->UniqueID, tex->Width, tex->Height))
     {
+        // cfg は cfgを保持し、条件を満たすか判定するために使う。
         ImGuiMetricsConfig* cfg = &g.DebugMetricsConfig;
         Checkbox("Show used rect", &cfg->ShowTextureUsedRect);
         PushStyleVar(ImGuiStyleVar_ImageBorderSize, ImMax(1.0f, g.Style.ImageBorderSize));
+        // p は GetCursorScreenPos から取得した p。ImVec2 に渡すときに使う。
         ImVec2 p = GetCursorScreenPos();
         if (tex->WantDestroyNextFrame)
             Dummy(ImVec2((float)tex->Width, (float)tex->Height));
@@ -22006,13 +24598,16 @@ void ImGui::DebugNodeTexture(ImTextureData* tex, int int_id, const ImFontAtlasRe
             GetWindowDrawList()->AddRect(ImVec2(p.x + tex->UsedRect.x, p.y + tex->UsedRect.y), ImVec2(p.x + tex->UsedRect.x + tex->UsedRect.w, p.y + tex->UsedRect.y + tex->UsedRect.h), IM_COL32(255, 0, 255, 255));
         if (highlight_rect != NULL)
         {
+            // r_outer は r_outerを保持し、RenderRectFilledWithHole に渡すときに使う。
             ImRect r_outer(p.x, p.y, p.x + tex->Width, p.y + tex->Height);
+            // r_inner は r_innerを保持し、RenderRectFilledWithHole に渡すときに使う。
             ImRect r_inner(p.x + highlight_rect->x, p.y + highlight_rect->y, p.x + highlight_rect->x + highlight_rect->w, p.y + highlight_rect->y + highlight_rect->h);
             RenderRectFilledWithHole(GetWindowDrawList(), r_outer, r_inner, IM_COL32(0, 0, 0, 100), 0.0f);
             GetWindowDrawList()->AddRect(r_inner.Min - ImVec2(1, 1), r_inner.Max + ImVec2(1, 1), IM_COL32(255, 255, 0, 255));
         }
         PopStyleVar();
 
+        // texid_descを用意する。
         char texid_desc[30];
         Text("Status = %s (%d), Format = %s (%d), UseColors = %d", ImTextureDataGetStatusName(tex->Status), tex->Status, ImTextureDataGetFormatName(tex->Format), tex->Format, tex->UseColors);
         Text("TexID = %s, BackendUserData = %p", FormatTextureRefForDebugDisplay(texid_desc, IM_ARRAYSIZE(texid_desc), tex->GetTexRef()), tex->BackendUserData);
@@ -22021,16 +24616,19 @@ void ImGui::DebugNodeTexture(ImTextureData* tex, int int_id, const ImFontAtlasRe
     PopID();
 }
 
+// Show デバッグ Log ウィンドウを処理する。Show ID Stack Tool ウィンドウを処理する。
 void ImGui::ShowMetricsWindow(bool* p_open)
 {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = g.IO;
+    // cfg は cfgを保持し、条件を満たすか判定するために使う。
     ImGuiMetricsConfig* cfg = &g.DebugMetricsConfig;
     if (cfg->ShowDebugLog)
         ShowDebugLogWindow(&cfg->ShowDebugLog);
     if (cfg->ShowIDStackTool)
         ShowIDStackToolWindow(&cfg->ShowIDStackTool);
 
+    // 条件 (!Begin("Dear ImGui Metrics/Debugger", p_open) || GetCurrentWindow()->BeginCount > 1) を確認する。
     if (!Begin("Dear ImGui Metrics/Debugger", p_open) || GetCurrentWindow()->BeginCount > 1)
     {
         End();
@@ -22056,8 +24654,10 @@ void ImGui::ShowMetricsWindow(bool* p_open)
 
     // Debugging enums
     enum { WRT_OuterRect, WRT_OuterRectClipped, WRT_InnerRect, WRT_InnerClipRect, WRT_WorkRect, WRT_Content, WRT_ContentIdeal, WRT_ContentRegionRect, WRT_Count }; // Windows Rect Type
+    // wrt_rects_names は wrt_rects_namesを保持し、Combo に渡すときに使う。
     const char* wrt_rects_names[WRT_Count] = { "OuterRect", "OuterRectClipped", "InnerRect", "InnerClipRect", "WorkRect", "Content", "ContentIdeal", "ContentRegionRect" };
     enum { TRT_OuterRect, TRT_InnerRect, TRT_WorkRect, TRT_HostClipRect, TRT_InnerClipRect, TRT_BackgroundClipRect, TRT_ColumnsRect, TRT_ColumnsWorkRect, TRT_ColumnsClipRect, TRT_ColumnsContentHeadersUsed, TRT_ColumnsContentHeadersIdeal, TRT_ColumnsContentFrozen, TRT_ColumnsContentUnfrozen, TRT_Count }; // Tables Rect Type
+    // trt_rects_names は trt_rects_namesを保持し、Combo に渡すときに使う。
     const char* trt_rects_names[TRT_Count] = { "OuterRect", "InnerRect", "WorkRect", "HostClipRect", "InnerClipRect", "BackgroundClipRect", "ColumnsRect", "ColumnsWorkRect", "ColumnsClipRect", "ColumnsContentHeadersUsed", "ColumnsContentHeadersIdeal", "ColumnsContentFrozen", "ColumnsContentUnfrozen" };
     if (cfg->ShowWindowsRectsType < 0)
         cfg->ShowWindowsRectsType = WRT_WorkRect;
@@ -22066,6 +24666,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
 
     struct Funcs
     {
+        // Table_Rectを取得する。
         static ImRect GetTableRect(ImGuiTable* table, int rect_type, int n)
         {
             ImGuiTableInstanceData* table_instance = TableGetInstanceData(table, table->InstanceCurrent); // Always using last submitted instance
@@ -22086,6 +24687,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             return ImRect();
         }
 
+        // ウィンドウ Rectを取得する。
         static ImRect GetWindowRect(ImGuiWindow* window, int rect_type)
         {
             if (rect_type == WRT_OuterRect)                 { return window->Rect(); }
@@ -22117,16 +24719,20 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             DebugStartItemPicker();
         Checkbox("Show \"Debug Break\" buttons in other sections (io.ConfigDebugIsDebuggerPresent)", &g.IO.ConfigDebugIsDebuggerPresent);
 
+        // SeparatorTextを処理する。
         SeparatorText("Visualize");
 
+        // Checkboxを処理する。
         Checkbox("Show Debug Log", &cfg->ShowDebugLog);
         SameLine();
         MetricsHelpMarker("You can also call ImGui::ShowDebugLogWindow() from your code.");
 
+        // Checkboxを処理する。
         Checkbox("Show ID Stack Tool", &cfg->ShowIDStackTool);
         SameLine();
         MetricsHelpMarker("You can also call ImGui::ShowIDStackToolWindow() from your code.");
 
+        // Checkboxを処理する。
         Checkbox("Show windows begin order", &cfg->ShowWindowsBeginOrder);
         Checkbox("Show windows rectangles", &cfg->ShowWindowsRects);
         SameLine();
@@ -22136,39 +24742,49 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         {
             BulletText("'%s':", g.NavWindow->Name);
             Indent();
+            // rect_nがWRT_Count未満の範囲を順に処理する。各回で Textを処理する。
             for (int rect_n = 0; rect_n < WRT_Count; rect_n++)
             {
+                // r は GetWindowRect から取得した r。Text に渡すときに使う。
                 ImRect r = Funcs::GetWindowRect(g.NavWindow, rect_n);
                 Text("(%6.1f,%6.1f) (%6.1f,%6.1f) Size (%6.1f,%6.1f) %s", r.Min.x, r.Min.y, r.Max.x, r.Max.y, r.GetWidth(), r.GetHeight(), wrt_rects_names[rect_n]);
             }
             Unindent();
         }
 
+        // Checkboxを処理する。
         Checkbox("Show tables rectangles", &cfg->ShowTablesRects);
         SameLine();
         SetNextItemWidth(GetFontSize() * 12);
         cfg->ShowTablesRects |= Combo("##show_table_rects_type", &cfg->ShowTablesRectsType, trt_rects_names, TRT_Count, TRT_Count);
         if (cfg->ShowTablesRects && g.NavWindow != NULL)
         {
+            // table_nがg.Tables.GetMapSize()未満の範囲を順に処理する。各回で BulletTextを処理する。Rectを加える。
             for (int table_n = 0; table_n < g.Tables.GetMapSize(); table_n++)
             {
+                // table は TryGetMapData から取得した table。処理結果として呼び出し元に返す。
                 ImGuiTable* table = g.Tables.TryGetMapData(table_n);
                 if (table == NULL || table->LastFrameActive < g.FrameCount - 1 || (table->OuterWindow != g.NavWindow && table->InnerWindow != g.NavWindow))
                     continue;
 
+                // BulletTextを処理する。
                 BulletText("Table 0x%08X (%d columns, in '%s')", table->ID, table->ColumnsCount, table->OuterWindow->Name);
                 if (IsItemHovered())
                     GetForegroundDrawList(table->OuterWindow)->AddRect(table->OuterRect.Min - ImVec2(1, 1), table->OuterRect.Max + ImVec2(1, 1), IM_COL32(255, 255, 0, 255), 0.0f, 0, 2.0f);
                 Indent();
+                // buf は bufを保持し、条件を満たすか判定するために使う。
                 char buf[128];
+                // rect_nがTRT_Count未満の範囲を順に処理する。各回で Im 形式 Stringを処理する。Selectableを処理する。
                 for (int rect_n = 0; rect_n < TRT_Count; rect_n++)
                 {
                     if (rect_n >= TRT_ColumnsRect)
                     {
                         if (rect_n != TRT_ColumnsRect && rect_n != TRT_ColumnsClipRect)
                             continue;
+                        // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で Im 形式 Stringを処理する。Selectableを処理する。
                         for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
                         {
+                            // r は GetTableRect から取得した r。Text に渡すときに使う。
                             ImRect r = Funcs::GetTableRect(table, rect_n, column_n);
                             ImFormatString(buf, IM_ARRAYSIZE(buf), "(%6.1f,%6.1f) (%6.1f,%6.1f) Size (%6.1f,%6.1f) Col %d %s", r.Min.x, r.Min.y, r.Max.x, r.Max.y, r.GetWidth(), r.GetHeight(), column_n, trt_rects_names[rect_n]);
                             Selectable(buf);
@@ -22178,6 +24794,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
                     }
                     else
                     {
+                        // r は GetTableRect から取得した r。Text に渡すときに使う。
                         ImRect r = Funcs::GetTableRect(table, rect_n, -1);
                         ImFormatString(buf, IM_ARRAYSIZE(buf), "(%6.1f,%6.1f) (%6.1f,%6.1f) Size (%6.1f,%6.1f) %s", r.Min.x, r.Min.y, r.Max.x, r.Max.y, r.GetWidth(), r.GetHeight(), trt_rects_names[rect_n]);
                         Selectable(buf);
@@ -22192,15 +24809,18 @@ void ImGui::ShowMetricsWindow(bool* p_open)
 
         SeparatorText("Validate");
 
+        // Checkboxを処理する。
         Checkbox("Debug Begin/BeginChild return value", &io.ConfigDebugBeginReturnValueLoop);
         SameLine();
         MetricsHelpMarker("Some calls to Begin()/BeginChild() will return false.\n\nWill cycle through window depths then repeat. Windows should be flickering while running.");
 
+        // Checkboxを処理する。
         Checkbox("UTF-8 Encoding viewer", &cfg->ShowTextEncodingViewer);
         SameLine();
         MetricsHelpMarker("You can also call ImGui::DebugTextEncoding() from your code with a given string to test that your UTF-8 encoding settings are correct.");
         if (cfg->ShowTextEncodingViewer)
         {
+            // buf は bufを保持し、条件を満たすか判定するために使う。
             static char buf[64] = "";
             SetNextItemWidth(-FLT_MIN);
             InputText("##DebugTextEncodingBuf", buf, IM_ARRAYSIZE(buf));
@@ -22208,6 +24828,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
                 DebugTextEncoding(buf);
         }
 
+        // TreePopを処理する。
         TreePop();
     }
 
@@ -22222,6 +24843,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             // Here we display windows in their submitted order/hierarchy, however note that the Begin stack doesn't constitute a Parent<>Child relationship!
             ImVector<ImGuiWindow*>& temp_buffer = g.WindowsTempSortBuffer;
             temp_buffer.resize(0);
+            // g.Windowsの要素数分を順に処理する。各回で push_backを処理する。
             for (ImGuiWindow* window : g.Windows)
                 if (window->LastFrameActive + 1 >= g.FrameCount)
                     temp_buffer.push_back(window);
@@ -22231,20 +24853,25 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             TreePop();
         }
 
+        // TreePopを処理する。
         TreePop();
     }
 
     // DrawLists
     int drawlist_count = 0;
+    // g.Viewportsの要素数分を順に処理する。各回で drawlist 件数を更新する。
     for (ImGuiViewportP* viewport : g.Viewports)
         drawlist_count += viewport->DrawDataP.CmdLists.Size;
     if (TreeNode("DrawLists", "DrawLists (%d)", drawlist_count))
     {
         Checkbox("Show ImDrawCmd mesh when hovering", &cfg->ShowDrawCmdMesh);
         Checkbox("Show ImDrawCmd bounding boxes when hovering", &cfg->ShowDrawCmdBoundingBoxes);
+        // g.Viewportsの要素数分を順に処理する。各回で Textを処理する。viewport_has_drawlistを更新する。
         for (ImGuiViewportP* viewport : g.Viewports)
         {
+            // viewport_has_drawlist は viewport_has_drawlistのフラグ。条件分岐の切り替えに使う。
             bool viewport_has_drawlist = false;
+            // viewport->DrawDataP.CmdListsの要素数分を順に処理する。各回で Textを処理する。viewport_has_drawlistを更新する。
             for (ImDrawList* draw_list : viewport->DrawDataP.CmdLists)
             {
                 if (!viewport_has_drawlist)
@@ -22260,11 +24887,13 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     if (TreeNode("Viewports", "Viewports (%d)", g.Viewports.Size))
     {
         cfg->HighlightMonitorIdx = -1;
+        // open は 開くのフラグ。条件分岐の切り替えに使う。
         bool open = TreeNode("Monitors", "Monitors (%d)", g.PlatformIO.Monitors.Size);
         SameLine();
         MetricsHelpMarker("Dear ImGui uses monitor data:\n- to query DPI settings on a per monitor basis\n- to position popup/tooltips so they don't straddle monitors.");
         if (open)
         {
+            // iがg.PlatformIO.Monitors.Size未満の範囲を順に処理する。各回で デバッグ Node Platform Monitorを処理する。cfg->HighlightMonitorIdxを更新する。
             for (int i = 0; i < g.PlatformIO.Monitors.Size; i++)
             {
                 DebugNodePlatformMonitor(&g.PlatformIO.Monitors[i], "Monitor", i);
@@ -22275,6 +24904,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             TreePop();
         }
 
+        // Next アイテム Openを設定する。
         SetNextItemOpen(true, ImGuiCond_Once);
         if (TreeNode("Windows Minimap"))
         {
@@ -22283,14 +24913,17 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         }
         cfg->HighlightViewportID = 0;
 
+        // BulletTextを処理する。
         BulletText("MouseViewport: 0x%08X (UserHovered 0x%08X, LastHovered 0x%08X)", g.MouseViewport ? g.MouseViewport->ID : 0, g.IO.MouseHoveredViewport, g.MouseLastHoveredViewport ? g.MouseLastHoveredViewport->ID : 0);
         if (TreeNode("Inferred Z order (front-to-back)"))
         {
+            // viewports は viewportsを保持し、条件を満たすか判定するために使う。
             static ImVector<ImGuiViewportP*> viewports;
             viewports.resize(g.Viewports.Size);
             memcpy(viewports.Data, g.Viewports.Data, g.Viewports.size_in_bytes());
             if (viewports.Size > 1)
                 ImQsort(viewports.Data, viewports.Size, sizeof(ImGuiViewport*), ViewportComparerByLastFocusedStampCount);
+            // viewportsの要素数分を順に処理する。各回で BulletTextを処理する。cfg->HighlightViewportIDを更新する。
             for (ImGuiViewportP* viewport : viewports)
             {
                 BulletText("Viewport #%d, ID: 0x%08X, LastFocused = %08d, PlatformFocused = %s, Window: \"%s\"",
@@ -22303,12 +24936,14 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             TreePop();
         }
 
+        // g.Viewportsの要素数分を順に処理する。各回で デバッグ Node Viewportを処理する。
         for (ImGuiViewportP* viewport : g.Viewports)
             DebugNodeViewport(viewport);
         TreePop();
     }
 
     // Details for Fonts
+    // g.FontAtlasesの要素数分を順に処理する。各回で ShowFontAtlasを処理する。TreePopを処理する。
     for (ImFontAtlas* atlas : g.FontAtlases)
         if (TreeNode((void*)atlas, "Fonts (%d), Textures (%d)", atlas->Fonts.Size, atlas->TexList.Size))
         {
@@ -22319,6 +24954,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     // Details for Popups
     if (TreeNode("Popups", "Popups (%d)", g.OpenPopupStack.Size))
     {
+        // g.OpenPopupStackの要素数分を順に処理する。各回で BulletTextを処理する。
         for (const ImGuiPopupData& popup_data : g.OpenPopupStack)
         {
             // As it's difficult to interact with tree nodes while popups are open, we display everything inline.
@@ -22333,6 +24969,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     // Details for TabBars
     if (TreeNode("TabBars", "Tab Bars (%d)", g.TabBars.GetAliveCount()))
     {
+        // nがg.TabBars.GetMapSize()未満の範囲を順に処理する。各回で IDを積む。デバッグ Node タブ Barを処理する。
         for (int n = 0; n < g.TabBars.GetMapSize(); n++)
             if (ImGuiTabBar* tab_bar = g.TabBars.TryGetMapData(n))
             {
@@ -22346,6 +24983,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     // Details for Tables
     if (TreeNode("Tables", "Tables (%d)", g.Tables.GetAliveCount()))
     {
+        // nがg.Tables.GetMapSize()未満の範囲を順に処理する。各回で デバッグ Node Tableを処理する。
         for (int n = 0; n < g.Tables.GetMapSize(); n++)
             if (ImGuiTable* table = g.Tables.TryGetMapData(n))
                 DebugNodeTable(table);
@@ -22369,8 +25007,10 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     // Details for MultiSelect
     if (TreeNode("MultiSelect", "MultiSelect (%d)", g.MultiSelectStorage.GetAliveCount()))
     {
+        // bs は bsを保持し、BulletText に渡すときに使う。
         ImGuiBoxSelectState* bs = &g.BoxSelectState;
         BulletText("BoxSelect ID=0x%08X, Starting = %d, Active %d", bs->ID, bs->IsStarting, bs->IsActive);
+        // nがg.MultiSelectStorage.GetMapSize()未満の範囲を順に処理する。各回で デバッグ Node Multi Select 状態を処理する。
         for (int n = 0; n < g.MultiSelectStorage.GetMapSize(); n++)
             if (ImGuiMultiSelectState* state = g.MultiSelectStorage.TryGetMapData(n))
                 DebugNodeMultiSelectState(state);
@@ -22381,13 +25021,16 @@ void ImGui::ShowMetricsWindow(bool* p_open)
 #ifdef IMGUI_HAS_DOCK
     if (TreeNode("Docking"))
     {
+        // root_nodes_only は root_nodes_onlyのフラグ。条件分岐の切り替えに使う。
         static bool root_nodes_only = true;
+        // dc は dcを作業値として保持し、処理中に更新する。
         ImGuiDockContext* dc = &g.DockContext;
         Checkbox("List root nodes", &root_nodes_only);
         Checkbox("Ctrl shows window dock info", &cfg->ShowDockingNodes);
         if (SmallButton("Clear nodes")) { DockContextClearNodes(&g, 0, true); }
         SameLine();
         if (SmallButton("Rebuild all")) { dc->WantFullRebuild = true; }
+        // nがdc->Nodes.Data.Size未満の範囲を順に処理する。各回で デバッグ Node Dock Nodeを処理する。
         for (int n = 0; n < dc->Nodes.Data.Size; n++)
             if (ImGuiDockNode* node = (ImGuiDockNode*)dc->Nodes.Data[n].val_p)
                 if (!root_nodes_only || node->IsRootNode())
@@ -22416,19 +25059,23 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         Text("SettingsDirtyTimer %.2f", g.SettingsDirtyTimer);
         if (TreeNode("SettingsHandlers", "Settings handlers: (%d)", g.SettingsHandlers.Size))
         {
+            // g.SettingsHandlersの要素数分を順に処理する。各回で BulletTextを処理する。
             for (ImGuiSettingsHandler& handler : g.SettingsHandlers)
                 BulletText("\"%s\"", handler.TypeName);
             TreePop();
         }
         if (TreeNode("SettingsWindows", "Settings packed data: Windows: %d bytes", g.SettingsWindows.size()))
         {
+            // 継続条件 settings != NULL を満たす間繰り返す。各回で デバッグ Node ウィンドウ 設定を処理する。
             for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
                 DebugNodeWindowSettings(settings);
             TreePop();
         }
 
+        // 条件 (TreeNode("SettingsTables", "Settings packed data: Tables: %d bytes", g.SettingsTa など を確認する。
         if (TreeNode("SettingsTables", "Settings packed data: Tables: %d bytes", g.SettingsTables.size()))
         {
+            // 継続条件 settings != NULL を満たす間繰り返す。各回で デバッグ Node Table 設定を処理する。
             for (ImGuiTableSettings* settings = g.SettingsTables.begin(); settings != NULL; settings = g.SettingsTables.next_chunk(settings))
                 DebugNodeTableSettings(settings);
             TreePop();
@@ -22437,15 +25084,20 @@ void ImGui::ShowMetricsWindow(bool* p_open)
 #ifdef IMGUI_HAS_DOCK
         if (TreeNode("SettingsDocking", "Settings packed data: Docking"))
         {
+            // dc は dcを作業値として保持し、処理中に更新する。
             ImGuiDockContext* dc = &g.DockContext;
             Text("In SettingsWindows:");
+            // 継続条件 settings != NULL を満たす間繰り返す。各回で BulletTextを処理する。
             for (ImGuiWindowSettings* settings = g.SettingsWindows.begin(); settings != NULL; settings = g.SettingsWindows.next_chunk(settings))
                 if (settings->DockId != 0)
                     BulletText("Window '%s' -> DockId %08X DockOrder=%d", settings->GetName(), settings->DockId, settings->DockOrder);
             Text("In SettingsNodes:");
+            // nがdc->NodesSettings.Size未満の範囲を順に処理する。各回で 選択済み タブ nameを更新する。BulletTextを処理する。
             for (int n = 0; n < dc->NodesSettings.Size; n++)
             {
+                // settings は settingsを保持し、条件を満たすか判定するために使う。
                 ImGuiDockNodeSettings* settings = &dc->NodesSettings[n];
+                // selected_tab_name は 選択 tab 名前を保持し、BulletText に渡すときに使う。
                 const char* selected_tab_name = NULL;
                 if (settings->SelectedTabId)
                 {
@@ -22471,13 +25123,17 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     // Settings
     if (TreeNode("Memory allocations"))
     {
+        // info は infoを保持し、Text に渡すときに使う。
         ImGuiDebugAllocInfo* info = &g.DebugAllocInfo;
         Text("%d current allocations", info->TotalAllocCount - info->TotalFreeCount);
         if (SmallButton("GC now")) { g.GcCompactAll = true; }
         Text("Recent frames with allocations:");
+        // buf_size は buf サイズを保持し、配列や一覧の参照位置を指定する。
         int buf_size = IM_ARRAYSIZE(info->LastEntriesBuf);
+        // 継続条件 n >= 0 を満たす間繰り返す。各回で BulletTextを処理する。Same 線を処理する。
         for (int n = buf_size - 1; n >= 0; n--)
         {
+            // entry は entryを保持し、BulletText に渡すときに使う。
             ImGuiDebugAllocEntry* entry = &info->LastEntriesBuf[(info->LastEntriesIdx - n + buf_size) % buf_size];
             BulletText("Frame %06d: %+3d ( %2d alloc, %2d free )", entry->FrameCount, entry->AllocCount - entry->FreeCount, entry->AllocCount, entry->FreeCount);
             if (n == 0)
@@ -22489,6 +25145,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         TreePop();
     }
 
+    // 条件 (TreeNode("Inputs")) を確認する。
     if (TreeNode("Inputs"))
     {
         Text("KEYBOARD/GAMEPAD/MOUSE KEYS");
@@ -22504,6 +25161,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             Unindent();
         }
 
+        // Textを処理する。
         Text("MOUSE STATE");
         {
             Indent();
@@ -22512,6 +25170,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             else
                 Text("Mouse pos: <INVALID>");
             Text("Mouse delta: (%g, %g)", io.MouseDelta.x, io.MouseDelta.y);
+            // count は IM_ARRAYSIZE から取得した 件数。後続の計算や参照に使う。
             int count = IM_ARRAYSIZE(io.MouseDown);
             Text("Mouse down:");     for (int i = 0; i < count; i++) if (IsMouseDown(i)) { SameLine(); Text("b%d (%.02f secs)", i, io.MouseDownDuration[i]); }
             Text("Mouse clicked:");  for (int i = 0; i < count; i++) if (IsMouseClicked(i)) { SameLine(); Text("b%d (%d)", i, io.MouseClickedCount[i]); }
@@ -22523,6 +25182,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             Unindent();
         }
 
+        // Textを処理する。
         Text("MOUSE WHEELING");
         {
             Indent();
@@ -22532,12 +25192,15 @@ void ImGui::ShowMetricsWindow(bool* p_open)
             Unindent();
         }
 
+        // Textを処理する。
         Text("KEY OWNERS");
         {
             Indent();
             if (BeginChild("##owners", ImVec2(-FLT_MIN, GetTextLineHeightWithSpacing() * 8), ImGuiChildFlags_FrameStyle | ImGuiChildFlags_ResizeY, ImGuiWindowFlags_NoSavedSettings))
+                // keyがImGuiKey_NamedKey_END未満の範囲を順に処理する。各回で Textを処理する。デバッグ Locate アイテム On Hoverを処理する。
                 for (ImGuiKey key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; key = (ImGuiKey)(key + 1))
                 {
+                    // owner_data は GetKeyOwnerData から取得した owner データ。後続処理を続けられるか判定するために使う。
                     ImGuiKeyOwnerData* owner_data = GetKeyOwnerData(&g, key);
                     if (owner_data->OwnerCurr == ImGuiKeyOwner_NoOwner)
                         continue;
@@ -22554,12 +25217,16 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         {
             Indent();
             if (BeginChild("##routes", ImVec2(-FLT_MIN, GetTextLineHeightWithSpacing() * 8), ImGuiChildFlags_FrameStyle | ImGuiChildFlags_ResizeY, ImGuiWindowFlags_NoSavedSettings))
+                // keyがImGuiKey_NamedKey_END未満の範囲を順に処理する。各回で Textを処理する。デバッグ Locate アイテム On Hoverを処理する。
                 for (ImGuiKey key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; key = (ImGuiKey)(key + 1))
                 {
                     ImGuiKeyRoutingTable* rt = &g.KeysRoutingTable;
+                    // 継続条件 idx != -1 を満たす間繰り返す。各回で Textを処理する。デバッグ Locate アイテム On Hoverを処理する。
                     for (ImGuiKeyRoutingIndex idx = rt->Index[key - ImGuiKey_NamedKey_BEGIN]; idx != -1; )
                     {
+                        // routing_data は routing データを保持し、Text に渡すときに使う。
                         ImGuiKeyRoutingData* routing_data = &rt->Entries[idx];
+                        // key_chord は キー chordを保持し、GetKeyChordName に渡すときに使う。
                         ImGuiKeyChord key_chord = key | routing_data->Mods;
                         Text("%s: 0x%08X (scored %d)", GetKeyChordName(key_chord), routing_data->RoutingCurr, routing_data->RoutingCurrScore);
                         DebugLocateItemOnHover(routing_data->RoutingCurr);
@@ -22579,6 +25246,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         TreePop();
     }
 
+    // 条件 (TreeNode("Internal state")) を確認する。
     if (TreeNode("Internal state"))
     {
         Text("WINDOWING");
@@ -22591,6 +25259,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         Text("MouseViewport: 0x%08X (UserHovered 0x%08X, LastHovered 0x%08X)", g.MouseViewport->ID, g.IO.MouseHoveredViewport, g.MouseLastHoveredViewport ? g.MouseLastHoveredViewport->ID : 0);
         Unindent();
 
+        // Textを処理する。
         Text("ITEMS");
         Indent();
         Text("ActiveId: 0x%08X/0x%08X (%.2f sec), AllowOverlap: %d, Source: %s", g.ActiveId, g.ActiveIdPreviousFrame, g.ActiveIdTimer, g.ActiveIdAllowOverlap, GetInputSourceName(g.ActiveIdSource));
@@ -22603,6 +25272,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         DebugLocateItemOnHover(g.DragDropPayload.SourceId);
         Unindent();
 
+        // Textを処理する。
         Text("NAV,FOCUS");
         Indent();
         Text("NavWindow: '%s'", g.NavWindow ? g.NavWindow->Name : "NULL");
@@ -22616,6 +25286,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         Text("NavCursorVisible: %d, NavHighlightItemUnderNav: %d", g.NavCursorVisible, g.NavHighlightItemUnderNav);
         Text("NavFocusScopeId = 0x%08X", g.NavFocusScopeId);
         Text("NavFocusRoute[] = ");
+        // 継続条件 path_n >= 0 を満たす間繰り返す。各回で Same 線を処理する。Textを処理する。
         for (int path_n = g.NavFocusRoute.Size - 1; path_n >= 0; path_n--)
         {
             const ImGuiFocusScopeData& focus_scope = g.NavFocusRoute[path_n];
@@ -22626,26 +25297,32 @@ void ImGui::ShowMetricsWindow(bool* p_open)
         Text("NavWindowingTarget: '%s'", g.NavWindowingTarget ? g.NavWindowingTarget->Name : "NULL");
         Unindent();
 
+        // TreePopを処理する。
         TreePop();
     }
 
     // Overlay: Display windows Rectangles and Begin Order
     if (cfg->ShowWindowsRects || cfg->ShowWindowsBeginOrder)
     {
+        // g.Windowsの要素数分を順に処理する。各回で Rectを加える。Im 形式 Stringを処理する。
         for (ImGuiWindow* window : g.Windows)
         {
             if (!window->WasActive)
                 continue;
+            // draw_list は GetForegroundDrawList から取得した draw 一覧。DebugNodeDrawList に渡すときに使う。
             ImDrawList* draw_list = GetForegroundDrawList(window);
             if (cfg->ShowWindowsRects)
             {
+                // r は GetWindowRect から取得した r。Text に渡すときに使う。
                 ImRect r = Funcs::GetWindowRect(window, cfg->ShowWindowsRectsType);
                 draw_list->AddRect(r.Min, r.Max, IM_COL32(255, 0, 128, 255));
             }
             if (cfg->ShowWindowsBeginOrder && !(window->Flags & ImGuiWindowFlags_ChildWindow))
             {
+                // buf は bufを保持し、条件を満たすか判定するために使う。
                 char buf[32];
                 ImFormatString(buf, IM_ARRAYSIZE(buf), "%d", window->BeginOrderWithinContext);
+                // font_size は GetFontSize から取得した font サイズ。ImVec2 に渡すときに使う。
                 float font_size = GetFontSize();
                 draw_list->AddRectFilled(window->Pos, window->Pos + ImVec2(font_size, font_size), IM_COL32(200, 100, 100, 255));
                 draw_list->AddText(window->Pos, IM_COL32(255, 255, 255, 255), buf);
@@ -22656,24 +25333,32 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     // Overlay: Display Tables Rectangles
     if (cfg->ShowTablesRects)
     {
+        // table_nがg.Tables.GetMapSize()未満の範囲を順に処理する。各回で Rectを加える。
         for (int table_n = 0; table_n < g.Tables.GetMapSize(); table_n++)
         {
+            // table は TryGetMapData から取得した table。処理結果として呼び出し元に返す。
             ImGuiTable* table = g.Tables.TryGetMapData(table_n);
             if (table == NULL || table->LastFrameActive < g.FrameCount - 1)
                 continue;
+            // draw_list は GetForegroundDrawList から取得した draw 一覧。DebugNodeDrawList に渡すときに使う。
             ImDrawList* draw_list = GetForegroundDrawList(table->OuterWindow);
             if (cfg->ShowTablesRectsType >= TRT_ColumnsRect)
             {
+                // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で Rectを加える。
                 for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
                 {
+                    // r は GetTableRect から取得した r。Text に渡すときに使う。
                     ImRect r = Funcs::GetTableRect(table, cfg->ShowTablesRectsType, column_n);
+                    // col は 列を保持し、AddRect に渡すときに使う。
                     ImU32 col = (table->HoveredColumnBody == column_n) ? IM_COL32(255, 255, 128, 255) : IM_COL32(255, 0, 128, 255);
+                    // thickness は thicknessを保持し、AddRect に渡すときに使う。
                     float thickness = (table->HoveredColumnBody == column_n) ? 3.0f : 1.0f;
                     draw_list->AddRect(r.Min, r.Max, col, 0.0f, 0, thickness);
                 }
             }
             else
             {
+                // r は GetTableRect から取得した r。Text に渡すときに使う。
                 ImRect r = Funcs::GetTableRect(table, cfg->ShowTablesRectsType, -1);
                 draw_list->AddRect(r.Min, r.Max, IM_COL32(255, 0, 128, 255));
             }
@@ -22684,16 +25369,22 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     // Overlay: Display Docking info
     if (cfg->ShowDockingNodes && g.IO.KeyCtrl && g.DebugHoveredDockNode)
     {
+        // buf は bufを保持し、条件を満たすか判定するために使う。
         char buf[64] = "";
+        // p は pを保持し、ImFormatString に渡すときに使う。
         char* p = buf;
+        // node は nodeを保持し、条件を満たすか判定するために使う。
         ImGuiDockNode* node = g.DebugHoveredDockNode;
+        // overlay_draw_list は overlay draw 一覧を保持し、関連する処理で状態や値を参照するために使う。
         ImDrawList* overlay_draw_list = node->HostWindow ? GetForegroundDrawList(node->HostWindow) : GetForegroundDrawList(GetMainViewport());
         p += ImFormatString(p, buf + IM_ARRAYSIZE(buf) - p, "DockId: %X%s\n", node->ID, node->IsCentralNode() ? " *CentralNode*" : "");
         p += ImFormatString(p, buf + IM_ARRAYSIZE(buf) - p, "WindowClass: %08X\n", node->WindowClass.ClassId);
         p += ImFormatString(p, buf + IM_ARRAYSIZE(buf) - p, "Size: (%.0f, %.0f)\n", node->Size.x, node->Size.y);
         p += ImFormatString(p, buf + IM_ARRAYSIZE(buf) - p, "SizeRef: (%.0f, %.0f)\n", node->SizeRef.x, node->SizeRef.y);
+        // depth は DockNodeGetDepth から取得した 深度。AddRect に渡すときに使う。
         int depth = DockNodeGetDepth(node);
         overlay_draw_list->AddRect(node->Pos + ImVec2(3, 3) * (float)depth, node->Pos + node->Size - ImVec2(3, 3) * (float)depth, IM_COL32(200, 100, 100, 255));
+        // pos は 位置を保持し、AddRectFilled に渡すときに使う。
         ImVec2 pos = node->Pos + ImVec2(3, 3) * (float)depth;
         overlay_draw_list->AddRectFilled(pos - ImVec2(1, 1), pos + CalcTextSize(buf) + ImVec2(1, 1), IM_COL32(200, 100, 100, 255));
         overlay_draw_list->AddText(NULL, 0.0f, pos, IM_COL32(255, 255, 255, 255), buf);
@@ -22703,6 +25394,7 @@ void ImGui::ShowMetricsWindow(bool* p_open)
     End();
 }
 
+// g.DebugBreakInWindowを更新する。g.DebugBreakInTableを更新する。
 void ImGui::DebugBreakClearData()
 {
     // Those fields are scattered in their respective subsystem to stay in hot-data locations
@@ -22712,6 +25404,7 @@ void ImGui::DebugBreakClearData()
     g.DebugBreakInShortcutRouting = ImGuiKey_None;
 }
 
+// Textを処理する。Separatorを処理する。
 void ImGui::DebugBreakButtonTooltip(bool keyboard_only, const char* description_of_location)
 {
     if (!BeginItemTooltip())
@@ -22726,18 +25419,26 @@ void ImGui::DebugBreakButtonTooltip(bool keyboard_only, const char* description_
 
 // Special button that doesn't take focus, doesn't take input owner, and can be activated without a click etc.
 // In order to reduce interferences with the contents we are trying to debug into.
+// DebugBreakButton の条件を判定して結果を返す。
 bool ImGui::DebugBreakButton(const char* label, const char* description_of_location)
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems)
         return false;
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
+    // id は GetID から取得した ID。後続処理を続けられるか判定するために使う。
     const ImGuiID id = window->GetID(label);
+    // label_size は CalcTextSize から取得した label サイズ。ImVec2 に渡すときに使う。
     const ImVec2 label_size = CalcTextSize(label, NULL, true);
+    // pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2 pos = window->DC.CursorPos + ImVec2(0.0f, window->DC.CurrLineTextBaseOffset);
+    // size は ImVec2 から取得した サイズ。ItemSize に渡すときに使う。
     ImVec2 size = ImVec2(label_size.x + g.Style.FramePadding.x * 2.0f, label_size.y);
 
+    // bbを用意する。
     const ImRect bb(pos, pos + size);
     ItemSize(size, 0.0f);
     if (!ItemAdd(bb, id))
@@ -22745,33 +25446,41 @@ bool ImGui::DebugBreakButton(const char* label, const char* description_of_locat
 
     // WE DO NOT USE ButtonEx() or ButtonBehavior() in order to reduce our side-effects.
     bool hovered = ItemHoverable(bb, id, g.CurrentItemFlags);
+    // pressed は pressedのフラグ。判定結果として呼び出し元に返す。
     bool pressed = hovered && (IsKeyChordPressed(g.DebugBreakKeyChord) || IsMouseClicked(0) || g.NavActivateId == id);
     DebugBreakButtonTooltip(false, description_of_location);
 
+    // col4fを用意する。
     ImVec4 col4f = GetStyleColorVec4(hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button);
+    // hsv は hsvを保持し、ColorConvertRGBtoHSV に渡すときに使う。
     ImVec4 hsv;
     ColorConvertRGBtoHSV(col4f.x, col4f.y, col4f.z, hsv.x, hsv.y, hsv.z);
     ColorConvertHSVtoRGB(hsv.x + 0.20f, hsv.y, hsv.z, col4f.x, col4f.y, col4f.z);
 
+    // Nav_Cursorを描画する。
     RenderNavCursor(bb, id);
     RenderFrame(bb.Min, bb.Max, GetColorU32(col4f), true, g.Style.FrameRounding);
     RenderTextClipped(bb.Min, bb.Max, label, NULL, &label_size, g.Style.ButtonTextAlign, &bb);
 
+    // IMGUI TEST ENGINE アイテム 情報を処理する。
     IMGUI_TEST_ENGINE_ITEM_INFO(id, label, g.LastItemData.StatusFlags);
     return pressed;
 }
 
 // [DEBUG] Display contents of Columns
+// BulletTextを処理する。TreePopを処理する。
 void ImGui::DebugNodeColumns(ImGuiOldColumns* columns)
 {
     if (!TreeNode((void*)(uintptr_t)columns->ID, "Columns Id: 0x%08X, Count: %d, Flags: 0x%04X", columns->ID, columns->Count, columns->Flags))
         return;
     BulletText("Width: %.1f (MinX: %.1f, MaxX: %.1f)", columns->OffMaxX - columns->OffMinX, columns->OffMinX, columns->OffMaxX);
+    // columns->Columnsの要素数分を順に処理する。各回で BulletTextを処理する。
     for (ImGuiOldColumnData& column : columns->Columns)
         BulletText("Column %02d: OffsetNorm %.3f (= %.1f px)", (int)columns->Columns.index_from_ptr(&column), column.OffsetNorm, GetColumnOffsetFromNorm(columns, column.OffsetNorm));
     TreePop();
 }
 
+// IDを積む。Style_Varを積む。
 static void DebugNodeDockNodeFlags(ImGuiDockNodeFlags* p_flags, const char* label, bool enabled)
 {
     using namespace ImGui;
@@ -22802,13 +25511,16 @@ static void DebugNodeDockNodeFlags(ImGuiDockNodeFlags* p_flags, const char* labe
 }
 
 // [DEBUG] Display contents of ImDockNode
+// Style 色を積む。openを更新する。
 void ImGui::DebugNodeDockNode(ImGuiDockNode* node, const char* label)
 {
     ImGuiContext& g = *GImGui;
     const bool is_alive = (g.FrameCount - node->LastFrameAlive < 2);    // Submitted with ImGuiDockNodeFlags_KeepAliveOnly
     const bool is_active = (g.FrameCount - node->LastFrameActive < 2);  // Submitted
     if (!is_alive) { PushStyleColor(ImGuiCol_Text, GetStyleColorVec4(ImGuiCol_TextDisabled)); }
+    // open は 開くのフラグ。条件分岐の切り替えに使う。
     bool open;
+    // tree_node_flags は tree node フラグを保持し、TreeNodeEx に渡すときに使う。
     ImGuiTreeNodeFlags tree_node_flags = node->IsFocused ? ImGuiTreeNodeFlags_Selected : ImGuiTreeNodeFlags_None;
     if (node->Windows.Size > 0)
         open = TreeNodeEx((void*)(intptr_t)node->ID, tree_node_flags, "%s 0x%04X%s: %d windows (vis: '%s')", label, node->ID, node->IsVisible ? "" : " (hidden)", node->Windows.Size, node->VisibleWindow ? node->VisibleWindow->Name : "NULL");
@@ -22855,19 +25567,24 @@ void ImGui::DebugNodeDockNode(ImGuiDockNode* node, const char* label)
             DebugNodeTabBar(node->TabBar, "TabBar");
         DebugNodeWindowsList(&node->Windows, "Windows");
 
+        // TreePopを処理する。
         TreePop();
     }
 }
 
 // [DEBUG] Display contents of ImDrawList
 // Note that both 'window' and 'viewport' may be NULL here. Viewport is generally null of destroyed popups which previously owned a viewport.
+// Same 線を処理する。TextColoredを処理する。
 void ImGui::DebugNodeDrawList(ImGuiWindow* window, ImGuiViewportP* viewport, const ImDrawList* draw_list, const char* label)
 {
     ImGuiContext& g = *GImGui;
+    // cfg は cfgを保持し、条件を満たすか判定するために使う。
     ImGuiMetricsConfig* cfg = &g.DebugMetricsConfig;
+    // cmd_count は cmd 件数を保持し、条件を満たすか判定するために使う。
     int cmd_count = draw_list->CmdBuffer.Size;
     if (cmd_count > 0 && draw_list->CmdBuffer.back().ElemCount == 0 && draw_list->CmdBuffer.back().UserCallback == NULL)
         cmd_count--;
+    // node_open は node 開くのフラグ。条件分岐の切り替えに使う。
     bool node_open = TreeNode(draw_list, "%s: '%s' %d vtx, %d indices, %d cmds", label, draw_list->_OwnerName ? draw_list->_OwnerName : "", draw_list->VtxBuffer.Size, draw_list->IdxBuffer.Size, cmd_count);
     if (draw_list == GetWindowDrawList())
     {
@@ -22878,15 +25595,18 @@ void ImGui::DebugNodeDrawList(ImGuiWindow* window, ImGuiViewportP* viewport, con
         return;
     }
 
+    // * fg_draw_listを用意する。
     ImDrawList* fg_draw_list = viewport ? GetForegroundDrawList(viewport) : NULL; // Render additional visuals into the top-most draw list
     if (window && IsItemHovered() && fg_draw_list)
         fg_draw_list->AddRect(window->Pos, window->Pos + window->Size, IM_COL32(255, 255, 0, 255));
     if (!node_open)
         return;
 
+    // 条件 (window && !window->WasActive) を確認する。
     if (window && !window->WasActive)
         TextDisabled("Warning: owning Window is inactive. This DrawList is not being rendered!");
 
+    // pcmdがdraw_list->CmdBuffer.Data + cmd_count未満の範囲を順に処理する。各回で BulletTextを処理する。テクスチャ Ref For デバッグ Displayを表示用に整形する。
     for (const ImDrawCmd* pcmd = draw_list->CmdBuffer.Data; pcmd < draw_list->CmdBuffer.Data + cmd_count; pcmd++)
     {
         if (pcmd->UserCallback)
@@ -22895,11 +25615,14 @@ void ImGui::DebugNodeDrawList(ImGuiWindow* window, ImGuiViewportP* viewport, con
             continue;
         }
 
+        // texid_descを用意する。
         char texid_desc[30];
         FormatTextureRefForDebugDisplay(texid_desc, IM_ARRAYSIZE(texid_desc), pcmd->TexRef);
+        // buf は bufを保持し、ImFormatString に渡すときに使う。
         char buf[300];
         ImFormatString(buf, IM_ARRAYSIZE(buf), "DrawCmd:%5d tris, Tex %s, ClipRect (%4.0f,%4.0f)-(%4.0f,%4.0f)",
             pcmd->ElemCount / 3, texid_desc, pcmd->ClipRect.x, pcmd->ClipRect.y, pcmd->ClipRect.z, pcmd->ClipRect.w);
+        // pcmd_node_open は pcmd node 開くのフラグ。条件分岐の切り替えに使う。
         bool pcmd_node_open = TreeNode((void*)(pcmd - draw_list->CmdBuffer.begin()), "%s", buf);
         if (IsItemHovered() && (cfg->ShowDrawCmdMesh || cfg->ShowDrawCmdBoundingBoxes) && fg_draw_list)
             DebugNodeDrawCmdShowMeshAndBoundingBox(fg_draw_list, draw_list, pcmd, cfg->ShowDrawCmdMesh, cfg->ShowDrawCmdBoundingBoxes);
@@ -22909,11 +25632,16 @@ void ImGui::DebugNodeDrawList(ImGuiWindow* window, ImGuiViewportP* viewport, con
         // Calculate approximate coverage area (touched pixel count)
         // This will be in pixels squared as long there's no post-scaling happening to the renderer output.
         const ImDrawIdx* idx_buffer = (draw_list->IdxBuffer.Size > 0) ? draw_list->IdxBuffer.Data : NULL;
+        // vtx_buffer は vtx バッファを保持し、関連する処理で状態や値を参照するために使う。
         const ImDrawVert* vtx_buffer = draw_list->VtxBuffer.Data + pcmd->VtxOffset;
+        // total_area は total エリアを保持し、ImFormatString に渡すときに使う。
         float total_area = 0.0f;
+        // idx_nがpcmd->IdxOffset + pcmd->ElemCount未満の範囲を順に処理する。各回で triangle[n]を更新する。total エリアを更新する。
         for (unsigned int idx_n = pcmd->IdxOffset; idx_n < pcmd->IdxOffset + pcmd->ElemCount; )
         {
+            // triangle は triangleを保持し、ImTriangleArea に渡すときに使う。
             ImVec2 triangle[3];
+            // nが3未満の範囲を順に処理する。各回で triangle[n]を更新する。
             for (int n = 0; n < 3; n++, idx_n++)
                 triangle[n] = vtx_buffer[idx_buffer ? idx_buffer[idx_n] : idx_n].pos;
             total_area += ImTriangleArea(triangle[0], triangle[1], triangle[2]);
@@ -22928,11 +25656,16 @@ void ImGui::DebugNodeDrawList(ImGuiWindow* window, ImGuiViewportP* viewport, con
         // Display individual triangles/vertices. Hover on to get the corresponding triangle highlighted.
         ImGuiListClipper clipper;
         clipper.Begin(pcmd->ElemCount / 3); // Manually coarse clip our print out of individual vertices to save CPU, only items that may be visible.
+        // 条件 (clipper.Step()) を満たす間繰り返す。各回で triangle[n]を更新する。buf_pを更新する。
         while (clipper.Step())
+            // primがclipper.DisplayEnd未満の範囲を順に処理する。各回で triangle[n]を更新する。buf_pを更新する。
             for (int prim = clipper.DisplayStart, idx_i = pcmd->IdxOffset + clipper.DisplayStart * 3; prim < clipper.DisplayEnd; prim++)
             {
+                // buf_p は buf_pを保持し、ImFormatString に渡すときに使う。 buf_end は buf 終了を保持し、ImFormatString に渡すときに使う。
                 char* buf_p = buf, * buf_end = buf + IM_ARRAYSIZE(buf);
+                // triangle は triangleを保持し、ImTriangleArea に渡すときに使う。
                 ImVec2 triangle[3];
+                // nが3未満の範囲を順に処理する。各回で triangle[n]を更新する。buf_pを更新する。
                 for (int n = 0; n < 3; n++, idx_i++)
                 {
                     const ImDrawVert& v = vtx_buffer[idx_buffer ? idx_buffer[idx_i] : idx_i];
@@ -22941,9 +25674,11 @@ void ImGui::DebugNodeDrawList(ImGuiWindow* window, ImGuiViewportP* viewport, con
                         (n == 0) ? "Vert:" : "     ", idx_i, v.pos.x, v.pos.y, v.uv.x, v.uv.y, v.col);
                 }
 
+                // Selectableを処理する。
                 Selectable(buf, false);
                 if (fg_draw_list && IsItemHovered())
                 {
+                    // backup_flags は backup フラグを保持し、関連する処理で状態や値を参照するために使う。
                     ImDrawListFlags backup_flags = fg_draw_list->Flags;
                     fg_draw_list->Flags &= ~ImDrawListFlags_AntiAliasedLines; // Disable AA on triangle outlines is more readable for very large and thin triangles.
                     fg_draw_list->AddPolyline(triangle, 3, IM_COL32(255, 255, 0, 255), ImDrawFlags_Closed, 1.0f);
@@ -22956,21 +25691,28 @@ void ImGui::DebugNodeDrawList(ImGuiWindow* window, ImGuiViewportP* viewport, con
 }
 
 // [DEBUG] Display mesh/aabb of a ImDrawCmd
+// IM_ASSERTを処理する。out_draw_list->Flagsを更新する。
 void ImGui::DebugNodeDrawCmdShowMeshAndBoundingBox(ImDrawList* out_draw_list, const ImDrawList* draw_list, const ImDrawCmd* draw_cmd, bool show_mesh, bool show_aabb)
 {
     IM_ASSERT(show_mesh || show_aabb);
 
     // Draw wire-frame version of all triangles
     ImRect clip_rect = draw_cmd->ClipRect;
+    // vtxs_rect は vtxs_rectを保持し、ImTrunc に渡すときに使う。
     ImRect vtxs_rect(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+    // backup_flags は backup フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImDrawListFlags backup_flags = out_draw_list->Flags;
     out_draw_list->Flags &= ~ImDrawListFlags_AntiAliasedLines; // Disable AA on triangle outlines is more readable for very large and thin triangles.
+    // idx_nがidx_end未満の範囲を順に処理する。各回で Addを処理する。Polylineを加える。
     for (unsigned int idx_n = draw_cmd->IdxOffset, idx_end = draw_cmd->IdxOffset + draw_cmd->ElemCount; idx_n < idx_end; )
     {
         ImDrawIdx* idx_buffer = (draw_list->IdxBuffer.Size > 0) ? draw_list->IdxBuffer.Data : NULL; // We don't hold on those pointers past iterations as ->AddPolyline() may invalidate them if out_draw_list==draw_list
+        // vtx_buffer は vtx バッファを保持し、Add に渡すときに使う。
         ImDrawVert* vtx_buffer = draw_list->VtxBuffer.Data + draw_cmd->VtxOffset;
 
+        // 三角形を用意する。
         ImVec2 triangle[3];
+        // nが3未満の範囲を順に処理する。各回で Addを処理する。
         for (int n = 0; n < 3; n++, idx_n++)
             vtxs_rect.Add((triangle[n] = vtx_buffer[idx_buffer ? idx_buffer[idx_n] : idx_n].pos));
         if (show_mesh)
@@ -22986,11 +25728,15 @@ void ImGui::DebugNodeDrawCmdShowMeshAndBoundingBox(ImDrawList* out_draw_list, co
 }
 
 // [DEBUG] Compute mask of inputs with the same codepoint.
+// Font_Glyph_Src_Overlap_Maskを算出する。
 static int CalcFontGlyphSrcOverlapMask(ImFontAtlas* atlas, ImFont* font, unsigned int codepoint)
 {
+    // mask は maskを保持し、処理結果として呼び出し元へ返す。 count は 件数を保持し、処理結果として呼び出し元へ返す。
     int mask = 0, count = 0;
+    // src_nがfont->Sources.Size未満の範囲を順に処理する。各回で maskを更新する。
     for (int src_n = 0; src_n < font->Sources.Size; src_n++)
     {
+        // src は srcを保持し、条件を満たすか判定するために使う。
         ImFontConfig* src = font->Sources[src_n];
         if (!(src->FontLoader ? src->FontLoader : atlas->FontLoader)->FontSrcContainsGlyph(atlas, src, (ImWchar)codepoint))
             continue;
@@ -23001,11 +25747,15 @@ static int CalcFontGlyphSrcOverlapMask(ImFontAtlas* atlas, ImFont* font, unsigne
 }
 
 // [DEBUG] Display details for a single font, called by ShowStyleEditor().
+// Indentを処理する。Fontを積む。
 void ImGui::DebugNodeFont(ImFont* font)
 {
     ImGuiContext& g = *GImGui;
+    // cfg は cfgを保持し、条件を満たすか判定するために使う。
     ImGuiMetricsConfig* cfg = &g.DebugMetricsConfig;
+    // atlas は atlasを保持し、条件を満たすか判定するために使う。
     ImFontAtlas* atlas = font->OwnerAtlas;
+    // opened は openedのフラグ。条件分岐の切り替えに使う。
     bool opened = TreeNode(font, "Font: \"%s\": %d sources(s)", font->GetDebugName(), font->Sources.Size);
 
     // Display preview text
@@ -23050,23 +25800,28 @@ void ImGui::DebugNodeFont(ImFont* font)
         "(Glimmer of hope: the atlas system will be rewritten in the future to make scaling more flexible.)");*/
 #endif
 
+    // c_strを用意する。
     char c_str[5];
     ImTextCharToUtf8(c_str, font->FallbackChar);
     Text("Fallback character: '%s' (U+%04X)", c_str, font->FallbackChar);
     ImTextCharToUtf8(c_str, font->EllipsisChar);
     Text("Ellipsis character: '%s' (U+%04X)", c_str, font->EllipsisChar);
 
+    // src_nがfont->Sources.Size未満の範囲を順に処理する。各回で Textを処理する。ImFontAtlasFontDestroyOutputを処理する。
     for (int src_n = 0; src_n < font->Sources.Size; src_n++)
     {
+        // src は srcを保持し、条件を満たすか判定するために使う。
         ImFontConfig* src = font->Sources[src_n];
         if (TreeNode(src, "Input %d: \'%s\' [%d], Oversample: %d,%d, PixelSnapH: %d, Offset: (%.1f,%.1f)",
             src_n, src->Name, src->FontNo, src->OversampleH, src->OversampleV, src->PixelSnapH, src->GlyphOffset.x, src->GlyphOffset.y))
         {
+            // loader は loaderを保持し、条件を満たすか判定するために使う。
             const ImFontLoader* loader = src->FontLoader ? src->FontLoader : atlas->FontLoader;
             Text("Loader: '%s'", loader->Name ? loader->Name : "N/A");
 #ifdef IMGUI_ENABLE_FREETYPE
             if (loader->Name != NULL && strcmp(loader->Name, "FreeType") == 0)
             {
+                // loader_flags は loader フラグを保持し、条件を満たすか判定するために使う。
                 unsigned int loader_flags = src->FontLoaderFlags;
                 Text("FreeType Loader Flags: 0x%08X", loader_flags);
                 if (ImGuiFreeType::DebugEditFontLoaderFlags(&loader_flags))
@@ -23086,15 +25841,20 @@ void ImGui::DebugNodeFont(ImFont* font)
             "- Use ImFontConfig::GlyphExcludeRanges[] to specify ranges to ignore glyph in given Input.\n- Prefer using a small number of ranges as the list is scanned every time a new glyph is loaded,\n  - e.g. GlyphExcludeRanges[] = { ICON_MIN_FA, ICON_MAX_FA, 0 };\n- This tool doesn't cache results and is slow, don't keep it open!");
         if (BeginTable("table", 2))
         {
+            // cが0x10000未満の範囲を順に処理する。各回で ImTextCharToUtf8を処理する。BulletTextを処理する。
             for (unsigned int c = 0; c < 0x10000; c++)
                 if (int overlap_mask = CalcFontGlyphSrcOverlapMask(atlas, font, c))
                 {
+                    // c_end は c 終了を保持し、条件を満たすか判定するために使う。
                     unsigned int c_end = c + 1;
+                    // 条件 (c_end < 0x10000 && CalcFontGlyphSrcOverlapMask(atlas, font, c_end) == overlap_mask) を満たす間繰り返す。
                     while (c_end < 0x10000 && CalcFontGlyphSrcOverlapMask(atlas, font, c_end) == overlap_mask)
                         c_end++;
                     if (TableNextColumn() && TreeNode((void*)(intptr_t)c, "U+%04X-U+%04X: %d codepoints in %d inputs", c, c_end - 1, c_end - c, ImCountSetBits(overlap_mask)))
                     {
+                        // utf8_buf は utf8_bufを保持し、ImTextCharToUtf8 に渡すときに使う。
                         char utf8_buf[5];
+                        // nがc_end未満の範囲を順に処理する。各回で ImTextCharToUtf8を処理する。BulletTextを処理する。
                         for (unsigned int n = c; n < c_end; n++)
                         {
                             ImTextCharToUtf8(utf8_buf, n);
@@ -23103,6 +25863,7 @@ void ImGui::DebugNodeFont(ImFont* font)
                         TreePop();
                     }
                     TableNextColumn();
+                    // src_nがfont->Sources.Size未満の範囲を順に処理する。各回で Textを処理する。Same 線を処理する。
                     for (int src_n = 0; src_n < font->Sources.Size; src_n++)
                         if (overlap_mask & (1 << src_n))
                         {
@@ -23117,8 +25878,10 @@ void ImGui::DebugNodeFont(ImFont* font)
     }
 
     // Display all glyphs of the fonts in separate pages of 256 characters
+    // baked_nがatlas->Builder->BakedPool.Size未満の範囲を順に処理する。各回で IDを積む。Glyphを検索する。
     for (int baked_n = 0; baked_n < atlas->Builder->BakedPool.Size; baked_n++)
     {
+        // baked は bakedを保持し、条件を満たすか判定するために使う。
         ImFontBaked* baked = &atlas->Builder->BakedPool[baked_n];
         if (baked->OwnerFont != font)
             continue;
@@ -23126,21 +25889,27 @@ void ImGui::DebugNodeFont(ImFont* font)
         if (TreeNode("Glyphs", "Baked at { %.2fpx, d.%.2f }: %d glyphs%s", baked->Size, baked->RasterizerDensity, baked->Glyphs.Size, (baked->LastUsedFrame < atlas->Builder->FrameCount - 1) ? " *Unused*" : ""))
         {
             if (SmallButton("Load all"))
+                // baseがIM_UNICODE_CODEPOINT_MAX以下の範囲を順に処理する。各回で Glyphを検索する。
                 for (unsigned int base = 0; base <= IM_UNICODE_CODEPOINT_MAX; base++)
                     baked->FindGlyph((ImWchar)base);
 
+            // 地表 sqrtを用意する。
             const int surface_sqrt = (int)ImSqrt((float)baked->MetricsTotalSurface);
             Text("Ascent: %f, Descent: %f, Ascent-Descent: %f", baked->Ascent, baked->Descent, baked->Ascent - baked->Descent);
             Text("Texture Area: about %d px ~%dx%d px", baked->MetricsTotalSurface, surface_sqrt, surface_sqrt);
+            // src_nがfont->Sources.Size未満の範囲を順に処理する。各回で ImFontAtlasBuildGetOversampleFactorsを処理する。BulletTextを処理する。
             for (int src_n = 0; src_n < font->Sources.Size; src_n++)
             {
+                // src は srcを保持し、条件を満たすか判定するために使う。
                 ImFontConfig* src = font->Sources[src_n];
+                // oversample_h は oversample_hを保持し、ImFontAtlasBuildGetOversampleFactors に渡すときに使う。 oversample_v は oversample_vを保持し、ImFontAtlasBuildGetOversampleFactors に渡すときに使う。
                 int oversample_h, oversample_v;
                 ImFontAtlasBuildGetOversampleFactors(src, baked, &oversample_h, &oversample_v);
                 BulletText("Input %d: \'%s\', Oversample: (%d=>%d,%d=>%d), PixelSnapH: %d, Offset: (%.1f,%.1f)",
                     src_n, src->Name, src->OversampleH, oversample_h, src->OversampleV, oversample_v, src->PixelSnapH, src->GlyphOffset.x, src->GlyphOffset.y);
             }
 
+            // デバッグ Node Font Glyphes For Src Maskを処理する。
             DebugNodeFontGlyphesForSrcMask(font, baked, ~0);
             TreePop();
         }
@@ -23150,12 +25919,18 @@ void ImGui::DebugNodeFont(ImFont* font)
     Unindent();
 }
 
+// baseを更新する。Rectを加える。
 void ImGui::DebugNodeFontGlyphesForSrcMask(ImFont* font, ImFontBaked* baked, int src_mask)
 {
+    // draw_list は GetWindowDrawList から取得した draw 一覧。RenderChar に渡すときに使う。
     ImDrawList* draw_list = GetWindowDrawList();
+    // glyph_col は GetColorU32 から取得した glyph 列。RenderChar に渡すときに使う。
     const ImU32 glyph_col = GetColorU32(ImGuiCol_Text);
+    // cell_size は セル サイズを保持し、RenderChar に渡すときに使う。
     const float cell_size = baked->Size * 1;
+    // cell_spacing は セル spacingを保持し、ImVec2 に渡すときに使う。
     const float cell_spacing = GetStyle().ItemSpacing.y;
+    // baseがIM_UNICODE_CODEPOINT_MAX以下の範囲を順に処理する。各回で baseを更新する。Rectを加える。
     for (unsigned int base = 0; base <= IM_UNICODE_CODEPOINT_MAX; base += 256)
     {
         // Skip ahead if a large bunch of glyphs are not present in the font (test in chunks of 4k)
@@ -23167,7 +25942,9 @@ void ImGui::DebugNodeFontGlyphesForSrcMask(ImFont* font, ImFontBaked* baked, int
             continue;
         }
 
+        // 件数を用意する。
         int count = 0;
+        // nが256未満の範囲を順に処理する。
         for (unsigned int n = 0; n < 256; n++)
             if (const ImFontGlyph* glyph = baked->IsGlyphLoaded((ImWchar)(base + n)) ? baked->FindGlyph((ImWchar)(base + n)) : NULL)
                 if (src_mask & (1 << glyph->SourceIdx))
@@ -23179,12 +25956,15 @@ void ImGui::DebugNodeFontGlyphesForSrcMask(ImFont* font, ImFontBaked* baked, int
 
         // Draw a 16x16 grid of glyphs
         ImVec2 base_pos = GetCursorScreenPos();
+        // nが256未満の範囲を順に処理する。各回で Rectを加える。Charを描画する。
         for (unsigned int n = 0; n < 256; n++)
         {
             // We use ImFont::RenderChar as a shortcut because we don't have UTF-8 conversion functions
             // available here and thus cannot easily generate a zero-terminated UTF-8 encoded string.
             ImVec2 cell_p1(base_pos.x + (n % 16) * (cell_size + cell_spacing), base_pos.y + (n / 16) * (cell_size + cell_spacing));
+            // cell_p2 は セル p2を保持し、条件を満たすか判定するために使う。
             ImVec2 cell_p2(cell_p1.x + cell_size, cell_p1.y + cell_size);
+            // glyph は glyphを保持し、条件を満たすか判定するために使う。
             const ImFontGlyph* glyph = baked->IsGlyphLoaded((ImWchar)(base + n)) ? baked->FindGlyph((ImWchar)(base + n)) : NULL;
             draw_list->AddRect(cell_p1, cell_p2, glyph ? IM_COL32(255, 255, 255, 100) : IM_COL32(255, 255, 255, 50));
             if (!glyph || (src_mask & (1 << glyph->SourceIdx)) == 0)
@@ -23201,6 +25981,7 @@ void ImGui::DebugNodeFontGlyphesForSrcMask(ImFont* font, ImFontBaked* baked, int
     }
 }
 
+// Textを処理する。Separatorを処理する。
 void ImGui::DebugNodeFontGlyph(ImFont* font, const ImFontGlyph* glyph)
 {
     Text("Codepoint: U+%04X", glyph->Codepoint);
@@ -23211,6 +25992,7 @@ void ImGui::DebugNodeFontGlyph(ImFont* font, const ImFontGlyph* glyph)
     Text("UV: (%.3f,%.3f)->(%.3f,%.3f)", glyph->U0, glyph->V0, glyph->U1, glyph->V1);
     if (glyph->PackId >= 0)
     {
+        // r は ImFontAtlasPackGetRect から取得した r。Text に渡すときに使う。
         ImTextureRect* r = ImFontAtlasPackGetRect(font->OwnerAtlas, glyph->PackId);
         Text("PackId: 0x%X (%dx%d rect at %d,%d)", glyph->PackId, r->w, r->h, r->x, r->y);
     }
@@ -23218,10 +26000,12 @@ void ImGui::DebugNodeFontGlyph(ImFont* font, const ImFontGlyph* glyph)
 }
 
 // [DEBUG] Display contents of ImGuiStorage
+// BulletTextを処理する。デバッグ Locate アイテム On Hoverを処理する。
 void ImGui::DebugNodeStorage(ImGuiStorage* storage, const char* label)
 {
     if (!TreeNode(label, "%s: %d entries, %d bytes", label, storage->Data.Size, storage->Data.size_in_bytes()))
         return;
+    // storage->Dataの要素数分を順に処理する。各回で BulletTextを処理する。デバッグ Locate アイテム On Hoverを処理する。
     for (const ImGuiStoragePair& p : storage->Data)
     {
         BulletText("Key 0x%08X Value { i: %d }", p.key, p.val_i); // Important: we currently don't store a type, real value may not be integer.
@@ -23231,25 +26015,33 @@ void ImGui::DebugNodeStorage(ImGuiStorage* storage, const char* label)
 }
 
 // [DEBUG] Display contents of ImGuiTabBar
+// pを更新する。Style 色を積む。
 void ImGui::DebugNodeTabBar(ImGuiTabBar* tab_bar, const char* label)
 {
     // Standalone tab bars (not associated to docking/windows functionality) currently hold no discernible strings.
     char buf[256];
+    // p は pを保持し、ImFormatString に渡すときに使う。
     char* p = buf;
+    // buf_end は buf 終了を保持し、ImFormatString に渡すときに使う。
     const char* buf_end = buf + IM_ARRAYSIZE(buf);
+    // is_active は is 有効のフラグ。条件分岐の切り替えに使う。
     const bool is_active = (tab_bar->PrevFrameVisible >= GetFrameCount() - 2);
     p += ImFormatString(p, buf_end - p, "%s 0x%08X (%d tabs)%s  {", label, tab_bar->ID, tab_bar->Tabs.Size, is_active ? "" : " *Inactive*");
+    // tab_nがImMin(tab_bar->Tabs.Size, 3)未満の範囲を順に処理する。各回で pを更新する。
     for (int tab_n = 0; tab_n < ImMin(tab_bar->Tabs.Size, 3); tab_n++)
     {
+        // tab は tabを保持し、TabBarGetTabName に渡すときに使う。
         ImGuiTabItem* tab = &tab_bar->Tabs[tab_n];
         p += ImFormatString(p, buf_end - p, "%s'%s'", tab_n > 0 ? ", " : "", TabBarGetTabName(tab_bar, tab));
     }
     p += ImFormatString(p, buf_end - p, (tab_bar->Tabs.Size > 3) ? " ... }" : " } ");
     if (!is_active) { PushStyleColor(ImGuiCol_Text, GetStyleColorVec4(ImGuiCol_TextDisabled)); }
+    // open は 開くのフラグ。条件分岐の切り替えに使う。
     bool open = TreeNode(label, "%s", buf);
     if (!is_active) { PopStyleColor(); }
     if (is_active && IsItemHovered())
     {
+        // draw_list は GetForegroundDrawList から取得した draw 一覧。後続の計算や参照に使う。
         ImDrawList* draw_list = GetForegroundDrawList(tab_bar->Window);
         draw_list->AddRect(tab_bar->BarRect.Min, tab_bar->BarRect.Max, IM_COL32(255, 255, 0, 255));
         draw_list->AddLine(ImVec2(tab_bar->ScrollingRectMinX, tab_bar->BarRect.Min.y), ImVec2(tab_bar->ScrollingRectMinX, tab_bar->BarRect.Max.y), IM_COL32(0, 255, 0, 255));
@@ -23257,8 +26049,10 @@ void ImGui::DebugNodeTabBar(ImGuiTabBar* tab_bar, const char* label)
     }
     if (open)
     {
+        // tab_nがtab_bar->Tabs.Size未満の範囲を順に処理する。各回で IDを積む。タブ Bar Queue Reorderを処理する。
         for (int tab_n = 0; tab_n < tab_bar->Tabs.Size; tab_n++)
         {
+            // tab は tabを保持し、TabBarGetTabName に渡すときに使う。
             ImGuiTabItem* tab = &tab_bar->Tabs[tab_n];
             PushID(tab);
             if (SmallButton("<")) { TabBarQueueReorder(tab_bar, tab, -1); } SameLine(0, 2);
@@ -23271,15 +26065,18 @@ void ImGui::DebugNodeTabBar(ImGuiTabBar* tab_bar, const char* label)
     }
 }
 
+// Next アイテム Openを設定する。g.DebugMetricsConfig.HighlightViewportIDを更新する。
 void ImGui::DebugNodeViewport(ImGuiViewportP* viewport)
 {
     ImGuiContext& g = *GImGui;
     SetNextItemOpen(true, ImGuiCond_Once);
+    // open は 開くのフラグ。条件分岐の切り替えに使う。
     bool open = TreeNode((void*)(intptr_t)viewport->ID, "Viewport #%d, ID: 0x%08X, Parent: 0x%08X, Window: \"%s\"", viewport->Idx, viewport->ID, viewport->ParentViewportId, viewport->Window ? viewport->Window->Name : "N/A");
     if (IsItemHovered())
         g.DebugMetricsConfig.HighlightViewportID = viewport->ID;
     if (open)
     {
+        // flags は フラグを保持し、BulletText に渡すときに使う。
         ImGuiWindowFlags flags = viewport->Flags;
         BulletText("Main Pos: (%.0f,%.0f), Size: (%.0f,%.0f)\nFrameBufferScale: (%.2f,%.2f)\nWorkArea Inset Left: %.0f Top: %.0f, Right: %.0f, Bottom: %.0f\nMonitor: %d, DpiScale: %.0f%%",
             viewport->Pos.x, viewport->Pos.y, viewport->Size.x, viewport->Size.y,
@@ -23302,12 +26099,14 @@ void ImGui::DebugNodeViewport(ImGuiViewportP* viewport)
             (flags & ImGuiViewportFlags_NoAutoMerge) ? " NoAutoMerge" : "",
             (flags & ImGuiViewportFlags_TopMost) ? " TopMost" : "",
             (flags & ImGuiViewportFlags_CanHostOtherWindows) ? " CanHostOtherWindows" : "");
+        // viewport->DrawDataP.CmdListsの要素数分を順に処理する。各回で デバッグ Node 描画 一覧を処理する。
         for (ImDrawList* draw_list : viewport->DrawDataP.CmdLists)
             DebugNodeDrawList(NULL, viewport, draw_list, "DrawList");
         TreePop();
     }
 }
 
+// BulletTextを処理する。
 void ImGui::DebugNodePlatformMonitor(ImGuiPlatformMonitor* monitor, const char* label, int idx)
 {
     BulletText("%s %d: DPI %.0f%%\n MainMin (%.0f,%.0f), MainMax (%.0f,%.0f), MainSize (%.0f,%.0f)\n WorkMin (%.0f,%.0f), WorkMax (%.0f,%.0f), WorkSize (%.0f,%.0f)",
@@ -23316,6 +26115,7 @@ void ImGui::DebugNodePlatformMonitor(ImGuiPlatformMonitor* monitor, const char* 
         monitor->WorkPos.x, monitor->WorkPos.y, monitor->WorkPos.x + monitor->WorkSize.x, monitor->WorkPos.y + monitor->WorkSize.y, monitor->WorkSize.x, monitor->WorkSize.y);
 }
 
+// BulletTextを処理する。Style 色を積む。
 void ImGui::DebugNodeWindow(ImGuiWindow* window, const char* label)
 {
     if (window == NULL)
@@ -23324,10 +26124,14 @@ void ImGui::DebugNodeWindow(ImGuiWindow* window, const char* label)
         return;
     }
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
+    // is_active は is 有効のフラグ。条件分岐の切り替えに使う。
     const bool is_active = window->WasActive;
+    // tree_node_flags は tree node フラグを保持し、TreeNodeEx に渡すときに使う。
     ImGuiTreeNodeFlags tree_node_flags = (window == g.NavWindow) ? ImGuiTreeNodeFlags_Selected : ImGuiTreeNodeFlags_None;
     if (!is_active) { PushStyleColor(ImGuiCol_Text, GetStyleColorVec4(ImGuiCol_TextDisabled)); }
+    // open は 開くのフラグ。条件分岐の切り替えに使う。
     const bool open = TreeNodeEx(label, tree_node_flags, "%s '%s'%s", label, window->Name, is_active ? "" : " *Inactive*");
     if (!is_active) { PopStyleColor(); }
     if (IsItemHovered() && is_active)
@@ -23335,12 +26139,15 @@ void ImGui::DebugNodeWindow(ImGuiWindow* window, const char* label)
     if (!open)
         return;
 
+    // 条件 (window->MemoryCompacted) を確認する。
     if (window->MemoryCompacted)
         TextDisabled("Note: some memory buffers have been compacted/freed.");
 
+    // 条件 (g.IO.ConfigDebugIsDebuggerPresent && DebugBreakButton("**DebugBreak**", "in Begin など を確認する。
     if (g.IO.ConfigDebugIsDebuggerPresent && DebugBreakButton("**DebugBreak**", "in Begin()"))
         g.DebugBreakInWindow = window->ID;
 
+    // フラグを用意する。
     ImGuiWindowFlags flags = window->Flags;
     DebugNodeDrawList(window, window->Viewport, window->DrawList, "DrawList");
     BulletText("Pos: (%.1f,%.1f), Size: (%.1f,%.1f), ContentSize (%.1f,%.1f) Ideal (%.1f,%.1f)", window->Pos.x, window->Pos.y, window->Size.x, window->Size.y, window->ContentSize.x, window->ContentSize.y, window->ContentSizeIdeal.x, window->ContentSizeIdeal.y);
@@ -23358,8 +26165,10 @@ void ImGui::DebugNodeWindow(ImGuiWindow* window, const char* label)
     BulletText("Scroll: (%.2f/%.2f,%.2f/%.2f) Scrollbar:%s%s", window->Scroll.x, window->ScrollMax.x, window->Scroll.y, window->ScrollMax.y, window->ScrollbarX ? "X" : "", window->ScrollbarY ? "Y" : "");
     BulletText("Active: %d/%d, WriteAccessed: %d, BeginOrderWithinContext: %d", window->Active, window->WasActive, window->WriteAccessed, (window->Active || window->WasActive) ? window->BeginOrderWithinContext : -1);
     BulletText("Appearing: %d, Hidden: %d (CanSkip %d Cannot %d), SkipItems: %d", window->Appearing, window->Hidden, window->HiddenFramesCanSkipItems, window->HiddenFramesCannotSkipItems, window->SkipItems);
+    // layerがImGuiNavLayer_COUNT未満の範囲を順に処理する。各回で BulletTextを処理する。デバッグ Locate アイテム On Hoverを処理する。
     for (int layer = 0; layer < ImGuiNavLayer_COUNT; layer++)
     {
+        // r は rを保持し、条件を満たすか判定するために使う。
         ImRect r = window->NavRectRel[layer];
         if (r.Min.x >= r.Max.x && r.Min.y >= r.Max.y)
             BulletText("NavLastIds[%d]: 0x%08X", layer, window->NavLastIds[layer]);
@@ -23367,17 +26176,21 @@ void ImGui::DebugNodeWindow(ImGuiWindow* window, const char* label)
             BulletText("NavLastIds[%d]: 0x%08X at +(%.1f,%.1f)(%.1f,%.1f)", layer, window->NavLastIds[layer], r.Min.x, r.Min.y, r.Max.x, r.Max.y);
         DebugLocateItemOnHover(window->NavLastIds[layer]);
     }
+    // pr は prを保持し、BulletText に渡すときに使う。
     const ImVec2* pr = window->NavPreferredScoringPosRel;
+    // layerがImGuiNavLayer_COUNT未満の範囲を順に処理する。各回で BulletTextを処理する。
     for (int layer = 0; layer < ImGuiNavLayer_COUNT; layer++)
         BulletText("NavPreferredScoringPosRel[%d] = (%.1f,%.1f)", layer, (pr[layer].x == FLT_MAX ? -99999.0f : pr[layer].x), (pr[layer].y == FLT_MAX ? -99999.0f : pr[layer].y)); // Display as 99999.0f so it looks neater.
     BulletText("NavLayersActiveMask: %X, NavLastChildNavWindow: %s", window->DC.NavLayersActiveMask, window->NavLastChildNavWindow ? window->NavLastChildNavWindow->Name : "NULL");
 
+    // BulletTextを処理する。
     BulletText("Viewport: %d%s, ViewportId: 0x%08X, ViewportPos: (%.1f,%.1f)", window->Viewport ? window->Viewport->Idx : -1, window->ViewportOwned ? " (Owned)" : "", window->ViewportId, window->ViewportPos.x, window->ViewportPos.y);
     BulletText("ViewportMonitor: %d", window->Viewport ? window->Viewport->PlatformMonitor : -1);
     BulletText("DockId: 0x%04X, DockOrder: %d, Act: %d, Vis: %d", window->DockId, window->DockOrder, window->DockIsActive, window->DockTabIsVisible);
     if (window->DockNode || window->DockNodeAsHost)
         DebugNodeDockNode(window->DockNodeAsHost ? window->DockNodeAsHost : window->DockNode, window->DockNodeAsHost ? "DockNodeAsHost" : "DockNode");
 
+    // 条件 (window->RootWindow != window) を確認する。
     if (window->RootWindow != window)               { DebugNodeWindow(window->RootWindow, "RootWindow"); }
     if (window->RootWindowDockTree != window->RootWindow) { DebugNodeWindow(window->RootWindowDockTree, "RootWindowDockTree"); }
     if (window->ParentWindow != NULL)               { DebugNodeWindow(window->ParentWindow, "ParentWindow"); }
@@ -23385,6 +26198,7 @@ void ImGui::DebugNodeWindow(ImGuiWindow* window, const char* label)
     if (window->DC.ChildWindows.Size > 0)           { DebugNodeWindowsList(&window->DC.ChildWindows, "ChildWindows"); }
     if (window->ColumnsStorage.Size > 0 && TreeNode("Columns", "Columns sets (%d)", window->ColumnsStorage.Size))
     {
+        // window->ColumnsStorageの要素数分を順に処理する。各回で デバッグ Node Columnsを処理する。
         for (ImGuiOldColumns& columns : window->ColumnsStorage)
             DebugNodeColumns(&columns);
         TreePop();
@@ -23393,6 +26207,7 @@ void ImGui::DebugNodeWindow(ImGuiWindow* window, const char* label)
     TreePop();
 }
 
+// Disabledを開始する。Textを処理する。
 void ImGui::DebugNodeWindowSettings(ImGuiWindowSettings* settings)
 {
     if (settings->WantDelete)
@@ -23403,10 +26218,12 @@ void ImGui::DebugNodeWindowSettings(ImGuiWindowSettings* settings)
         EndDisabled();
 }
 
+// IDを積む。デバッグ Node ウィンドウを処理する。
 void ImGui::DebugNodeWindowsList(ImVector<ImGuiWindow*>* windows, const char* label)
 {
     if (!TreeNode(label, "%s (%d)", label, windows->Size))
         return;
+    // 継続条件 i >= 0 を満たす間繰り返す。各回で IDを積む。デバッグ Node ウィンドウを処理する。
     for (int i = windows->Size - 1; i >= 0; i--) // Iterate front to back
     {
         PushID((*windows)[i]);
@@ -23417,13 +26234,17 @@ void ImGui::DebugNodeWindowsList(ImVector<ImGuiWindow*>* windows, const char* la
 }
 
 // FIXME-OPT: This is technically suboptimal, but it is simpler this way.
+// Im 形式 Stringを処理する。デバッグ Node ウィンドウを処理する。
 void ImGui::DebugNodeWindowsListByBeginStackParent(ImGuiWindow** windows, int windows_size, ImGuiWindow* parent_in_begin_stack)
 {
+    // iがwindows_size未満の範囲を順に処理する。各回で Im 形式 Stringを処理する。デバッグ Node ウィンドウを処理する。
     for (int i = 0; i < windows_size; i++)
     {
+        // window は ウィンドウを保持し、条件を満たすか判定するために使う。
         ImGuiWindow* window = windows[i];
         if (window->ParentWindowInBeginStack != parent_in_begin_stack)
             continue;
+        // buf は bufを保持し、ImFormatString に渡すときに使う。
         char buf[20];
         ImFormatString(buf, IM_ARRAYSIZE(buf), "[%04d] Window", window->BeginOrderWithinContext);
         //BulletText("[%04d] Window '%s'", window->BeginOrderWithinContext, window->Name);
@@ -23438,17 +26259,21 @@ void ImGui::DebugNodeWindowsListByBeginStackParent(ImGuiWindow** windows, int wi
 // [SECTION] DEBUG LOG WINDOW
 //-----------------------------------------------------------------------------
 
+// va 開始を処理する。デバッグ Log Vを処理する。
 void ImGui::DebugLog(const char* fmt, ...)
 {
+    // args は argsを保持し、va_start に渡すときに使う。
     va_list args;
     va_start(args, fmt);
     DebugLogV(fmt, args);
     va_end(args);
 }
 
+// appendfを処理する。appendfvを処理する。
 void ImGui::DebugLogV(const char* fmt, va_list args)
 {
     ImGuiContext& g = *GImGui;
+    // old_size は old サイズを保持し、append に渡すときに使う。
     const int old_size = g.DebugLogBuf.size();
     if (g.ContextName[0] != 0)
         g.DebugLogBuf.appendf("[%s] [%05d] ", g.ContextName, g.FrameCount);
@@ -23461,6 +26286,7 @@ void ImGui::DebugLogV(const char* fmt, va_list args)
 #ifdef IMGUI_ENABLE_TEST_ENGINE
     // IMGUI_TEST_ENGINE_LOG() adds a trailing \n automatically
     const int new_size = g.DebugLogBuf.size();
+    // trailing_carriage_return は trailing_carriage_returnのフラグ。IMGUI_TEST_ENGINE_LOG に渡す判定値として使う。
     const bool trailing_carriage_return = (g.DebugLogBuf[new_size - 1] == '\n');
     if (g.DebugLogFlags & ImGuiDebugLogFlags_OutputToTestEngine)
         IMGUI_TEST_ENGINE_LOG("%.*s", new_size - old_size - (trailing_carriage_return ? 1 : 0), g.DebugLogBuf.begin() + old_size);
@@ -23468,21 +26294,27 @@ void ImGui::DebugLogV(const char* fmt, va_list args)
 }
 
 // FIXME-LAYOUT: To be done automatically via layout mode once we rework ItemSize/ItemAdd into ItemLayout.
+// Same 線を処理する。
 static void SameLineOrWrap(const ImVec2& size)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // pos は 位置を保持し、条件を満たすか判定するために使う。
     ImVec2 pos(window->DC.CursorPosPrevLine.x + g.Style.ItemSpacing.x, window->DC.CursorPosPrevLine.y);
     if (window->WorkRect.Contains(ImRect(pos, pos + size)))
         ImGui::SameLine();
 }
 
+// Same 線 Or Wrapを処理する。Style 色を積む。
 static void ShowDebugLogFlag(const char* name, ImGuiDebugLogFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // size は サイズを保持し、SameLineOrWrap に渡すときに使う。
     ImVec2 size(ImGui::GetFrameHeight() + g.Style.ItemInnerSpacing.x + ImGui::CalcTextSize(name).x, ImGui::GetFrameHeight());
     SameLineOrWrap(size); // FIXME-LAYOUT: To be done automatically once we rework ItemSize/ItemAdd into ItemLayout.
 
+    // highlight_errors は highlight_errorsのフラグ。条件分岐の切り替えに使う。
     bool highlight_errors = (flags == ImGuiDebugLogFlags_EventError && g.DebugLogSkippedErrors > 0);
     if (highlight_errors)
         ImGui::PushStyleColor(ImGuiCol_Text, ImLerp(g.Style.Colors[ImGuiCol_Text], ImVec4(1.0f, 0.0f, 0.0f, 1.0f), 0.30f));
@@ -23502,6 +26334,7 @@ static void ShowDebugLogFlag(const char* name, ImGuiDebugLogFlags flags)
     }
 }
 
+// Next ウィンドウ サイズを設定する。Endを処理する。
 void ImGui::ShowDebugLogWindow(bool* p_open)
 {
     ImGuiContext& g = *GImGui;
@@ -23513,10 +26346,12 @@ void ImGui::ShowDebugLogWindow(bool* p_open)
         return;
     }
 
+    // all enable フラグを用意する。
     ImGuiDebugLogFlags all_enable_flags = ImGuiDebugLogFlags_EventMask_ & ~ImGuiDebugLogFlags_EventInputRouting;
     CheckboxFlags("All", &g.DebugLogFlags, all_enable_flags);
     SetItemTooltip("(except InputRouting which is spammy)");
 
+    // Show デバッグ Log Flagを処理する。
     ShowDebugLogFlag("Errors", ImGuiDebugLogFlags_EventError);
     ShowDebugLogFlag("ActiveId", ImGuiDebugLogFlags_EventActiveId);
     ShowDebugLogFlag("Clipper", ImGuiDebugLogFlags_EventClipper);
@@ -23530,6 +26365,7 @@ void ImGui::ShowDebugLogWindow(bool* p_open)
     ShowDebugLogFlag("Viewport", ImGuiDebugLogFlags_EventViewport);
     ShowDebugLogFlag("InputRouting", ImGuiDebugLogFlags_EventInputRouting);
 
+    // 条件 (SmallButton("Clear")) を確認する。
     if (SmallButton("Clear"))
     {
         g.DebugLogBuf.clear();
@@ -23555,14 +26391,19 @@ void ImGui::ShowDebugLogWindow(bool* p_open)
         EndPopup();
     }
 
+    // Childを開始する。
     BeginChild("##log", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders, ImGuiWindowFlags_AlwaysVerticalScrollbar | ImGuiWindowFlags_AlwaysHorizontalScrollbar);
 
+    // backup log フラグを用意する。
     const ImGuiDebugLogFlags backup_log_flags = g.DebugLogFlags;
     g.DebugLogFlags &= ~ImGuiDebugLogFlags_EventClipper;
 
+    // clipperを用意する。
     ImGuiListClipper clipper;
     clipper.Begin(g.DebugLogIndex.size());
+    // 条件 (clipper.Step()) を満たす間繰り返す。各回で デバッグ Text Unformatted With Locate アイテムを処理する。
     while (clipper.Step())
+        // line_noがclipper.DisplayEnd未満の範囲を順に処理する。各回で デバッグ Text Unformatted With Locate アイテムを処理する。
         for (int line_no = clipper.DisplayStart; line_no < clipper.DisplayEnd; line_no++)
             DebugTextUnformattedWithLocateItem(g.DebugLogIndex.get_line_begin(g.DebugLogBuf.c_str(), line_no), g.DebugLogIndex.get_line_end(g.DebugLogBuf.c_str(), line_no));
     g.DebugLogFlags = backup_log_flags;
@@ -23570,23 +26411,30 @@ void ImGui::ShowDebugLogWindow(bool* p_open)
         SetScrollHereY(1.0f);
     EndChild();
 
+    // Endを処理する。
     End();
 }
 
 // Display line, search for 0xXXXXXXXX identifiers and call DebugLocateItemOnHover() when hovered.
+// TextUnformattedを処理する。g.LastItemData.Rectを更新する。
 void ImGui::DebugTextUnformattedWithLocateItem(const char* line_begin, const char* line_end)
 {
     TextUnformatted(line_begin, line_end);
     if (!IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
         return;
     ImGuiContext& g = *GImGui;
+    // text_rect は テキスト rectを保持し、ImRect に渡すときに使う。
     ImRect text_rect = g.LastItemData.Rect;
+    // pがline_end - 10以下の範囲を順に処理する。各回で g.LastItemData.Rectを更新する。デバッグ Locate アイテム On Hoverを処理する。
     for (const char* p = line_begin; p <= line_end - 10; p++)
     {
+        // id は IDを保持し、sscanf に渡すときに使う。
         ImGuiID id = 0;
         if (p[0] != '0' || (p[1] != 'x' && p[1] != 'X') || sscanf(p + 2, "%X", &id) != 1 || ImCharIsXdigitA(p[10]))
             continue;
+        // p0 は CalcTextSize から取得した p0。ImVec2 に渡すときに使う。
         ImVec2 p0 = CalcTextSize(line_begin, p);
+        // p1 は CalcTextSize から取得した p1。ImVec2 に渡すときに使う。
         ImVec2 p1 = CalcTextSize(p, p + 10);
         g.LastItemData.Rect = ImRect(text_rect.Min + ImVec2(p0.x, 0.0f), text_rect.Min + ImVec2(p0.x + p1.x, p1.y));
         if (IsMouseHoveringRect(g.LastItemData.Rect.Min, g.LastItemData.Rect.Max, true))
@@ -23600,22 +26448,30 @@ void ImGui::DebugTextUnformattedWithLocateItem(const char* line_begin, const cha
 //-----------------------------------------------------------------------------
 
 // Draw a small cross at current CursorPos in current window's DrawList
+// 線を加える。
 void ImGui::DebugDrawCursorPos(ImU32 col)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // pos は 位置を保持し、ImVec2 に渡すときに使う。
     ImVec2 pos = window->DC.CursorPos;
     window->DrawList->AddLine(ImVec2(pos.x, pos.y - 3.0f), ImVec2(pos.x, pos.y + 4.0f), col, 1.0f);
     window->DrawList->AddLine(ImVec2(pos.x - 3.0f, pos.y), ImVec2(pos.x + 4.0f, pos.y), col, 1.0f);
 }
 
 // Draw a 10px wide rectangle around CurposPos.x using Line Y1/Y2 in current window's DrawList
+// 線を加える。
 void ImGui::DebugDrawLineExtents(ImU32 col)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // curr_x は curr X座標を保持し、ImVec2 に渡すときに使う。
     float curr_x = window->DC.CursorPos.x;
+    // line_y1 は line_y1を保持し、ImVec2 に渡すときに使う。
     float line_y1 = (window->DC.IsSameLine ? window->DC.CursorPosPrevLine.y : window->DC.CursorPos.y);
+    // line_y2 は line_y2を保持し、ImVec2 に渡すときに使う。
     float line_y2 = line_y1 + (window->DC.IsSameLine ? window->DC.PrevLineSize.y : window->DC.CurrLineSize.y);
     window->DrawList->AddLine(ImVec2(curr_x - 5.0f, line_y1), ImVec2(curr_x + 5.0f, line_y1), col, 1.0f);
     window->DrawList->AddLine(ImVec2(curr_x - 0.5f, line_y1), ImVec2(curr_x - 0.5f, line_y2), col, 1.0f);
@@ -23623,9 +26479,11 @@ void ImGui::DebugDrawLineExtents(ImU32 col)
 }
 
 // Draw last item rect in ForegroundDrawList (so it is always visible)
+// Rectを加える。
 void ImGui::DebugDrawItemRect(ImU32 col)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、GetForegroundDrawList に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
     GetForegroundDrawList(window)->AddRect(g.LastItemData.Rect.Min, g.LastItemData.Rect.Max, col);
 }
@@ -23633,6 +26491,7 @@ void ImGui::DebugDrawItemRect(ImU32 col)
 // [DEBUG] Locate item position/rectangle given an ID.
 static const ImU32 DEBUG_LOCATE_ITEM_COLOR = IM_COL32(0, 255, 0, 255);  // Green
 
+// g.DebugLocateIdを更新する。g.DebugLocateFramesを更新する。
 void ImGui::DebugLocateItem(ImGuiID target_id)
 {
     ImGuiContext& g = *GImGui;
@@ -23642,6 +26501,7 @@ void ImGui::DebugLocateItem(ImGuiID target_id)
 }
 
 // FIXME: Doesn't work over through a modal window, because they clear HoveredWindow.
+// デバッグ Locate アイテムを処理する。Rectを加える。
 void ImGui::DebugLocateItemOnHover(ImGuiID target_id)
 {
     if (target_id == 0 || !IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem | ImGuiHoveredFlags_AllowWhenBlockedByPopup))
@@ -23659,6 +26519,7 @@ void ImGui::DebugLocateItemOnHover(ImGuiID target_id)
     }
 }
 
+// IM デバッグ BREAKを処理する。g.DebugLocateIdを更新する。
 void ImGui::DebugLocateItemResolveWithLastItem()
 {
     ImGuiContext& g = *GImGui;
@@ -23667,17 +26528,23 @@ void ImGui::DebugLocateItemResolveWithLastItem()
     if (g.DebugBreakInLocateId)
         IM_DEBUG_BREAK();
 
+    // アイテム データを用意する。
     ImGuiLastItemData item_data = g.LastItemData;
     g.DebugLocateId = 0;
+    // draw_list は GetForegroundDrawList から取得した draw 一覧。後続の計算や参照に使う。
     ImDrawList* draw_list = GetForegroundDrawList(g.CurrentWindow);
+    // r は rを保持し、ImVec2 に渡すときに使う。
     ImRect r = item_data.Rect;
     r.Expand(3.0f);
+    // p1 は p1を保持し、ImVec2 に渡すときに使う。
     ImVec2 p1 = g.IO.MousePos;
+    // p2 は ImVec2 から取得した p2。AddLine に渡すときに使う。
     ImVec2 p2 = ImVec2((p1.x < r.Min.x) ? r.Min.x : (p1.x > r.Max.x) ? r.Max.x : p1.x, (p1.y < r.Min.y) ? r.Min.y : (p1.y > r.Max.y) ? r.Max.y : p1.y);
     draw_list->AddRect(r.Min, r.Max, DEBUG_LOCATE_ITEM_COLOR);
     draw_list->AddLine(p1, p2, DEBUG_LOCATE_ITEM_COLOR);
 }
 
+// g.DebugItemPickerActiveを更新する。
 void ImGui::DebugStartItemPicker()
 {
     ImGuiContext& g = *GImGui;
@@ -23685,6 +26552,7 @@ void ImGui::DebugStartItemPicker()
 }
 
 // [DEBUG] Item picker tool - start with DebugStartItemPicker() - useful to visually select an item and break into its call-stack.
+// デバッグ Tool アイテム Pickerの状態を進める。
 void ImGui::UpdateDebugToolItemPicker()
 {
     ImGuiContext& g = *GImGui;
@@ -23692,16 +26560,19 @@ void ImGui::UpdateDebugToolItemPicker()
     if (!g.DebugItemPickerActive)
         return;
 
+    // hovered IDを用意する。
     const ImGuiID hovered_id = g.HoveredIdPreviousFrame;
     SetMouseCursor(ImGuiMouseCursor_Hand);
     if (IsKeyPressed(ImGuiKey_Escape))
         g.DebugItemPickerActive = false;
+    // change_mapping は change_mappingのフラグ。条件分岐の切り替えに使う。
     const bool change_mapping = g.IO.KeyMods == (ImGuiMod_Ctrl | ImGuiMod_Shift);
     if (!change_mapping && IsMouseClicked(g.DebugItemPickerMouseButton) && hovered_id)
     {
         g.DebugItemPickerBreakId = hovered_id;
         g.DebugItemPickerActive = false;
     }
+    // mouse_buttonが3未満の範囲を順に処理する。各回で g.DebugItemPickerMouseButtonを更新する。
     for (int mouse_button = 0; mouse_button < 3; mouse_button++)
         if (change_mapping && IsMouseClicked(mouse_button))
             g.DebugItemPickerMouseButton = (ImU8)mouse_button;
@@ -23710,6 +26581,7 @@ void ImGui::UpdateDebugToolItemPicker()
         return;
     Text("HoveredId: 0x%08X", hovered_id);
     Text("Press ESC to abort picking.");
+    // mouse_button_names は mouse ボタン namesを保持し、TextColored に渡すときに使う。
     const char* mouse_button_names[] = { "Left", "Right", "Middle" };
     if (change_mapping)
         Text("Remap w/ Ctrl+Shift: click anywhere to select new mouse button.");
@@ -23719,9 +26591,11 @@ void ImGui::UpdateDebugToolItemPicker()
 }
 
 // [DEBUG] ID Stack Tool: update queries. Called by NewFrame()
+// デバッグ Tool Stack Queriesの状態を進める。
 void ImGui::UpdateDebugToolStackQueries()
 {
     ImGuiContext& g = *GImGui;
+    // tool は toolを保持し、条件を満たすか判定するために使う。
     ImGuiIDStackTool* tool = &g.DebugIDStackTool;
 
     // Clear hook when id stack tool is not visible
@@ -23765,10 +26639,13 @@ void ImGui::UpdateDebugToolStackQueries()
 }
 
 // [DEBUG] ID Stack tool: hooks called by GetID() family functions
+// IM_ASSERTを処理する。resizeを処理する。
 void ImGui::DebugHookIdInfo(ImGuiID id, ImGuiDataType data_type, const void* data_id, const void* data_id_end)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // tool は toolを保持し、配列や一覧の参照位置を指定する。
     ImGuiIDStackTool* tool = &g.DebugIDStackTool;
     if (tool->QueryHookActive == false)
     {
@@ -23783,6 +26660,7 @@ void ImGui::DebugHookIdInfo(ImGuiID id, ImGuiDataType data_type, const void* dat
         IM_ASSERT(tool->Results.Size == 0);
         tool->StackLevel++;
         tool->Results.resize(window->IDStack.Size + 1, ImGuiStackLevelInfo());
+        // nがwindow->IDStack.Size + 1未満の範囲を順に処理する。各回で tool->Results[n].IDを更新する。
         for (int n = 0; n < window->IDStack.Size + 1; n++)
             tool->Results[n].ID = (n < window->IDStack.Size) ? window->IDStack[n] : id;
         return;
@@ -23792,13 +26670,18 @@ void ImGui::DebugHookIdInfo(ImGuiID id, ImGuiDataType data_type, const void* dat
     IM_ASSERT(tool->StackLevel >= 0);
     if (tool->StackLevel != window->IDStack.Size)
         return;
+    // info は infoを保持し、条件を満たすか判定するために使う。
     ImGuiStackLevelInfo* info = &tool->Results[tool->StackLevel];
     IM_ASSERT(info->ID == id && info->QueryFrameCount > 0);
 
+    // 条件 (info->DescOffset == -1) を確認する。
     if (info->DescOffset == -1)
     {
+        // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
         const char* result = NULL;
+        // result_end は 結果 終了を保持し、ImFormatStringToTempBuffer に渡すときに使う。
         const char* result_end = NULL;
+        // (data_type) に応じて Im Gui データ Type S32 と Im Gui データ Type String と Im Gui データ Type Pointer と Im Gui データ Type ID と 既定値 などの処理を振り分ける。
         switch (data_type)
         {
         case ImGuiDataType_S32:
@@ -23824,9 +26707,12 @@ void ImGui::DebugHookIdInfo(ImGuiID id, ImGuiDataType data_type, const void* dat
     info->DataType = (ImS8)data_type;
 }
 
+// Stack Tool 形式 Level 情報を処理する。
 static int StackToolFormatLevelInfo(ImGuiIDStackTool* tool, int n, bool format_for_ui, char* buf, size_t buf_size)
 {
+    // info は infoを保持し、配列や一覧の参照位置を指定する。
     ImGuiStackLevelInfo* info = &tool->Results[n];
+    // window は ウィンドウを保持し、処理結果として呼び出し元へ返す。
     ImGuiWindow* window = (info->DescOffset == -1 && n == 0) ? ImGui::FindWindowByID(info->ID) : NULL;
     if (window)                                                                 // Source: window name (because the root ID don't call GetID() and so doesn't get hooked)
         return ImFormatString(buf, buf_size, format_for_ui ? "\"%s\" [window]" : "%s", ImHashSkipUncontributingPrefix(window->Name));
@@ -23842,6 +26728,7 @@ static int StackToolFormatLevelInfo(ImGuiIDStackTool* tool, int n, bool format_f
 }
 
 // ID Stack Tool: Display UI
+// Next ウィンドウ サイズを設定する。Endを処理する。
 void ImGui::ShowIDStackToolWindow(bool* p_open)
 {
     ImGuiContext& g = *GImGui;
@@ -23858,14 +26745,19 @@ void ImGui::ShowIDStackToolWindow(bool* p_open)
 
     // Build and display path
     tool->ResultTempBuf.resize(0);
+    // stack_nがtool->Results.Size未満の範囲を順に処理する。各回で Stack Tool 形式 Level 情報を処理する。appendを処理する。
     for (int stack_n = 0; stack_n < tool->Results.Size; stack_n++)
     {
+        // level_desc は level_descを保持し、StackToolFormatLevelInfo に渡すときに使う。
         char level_desc[256];
         StackToolFormatLevelInfo(tool, stack_n, false, level_desc, IM_ARRAYSIZE(level_desc));
         tool->ResultTempBuf.append(stack_n == 0 ? "//" : "/");
+        // 継続条件 *p != 0 を満たす間繰り返す。各回で appendを処理する。appendfを処理する。
         for (const char* p = level_desc; *p != 0; )
         {
+            // c は cを保持し、条件を満たすか判定するために使う。
             unsigned int c;
+            // p_next は 次を保持し、append に渡すときに使う。
             const char* p_next = p + ImTextCharFromUtf8(&c, p, NULL);
             if (c == '/')
                 tool->ResultTempBuf.append("\\");
@@ -23895,24 +26787,29 @@ void ImGui::ShowIDStackToolWindow(bool* p_open)
         SetClipboardText(tool->ResultTempBuf.c_str());
     }
 
+    // Textを処理する。
     Text("- Path \"%s\"", tool->ResultTempBuf.c_str());
 #ifdef IMGUI_ENABLE_TEST_ENGINE
     Text("- Label \"%s\"", tool->QueryMainId ? ImGuiTestEngine_FindItemDebugLabel(&g, tool->QueryMainId) : "");
 #endif
 
+    // Separatorを処理する。
     Separator();
 
     // Display decorated stack
     tool->LastActiveFrame = g.FrameCount;
     if (tool->Results.Size > 0 && BeginTable("##table", 3, ImGuiTableFlags_Borders))
     {
+        // id_width は ID 幅を保持し、TableSetupColumn に渡すときに使う。
         const float id_width = CalcTextSize("0xDDDDDDDD").x;
         TableSetupColumn("Seed", ImGuiTableColumnFlags_WidthFixed, id_width);
         TableSetupColumn("PushID", ImGuiTableColumnFlags_WidthStretch);
         TableSetupColumn("Result", ImGuiTableColumnFlags_WidthFixed, id_width);
         TableHeadersRow();
+        // nがtool->Results.Size未満の範囲を順に処理する。各回で TableNextColumnを処理する。Textを処理する。
         for (int n = 0; n < tool->Results.Size; n++)
         {
+            // info は infoを保持し、Text に渡すときに使う。
             ImGuiStackLevelInfo* info = &tool->Results[n];
             TableNextColumn();
             Text("0x%08X", (n > 0) ? tool->Results[n - 1].ID : 0);
@@ -23931,23 +26828,40 @@ void ImGui::ShowIDStackToolWindow(bool* p_open)
 
 #else
 
+// Show Metrics ウィンドウを処理する。
 void ImGui::ShowMetricsWindow(bool*) {}
+// ShowFontAtlasを処理する。
 void ImGui::ShowFontAtlas(ImFontAtlas*) {}
+// デバッグ Node Columnsを処理する。
 void ImGui::DebugNodeColumns(ImGuiOldColumns*) {}
+// デバッグ Node 描画 一覧を処理する。
 void ImGui::DebugNodeDrawList(ImGuiWindow*, ImGuiViewportP*, const ImDrawList*, const char*) {}
+// デバッグ Node 描画 Cmd Show メッシュ And Bounding ボックスを処理する。
 void ImGui::DebugNodeDrawCmdShowMeshAndBoundingBox(ImDrawList*, const ImDrawList*, const ImDrawCmd*, bool, bool) {}
+// デバッグ Node Fontを処理する。
 void ImGui::DebugNodeFont(ImFont*) {}
+// デバッグ Node Font Glyphes For Src Maskを処理する。
 void ImGui::DebugNodeFontGlyphesForSrcMask(ImFont*, ImFontBaked*, int) {}
+// デバッグ Node Storageを処理する。
 void ImGui::DebugNodeStorage(ImGuiStorage*, const char*) {}
+// デバッグ Node タブ Barを処理する。
 void ImGui::DebugNodeTabBar(ImGuiTabBar*, const char*) {}
+// デバッグ Node ウィンドウを処理する。
 void ImGui::DebugNodeWindow(ImGuiWindow*, const char*) {}
+// デバッグ Node ウィンドウ 設定を処理する。
 void ImGui::DebugNodeWindowSettings(ImGuiWindowSettings*) {}
+// デバッグ Node Windows 一覧を処理する。
 void ImGui::DebugNodeWindowsList(ImVector<ImGuiWindow*>*, const char*) {}
+// デバッグ Node Viewportを処理する。
 void ImGui::DebugNodeViewport(ImGuiViewportP*) {}
 
+// Show デバッグ Log ウィンドウを処理する。
 void ImGui::ShowDebugLogWindow(bool*) {}
+// Show ID Stack Tool ウィンドウを処理する。
 void ImGui::ShowIDStackToolWindow(bool*) {}
+// デバッグ 開始 アイテム Pickerを処理する。
 void ImGui::DebugStartItemPicker() {}
+// デバッグ フック ID 情報を処理する。
 void ImGui::DebugHookIdInfo(ImGuiID, ImGuiDataType, const void*, const void*) {}
 
 #endif // #ifndef IMGUI_DISABLE_DEBUG_TOOLS
@@ -23955,12 +26869,15 @@ void ImGui::DebugHookIdInfo(ImGuiID, ImGuiDataType, const void*, const void*) {}
 #if !defined(IMGUI_DISABLE_DEMO_WINDOWS) || !defined(IMGUI_DISABLE_DEBUG_TOOLS)
 // Demo helper function to select among loaded fonts.
 // Here we use the regular BeginCombo()/EndCombo() api which is the more flexible one.
+// IDを積む。io.FontDefaultを更新する。
 void ImGui::ShowFontSelector(const char* label)
 {
     ImGuiIO& io = GetIO();
+    // font_current は GetFont から取得した font 現在。後続処理を続けられるか判定するために使う。
     ImFont* font_current = GetFont();
     if (BeginCombo(label, font_current->GetDebugName()))
     {
+        // io.Fonts->Fontsの要素数分を順に処理する。各回で IDを積む。io.FontDefaultを更新する。
         for (ImFont* font : io.Fonts->Fonts)
         {
             PushID((void*)font);

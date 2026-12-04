@@ -1,3 +1,4 @@
+// Dear ImGui のUI状態と描画や入力を扱う共通コード。
 // dear imgui, v1.92.5 WIP
 // (tables and columns code)
 
@@ -261,6 +262,7 @@ Index of this file:
 
 // Configuration
 static const int TABLE_DRAW_CHANNEL_BG0 = 0;
+// TABLE_DRAW_CHANNEL_BG2_FROZEN は TABLE_DRAW_CHANNEL_BG2_FROZENを保持し、IM_ASSERT に渡すときに使う。
 static const int TABLE_DRAW_CHANNEL_BG2_FROZEN = 1;
 static const int TABLE_DRAW_CHANNEL_NOCLIP = 2;                     // When using ImGuiTableFlags_NoClip (this becomes the last visible channel)
 static const float TABLE_BORDER_SIZE                     = 1.0f;    // FIXME-TABLE: Currently hard-coded because of clipping assumptions with outer borders rendering.
@@ -268,6 +270,7 @@ static const float TABLE_RESIZE_SEPARATOR_HALF_THICKNESS = 4.0f;    // Extend ou
 static const float TABLE_RESIZE_SEPARATOR_FEEDBACK_TIMER = 0.06f;   // Delay/timer before making the hover feedback (color+cursor) visible because tables/columns tends to be more cramped.
 
 // Helper
+// フラグを更新する。
 inline ImGuiTableFlags TableFixFlags(ImGuiTableFlags flags, ImGuiWindow* outer_window)
 {
     // Adjust flags: set default sizing policy
@@ -298,9 +301,11 @@ inline ImGuiTableFlags TableFixFlags(ImGuiTableFlags flags, ImGuiWindow* outer_w
     if (outer_window->RootWindow->Flags & ImGuiWindowFlags_NoSavedSettings)
         flags |= ImGuiTableFlags_NoSavedSettings;
 
+    // フラグを返す。
     return flags;
 }
 
+// Table Find By IDを処理する。
 ImGuiTable* ImGui::TableFindByID(ImGuiID id)
 {
     ImGuiContext& g = *GImGui;
@@ -308,15 +313,19 @@ ImGuiTable* ImGui::TableFindByID(ImGuiID id)
 }
 
 // Read about "TABLE SIZING" at the top of this file.
+// Tableを開始する。
 bool    ImGui::BeginTable(const char* str_id, int columns_count, ImGuiTableFlags flags, const ImVec2& outer_size, float inner_width)
 {
+    // id は GetID から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = GetID(str_id);
     return BeginTableEx(str_id, id, columns_count, flags, outer_size, inner_width);
 }
 
+// Table_Exを開始する。
 bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImGuiTableFlags flags, const ImVec2& outer_size, float inner_width)
 {
     ImGuiContext& g = *GImGui;
+    // outer_window は GetCurrentWindow から取得した outer ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* outer_window = GetCurrentWindow();
     if (outer_window->SkipItems) // Consistent with other tables + beneficial side effect that assert on miscalling EndTable() will be more visible.
         return false;
@@ -334,8 +343,11 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     // - always reserving the pooled ImGuiTable data ahead for a fully clipped table (minor IMHO). Also the 'outer_window_is_measuring_size' criteria may already be defeating this in some situations.
     // - always performing the GetOrAddByKey() O(log N) query in g.Tables.Map[].
     const bool use_child_window = (flags & (ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY)) != 0;
+    // avail_size は GetContentRegionAvail から取得した avail サイズ。ImMax に渡すときに使う。
     const ImVec2 avail_size = GetContentRegionAvail();
+    // actual_outer_size は ImTrunc から取得した 実測 outer サイズ。後続の計算や参照に使う。
     const ImVec2 actual_outer_size = ImTrunc(CalcItemSize(outer_size, ImMax(avail_size.x, 1.0f), use_child_window ? ImMax(avail_size.y, 1.0f) : 0.0f));
+    // outer_rect は outer_rectを保持し、条件を満たすか判定するために使う。
     const ImRect outer_rect(outer_window->DC.CursorPos, outer_window->DC.CursorPos + actual_outer_size);
     const bool outer_window_is_measuring_size = (outer_window->AutoFitFramesX > 0) || (outer_window->AutoFitFramesY > 0); // Doesn't apply to AlwaysAutoResize windows!
     if (use_child_window && IsClippedEx(outer_rect, 0) && !outer_window_is_measuring_size)
@@ -357,6 +369,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     const int table_idx = g.Tables.GetIndex(table);
     if (++g.TablesTempDataStacked > g.TablesTempData.Size)
         g.TablesTempData.resize(g.TablesTempDataStacked, ImGuiTableTempData());
+    // temp_data は temp データを作業値として保持し、処理中に更新する。
     ImGuiTableTempData* temp_data = table->TempData = &g.TablesTempData[g.TablesTempDataStacked - 1];
     temp_data->TableIndex = table_idx;
     table->DrawSplitter = &table->TempData->DrawSplitter;
@@ -368,7 +381,9 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
 
     // Initialize
     const int previous_frame_active = table->LastFrameActive;
+    // instance_no は instance_noを保持し、条件を満たすか判定するために使う。
     const int instance_no = (previous_frame_active != g.FrameCount) ? 0 : table->InstanceCurrent + 1;
+    // previous_flags は 直前 フラグを保持し、条件を満たすか判定するために使う。
     const ImGuiTableFlags previous_flags = table->Flags;
     table->ID = id;
     table->Flags = flags;
@@ -394,6 +409,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     {
         instance_id = id;
     }
+    // table_instance は TableGetInstanceData から取得した table_instance。処理に合わせて更新する。
     ImGuiTableInstanceData* table_instance = TableGetInstanceData(table, table->InstanceCurrent);
     table_instance->TableInstanceID = instance_id;
 
@@ -413,6 +429,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
         if ((flags & ImGuiTableFlags_ScrollX) && inner_width > 0.0f)
             override_content_size.x = inner_width;
 
+        // 条件 (override_content_size.x != FLT_MAX || override_content_size.y != FLT_MAX) を確認する。
         if (override_content_size.x != FLT_MAX || override_content_size.y != FLT_MAX)
             SetNextWindowContentSize(ImVec2(override_content_size.x != FLT_MAX ? override_content_size.x : 0.0f, override_content_size.y != FLT_MAX ? override_content_size.y : 0.0f));
 
@@ -423,6 +440,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
 
         // Create scrolling region (without border and zero window padding)
         ImGuiChildFlags child_child_flags = (g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasChildFlags) ? g.NextWindowData.ChildFlags : ImGuiChildFlags_None;
+        // child_window_flags は child ウィンドウ フラグを保持し、BeginChildEx に渡すときに使う。
         ImGuiWindowFlags child_window_flags = (g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasWindowFlags) ? g.NextWindowData.WindowFlags : ImGuiWindowFlags_None;
         if (flags & ImGuiTableFlags_ScrollX)
             child_window_flags |= ImGuiWindowFlags_HorizontalScrollbar;
@@ -504,6 +522,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     // - PadInner           ........Content.. Pad | Pad ..Content........
     // - PadOuter+PadInner  | Pad ..Content.. Pad | Pad ..Content.. Pad |
     const bool pad_outer_x = (flags & ImGuiTableFlags_NoPadOuterX) ? false : (flags & ImGuiTableFlags_PadOuterX) ? true : (flags & ImGuiTableFlags_BordersOuterV) != 0;
+    // pad_inner_x は pad inner X座標のフラグ。対象の状態を表すために使う。
     const bool pad_inner_x = (flags & ImGuiTableFlags_NoPadInnerX) ? false : true;
     const float inner_spacing_for_border = (flags & ImGuiTableFlags_BordersInnerV) ? TABLE_BORDER_SIZE : 0.0f;
     const float inner_spacing_explicit = (pad_inner_x && (flags & ImGuiTableFlags_BordersInnerV) == 0) ? g.Style.CellPadding.x : 0.0f;
@@ -512,10 +531,12 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     table->CellSpacingX2 = inner_spacing_explicit;
     table->CellPaddingX = inner_padding_explicit;
 
+    // outer_padding_for_borderを用意する。
     const float outer_padding_for_border = (flags & ImGuiTableFlags_BordersOuterV) ? TABLE_BORDER_SIZE : 0.0f;
     const float outer_padding_explicit = pad_outer_x ? g.Style.CellPadding.x : 0.0f;
     table->OuterPaddingX = (outer_padding_for_border + outer_padding_explicit) - table->CellPaddingX;
 
+    // table->CurrentColumnを更新する。
     table->CurrentColumn = -1;
     table->CurrentRow = -1;
     table->RowBgColorCounter = 0;
@@ -525,6 +546,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     table->InnerClipRect.ClipWithFull(table->HostClipRect);
     table->InnerClipRect.Max.y = (flags & ImGuiTableFlags_NoHostExtendY) ? ImMin(table->InnerClipRect.Max.y, inner_window->WorkRect.Max.y) : table->HostClipRect.Max.y;
 
+    // table->RowPosY1を更新する。
     table->RowPosY1 = table->RowPosY2 = table->WorkRect.Min.y; // This is needed somehow
     table->RowTextBaseline = 0.0f; // This will be cleared again by TableBeginRow()
     table->RowCellPaddingY = 0.0f;
@@ -548,6 +570,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     if (inner_window != outer_window) // So EndChild() within the inner window can restore the table properly.
         inner_window->DC.CurrentTableIdx = table_idx;
 
+    // 条件 ((previous_flags & ImGuiTableFlags_Reorderable) && (flags & ImGuiTableFlags_Reorde など を確認する。
     if ((previous_flags & ImGuiTableFlags_Reorderable) && (flags & ImGuiTableFlags_Reorderable) == 0)
         table->IsResetDisplayOrderRequest = true;
 
@@ -560,7 +583,9 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
 
     // Setup memory buffer (clear data if columns count changed)
     ImGuiTableColumn* old_columns_to_preserve = NULL;
+    // old_columns_raw_data は old columns raw データを保持し、条件を満たすか判定するために使う。
     void* old_columns_raw_data = NULL;
+    // old_columns_count は old columns 件数を保持し、条件を満たすか判定するために使う。
     const int old_columns_count = table->Columns.size();
     if (old_columns_count != 0 && old_columns_count != columns_count)
     {
@@ -587,8 +612,10 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
         table->ReorderColumn = table->ResizedColumn = table->LastResizedColumn = -1;
         table->AutoFitSingleColumn = -1;
         table->HoveredColumnBody = table->HoveredColumnBorder = -1;
+        // nがcolumns_count未満の範囲を順に処理する。各回で *columnを更新する。column->WidthAutoを更新する。
         for (int n = 0; n < columns_count; n++)
         {
+            // column は 列を作業値として保持し、処理中に更新する。
             ImGuiTableColumn* column = &table->Columns[n];
             if (old_columns_to_preserve && n < old_columns_count)
             {
@@ -597,6 +624,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
             }
             else
             {
+                // width_auto は 幅 autoを保持し、関連する処理で状態や値を参照するために使う。
                 float width_auto = column->WidthAuto;
                 *column = ImGuiTableColumn();
                 column->WidthAuto = width_auto;
@@ -621,8 +649,10 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     const float new_ref_scale_unit = g.FontSize; // g.Font->GetCharAdvance('A') ?
     if (table->RefScale != 0.0f && table->RefScale != new_ref_scale_unit)
     {
+        // scale_factor は 倍率 factorを保持し、関連する処理で状態や値を参照するために使う。
         const float scale_factor = new_ref_scale_unit / table->RefScale;
         //IMGUI_DEBUG_PRINT("[table] %08X RefScaleUnit %.3f -> %.3f, scaling width by %.3f\n", table->ID, table->RefScaleUnit, new_ref_scale_unit, scale_factor);
+        // nがcolumns_count未満の範囲を順に処理する。各回で table->Columns[n].WidthRequestを更新する。
         for (int n = 0; n < columns_count; n++)
             table->Columns[n].WidthRequest = table->Columns[n].WidthRequest * scale_factor;
     }
@@ -641,6 +671,7 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
     // Apply queued resizing/reordering/hiding requests
     TableBeginApplyRequests(table);
 
+    // trueを返す。
     return true;
 }
 
@@ -653,14 +684,17 @@ bool    ImGui::BeginTableEx(const char* name, ImGuiID id, int columns_count, ImG
 // + 2 * active_channels_count (for ImDrawCmd and ImDrawIdx buffers inside channels)
 // Where active_channels_count is variable but often == columns_count or == columns_count + 1, see TableSetupDrawChannels() for details.
 // Unused channels don't perform their +2 allocations.
+// Reserveを処理する。table->RawDataを更新する。
 void ImGui::TableBeginInitMemory(ImGuiTable* table, int columns_count)
 {
     // Allocate single buffer for our arrays
     const int columns_bit_array_size = (int)ImBitArrayGetStorageSizeInBytes(columns_count);
+    // span_allocator は span_allocatorを保持し、IM_ALLOC に渡すときに使う。
     ImSpanAllocator<6> span_allocator;
     span_allocator.Reserve(0, columns_count * sizeof(ImGuiTableColumn));
     span_allocator.Reserve(1, columns_count * sizeof(ImGuiTableColumnIdx));
     span_allocator.Reserve(2, columns_count * sizeof(ImGuiTableCellData), 4);
+    // nが6未満の範囲を順に処理する。各回で Reserveを処理する。
     for (int n = 3; n < 6; n++)
         span_allocator.Reserve(n, columns_bit_array_size);
     table->RawData = IM_ALLOC(span_allocator.GetArenaSizeInBytes());
@@ -675,6 +709,7 @@ void ImGui::TableBeginInitMemory(ImGuiTable* table, int columns_count)
 }
 
 // Apply queued resizing/reordering/hiding requests
+// Table Set Column 幅を処理する。table->LastResizedColumnを更新する。
 void ImGui::TableBeginApplyRequests(ImGuiTable* table)
 {
     // Handle resizing request
@@ -713,17 +748,22 @@ void ImGui::TableBeginApplyRequests(ImGuiTable* table)
             const int reorder_dir = table->ReorderColumnDir;
             IM_ASSERT(reorder_dir == -1 || reorder_dir == +1);
             IM_ASSERT(table->Flags & ImGuiTableFlags_Reorderable);
+            // src_column は src 列を保持し、配列や一覧の参照位置を指定する。
             ImGuiTableColumn* src_column = &table->Columns[table->ReorderColumn];
+            // dst_column は dst 列を保持し、IM_UNUSED に渡すときに使う。
             ImGuiTableColumn* dst_column = &table->Columns[(reorder_dir == -1) ? src_column->PrevEnabledColumn : src_column->NextEnabledColumn];
             IM_UNUSED(dst_column);
             const int src_order = src_column->DisplayOrder;
+            // dst_order は dst_orderを保持し、IM_ASSERT に渡すときに使う。
             const int dst_order = dst_column->DisplayOrder;
             src_column->DisplayOrder = (ImGuiTableColumnIdx)dst_order;
+            // 継続条件 order_n != dst_order + reorder_dir を満たす間繰り返す。各回で table->Columns[table->DisplayOrderToIndex[order_n]].DisplayOrderを更新する。
             for (int order_n = src_order + reorder_dir; order_n != dst_order + reorder_dir; order_n += reorder_dir)
                 table->Columns[table->DisplayOrderToIndex[order_n]].DisplayOrder -= (ImGuiTableColumnIdx)reorder_dir;
             IM_ASSERT(dst_column->DisplayOrder == dst_order - reorder_dir);
 
             // Display order is stored in both columns->IndexDisplayOrder and table->DisplayOrder[]. Rebuild later from the former.
+            // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で table->DisplayOrderToIndex[table->Columns[column_n].DisplayOrder]を更新する。
             for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
                 table->DisplayOrderToIndex[table->Columns[column_n].DisplayOrder] = (ImGuiTableColumnIdx)column_n;
             table->ReorderColumnDir = 0;
@@ -734,6 +774,7 @@ void ImGui::TableBeginApplyRequests(ImGuiTable* table)
     // Handle display order reset request
     if (table->IsResetDisplayOrderRequest)
     {
+        // nがtable->ColumnsCount未満の範囲を順に処理する。各回で table->DisplayOrderToIndex[n]を更新する。
         for (int n = 0; n < table->ColumnsCount; n++)
             table->DisplayOrderToIndex[n] = table->Columns[n].DisplayOrder = (ImGuiTableColumnIdx)n;
         table->IsResetDisplayOrderRequest = false;
@@ -742,13 +783,16 @@ void ImGui::TableBeginApplyRequests(ImGuiTable* table)
 }
 
 // Adjust flags: default width mode + stretch columns are not allowed when auto extending
+// フラグを更新する。IM_ASSERTを処理する。
 static void TableSetupColumnFlags(ImGuiTable* table, ImGuiTableColumn* column, ImGuiTableColumnFlags flags_in)
 {
+    // flags は フラグを保持し、条件を満たすか判定するために使う。
     ImGuiTableColumnFlags flags = flags_in;
 
     // Sizing Policy
     if ((flags & ImGuiTableColumnFlags_WidthMask_) == 0)
     {
+        // table_sizing_policy は table_sizing_policyを保持し、条件を満たすか判定するために使う。
         const ImGuiTableFlags table_sizing_policy = (table->Flags & ImGuiTableFlags_SizingMask_);
         if (table_sizing_policy == ImGuiTableFlags_SizingFixedFit || table_sizing_policy == ImGuiTableFlags_SizingFixedSame)
             flags |= ImGuiTableColumnFlags_WidthFixed;
@@ -784,6 +828,7 @@ static void TableSetupColumnFlags(ImGuiTable* table, ImGuiTableColumn* column, I
     column->SortDirectionsAvailCount = column->SortDirectionsAvailMask = column->SortDirectionsAvailList = 0;
     if (table->Flags & ImGuiTableFlags_Sortable)
     {
+        // count は 件数を保持し、条件を満たすか判定するために使う。 mask は maskを作業値として保持し、処理中に更新する。 list は 一覧を作業値として保持し、処理中に更新する。
         int count = 0, mask = 0, list = 0;
         if ((flags & ImGuiTableColumnFlags_PreferSortAscending)  != 0 && (flags & ImGuiTableColumnFlags_NoSortAscending)  == 0) { mask |= 1 << ImGuiSortDirection_Ascending;  list |= ImGuiSortDirection_Ascending  << (count << 1); count++; }
         if ((flags & ImGuiTableColumnFlags_PreferSortDescending) != 0 && (flags & ImGuiTableColumnFlags_NoSortDescending) == 0) { mask |= 1 << ImGuiSortDirection_Descending; list |= ImGuiSortDirection_Descending << (count << 1); count++; }
@@ -801,11 +846,13 @@ static void TableSetupColumnFlags(ImGuiTable* table, ImGuiTableColumn* column, I
 // Runs on the first call to TableNextRow(), to give a chance for TableSetupColumn() and other TableSetupXXXXX() functions to be called first.
 // FIXME-TABLE: Our width (and therefore our WorkRect) will be minimal in the first frame for _WidthAuto columns.
 // Increase feedback side-effect with widgets relying on WorkRect.Max.x... Maybe provide a default distribution for _WidthAuto columns?
+// IM_ASSERTを処理する。table->IsDefaultDisplayOrderを更新する。
 void ImGui::TableUpdateLayout(ImGuiTable* table)
 {
     ImGuiContext& g = *GImGui;
     IM_ASSERT(table->IsLayoutLocked == false);
 
+    // table_sizing_policyを用意する。
     const ImGuiTableFlags table_sizing_policy = (table->Flags & ImGuiTableFlags_SizingMask_);
     table->IsDefaultDisplayOrder = true;
     table->ColumnsEnabledCount = 0;
@@ -818,16 +865,24 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
     // Process columns in their visible orders as we are building the Prev/Next indices.
     int count_fixed = 0;                // Number of columns that have fixed sizing policies
     int count_stretch = 0;              // Number of columns that have stretch sizing policies
+    // prev_visible_column_idx は prev 表示 列 idxを保持し、配列や一覧の参照位置を指定する。
     int prev_visible_column_idx = -1;
+    // has_auto_fit_request は has_auto_fit_requestのフラグ。条件分岐の切り替えに使う。
     bool has_auto_fit_request = false;
+    // has_resizable は has_resizableのフラグ。条件分岐の切り替えに使う。
     bool has_resizable = false;
+    // stretch_sum_width_auto は stretch sum 幅 autoを作業値として保持し、処理中に更新する。
     float stretch_sum_width_auto = 0.0f;
+    // fixed_max_width_auto は fixed 最大 幅 autoを保持し、ImMax に渡すときに使う。
     float fixed_max_width_auto = 0.0f;
+    // order_nがtable->ColumnsCount未満の範囲を順に処理する。各回で table->IsDefaultDisplayOrderを更新する。Table Setup Column フラグを処理する。
     for (int order_n = 0; order_n < table->ColumnsCount; order_n++)
     {
+        // column_n は 列 nを保持し、配列や一覧の参照位置を指定する。
         const int column_n = table->DisplayOrderToIndex[order_n];
         if (column_n != order_n)
             table->IsDefaultDisplayOrder = false;
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
 
         // Clear column setup if not submitted by user. Currently we make it mandatory to call TableSetupColumn() every frame.
@@ -851,6 +906,7 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
         }
         column->IsEnabled = column->IsUserEnabled && (column->Flags & ImGuiTableColumnFlags_Disabled) == 0;
 
+        // 条件 (column->SortOrder != -1 && !column->IsEnabled) を確認する。
         if (column->SortOrder != -1 && !column->IsEnabled)
             table->IsSortSpecsDirty = true;
         if (column->SortOrder > 0 && !(table->Flags & ImGuiTableFlags_SortMulti))
@@ -892,6 +948,7 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
         if ((column->Flags & ImGuiTableColumnFlags_WidthFixed) && column->InitStretchWeightOrWidth > 0.0f && !column_is_resizable)
             column->WidthAuto = column->InitStretchWeightOrWidth;
 
+        // 条件 (column->AutoFitQueue != 0x00) を確認する。
         if (column->AutoFitQueue != 0x00)
             has_auto_fit_request = true;
         if (column->Flags & ImGuiTableColumnFlags_WidthStretch)
@@ -922,12 +979,15 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
     float sum_width_requests = 0.0f;    // Sum of all width for fixed and auto-resize columns, excluding width contributed by Stretch columns but including spacing/padding.
     float stretch_sum_weights = 0.0f;   // Sum of all weights for stretch columns.
     table->LeftMostStretchedColumn = table->RightMostStretchedColumn = -1;
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で 幅 autoを更新する。column->WidthRequestを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
         if (!IM_BITARRAY_TESTBIT(table->EnabledMaskByIndex, column_n))
             continue;
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
 
+        // column_is_resizableを用意する。
         const bool column_is_resizable = (column->Flags & ImGuiTableColumnFlags_NoResize) == 0;
         if (column->Flags & ImGuiTableColumnFlags_WidthFixed)
         {
@@ -966,6 +1026,7 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
                     column->StretchWeight = 1.0f;
             }
 
+            // stretch_sum_weightsを更新する。
             stretch_sum_weights += column->StretchWeight;
             if (table->LeftMostStretchedColumn == -1 || table->Columns[table->LeftMostStretchedColumn].DisplayOrder > column->DisplayOrder)
                 table->LeftMostStretchedColumn = (ImGuiTableColumnIdx)column_n;
@@ -980,21 +1041,28 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
 
     // [Part 4] Apply final widths based on requested widths
     const ImRect work_rect = table->WorkRect;
+    // width_spacings は 幅 spacingsを保持し、関連する処理で状態や値を参照するために使う。
     const float width_spacings = (table->OuterPaddingX * 2.0f) + (table->CellSpacingX1 + table->CellSpacingX2) * (table->ColumnsEnabledCount - 1);
     const float width_removed = (table->HasScrollbarYPrev && !table->InnerWindow->ScrollbarY) ? g.Style.ScrollbarSize : 0.0f; // To synchronize decoration width of synced tables with mismatching scrollbar state (#5920)
+    // width_avail は ImMax から取得した 幅 avail。後続の計算や参照に使う。
     const float width_avail = ImMax(1.0f, (((table->Flags & ImGuiTableFlags_ScrollX) && table->InnerWidth == 0.0f) ? table->InnerClipRect.GetWidth() : work_rect.GetWidth()) - width_removed);
+    // width_avail_for_stretched_columns は 幅 avail for stretched columnsを保持し、ImMax に渡すときに使う。
     const float width_avail_for_stretched_columns = width_avail - width_spacings - sum_width_requests;
+    // width_remaining_for_stretched_columns は 幅 remaining for stretched columnsを保持し、条件を満たすか判定するために使う。
     float width_remaining_for_stretched_columns = width_avail_for_stretched_columns;
     table->ColumnsGivenWidth = width_spacings + (table->CellPaddingX * 2.0f) * table->ColumnsEnabledCount;
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で column->WidthRequestを更新する。幅 remaining for stretched columnsを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
         if (!IM_BITARRAY_TESTBIT(table->EnabledMaskByIndex, column_n))
             continue;
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
 
         // Allocate width for stretched/weighted columns (StretchWeight gets converted into WidthRequest)
         if (column->Flags & ImGuiTableColumnFlags_WidthStretch)
         {
+            // weight_ratio は weight 比率を保持し、ImMax に渡すときに使う。
             float weight_ratio = column->StretchWeight / stretch_sum_weights;
             column->WidthRequest = IM_TRUNC(ImMax(width_avail_for_stretched_columns * weight_ratio, table->MinColumnWidth) + 0.01f);
             width_remaining_for_stretched_columns -= column->WidthRequest;
@@ -1013,10 +1081,12 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
     // [Part 5] Redistribute stretch remainder width due to rounding (remainder width is < 1.0f * number of Stretch column).
     // Using right-to-left distribution (more likely to match resizing cursor).
     if (width_remaining_for_stretched_columns >= 1.0f && !(table->Flags & ImGuiTableFlags_PreciseWidths))
+        // 継続条件 stretch_sum_weights > 0.0f && width_remaining_for_stretched_columns >= 1.0f && ord など を満たす間繰り返す。各回で column->WidthRequestを更新する。column->WidthGivenを更新する。
         for (int order_n = table->ColumnsCount - 1; stretch_sum_weights > 0.0f && width_remaining_for_stretched_columns >= 1.0f && order_n >= 0; order_n--)
         {
             if (!IM_BITARRAY_TESTBIT(table->EnabledMaskByDisplayOrder, order_n))
                 continue;
+            // column は 列を保持し、条件を満たすか判定するために使う。
             ImGuiTableColumn* column = &table->Columns[table->DisplayOrderToIndex[order_n]];
             if (!(column->Flags & ImGuiTableColumnFlags_WidthStretch))
                 continue;
@@ -1034,9 +1104,12 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
     table_instance->HoveredRowLast = table_instance->HoveredRowNext;
     table_instance->HoveredRowNext = -1;
     table->HoveredColumnBody = table->HoveredColumnBorder = -1;
+    // mouse_hit_rect は mouse 命中 rectを保持し、ItemHoverable に渡すときに使う。
     const ImRect mouse_hit_rect(table->OuterRect.Min.x, table->OuterRect.Min.y, table->OuterRect.Max.x, ImMax(table->OuterRect.Max.y, table->OuterRect.Min.y + table_instance->LastOuterHeight));
+    // backup_active_id は backup 有効 IDを保持し、関連する処理で状態や値を参照するために使う。
     const ImGuiID backup_active_id = g.ActiveId;
     g.ActiveId = 0;
+    // is_hovering_table は is_hovering_tableのフラグ。条件分岐の切り替えに使う。
     const bool is_hovering_table = ItemHoverable(mouse_hit_rect, 0, ImGuiItemFlags_None);
     g.ActiveId = backup_active_id;
 
@@ -1049,20 +1122,28 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
     // [Part 6] Setup final position, offset, skip/clip states and clipping rectangles, detect hovered column
     // Process columns in their visible orders as we are comparing the visible order and adjusting host_clip_rect while looping.
     int visible_n = 0;
+    // has_at_least_one_column_requesting_output は has at least one 列 requesting outputのフラグ。条件分岐の切り替えに使う。
     bool has_at_least_one_column_requesting_output = false;
+    // offset_x_frozen は オフセット X座標 frozenのフラグ。条件分岐の切り替えに使う。
     bool offset_x_frozen = (table->FreezeColumnsCount > 0);
+    // offset_x は オフセット X座標を作業値として保持し、処理中に更新する。
     float offset_x = ((table->FreezeColumnsCount > 0) ? table->OuterRect.Min.x : work_rect.Min.x) + table->OuterPaddingX - table->CellSpacingX1;
+    // host_clip_rect は host_clip_rectを保持し、ClipWithFull に渡すときに使う。
     ImRect host_clip_rect = table->InnerClipRect;
     //host_clip_rect.Max.x += table->CellPaddingX + table->CellSpacingX2;
     ImBitArrayClearAllBits(table->VisibleMaskByIndex, table->ColumnsCount);
+    // order_nがtable->ColumnsCount未満の範囲を順に処理する。各回で column->NavLayerCurrentを更新する。オフセット xを更新する。
     for (int order_n = 0; order_n < table->ColumnsCount; order_n++)
     {
+        // column_n は 列 nを保持し、配列や一覧の参照位置を指定する。
         const int column_n = table->DisplayOrderToIndex[order_n];
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
 
         // Initial nav layer: using FreezeRowsCount, NOT FreezeRowsRequest, so Header line changes layer when frozen
         column->NavLayerCurrent = (ImS8)(table->FreezeRowsCount > 0 ? ImGuiNavLayer_Menu : (ImGuiNavLayer)table->NavLayer);
 
+        // 条件 (offset_x_frozen && table->FreezeColumnsCount == visible_n) を確認する。
         if (offset_x_frozen && table->FreezeColumnsCount == visible_n)
         {
             offset_x += work_rect.Min.x - table->OuterRect.Min.x;
@@ -1072,6 +1153,7 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
         // Clear status flags
         column->Flags &= ~ImGuiTableColumnFlags_StatusMask_;
 
+        // 条件 (!IM_BITARRAY_TESTBIT(table->EnabledMaskByDisplayOrder, order_n)) を確認する。
         if (!IM_BITARRAY_TESTBIT(table->EnabledMaskByDisplayOrder, order_n))
         {
             // Hidden column: clear a few fields and we are done with it for the remainder of the function.
@@ -1183,9 +1265,11 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
             column->CannotSkipItemsQueue >>= 1;
         }
 
+        // 条件 (visible_n < table->FreezeColumnsCount) を確認する。
         if (visible_n < table->FreezeColumnsCount)
             host_clip_rect.Min.x = ImClamp(column->MaxX + TABLE_BORDER_SIZE, host_clip_rect.Min.x, host_clip_rect.Max.x);
 
+        // オフセット xを更新する。
         offset_x += column->WidthGiven + table->CellSpacingX1 + table->CellSpacingX2 + table->CellPaddingX * 2.0f;
         visible_n++;
     }
@@ -1208,6 +1292,7 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
     if (has_resizable == false && (table->Flags & ImGuiTableFlags_Resizable))
         table->Flags &= ~ImGuiTableFlags_Resizable;
 
+    // table->IsActiveIdAliveBeforeTableを更新する。
     table->IsActiveIdAliveBeforeTable = (g.ActiveIdIsAlive != 0);
 
     // [Part 8] Lock actual OuterRect/WorkRect right-most position.
@@ -1283,6 +1368,7 @@ void ImGui::TableUpdateLayout(ImGuiTable* table)
 
 // Process hit-testing on resizing borders. Actual size change will be applied in EndTable()
 // - Set table->HoveredColumnBorder with a short delay/timer to reduce visual feedback noise.
+// IM_ASSERTを処理する。アイテム Addを処理する。
 void ImGui::TableUpdateBorders(ImGuiTable* table)
 {
     ImGuiContext& g = *GImGui;
@@ -1293,17 +1379,24 @@ void ImGui::TableUpdateBorders(ImGuiTable* table)
     // really problematic (whereas the actual visual will be displayed in EndTable() and using the current frame height).
     // Actual columns highlight/render will be performed in EndTable() and not be affected.
     ImGuiTableInstanceData* table_instance = TableGetInstanceData(table, table->InstanceCurrent);
+    // hit_half_width は ImTrunc から取得した 命中 half 幅。後続の計算や参照に使う。
     const float hit_half_width = ImTrunc(TABLE_RESIZE_SEPARATOR_HALF_THICKNESS * g.CurrentDpiScale);
+    // hit_y1 は 命中 y1を保持し、ImMax に渡すときに使う。
     const float hit_y1 = (table->FreezeRowsCount >= 1 ? table->OuterRect.Min.y : table->WorkRect.Min.y) + table->AngledHeadersHeight;
+    // hit_y2_body は ImMax から取得した 命中 y2 body。後続の計算や参照に使う。
     const float hit_y2_body = ImMax(table->OuterRect.Max.y, hit_y1 + table_instance->LastOuterHeight - table->AngledHeadersHeight);
+    // hit_y2_head は 命中 y2 headを保持し、関連する処理で状態や値を参照するために使う。
     const float hit_y2_head = hit_y1 + table_instance->LastTopHeadersRowHeight;
 
+    // order_nがtable->ColumnsCount未満の範囲を順に処理する。各回で アイテム Addを処理する。Table Set Column 幅 Auto Singleを処理する。
     for (int order_n = 0; order_n < table->ColumnsCount; order_n++)
     {
         if (!IM_BITARRAY_TESTBIT(table->EnabledMaskByDisplayOrder, order_n))
             continue;
 
+        // column_nを用意する。
         const int column_n = table->DisplayOrderToIndex[order_n];
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
         if (column->Flags & (ImGuiTableColumnFlags_NoResize | ImGuiTableColumnFlags_NoDirectResize_))
             continue;
@@ -1313,15 +1406,20 @@ void ImGui::TableUpdateBorders(ImGuiTable* table)
         if ((table->Flags & ImGuiTableFlags_NoBordersInBody) && table->IsUsingHeaders == false)
             continue;
 
+        // 条件 (!column->IsVisibleX && table->LastResizedColumn != column_n) を確認する。
         if (!column->IsVisibleX && table->LastResizedColumn != column_n)
             continue;
 
+        // column IDを用意する。
         ImGuiID column_id = TableGetColumnResizeID(table, column_n, table->InstanceCurrent);
+        // hit_rect は 命中 rectを保持し、ItemAdd に渡すときに使う。
         ImRect hit_rect(column->MaxX - hit_half_width, hit_y1, column->MaxX + hit_half_width, border_y2_hit);
         ItemAdd(hit_rect, column_id, NULL, ImGuiItemFlags_NoNav);
         //GetForegroundDrawList()->AddRect(hit_rect.Min, hit_rect.Max, IM_COL32(255, 0, 0, 100));
 
+        // hovered は hoveredのフラグ。条件分岐の切り替えに使う。 held は heldのフラグ。条件分岐の切り替えに使う。
         bool hovered = false, held = false;
+        // pressed は pressedのフラグ。条件分岐の切り替えに使う。
         bool pressed = ButtonBehavior(hit_rect, column_id, &hovered, &held, ImGuiButtonFlags_FlattenChildren | ImGuiButtonFlags_PressedOnClick | ImGuiButtonFlags_PressedOnDoubleClick | ImGuiButtonFlags_NoNavFocus);
         if (pressed && IsMouseDoubleClicked(0))
         {
@@ -1344,9 +1442,11 @@ void ImGui::TableUpdateBorders(ImGuiTable* table)
     }
 }
 
+// Tableを終える。
 void    ImGui::EndTable()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
     if (table == NULL)
     {
@@ -1363,13 +1463,18 @@ void    ImGui::EndTable()
     if (!table->IsLayoutLocked)
         TableUpdateLayout(table);
 
+    // フラグを用意する。
     const ImGuiTableFlags flags = table->Flags;
+    // inner_window は inner ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* inner_window = table->InnerWindow;
+    // outer_window は outer ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* outer_window = table->OuterWindow;
+    // temp_data は temp データを保持し、条件を満たすか判定するために使う。
     ImGuiTableTempData* temp_data = table->TempData;
     IM_ASSERT(inner_window == g.CurrentWindow && inner_window->ID == temp_data->WindowID);
     IM_ASSERT(outer_window == inner_window || outer_window == inner_window->ParentWindow);
 
+    // 条件 (table->IsInsideRow) を確認する。
     if (table->IsInsideRow)
         TableEndRow(table);
 
@@ -1383,6 +1488,7 @@ void    ImGui::EndTable()
     inner_window->DC.PrevLineSize = temp_data->HostBackupPrevLineSize;
     inner_window->DC.CurrLineSize = temp_data->HostBackupCurrLineSize;
     inner_window->DC.CursorMaxPos = temp_data->HostBackupCursorMaxPos;
+    // inner_content_max_y は inner content 最大 Y座標を保持し、ImMax に渡すときに使う。
     const float inner_content_max_y = table->RowPosY2;
     IM_ASSERT(table->RowPosY2 == inner_window->DC.CursorPos.y);
     if (inner_window != outer_window)
@@ -1397,7 +1503,9 @@ void    ImGui::EndTable()
     // but since the later is likely to be impossible to do we'd rather update both axes together.
     if (table->Flags & ImGuiTableFlags_ScrollX)
     {
+        // outer_padding_for_border は outer_padding_for_borderを保持し、ImMax に渡すときに使う。
         const float outer_padding_for_border = (table->Flags & ImGuiTableFlags_BordersOuterV) ? TABLE_BORDER_SIZE : 0.0f;
+        // max_pos_x は 最大 位置 X座標を保持し、ImMax に渡すときに使う。
         float max_pos_x = table->InnerWindow->DC.CursorMaxPos.x;
         if (table->RightMostEnabledColumn != -1)
             max_pos_x = ImMax(max_pos_x, table->Columns[table->RightMostEnabledColumn].WorkMaxX + table->CellPaddingX + table->OuterPaddingX - outer_padding_for_border);
@@ -1437,12 +1545,17 @@ void    ImGui::EndTable()
 
     // Update ColumnsAutoFitWidth to get us ahead for host using our size to auto-resize without waiting for next BeginTable()
     float auto_fit_width_for_fixed = 0.0f;
+    // auto_fit_width_for_stretched は auto fit 幅 for stretchedを保持し、ImMax に渡すときに使う。
     float auto_fit_width_for_stretched = 0.0f;
+    // auto_fit_width_for_stretched_min は auto fit 幅 for stretched 最小を保持し、ImMax に渡すときに使う。
     float auto_fit_width_for_stretched_min = 0.0f;
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で auto fit 幅 for fixedを更新する。auto fit 幅 for stretchedを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
         if (IM_BITARRAY_TESTBIT(table->EnabledMaskByIndex, column_n))
         {
+            // column は 列を保持し、条件を満たすか判定するために使う。
             ImGuiTableColumn* column = &table->Columns[column_n];
+            // column_width_request は 列 幅 requestを保持し、ImMax に渡すときに使う。
             float column_width_request = ((column->Flags & ImGuiTableColumnFlags_WidthFixed) && !(column->Flags & ImGuiTableColumnFlags_NoResize)) ? column->WidthRequest : TableGetColumnWidthAuto(table, column);
             if (column->Flags & ImGuiTableColumnFlags_WidthFixed)
                 auto_fit_width_for_fixed += column_width_request;
@@ -1451,6 +1564,7 @@ void    ImGui::EndTable()
             if ((column->Flags & ImGuiTableColumnFlags_WidthStretch) && (column->Flags & ImGuiTableColumnFlags_NoResize) != 0)
                 auto_fit_width_for_stretched_min = ImMax(auto_fit_width_for_stretched_min, column_width_request / (column->StretchWeight / table->ColumnsStretchSumWeights));
         }
+    // width_spacings は 幅 spacingsを保持し、関連する処理で状態や値を参照するために使う。
     const float width_spacings = (table->OuterPaddingX * 2.0f) + (table->CellSpacingX1 + table->CellSpacingX2) * (table->ColumnsEnabledCount - 1);
     table->ColumnsAutoFitWidth = width_spacings + (table->CellPaddingX * 2.0f) * table->ColumnsEnabledCount + auto_fit_width_for_fixed + ImMax(auto_fit_width_for_stretched, auto_fit_width_for_stretched_min);
 
@@ -1463,6 +1577,7 @@ void    ImGui::EndTable()
     {
         // When releasing a column being resized, scroll to keep the resulting column in sight
         const float neighbor_width_to_keep_visible = table->MinColumnWidth + table->CellPaddingX * 2.0f;
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[table->LastResizedColumn];
         if (column->MaxX < table->InnerClipRect.Min.x)
             SetScrollFromPosX(inner_window, column->MaxX - inner_window->Pos.x - neighbor_width_to_keep_visible, 1.0f);
@@ -1473,12 +1588,16 @@ void    ImGui::EndTable()
     // Apply resizing/dragging at the end of the frame
     if (table->ResizedColumn != -1 && table->InstanceCurrent == table->InstanceInteracted)
     {
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[table->ResizedColumn];
+        // new_x2 は new_x2を保持し、ImTrunc に渡すときに使う。
         const float new_x2 = (g.IO.MousePos.x - g.ActiveIdClickOffset.x + ImTrunc(TABLE_RESIZE_SEPARATOR_HALF_THICKNESS * g.CurrentDpiScale));
+        // new_width は ImTrunc から取得した new 幅。後続の計算や参照に使う。
         const float new_width = ImTrunc(new_x2 - column->MinX - table->CellSpacingX1 - table->CellPaddingX * 2.0f);
         table->ResizedColumnNextWidth = new_width;
     }
 
+    // table->IsActiveIdInTableを更新する。
     table->IsActiveIdInTable = (g.ActiveIdIsAlive != 0 && table->IsActiveIdAliveBeforeTable == false);
 
     // Pop from id stack
@@ -1503,6 +1622,7 @@ void    ImGui::EndTable()
     // CursorPosPrevLine and CursorMaxPos manually. That should be a more general layout feature, see same problem e.g. #3414)
     if (inner_window != outer_window)
     {
+        // backup_nav_layers_active_mask は backup nav layers 有効 maskを保持し、関連する処理で状態や値を参照するために使う。
         short backup_nav_layers_active_mask = inner_window->DC.NavLayersActiveMask;
         inner_window->DC.NavLayersActiveMask |= 1 << table->NavLayer; // So empty table don't appear to navigate differently.
         g.CurrentTable = NULL; // To avoid error recovery recursing
@@ -1531,6 +1651,7 @@ void    ImGui::EndTable()
         // - Checking for ImGuiTableFlags_ScrollX/ScrollY flag makes us a frame ahead when disabling those flags.
         // - FIXME-TABLE: Would make sense to pre-compute expected scrollbar visibility/sizes to generally save a frame of feedback.
         const float inner_content_max_x = table->OuterRect.Min.x + table->ColumnsAutoFitWidth; // Slightly misleading name but used for code symmetry with inner_content_max_y
+        // decoration_size は decoration サイズを保持し、ImMax に渡すときに使う。
         const float decoration_size = table->TempData->AngledHeadersExtraWidth + ((table->Flags & ImGuiTableFlags_ScrollY) ? inner_window->ScrollbarSizes.x : 0.0f);
         outer_window->DC.IdealMaxPos.x = ImMax(outer_window->DC.IdealMaxPos.x, inner_content_max_x + decoration_size - temp_data->UserOuterSize.x);
         outer_window->DC.CursorMaxPos.x = ImMax(backup_outer_max_pos.x, ImMin(table->OuterRect.Max.x, inner_content_max_x + decoration_size));
@@ -1541,6 +1662,7 @@ void    ImGui::EndTable()
     }
     if (temp_data->UserOuterSize.y <= 0.0f)
     {
+        // decoration_size は decoration サイズを保持し、ImMax に渡すときに使う。
         const float decoration_size = (table->Flags & ImGuiTableFlags_ScrollX) ? inner_window->ScrollbarSizes.y : 0.0f;
         outer_window->DC.IdealMaxPos.y = ImMax(outer_window->DC.IdealMaxPos.y, inner_content_max_y + decoration_size - temp_data->UserOuterSize.y);
         outer_window->DC.CursorMaxPos.y = ImMax(backup_outer_max_pos.y, ImMin(table->OuterRect.Max.y, inner_content_max_y + decoration_size));
@@ -1572,11 +1694,14 @@ void    ImGui::EndTable()
 
 // Called in TableSetupColumn() when initializing and in TableLoadSettings() for defaults before applying stored settings.
 // 'init_mask' specify which fields to initialize.
+// column->WidthRequestを更新する。column->StretchWeightを更新する。
 static void TableInitColumnDefaults(ImGuiTable* table, ImGuiTableColumn* column, ImGuiTableColumnFlags init_mask)
 {
+    // flags は フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTableColumnFlags flags = column->Flags;
     if (init_mask & ImGuiTableFlags_Resizable)
     {
+        // init_width_or_weight は init 幅 or weightを保持し、条件を満たすか判定するために使う。
         float init_width_or_weight = column->InitStretchWeightOrWidth;
         column->WidthRequest = ((flags & ImGuiTableColumnFlags_WidthFixed) && init_width_or_weight > 0.0f) ? init_width_or_weight : -1.0f;
         column->StretchWeight = (init_width_or_weight > 0.0f && (flags & ImGuiTableColumnFlags_WidthStretch)) ? init_width_or_weight : -1.0f;
@@ -1597,9 +1722,11 @@ static void TableInitColumnDefaults(ImGuiTable* table, ImGuiTableColumn* column,
 
 // See "COLUMNS SIZING POLICIES" comments at the top of this file
 // If (init_width_or_weight <= 0.0f) it is ignored
+// IM_ASSERT_USER_ERRORを処理する。IM_ASSERTを処理する。
 void ImGui::TableSetupColumn(const char* label, ImGuiTableColumnFlags flags, float init_width_or_weight, ImGuiID user_id)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
     if (table == NULL)
     {
@@ -1614,6 +1741,7 @@ void ImGui::TableSetupColumn(const char* label, ImGuiTableColumnFlags flags, flo
         return;
     }
 
+    // * columnを用意する。
     ImGuiTableColumn* column = &table->Columns[table->DeclColumnsCount];
     table->DeclColumnsCount++;
 
@@ -1633,6 +1761,7 @@ void ImGui::TableSetupColumn(const char* label, ImGuiTableColumnFlags flags, flo
         table->AngledHeadersCount++;
     }
 
+    // Table Setup Column フラグを処理する。
     TableSetupColumnFlags(table, column, flags);
     column->UserID = user_id;
     flags = column->Flags;
@@ -1641,6 +1770,7 @@ void ImGui::TableSetupColumn(const char* label, ImGuiTableColumnFlags flags, flo
     column->InitStretchWeightOrWidth = init_width_or_weight;
     if (table->IsInitializing)
     {
+        // init_flags は init フラグを保持し、TableInitColumnDefaults に渡すときに使う。
         ImGuiTableFlags init_flags = ~table->SettingsLoadedFlags;
         if (column->WidthRequest < 0.0f && column->StretchWeight < 0.0f)
             init_flags |= ImGuiTableFlags_Resizable;
@@ -1658,9 +1788,11 @@ void ImGui::TableSetupColumn(const char* label, ImGuiTableColumnFlags flags, flo
 }
 
 // [Public]
+// IM_ASSERT_USER_ERRORを処理する。IM_ASSERTを処理する。
 void ImGui::TableSetupScrollFreeze(int columns, int rows)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
     if (table == NULL)
     {
@@ -1679,8 +1811,10 @@ void ImGui::TableSetupScrollFreeze(int columns, int rows)
 
     // Ensure frozen columns are ordered in their section. We still allow multiple frozen columns to be reordered.
     // FIXME-TABLE: This work for preserving 2143 into 21|43. How about 4321 turning into 21|43? (preserve relative order in each section)
+    // column_nがtable->FreezeColumnsRequest未満の範囲を順に処理する。各回で ImSwapを処理する。
     for (int column_n = 0; column_n < table->FreezeColumnsRequest; column_n++)
     {
+        // order_n は order_nを保持し、配列や一覧の参照位置を指定する。
         int order_n = table->DisplayOrderToIndex[column_n];
         if (order_n != column_n && order_n >= table->FreezeColumnsRequest)
         {
@@ -1705,16 +1839,20 @@ void ImGui::TableSetupScrollFreeze(int columns, int rows)
 // - TableSetBgColor()
 //-----------------------------------------------------------------------------
 
+// Table Get Column 件数を処理する。
 int ImGui::TableGetColumnCount()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、処理結果として呼び出し元へ返す。
     ImGuiTable* table = g.CurrentTable;
     return table ? table->ColumnsCount : 0;
 }
 
+// column_nを更新する。
 const char* ImGui::TableGetColumnName(int column_n)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、処理結果として呼び出し元へ返す。
     ImGuiTable* table = g.CurrentTable;
     if (!table)
         return NULL;
@@ -1723,10 +1861,12 @@ const char* ImGui::TableGetColumnName(int column_n)
     return TableGetColumnName(table, column_n);
 }
 
+// TableGetColumnNameを処理する。
 const char* ImGui::TableGetColumnName(const ImGuiTable* table, int column_n)
 {
     if (table->IsLayoutLocked == false && column_n >= table->DeclColumnsCount)
         return ""; // NameOffset is invalid at this point
+    // column は 列を保持し、配列や一覧の参照位置を指定する。
     const ImGuiTableColumn* column = &table->Columns[column_n];
     if (column->NameOffset == -1)
         return "";
@@ -1739,9 +1879,11 @@ const char* ImGui::TableGetColumnName(const ImGuiTable* table, int column_n)
 // - Request will be applied during next layout, which happens on the first call to TableNextRow() after BeginTable().
 // - For the getter you can test (TableGetColumnFlags() & ImGuiTableColumnFlags_IsEnabled) != 0.
 // - Alternative: the ImGuiTableColumnFlags_Disabled is an overriding/master disable flag which will also hide the column from context menu.
+// IM_ASSERT_USER_ERRORを処理する。IM_ASSERTを処理する。
 void ImGui::TableSetColumnEnabled(int column_n, bool enabled)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
     if (table == NULL)
     {
@@ -1752,14 +1894,17 @@ void ImGui::TableSetColumnEnabled(int column_n, bool enabled)
     if (column_n < 0)
         column_n = table->CurrentColumn;
     IM_ASSERT(column_n >= 0 && column_n < table->ColumnsCount);
+    // column は 列を作業値として保持し、処理中に更新する。
     ImGuiTableColumn* column = &table->Columns[column_n];
     column->IsUserEnabledNextFrame = enabled;
 }
 
 // We allow querying for an extra column in order to poll the IsHovered state of the right-most section
+// column_nを更新する。
 ImGuiTableColumnFlags ImGui::TableGetColumnFlags(int column_n)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、処理結果として呼び出し元へ返す。
     ImGuiTable* table = g.CurrentTable;
     if (!table)
         return ImGuiTableColumnFlags_None;
@@ -1776,10 +1921,14 @@ ImGuiTableColumnFlags ImGui::TableGetColumnFlags(int column_n)
 // - Important: if ImGuiTableFlags_PadOuterX is set but ImGuiTableFlags_PadInnerX is not set, the outer-most left and right
 //   columns report a small offset so their CellBgRect can extend up to the outer border.
 //   FIXME: But the rendering code in TableEndRow() nullifies that with clamping required for scrolling.
+// x1を更新する。x2を更新する。
 ImRect ImGui::TableGetCellBgRect(const ImGuiTable* table, int column_n)
 {
+    // column は 列を保持し、関連する処理で状態や値を参照するために使う。
     const ImGuiTableColumn* column = &table->Columns[column_n];
+    // x1 は x1を保持し、処理結果として呼び出し元へ返す。
     float x1 = column->MinX;
+    // x2 は x2を保持し、処理結果として呼び出し元へ返す。
     float x2 = column->MaxX;
     //if (column->PrevEnabledColumn == -1)
     //    x1 -= table->OuterPaddingX;
@@ -1791,17 +1940,21 @@ ImRect ImGui::TableGetCellBgRect(const ImGuiTable* table, int column_n)
 }
 
 // Return the resizing ID for the right-side of the given column.
+// IM_ASSERTを処理する。
 ImGuiID ImGui::TableGetColumnResizeID(ImGuiTable* table, int column_n, int instance_no)
 {
     IM_ASSERT(column_n >= 0 && column_n < table->ColumnsCount);
+    // instance_id は TableGetInstanceID から取得した instance ID。処理結果として呼び出し元に返す。
     ImGuiID instance_id = TableGetInstanceID(table, instance_no);
     return instance_id + 1 + column_n; // FIXME: #6140: still not ideal
 }
 
 // Return -1 when table is not hovered. return columns_count if hovering the unused space at the right of the right-most visible column.
+// TableGetHoveredColumnを処理する。
 int ImGui::TableGetHoveredColumn()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、処理結果として呼び出し元へ返す。
     ImGuiTable* table = g.CurrentTable;
     if (!table)
         return -1;
@@ -1811,19 +1964,24 @@ int ImGui::TableGetHoveredColumn()
 // Return -1 when table is not hovered. Return maxrow+1 if in table but below last submitted row.
 // *IMPORTANT* Unlike TableGetHoveredColumn(), this has a one frame latency in updating the value.
 // This difference with is the reason why this is not public yet.
+// TableGetHoveredRowを処理する。
 int ImGui::TableGetHoveredRow()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
     if (!table)
         return -1;
+    // table_instance は TableGetInstanceData から取得した table_instance。処理結果として呼び出し元に返す。
     ImGuiTableInstanceData* table_instance = TableGetInstanceData(table, table->InstanceCurrent);
     return (int)table_instance->HoveredRowLast;
 }
 
+// IM_ASSERTを処理する。IM_ASSERT_USER_ERRORを処理する。
 void ImGui::TableSetBgColor(ImGuiTableBgTarget target, ImU32 color, int column_n)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
     IM_ASSERT(target != ImGuiTableBgTarget_None);
     if (table == NULL)
@@ -1832,10 +1990,12 @@ void ImGui::TableSetBgColor(ImGuiTableBgTarget target, ImU32 color, int column_n
         return;
     }
 
+    // 条件 (color == IM_COL32_DISABLE) を確認する。
     if (color == IM_COL32_DISABLE)
         color = 0;
 
     // We cannot draw neither the cell or row background immediately as we don't know the row height at this point in time.
+    // (target) に応じて Im Gui Table Bg 対象 セル Bg と Im Gui Table Bg 対象 Row Bg0 と Im Gui Table Bg 対象 Row Bg1 と 既定値 などの処理を振り分ける。
     switch (target)
     {
     case ImGuiTableBgTarget_CellBg:
@@ -1848,6 +2008,7 @@ void ImGui::TableSetBgColor(ImGuiTableBgTarget target, ImU32 color, int column_n
             return;
         if (table->RowCellDataCurrent < 0 || table->RowCellData[table->RowCellDataCurrent].Column != column_n)
             table->RowCellDataCurrent++;
+        // cell_data は セル データを作業値として保持し、処理中に更新する。
         ImGuiTableCellData* cell_data = &table->RowCellData[table->RowCellDataCurrent];
         cell_data->BgColor = color;
         cell_data->Column = (ImGuiTableColumnIdx)column_n;
@@ -1859,6 +2020,7 @@ void ImGui::TableSetBgColor(ImGuiTableBgTarget target, ImU32 color, int column_n
         if (table->RowPosY1 > table->InnerClipRect.Max.y) // Discard
             return;
         IM_ASSERT(column_n == -1);
+        // bg_idx は bg_idxを保持し、配列や一覧の参照位置を指定する。
         int bg_idx = (target == ImGuiTableBgTarget_RowBg1) ? 1 : 0;
         table->RowBgColor[bg_idx] = color;
         break;
@@ -1878,9 +2040,11 @@ void ImGui::TableSetBgColor(ImGuiTableBgTarget target, ImU32 color, int column_n
 //-------------------------------------------------------------------------
 
 // [Public] Note: for row coloring we use ->RowBgColorCounter which is the same value without counting header rows
+// Table Get Row インデックスを処理する。
 int ImGui::TableGetRowIndex()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、処理結果として呼び出し元へ返す。
     ImGuiTable* table = g.CurrentTable;
     if (!table)
         return 0;
@@ -1888,16 +2052,20 @@ int ImGui::TableGetRowIndex()
 }
 
 // [Public] Starts into the first cell of a new row
+// TableUpdateLayoutを処理する。TableEndRowを処理する。
 void ImGui::TableNextRow(ImGuiTableRowFlags row_flags, float row_min_height)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
 
+    // 条件 (!table->IsLayoutLocked) を確認する。
     if (!table->IsLayoutLocked)
         TableUpdateLayout(table);
     if (table->IsInsideRow)
         TableEndRow(table);
 
+    // table->LastRowFlagsを更新する。
     table->LastRowFlags = table->RowFlags;
     table->RowFlags = row_flags;
     table->RowCellPaddingY = g.Style.CellPadding.y;
@@ -1914,8 +2082,10 @@ void ImGui::TableNextRow(ImGuiTableRowFlags row_flags, float row_min_height)
 }
 
 // [Internal] Only called by TableNextRow()
+// IM_ASSERTを処理する。table->CurrentColumnを更新する。
 void ImGui::TableBeginRow(ImGuiTable* table)
 {
+    // window は ウィンドウを保持し、ImVec2 に渡すときに使う。
     ImGuiWindow* window = table->InnerWindow;
     IM_ASSERT(!table->IsInsideRow);
 
@@ -1931,6 +2101,7 @@ void ImGui::TableBeginRow(ImGuiTable* table)
     if (table->CurrentRow == 0 && table->FreezeRowsCount > 0)
         next_y1 = window->DC.CursorPos.y = table->OuterRect.Min.y;
 
+    // table->RowPosY1を更新する。
     table->RowPosY1 = table->RowPosY2 = next_y1;
     table->RowTextBaseline = 0.0f;
     table->RowIndentOffsetX = window->DC.Indent.x - table->HostIndentX; // Lock indent
@@ -1951,13 +2122,16 @@ void ImGui::TableBeginRow(ImGuiTable* table)
 }
 
 // [Internal] Called by TableNextRow()
+// IM_ASSERTを処理する。Table End セルを処理する。
 void ImGui::TableEndRow(ImGuiTable* table)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、IM_ASSERT に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT(window == table->InnerWindow);
     IM_ASSERT(table->IsInsideRow);
 
+    // 条件 (table->CurrentColumn != -1) を確認する。
     if (table->CurrentColumn != -1)
     {
         TableEndCell(table);
@@ -1974,13 +2148,18 @@ void ImGui::TableEndRow(ImGuiTable* table)
 
     // Row background fill
     const float bg_y1 = table->RowPosY1;
+    // bg_y2 は bg_y2を保持し、条件を満たすか判定するために使う。
     const float bg_y2 = table->RowPosY2;
+    // unfreeze_rows_actual は unfreeze rows 実測のフラグ。条件分岐の切り替えに使う。
     const bool unfreeze_rows_actual = (table->CurrentRow + 1 == table->FreezeRowsCount);
+    // unfreeze_rows_request は unfreeze_rows_requestのフラグ。条件分岐の切り替えに使う。
     const bool unfreeze_rows_request = (table->CurrentRow + 1 == table->FreezeRowsRequest);
+    // table_instance は TableGetInstanceData から取得した table_instance。後続処理を続けられるか判定するために使う。
     ImGuiTableInstanceData* table_instance = TableGetInstanceData(table, table->InstanceCurrent);
     if ((table->RowFlags & ImGuiTableRowFlags_Headers) && (table->CurrentRow == 0 || (table->LastRowFlags & ImGuiTableRowFlags_Headers)))
         table_instance->LastTopHeadersRowHeight += bg_y2 - bg_y1;
 
+    // is 可視を用意する。
     const bool is_visible = (bg_y2 >= table->InnerClipRect.Min.y && bg_y1 <= table->InnerClipRect.Max.y);
     if (is_visible)
     {
@@ -1990,6 +2169,7 @@ void ImGui::TableEndRow(ImGuiTable* table)
 
         // Decide of background color for the row
         ImU32 bg_col0 = 0;
+        // bg_col1 は bg_col1を保持し、条件を満たすか判定するために使う。
         ImU32 bg_col1 = 0;
         if (table->RowBgColor[0] != IM_COL32_DISABLE)
             bg_col0 = table->RowBgColor[0];
@@ -2000,11 +2180,14 @@ void ImGui::TableEndRow(ImGuiTable* table)
 
         // Decide of top border color
         ImU32 top_border_col = 0;
+        // border_size は border サイズを保持し、AddLine に渡すときに使う。
         const float border_size = TABLE_BORDER_SIZE;
         if (table->CurrentRow > 0 && (table->Flags & ImGuiTableFlags_BordersInnerH))
             top_border_col = (table->LastRowFlags & ImGuiTableRowFlags_Headers) ? table->BorderColorStrong : table->BorderColorLight;
 
+        // 描画 セル bg 色を用意する。
         const bool draw_cell_bg_color = table->RowCellDataCurrent >= 0;
+        // draw_strong_bottom_border は draw_strong_bottom_borderのフラグ。条件分岐の切り替えに使う。
         const bool draw_strong_bottom_border = unfreeze_rows_actual;
         if ((bg_col0 | bg_col1 | top_border_col) != 0 || draw_strong_bottom_border || draw_cell_bg_color)
         {
@@ -2019,6 +2202,7 @@ void ImGui::TableEndRow(ImGuiTable* table)
         // We soft/cpu clip this so all backgrounds and borders can share the same clipping rectangle
         if (bg_col0 || bg_col1)
         {
+            // row_rect は 行 rectを保持し、条件を満たすか判定するために使う。
             ImRect row_rect(table->WorkRect.Min.x, bg_y1, table->WorkRect.Max.x, bg_y2);
             row_rect.ClipWith(table->BgClipRect);
             if (bg_col0 != 0 && row_rect.Min.y < row_rect.Max.y)
@@ -2030,12 +2214,15 @@ void ImGui::TableEndRow(ImGuiTable* table)
         // Draw cell background color
         if (draw_cell_bg_color)
         {
+            // cell_data_end は セル データ 終了を保持し、関連する処理で状態や値を参照するために使う。
             ImGuiTableCellData* cell_data_end = &table->RowCellData[table->RowCellDataCurrent];
+            // cell_dataがcell_data_end以下の範囲を順に処理する。各回で ClipWithを処理する。cell_bg_rect.Min.xを更新する。
             for (ImGuiTableCellData* cell_data = &table->RowCellData[0]; cell_data <= cell_data_end; cell_data++)
             {
                 // As we render the BG here we need to clip things (for layout we would not)
                 // FIXME: This cancels the OuterPadding addition done by TableGetCellBgRect(), need to keep it while rendering correctly while scrolling.
                 const ImGuiTableColumn* column = &table->Columns[cell_data->Column];
+                // cell_bg_rect は TableGetCellBgRect から取得した セル bg rect。後続処理を続けられるか判定するために使う。
                 ImRect cell_bg_rect = TableGetCellBgRect(table, cell_data->Column);
                 cell_bg_rect.ClipWith(table->BgClipRect);
                 cell_bg_rect.Min.x = ImMax(cell_bg_rect.Min.x, column->ClipRect.Min.x);     // So that first column after frozen one gets clipped when scrolling
@@ -2060,11 +2247,14 @@ void ImGui::TableEndRow(ImGuiTable* table)
     if (unfreeze_rows_request)
     {
         IM_ASSERT(table->FreezeRowsRequest > 0);
+        // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で table->Columns[column_n].NavLayerCurrentを更新する。
         for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
             table->Columns[column_n].NavLayerCurrent = table->NavLayer;
+        // y0 は ImMax から取得した y0。ImMin に渡すときに使う。
         const float y0 = ImMax(table->RowPosY2 + 1, table->InnerClipRect.Min.y);
         table_instance->LastFrozenHeight = y0 - table->OuterRect.Min.y;
 
+        // 条件 (unfreeze_rows_actual) を確認する。
         if (unfreeze_rows_actual)
         {
             IM_ASSERT(table->IsUnfrozenRows == false);
@@ -2076,11 +2266,14 @@ void ImGui::TableEndRow(ImGuiTable* table)
             table->Bg2DrawChannelCurrent = table->Bg2DrawChannelUnfrozen;
             IM_ASSERT(table->Bg2ClipRectForDrawCmd.Min.y <= table->Bg2ClipRectForDrawCmd.Max.y);
 
+            // row 高さを用意する。
             float row_height = table->RowPosY2 - table->RowPosY1;
             table->RowPosY2 = window->DC.CursorPos.y = table->WorkRect.Min.y + table->RowPosY2 - table->OuterRect.Min.y;
             table->RowPosY1 = table->RowPosY2 - row_height;
+            // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で column->DrawChannelCurrentを更新する。column->ClipRect.Min.yを更新する。
             for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
             {
+                // column は 列を保持し、ImMax に渡すときに使う。
                 ImGuiTableColumn* column = &table->Columns[column_n];
                 column->DrawChannelCurrent = column->DrawChannelUnfrozen;
                 column->ClipRect.Min.y = table->Bg2ClipRectForDrawCmd.Min.y;
@@ -2092,6 +2285,7 @@ void ImGui::TableEndRow(ImGuiTable* table)
         }
     }
 
+    // 条件 (!(table->RowFlags & ImGuiTableRowFlags_Headers)) を確認する。
     if (!(table->RowFlags & ImGuiTableRowFlags_Headers))
         table->RowBgColorCounter++;
     table->IsInsideRow = false;
@@ -2107,9 +2301,11 @@ void ImGui::TableEndRow(ImGuiTable* table)
 // - TableEndCell() [Internal]
 //-------------------------------------------------------------------------
 
+// Table Get Column インデックスを処理する。
 int ImGui::TableGetColumnIndex()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、処理結果として呼び出し元へ返す。
     ImGuiTable* table = g.CurrentTable;
     if (!table)
         return 0;
@@ -2117,13 +2313,16 @@ int ImGui::TableGetColumnIndex()
 }
 
 // [Public] Append into a specific column
+// TableSetColumnIndex の条件を判定して結果を返す。
 bool ImGui::TableSetColumnIndex(int column_n)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、処理結果として呼び出し元へ返す。
     ImGuiTable* table = g.CurrentTable;
     if (!table)
         return false;
 
+    // 条件 (table->CurrentColumn != column_n) を確認する。
     if (table->CurrentColumn != column_n)
     {
         if (table->CurrentColumn != -1)
@@ -2142,13 +2341,16 @@ bool ImGui::TableSetColumnIndex(int column_n)
 }
 
 // [Public] Append into the next column, wrap and create a new row when already on last column
+// TableNextColumn の条件を判定して結果を返す。
 bool ImGui::TableNextColumn()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
     if (!table)
         return false;
 
+    // 条件 (table->IsInsideRow && table->CurrentColumn + 1 < table->ColumnsCount) を確認する。
     if (table->IsInsideRow && table->CurrentColumn + 1 < table->ColumnsCount)
     {
         if (table->CurrentColumn != -1)
@@ -2170,10 +2372,13 @@ bool ImGui::TableNextColumn()
 // [Internal] Called by TableSetColumnIndex()/TableNextColumn()
 // This is called very frequently, so we need to be mindful of unnecessary overhead.
 // FIXME-TABLE FIXME-OPT: Could probably shortcut some things for non-active or clipped columns.
+// table->CurrentColumnを更新する。開始 xを更新する。
 void ImGui::TableBeginCell(ImGuiTable* table, int column_n)
 {
     ImGuiContext& g = *GImGui;
+    // column は 列を保持し、条件を満たすか判定するために使う。
     ImGuiTableColumn* column = &table->Columns[column_n];
+    // window は ウィンドウを保持し、SetCurrentChannel に渡すときに使う。
     ImGuiWindow* window = table->InnerWindow;
     table->CurrentColumn = column_n;
 
@@ -2196,6 +2401,7 @@ void ImGui::TableBeginCell(ImGuiTable* table, int column_n)
     window->WorkRect.Max.x = column->WorkMaxX;
     window->DC.ItemWidth = column->ItemWidth;
 
+    // window->SkipItemsを更新する。
     window->SkipItems = column->IsSkipItems;
     if (column->IsSkipItems)
     {
@@ -2226,11 +2432,15 @@ void ImGui::TableBeginCell(ImGuiTable* table, int column_n)
 }
 
 // [Internal] Called by TableNextRow()/TableSetColumnIndex()/TableNextColumn()
+// ErrorCheckUsingSetCursorPosToExtendParentBoundariesを処理する。最大 pos xを更新する。
 void ImGui::TableEndCell(ImGuiTable* table)
 {
+    // column は 列を保持し、条件を満たすか判定するために使う。
     ImGuiTableColumn* column = &table->Columns[table->CurrentColumn];
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = table->InnerWindow;
 
+    // 条件 (window->DC.IsSetPos) を確認する。
     if (window->DC.IsSetPos)
         ErrorCheckUsingSetCursorPosToExtendParentBoundaries();
 
@@ -2264,10 +2474,14 @@ void ImGui::TableEndCell(ImGuiTable* table)
 //-------------------------------------------------------------------------
 
 // Maximum column content width given current layout. Use column->MinX so this value differs on a per-column basis.
+// 最大 幅を更新する。
 float ImGui::TableCalcMaxColumnWidth(const ImGuiTable* table, int column_n)
 {
+    // column は 列を保持し、条件を満たすか判定するために使う。
     const ImGuiTableColumn* column = &table->Columns[column_n];
+    // max_width は 最大 幅を保持し、処理結果として呼び出し元へ返す。
     float max_width = FLT_MAX;
+    // min_column_distance は 最小 列 距離を保持し、関連する処理で状態や値を参照するために使う。
     const float min_column_distance = table->MinColumnWidth + table->CellPaddingX * 2.0f + table->CellSpacingX1 + table->CellSpacingX2;
     if (table->Flags & ImGuiTableFlags_ScrollX)
     {
@@ -2296,10 +2510,14 @@ float ImGui::TableCalcMaxColumnWidth(const ImGuiTable* table, int column_n)
 }
 
 // Note this is meant to be stored in column->WidthAuto, please generally use the WidthAuto field
+// 幅 autoを更新する。
 float ImGui::TableGetColumnWidthAuto(ImGuiTable* table, ImGuiTableColumn* column)
 {
+    // content_width_body は content 幅 bodyを保持し、関連する処理で状態や値を参照するために使う。
     const float content_width_body = ImMax(column->ContentMaxXFrozen, column->ContentMaxXUnfrozen) - column->WorkMinX;
+    // content_width_headers は content 幅 headersを保持し、ImMax に渡すときに使う。
     const float content_width_headers = column->ContentMaxXHeadersIdeal - column->WorkMinX;
+    // width_auto は 幅 autoを保持し、処理結果として呼び出し元へ返す。
     float width_auto = content_width_body;
     if (!(column->Flags & ImGuiTableColumnFlags_NoHeaderWidth))
         width_auto = ImMax(width_auto, content_width_headers);
@@ -2309,22 +2527,28 @@ float ImGui::TableGetColumnWidthAuto(ImGuiTable* table, ImGuiTableColumn* column
         if (!(table->Flags & ImGuiTableFlags_Resizable) || (column->Flags & ImGuiTableColumnFlags_NoResize))
             width_auto = column->InitStretchWeightOrWidth;
 
+    // ImMax(width_auto, table->MinColumnWidth)を返す。
     return ImMax(width_auto, table->MinColumnWidth);
 }
 
 // 'width' = inner column width, without padding
+// IM_ASSERTを処理する。column 0 幅を更新する。
 void ImGui::TableSetColumnWidth(int column_n, float width)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
     IM_ASSERT(table != NULL && table->IsLayoutLocked == false);
     IM_ASSERT(column_n >= 0 && column_n < table->ColumnsCount);
+    // column_0 は 列 0を保持し、配列や一覧の参照位置を指定する。
     ImGuiTableColumn* column_0 = &table->Columns[column_n];
+    // column_0_width は 列 0 幅を保持し、条件を満たすか判定するために使う。
     float column_0_width = width;
 
     // Apply constraints early
     // Compare both requested and actual given width to avoid overwriting requested width when column is stuck (minimum size, bounded)
     IM_ASSERT(table->MinColumnWidth > 0.0f);
+    // min_width は 最小 幅を保持し、ImMax に渡すときに使う。
     const float min_width = table->MinColumnWidth;
     const float max_width = ImMax(min_width, column_0->WidthMax); // Don't use TableCalcMaxColumnWidth() here as it would rely on MinX from last instance (#7933)
     column_0_width = ImClamp(column_0_width, min_width, max_width);
@@ -2396,6 +2620,7 @@ void ImGui::TableSetColumnWidth(int column_n, float width)
 
 // Disable clipping then auto-fit, will take 2 frames
 // (we don't take a shortcut for unclipped columns to reduce inconsistencies when e.g. resizing multiple columns)
+// column->CannotSkipItemsQueueを更新する。table->AutoFitSingleColumnを更新する。
 void ImGui::TableSetColumnWidthAutoSingle(ImGuiTable* table, int column_n)
 {
     // Single auto width uses auto-fit
@@ -2406,10 +2631,13 @@ void ImGui::TableSetColumnWidthAutoSingle(ImGuiTable* table, int column_n)
     table->AutoFitSingleColumn = (ImGuiTableColumnIdx)column_n;
 }
 
+// column->CannotSkipItemsQueueを更新する。column->AutoFitQueueを更新する。
 void ImGui::TableSetColumnWidthAutoAll(ImGuiTable* table)
 {
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で column->CannotSkipItemsQueueを更新する。column->AutoFitQueueを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
         if (!column->IsEnabled && !(column->Flags & ImGuiTableColumnFlags_WidthStretch)) // Cannot reset weight of hidden stretch column
             continue;
@@ -2418,15 +2646,19 @@ void ImGui::TableSetColumnWidthAutoAll(ImGuiTable* table)
     }
 }
 
+// IM_ASSERTを処理する。可視 weightを更新する。
 void ImGui::TableUpdateColumnsWeightFromWidth(ImGuiTable* table)
 {
     IM_ASSERT(table->LeftMostStretchedColumn != -1 && table->RightMostStretchedColumn != -1);
 
     // Measure existing quantities
     float visible_weight = 0.0f;
+    // visible_width は 表示 幅を保持し、IM_ASSERT に渡すときに使う。
     float visible_width = 0.0f;
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で IM_ASSERTを処理する。可視 weightを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
         if (!column->IsEnabled || !(column->Flags & ImGuiTableColumnFlags_WidthStretch))
             continue;
@@ -2437,8 +2669,10 @@ void ImGui::TableUpdateColumnsWeightFromWidth(ImGuiTable* table)
     IM_ASSERT(visible_weight > 0.0f && visible_width > 0.0f);
 
     // Apply new weights
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で column->StretchWeightを更新する。IM_ASSERTを処理する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
         if (!column->IsEnabled || !(column->Flags & ImGuiTableColumnFlags_WidthStretch))
             continue;
@@ -2460,10 +2694,13 @@ void ImGui::TableUpdateColumnsWeightFromWidth(ImGuiTable* table)
 
 // Bg2 is used by Selectable (and possibly other widgets) to render to the background.
 // Unlike our Bg0/1 channel which we uses for RowBg/CellBg/Borders and where we guarantee all shapes to be CPU-clipped, the Bg2 channel being widgets-facing will rely on regular ClipRect.
+// table->HostBackupInnerClipRectを更新する。ウィンドウ Clip Rect Before Set Channelを設定する。
 void ImGui::TablePushBackgroundChannel()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、SetWindowClipRectBeforeSetChannel に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // table は tableを保持し、SetWindowClipRectBeforeSetChannel に渡すときに使う。
     ImGuiTable* table = g.CurrentTable;
 
     // Optimization: avoid SetCurrentChannel() + PushClipRect()
@@ -2472,10 +2709,13 @@ void ImGui::TablePushBackgroundChannel()
     table->DrawSplitter->SetCurrentChannel(window->DrawList, table->Bg2DrawChannelCurrent);
 }
 
+// ウィンドウ Clip Rect Before Set Channelを設定する。現在 Channelを設定する。
 void ImGui::TablePopBackgroundChannel()
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、SetWindowClipRectBeforeSetChannel に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
 
     // Optimization: avoid PopClipRect() + SetCurrentChannel()
@@ -2484,29 +2724,37 @@ void ImGui::TablePopBackgroundChannel()
 }
 
 // Also see TableBeginCell()
+// ウィンドウ Clip Rect Before Set Channelを設定する。現在 Channelを設定する。
 void ImGui::TablePushColumnChannel(int column_n)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
 
     // Optimization: avoid SetCurrentChannel() + PushClipRect()
     if (table->Flags & ImGuiTableFlags_NoClip)
         return;
+    // window は ウィンドウを保持し、SetWindowClipRectBeforeSetChannel に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // column は 列を保持し、SetWindowClipRectBeforeSetChannel に渡すときに使う。
     const ImGuiTableColumn* column = &table->Columns[column_n];
     SetWindowClipRectBeforeSetChannel(window, column->ClipRect);
     table->DrawSplitter->SetCurrentChannel(window->DrawList, column->DrawChannelCurrent);
 }
 
+// ウィンドウ Clip Rect Before Set Channelを設定する。現在 Channelを設定する。
 void ImGui::TablePopColumnChannel()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
 
     // Optimization: avoid PopClipRect() + SetCurrentChannel()
     if ((table->Flags & ImGuiTableFlags_NoClip) || (table->CurrentColumn == -1)) // Calling TreePop() after TableNextRow() is supported.
         return;
+    // window は ウィンドウを保持し、SetWindowClipRectBeforeSetChannel に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // column は 列を保持し、SetWindowClipRectBeforeSetChannel に渡すときに使う。
     const ImGuiTableColumn* column = &table->Columns[table->CurrentColumn];
     SetWindowClipRectBeforeSetChannel(window, column->ClipRect);
     table->DrawSplitter->SetCurrentChannel(window->DrawList, column->DrawChannelCurrent);
@@ -2528,21 +2776,28 @@ void ImGui::TablePopColumnChannel()
 // - FreezeRows                   --> 2+D+N*2 (unless scrolling value is zero)
 // - FreezeRows || FreezeColumns  --> 3+D+N*2 (unless scrolling value is zero)
 // Where D is 1 if any column is clipped or hidden (dummy channel) otherwise 0.
+// Splitを処理する。table->DummyDrawChannelを更新する。
 void ImGui::TableSetupDrawChannels(ImGuiTable* table)
 {
+    // freeze_row_multiplier は freeze 行 multiplierを保持し、関連する処理で状態や値を参照するために使う。
     const int freeze_row_multiplier = (table->FreezeRowsCount > 0) ? 2 : 1;
+    // channels_for_row は channels for 行を保持し、関連する処理で状態や値を参照するために使う。
     const int channels_for_row = (table->Flags & ImGuiTableFlags_NoClip) ? 1 : table->ColumnsEnabledCount;
     const int channels_for_bg = 1 + 1 * freeze_row_multiplier;
     const int channels_for_dummy = (table->ColumnsEnabledCount < table->ColumnsCount || (memcmp(table->VisibleMaskByIndex, table->EnabledMaskByIndex, ImBitArrayGetStorageSizeInBytes(table->ColumnsCount)) != 0)) ? +1 : 0;
+    // channels_total は channels_totalを保持し、Split に渡すときに使う。
     const int channels_total = channels_for_bg + (channels_for_row * freeze_row_multiplier) + channels_for_dummy;
     table->DrawSplitter->Split(table->InnerWindow->DrawList, channels_total);
     table->DummyDrawChannel = (ImGuiTableDrawChannelIdx)((channels_for_dummy > 0) ? channels_total - 1 : -1);
     table->Bg2DrawChannelCurrent = TABLE_DRAW_CHANNEL_BG2_FROZEN;
     table->Bg2DrawChannelUnfrozen = (ImGuiTableDrawChannelIdx)((table->FreezeRowsCount > 0) ? 2 + channels_for_row : TABLE_DRAW_CHANNEL_BG2_FROZEN);
 
+    // 描画 channel 現在を用意する。
     int draw_channel_current = 2;
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で column->DrawChannelFrozenを更新する。column->DrawChannelUnfrozenを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
         if (column->IsVisibleX && column->IsVisibleY)
         {
@@ -2596,43 +2851,60 @@ void ImGui::TableSetupDrawChannels(ImGuiTable* table)
 // Columns for which the draw channel(s) haven't been merged with other will use their own ImDrawCmd.
 //
 // This function is particularly tricky to understand.. take a breath.
+// IM_ASSERTを処理する。reserveを処理する。
 void ImGui::TableMergeDrawChannels(ImGuiTable* table)
 {
     ImGuiContext& g = *GImGui;
+    // splitter は splitterを保持し、IM_ASSERT に渡すときに使う。
     ImDrawListSplitter* splitter = table->DrawSplitter;
+    // has_freeze_v は has_freeze_vのフラグ。条件分岐の切り替えに使う。
     const bool has_freeze_v = (table->FreezeRowsCount > 0);
+    // has_freeze_h は has_freeze_hのフラグ。条件分岐の切り替えに使う。
     const bool has_freeze_h = (table->FreezeColumnsCount > 0);
     IM_ASSERT(splitter->_Current == 0);
 
     // Track which groups we are going to attempt to merge, and which channels goes into each group.
     struct MergeGroup
     {
+        /// ClipRect は ClipRectを保持し、条件を満たすか判定するために使う。
         ImRect          ClipRect;
+        /// ChannelsCount は Channels 件数を保持し、条件を満たすか判定するために使う。
         int             ChannelsCount = 0;
+        /// ChannelsMask は ChannelsMaskを保持し、条件を満たすか判定するために使う。
         ImBitArrayPtr   ChannelsMask = NULL;
     };
+    // merge_group_mask は merge_group_maskを保持し、条件を満たすか判定するために使う。
     int merge_group_mask = 0x00;
+    // merge_groups は merge_groupsを保持し、条件を満たすか判定するために使う。
     MergeGroup merge_groups[4];
 
     // Use a reusable temp buffer for the merge masks as they are dynamically sized.
     const int max_draw_channels = (4 + table->ColumnsCount * 2);
+    // size_for_masks_bitarrays_one は サイズ for masks bitarrays oneを保持し、reserve に渡すときに使う。
     const int size_for_masks_bitarrays_one = (int)ImBitArrayGetStorageSizeInBytes(max_draw_channels);
     g.TempBuffer.reserve(size_for_masks_bitarrays_one * 5);
     memset(g.TempBuffer.Data, 0, size_for_masks_bitarrays_one * 5);
+    // nがIM_ARRAYSIZE(merge_groups)未満の範囲を順に処理する。各回で merge_groups[n].ChannelsMaskを更新する。
     for (int n = 0; n < IM_ARRAYSIZE(merge_groups); n++)
         merge_groups[n].ChannelsMask = (ImBitArrayPtr)(void*)(g.TempBuffer.Data + (size_for_masks_bitarrays_one * n));
+    // remaining_mask は remaining_maskを保持し、条件を満たすか判定するために使う。
     ImBitArrayPtr remaining_mask = (ImBitArrayPtr)(void*)(g.TempBuffer.Data + (size_for_masks_bitarrays_one * 4));
 
     // 1. Scan channels and take note of those which can be merged
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で pop_backを処理する。content 最大 xを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
         if (!IM_BITARRAY_TESTBIT(table->VisibleMaskByIndex, column_n))
             continue;
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
 
+        // merge group sub 件数を用意する。
         const int merge_group_sub_count = has_freeze_v ? 2 : 1;
+        // merge_group_sub_nがmerge_group_sub_count未満の範囲を順に処理する。各回で pop_backを処理する。content 最大 xを更新する。
         for (int merge_group_sub_n = 0; merge_group_sub_n < merge_group_sub_count; merge_group_sub_n++)
         {
+            // channel_no は channel_noを保持し、配列や一覧の参照位置を指定する。
             const int channel_no = (merge_group_sub_n == 0) ? column->DrawChannelFrozen : column->DrawChannelUnfrozen;
 
             // Don't attempt to merge if there are multiple draw calls within the column
@@ -2646,6 +2918,7 @@ void ImGui::TableMergeDrawChannels(ImGuiTable* table)
             // (note that we assume that rendering didn't stray on the left direction. we should need a CursorMinPos to detect it)
             if (!(column->Flags & ImGuiTableColumnFlags_NoClip))
             {
+                // content_max_x は content 最大 X座標を保持し、条件を満たすか判定するために使う。
                 float content_max_x;
                 if (!has_freeze_v)
                     content_max_x = ImMax(column->ContentMaxXUnfrozen, column->ContentMaxXHeadersUsed); // No row freeze
@@ -2657,8 +2930,10 @@ void ImGui::TableMergeDrawChannels(ImGuiTable* table)
                     continue;
             }
 
+            // merge_group_nを用意する。
             const int merge_group_n = (has_freeze_h && column_n < table->FreezeColumnsCount ? 0 : 1) + (has_freeze_v && merge_group_sub_n == 0 ? 0 : 2);
             IM_ASSERT(channel_no < max_draw_channels);
+            // merge_group は merge_groupを保持し、条件を満たすか判定するために使う。
             MergeGroup* merge_group = &merge_groups[merge_group_n];
             if (merge_group->ChannelsCount == 0)
                 merge_group->ClipRect = ImRect(+FLT_MAX, +FLT_MAX, -FLT_MAX, -FLT_MAX);
@@ -2676,14 +2951,19 @@ void ImGui::TableMergeDrawChannels(ImGuiTable* table)
     // [DEBUG] Display merge groups
 #if 0
     if (g.IO.KeyShift)
+        // merge_group_nがIM_ARRAYSIZE(merge_groups)未満の範囲を順に処理する。各回で Im 形式 Stringを処理する。Rect_Filledを加える。
         for (int merge_group_n = 0; merge_group_n < IM_ARRAYSIZE(merge_groups); merge_group_n++)
         {
+            // merge_group は merge_groupを保持し、条件を満たすか判定するために使う。
             MergeGroup* merge_group = &merge_groups[merge_group_n];
             if (merge_group->ChannelsCount == 0)
                 continue;
+            // buf は bufを保持し、ImFormatString に渡すときに使う。
             char buf[32];
             ImFormatString(buf, 32, "MG%d:%d", merge_group_n, merge_group->ChannelsCount);
+            // text_pos は テキスト 位置を保持し、AddRectFilled に渡すときに使う。
             ImVec2 text_pos = merge_group->ClipRect.Min + ImVec2(4, 4);
+            // text_size は CalcTextSize から取得した テキスト サイズ。AddRectFilled に渡すときに使う。
             ImVec2 text_size = CalcTextSize(buf, NULL);
             GetForegroundDrawList()->AddRectFilled(text_pos, text_pos + text_size, IM_COL32(0, 0, 0, 255));
             GetForegroundDrawList()->AddText(text_pos, IM_COL32(255, 255, 0, 255), buf, NULL);
@@ -2697,18 +2977,23 @@ void ImGui::TableMergeDrawChannels(ImGuiTable* table)
         // We skip channel 0 (Bg0/Bg1) and 1 (Bg2 frozen) from the shuffling since they won't move - see channels allocation in TableSetupDrawChannels().
         const int LEADING_DRAW_CHANNELS = 2;
         g.DrawChannelsTempMergeBuffer.resize(splitter->_Count - LEADING_DRAW_CHANNELS); // Use shared temporary storage so the allocation gets amortized
+        // dst_tmp は dst_tmpを保持し、memcpy に渡すときに使う。
         ImDrawChannel* dst_tmp = g.DrawChannelsTempMergeBuffer.Data;
         ImBitArraySetBitRange(remaining_mask, LEADING_DRAW_CHANNELS, splitter->_Count);
         ImBitArrayClearBit(remaining_mask, table->Bg2DrawChannelUnfrozen);
         IM_ASSERT(has_freeze_v == false || table->Bg2DrawChannelUnfrozen != TABLE_DRAW_CHANNEL_BG2_FROZEN);
+        // remaining_count は remaining 件数を保持し、処理対象の数や範囲を決めるために使う。
         int remaining_count = splitter->_Count - (has_freeze_v ? LEADING_DRAW_CHANNELS + 1 : LEADING_DRAW_CHANNELS);
         //ImRect host_rect = (table->InnerWindow == table->OuterWindow) ? table->InnerClipRect : table->HostClipRect;
         ImRect host_rect = table->HostClipRect;
+        // merge_group_nがIM_ARRAYSIZE(merge_groups)未満の範囲を順に処理する。各回で merge_clip_rect.Min.xを更新する。merge_clip_rect.Min.yを更新する。
         for (int merge_group_n = 0; merge_group_n < IM_ARRAYSIZE(merge_groups); merge_group_n++)
         {
             if (int merge_channels_count = merge_groups[merge_group_n].ChannelsCount)
             {
+                // merge_group は merge_groupを保持し、条件を満たすか判定するために使う。
                 MergeGroup* merge_group = &merge_groups[merge_group_n];
+                // merge_clip_rect は merge_clip_rectを保持し、ImMin に渡すときに使う。
                 ImRect merge_clip_rect = merge_group->ClipRect;
 
                 // Extend outer-most clip limits to match those of host, so draw calls can be merged even if
@@ -2730,8 +3015,10 @@ void ImGui::TableMergeDrawChannels(ImGuiTable* table)
                 //GetForegroundDrawList()->AddLine(merge_group->ClipRect.Min, merge_clip_rect.Min, IM_COL32(255, 100, 0, 200));
                 //GetForegroundDrawList()->AddLine(merge_group->ClipRect.Max, merge_clip_rect.Max, IM_COL32(255, 100, 0, 200));
                 remaining_count -= merge_group->ChannelsCount;
+                // nが(size_for_masks_bitarrays_one >> 2)未満の範囲を順に処理する。各回で remaining_mask[n]を更新する。
                 for (int n = 0; n < (size_for_masks_bitarrays_one >> 2); n++)
                     remaining_mask[n] &= ~merge_group->ChannelsMask[n];
+                // 継続条件 n < splitter->_Count && merge_channels_count != 0 を満たす間繰り返す。各回で IM_BITARRAY_CLEARBITを処理する。IM_ASSERTを処理する。
                 for (int n = 0; n < splitter->_Count && merge_channels_count != 0; n++)
                 {
                     // Copy + overwrite new clip rect
@@ -2740,6 +3027,7 @@ void ImGui::TableMergeDrawChannels(ImGuiTable* table)
                     IM_BITARRAY_CLEARBIT(merge_group->ChannelsMask, n);
                     merge_channels_count--;
 
+                    // * channelを用意する。
                     ImDrawChannel* channel = &splitter->_Channels[n];
                     IM_ASSERT(channel->_CmdBuffer.Size == 1 && merge_clip_rect.Contains(ImRect(channel->_CmdBuffer[0].ClipRect)));
                     channel->_CmdBuffer[0].ClipRect = merge_clip_rect.ToVec4();
@@ -2753,10 +3041,12 @@ void ImGui::TableMergeDrawChannels(ImGuiTable* table)
         }
 
         // Append unmergeable channels that we didn't reorder at the end of the list
+        // 継続条件 n < splitter->_Count && remaining_count != 0 を満たす間繰り返す。各回で memcpyを処理する。
         for (int n = 0; n < splitter->_Count && remaining_count != 0; n++)
         {
             if (!IM_BITARRAY_TESTBIT(remaining_mask, n))
                 continue;
+            // channel は channelを保持し、IM_ASSERT に渡すときに使う。
             ImDrawChannel* channel = &splitter->_Channels[n];
             memcpy(dst_tmp++, channel, sizeof(ImDrawChannel));
             remaining_count--;
@@ -2766,10 +3056,14 @@ void ImGui::TableMergeDrawChannels(ImGuiTable* table)
     }
 }
 
+// TableGetColumnBorderColを処理する。
 static ImU32 TableGetColumnBorderCol(ImGuiTable* table, int order_n, int column_n)
 {
+    // is_hovered は is_hoveredのフラグ。条件分岐の切り替えに使う。
     const bool is_hovered = (table->HoveredColumnBorder == column_n);
+    // is_resized は is_resizedのフラグ。条件分岐の切り替えに使う。
     const bool is_resized = (table->ResizedColumn == column_n) && (table->InstanceInteracted == table->InstanceCurrent);
+    // is_frozen_separator は is_frozen_separatorのフラグ。条件分岐の切り替えに使う。
     const bool is_frozen_separator = (table->FreezeColumnsCount == order_n + 1);
     if (is_resized || is_hovered)
         return ImGui::GetColorU32(is_resized ? ImGuiCol_SeparatorActive : ImGuiCol_SeparatorHovered);
@@ -2779,34 +3073,46 @@ static ImU32 TableGetColumnBorderCol(ImGuiTable* table, int order_n, int column_
 }
 
 // FIXME-TABLE: This is a mess, need to redesign how we render borders (as some are also done in TableEndRow)
+// 現在 Channelを設定する。Clip_Rectを積む。
 void ImGui::TableDrawBorders(ImGuiTable* table)
 {
+    // inner_window は inner ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* inner_window = table->InnerWindow;
     if (!table->OuterWindow->ClipRect.Overlaps(table->OuterRect))
         return;
 
+    // * inner_drawlistを用意する。
     ImDrawList* inner_drawlist = inner_window->DrawList;
     table->DrawSplitter->SetCurrentChannel(inner_drawlist, TABLE_DRAW_CHANNEL_BG0);
     inner_drawlist->PushClipRect(table->Bg0ClipRectForDrawCmd.Min, table->Bg0ClipRectForDrawCmd.Max, false);
 
     // Draw inner border and resizing feedback
     ImGuiTableInstanceData* table_instance = TableGetInstanceData(table, table->InstanceCurrent);
+    // border_size は border サイズを保持し、AddLine に渡すときに使う。
     const float border_size = TABLE_BORDER_SIZE;
+    // draw_y1 は draw_y1を保持し、条件を満たすか判定するために使う。
     const float draw_y1 = ImMax(table->InnerRect.Min.y, (table->FreezeRowsCount >= 1 ? table->InnerRect.Min.y : table->WorkRect.Min.y) + table->AngledHeadersHeight) + ((table->Flags & ImGuiTableFlags_BordersOuterH) ? 1.0f : 0.0f);
     const float draw_y2_body = table->InnerRect.Max.y;
     const float draw_y2_head = table->IsUsingHeaders ? ImMin(table->InnerRect.Max.y, (table->FreezeRowsCount >= 1 ? table->InnerRect.Min.y : table->WorkRect.Min.y) + table_instance->LastTopHeadersRowHeight) : draw_y1;
     if (table->Flags & ImGuiTableFlags_BordersInnerV)
     {
+        // order_nがtable->ColumnsCount未満の範囲を順に処理する。各回で 描画 y2を更新する。線を加える。
         for (int order_n = 0; order_n < table->ColumnsCount; order_n++)
         {
             if (!IM_BITARRAY_TESTBIT(table->EnabledMaskByDisplayOrder, order_n))
                 continue;
 
+            // column_nを用意する。
             const int column_n = table->DisplayOrderToIndex[order_n];
+            // column は 列を保持し、条件を満たすか判定するために使う。
             ImGuiTableColumn* column = &table->Columns[column_n];
+            // is_hovered は is_hoveredのフラグ。条件分岐の切り替えに使う。
             const bool is_hovered = (table->HoveredColumnBorder == column_n);
+            // is_resized は is_resizedのフラグ。条件分岐の切り替えに使う。
             const bool is_resized = (table->ResizedColumn == column_n) && (table->InstanceInteracted == table->InstanceCurrent);
+            // is_resizable は is_resizableのフラグ。条件分岐の切り替えに使う。
             const bool is_resizable = (column->Flags & (ImGuiTableColumnFlags_NoResize | ImGuiTableColumnFlags_NoDirectResize_)) == 0;
+            // is_frozen_separator は is_frozen_separatorのフラグ。条件分岐の切り替えに使う。
             const bool is_frozen_separator = (table->FreezeColumnsCount == order_n + 1);
             if (column->MaxX > table->InnerClipRect.Max.x && !is_resized)
                 continue;
@@ -2841,6 +3147,7 @@ void ImGui::TableDrawBorders(ImGuiTable* table)
         // of it in inner window, and the part that's over scrollbars in the outer window..)
         // Either solution currently won't allow us to use a larger border size: the border would clipped.
         const ImRect outer_border = table->OuterRect;
+        // outer_col は outer 列を保持し、AddRect に渡すときに使う。
         const ImU32 outer_col = table->BorderColorStrong;
         if ((table->Flags & ImGuiTableFlags_BordersOuter) == ImGuiTableFlags_BordersOuter)
         {
@@ -2865,6 +3172,7 @@ void ImGui::TableDrawBorders(ImGuiTable* table)
             inner_drawlist->AddLine(ImVec2(table->BorderX1, border_y), ImVec2(table->BorderX2, border_y), table->BorderColorLight, border_size);
     }
 
+    // Clip_Rectを取り出す。
     inner_drawlist->PopClipRect();
 }
 
@@ -2884,9 +3192,11 @@ void ImGui::TableDrawBorders(ImGuiTable* table)
 // changed since last call, or the first time. Make sure to set 'SpecsDirty = false' after sorting,
 // else you may wastefully sort your data every frame!
 // Lifetime: don't hold on this pointer over multiple frames or past any subsequent call to BeginTable()!
+// TableUpdateLayoutを処理する。TableSortSpecsBuildを処理する。
 ImGuiTableSortSpecs* ImGui::TableGetSortSpecs()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、処理結果として呼び出し元へ返す。
     ImGuiTable* table = g.CurrentTable;
     if (table == NULL || !(table->Flags & ImGuiTableFlags_Sortable))
         return NULL;
@@ -2895,10 +3205,12 @@ ImGuiTableSortSpecs* ImGui::TableGetSortSpecs()
     if (!table->IsLayoutLocked)
         TableUpdateLayout(table);
 
+    // TableSortSpecsBuildを処理する。
     TableSortSpecsBuild(table);
     return &table->SortSpecs;
 }
 
+// IM_ASSERTを処理する。
 static inline ImGuiSortDirection TableGetColumnAvailSortDirection(ImGuiTableColumn* column, int n)
 {
     IM_ASSERT(n < column->SortDirectionsAvailCount);
@@ -2906,6 +3218,7 @@ static inline ImGuiSortDirection TableGetColumnAvailSortDirection(ImGuiTableColu
 }
 
 // Fix sort direction if currently set on a value which is unavailable (e.g. activating NoSortAscending/NoSortDescending)
+// column->SortDirectionを更新する。table->IsSortSpecsDirtyを更新する。
 void ImGui::TableFixColumnSortDirection(ImGuiTable* table, ImGuiTableColumn* column)
 {
     if (column->SortOrder == -1 || (column->SortDirectionsAvailMask & (1 << column->SortDirection)) != 0)
@@ -2918,11 +3231,13 @@ void ImGui::TableFixColumnSortDirection(ImGuiTable* table, ImGuiTableColumn* col
 // - If the PreferSortDescending flag is set, we will default to a Descending direction on the first click.
 // - Note that the PreferSortAscending flag is never checked, it is essentially the default and therefore a no-op.
 IM_STATIC_ASSERT(ImGuiSortDirection_None == 0 && ImGuiSortDirection_Ascending == 1 && ImGuiSortDirection_Descending == 2);
+// IM_ASSERTを処理する。
 ImGuiSortDirection ImGui::TableGetColumnNextSortDirection(ImGuiTableColumn* column)
 {
     IM_ASSERT(column->SortDirectionsAvailCount > 0);
     if (column->SortOrder == -1)
         return TableGetColumnAvailSortDirection(column, 0);
+    // nが3未満の範囲を順に処理する。
     for (int n = 0; n < 3; n++)
         if (column->SortDirection == TableGetColumnAvailSortDirection(column, n))
             return TableGetColumnAvailSortDirection(column, (n + 1) % column->SortDirectionsAvailCount);
@@ -2932,21 +3247,27 @@ ImGuiSortDirection ImGui::TableGetColumnNextSortDirection(ImGuiTableColumn* colu
 
 // Note that the NoSortAscending/NoSortDescending flags are processed in TableSortSpecsSanitize(), and they may change/revert
 // the value of SortDirection. We could technically also do it here but it would be unnecessary and duplicate code.
+// append_to_sort_specsを更新する。IM_ASSERTを処理する。
 void ImGui::TableSetColumnSortDirection(int column_n, ImGuiSortDirection sort_direction, bool append_to_sort_specs)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
 
+    // 条件 (!(table->Flags & ImGuiTableFlags_SortMulti)) を確認する。
     if (!(table->Flags & ImGuiTableFlags_SortMulti))
         append_to_sort_specs = false;
     if (!(table->Flags & ImGuiTableFlags_SortTristate))
         IM_ASSERT(sort_direction != ImGuiSortDirection_None);
 
+    // sort order 最大を用意する。
     ImGuiTableColumnIdx sort_order_max = 0;
     if (append_to_sort_specs)
+        // other_column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で sort order 最大を更新する。
         for (int other_column_n = 0; other_column_n < table->ColumnsCount; other_column_n++)
             sort_order_max = ImMax(sort_order_max, table->Columns[other_column_n].SortOrder);
 
+    // * columnを用意する。
     ImGuiTableColumn* column = &table->Columns[column_n];
     column->SortDirection = (ImU8)sort_direction;
     if (column->SortDirection == ImGuiSortDirection_None)
@@ -2954,8 +3275,10 @@ void ImGui::TableSetColumnSortDirection(int column_n, ImGuiSortDirection sort_di
     else if (column->SortOrder == -1 || !append_to_sort_specs)
         column->SortOrder = append_to_sort_specs ? sort_order_max + 1 : 0;
 
+    // other_column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で other_column->SortOrderを更新する。TableFixColumnSortDirectionを処理する。
     for (int other_column_n = 0; other_column_n < table->ColumnsCount; other_column_n++)
     {
+        // other_column は other 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* other_column = &table->Columns[other_column_n];
         if (other_column != column && !append_to_sort_specs)
             other_column->SortOrder = -1;
@@ -2965,15 +3288,19 @@ void ImGui::TableSetColumnSortDirection(int column_n, ImGuiSortDirection sort_di
     table->IsSortSpecsDirty = true;
 }
 
+// IM_ASSERTを処理する。column->SortOrderを更新する。
 void ImGui::TableSortSpecsSanitize(ImGuiTable* table)
 {
     IM_ASSERT(table->Flags & ImGuiTableFlags_Sortable);
 
     // Clear SortOrder from hidden column and verify that there's no gap or duplicate.
     int sort_order_count = 0;
+    // sort_order_mask は sort_order_maskを作業値として保持し、処理中に更新する。
     ImU64 sort_order_mask = 0x00;
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で column->SortOrderを更新する。sort_order_maskを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
+        // column は 列を保持し、条件を満たすか判定するために使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
         if (column->SortOrder != -1 && !column->IsEnabled)
             column->SortOrder = -1;
@@ -2984,16 +3311,21 @@ void ImGui::TableSortSpecsSanitize(ImGuiTable* table)
         IM_ASSERT(sort_order_count < (int)sizeof(sort_order_mask) * 8);
     }
 
+    // need_fix_linearizeを用意する。
     const bool need_fix_linearize = ((ImU64)1 << sort_order_count) != (sort_order_mask + 1);
+    // need_fix_single_sort_order は need_fix_single_sort_orderのフラグ。条件分岐の切り替えに使う。
     const bool need_fix_single_sort_order = (sort_order_count > 1) && !(table->Flags & ImGuiTableFlags_SortMulti);
     if (need_fix_linearize || need_fix_single_sort_order)
     {
+        // fixed_mask は fixed_maskを保持し、条件を満たすか判定するために使う。
         ImU64 fixed_mask = 0x00;
+        // sort_nがsort_order_count未満の範囲を順に処理する。各回で column_with_smallest_sort_orderを更新する。IM_ASSERTを処理する。
         for (int sort_n = 0; sort_n < sort_order_count; sort_n++)
         {
             // Fix: Rewrite sort order fields if needed so they have no gap or duplicate.
             // (e.g. SortOrder 0 disappeared, SortOrder 1..2 exists --> rewrite then as SortOrder 0..1)
             int column_with_smallest_sort_order = -1;
+            // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で column_with_smallest_sort_orderを更新する。
             for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
                 if ((fixed_mask & ((ImU64)1 << (ImU64)column_n)) == 0 && table->Columns[column_n].SortOrder != -1)
                     if (column_with_smallest_sort_order == -1 || table->Columns[column_n].SortOrder < table->Columns[column_with_smallest_sort_order].SortOrder)
@@ -3006,6 +3338,7 @@ void ImGui::TableSortSpecsSanitize(ImGuiTable* table)
             if (need_fix_single_sort_order)
             {
                 sort_order_count = 1;
+                // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で table->Columns[column_n].SortOrderを更新する。
                 for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
                     if (column_n != column_with_smallest_sort_order)
                         table->Columns[column_n].SortOrder = -1;
@@ -3016,8 +3349,10 @@ void ImGui::TableSortSpecsSanitize(ImGuiTable* table)
 
     // Fallback default sort order (if no column with the ImGuiTableColumnFlags_DefaultSort flag)
     if (sort_order_count == 0 && !(table->Flags & ImGuiTableFlags_SortTristate))
+        // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で sort order 件数を更新する。column->SortOrderを更新する。
         for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
         {
+            // column は 列を保持し、条件を満たすか判定するために使う。
             ImGuiTableColumn* column = &table->Columns[column_n];
             if (column->IsEnabled && !(column->Flags & ImGuiTableColumnFlags_NoSort))
             {
@@ -3028,11 +3363,14 @@ void ImGui::TableSortSpecsSanitize(ImGuiTable* table)
             }
         }
 
+    // table->SortSpecsCountを更新する。
     table->SortSpecsCount = (ImGuiTableColumnIdx)sort_order_count;
 }
 
+// TableSortSpecsSanitizeを処理する。resizeを処理する。
 void ImGui::TableSortSpecsBuild(ImGuiTable* table)
 {
+    // dirty は dirtyのフラグ。条件分岐の切り替えに使う。
     bool dirty = table->IsSortSpecsDirty;
     if (dirty)
     {
@@ -3046,12 +3384,15 @@ void ImGui::TableSortSpecsBuild(ImGuiTable* table)
     // May be able to move all SortSpecs data from table (48 bytes) to ImGuiTableTempData if we decide to write it back on every BeginTable()
     ImGuiTableColumnSortSpecs* sort_specs = (table->SortSpecsCount == 0) ? NULL : (table->SortSpecsCount == 1) ? &table->SortSpecsSingle : table->SortSpecsMulti.Data;
     if (dirty && sort_specs != NULL)
+        // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で IM_ASSERTを処理する。sort_spec->ColumnUserIDを更新する。
         for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
         {
+            // column は 列を保持し、配列や一覧の参照位置を指定する。
             ImGuiTableColumn* column = &table->Columns[column_n];
             if (column->SortOrder == -1)
                 continue;
             IM_ASSERT(column->SortOrder < table->SortSpecsCount);
+            // sort_spec は sort_specを作業値として保持し、処理中に更新する。
             ImGuiTableColumnSortSpecs* sort_spec = &sort_specs[column->SortOrder];
             sort_spec->ColumnUserID = column->UserID;
             sort_spec->ColumnIndex = (ImGuiTableColumnIdx)column_n;
@@ -3059,6 +3400,7 @@ void ImGui::TableSortSpecsBuild(ImGuiTable* table)
             sort_spec->SortDirection = (ImGuiSortDirection)column->SortDirection;
         }
 
+    // table->SortSpecs.Specsを更新する。
     table->SortSpecs.Specs = sort_specs;
     table->SortSpecs.SpecsCount = table->SortSpecsCount;
 }
@@ -3074,6 +3416,7 @@ void ImGui::TableSortSpecsBuild(ImGuiTable* table)
 // - TableAngledHeadersRowEx() [Internal]
 //-------------------------------------------------------------------------
 
+// row 高さを更新する。
 float ImGui::TableGetHeaderRowHeight()
 {
     // Caring for a minor edge case:
@@ -3081,8 +3424,11 @@ float ImGui::TableGetHeaderRowHeight()
     // If we didn't do that, uneven header height would highlight but smaller one before the tallest wouldn't catch input for all height.
     // In your custom header row you may omit this all together and just call TableNextRow() without a height...
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
+    // row_height は 行 高さを保持し、処理結果として呼び出し元へ返す。
     float row_height = g.FontSize;
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で row 高さを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
         if (IM_BITARRAY_TESTBIT(table->EnabledMaskByIndex, column_n))
             if ((table->Columns[column_n].Flags & ImGuiTableColumnFlags_NoHeaderLabel) == 0)
@@ -3090,11 +3436,15 @@ float ImGui::TableGetHeaderRowHeight()
     return row_height + g.Style.CellPadding.y * 2.0f;
 }
 
+// 幅を更新する。
 float ImGui::TableGetHeaderAngledMaxLabelWidth()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
+    // width は 幅を保持し、処理結果として呼び出し元へ返す。
     float width = 0.0f;
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で 幅を更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
         if (IM_BITARRAY_TESTBIT(table->EnabledMaskByIndex, column_n))
             if (table->Columns[column_n].Flags & ImGuiTableColumnFlags_AngledHeader)
@@ -3109,9 +3459,11 @@ float ImGui::TableGetHeaderAngledMaxLabelWidth()
 // This code is intentionally written to not make much use of internal functions, to give you better direction
 // if you need to write your own.
 // FIXME-TABLE: TableOpenContextMenu() and TableGetHeaderRowHeight() are not public.
+// IM_ASSERT_USER_ERRORを処理する。TableUpdateLayoutを処理する。
 void ImGui::TableHeadersRow()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
     if (table == NULL)
     {
@@ -3127,11 +3479,14 @@ void ImGui::TableHeadersRow()
     // Open row
     const float row_height = TableGetHeaderRowHeight();
     TableNextRow(ImGuiTableRowFlags_Headers, row_height);
+    // row_y1 は 行 y1を保持し、条件を満たすか判定するために使う。
     const float row_y1 = GetCursorScreenPos().y;
     if (table->HostSkipItems) // Merely an optimization, you may skip in your own code.
         return;
 
+    // columns 件数を用意する。
     const int columns_count = TableGetColumnCount();
+    // column_nがcolumns_count未満の範囲を順に処理する。各回で IDを積む。TableHeaderを処理する。
     for (int column_n = 0; column_n < columns_count; column_n++)
     {
         if (!TableSetColumnIndex(column_n))
@@ -3154,13 +3509,16 @@ void ImGui::TableHeadersRow()
 // Emit a column header (text + optional sort order)
 // We cpu-clip text here so that all columns headers can be merged into a same draw call.
 // Note that because of how we cpu-clip and display sorting indicators, you _cannot_ use SameLine() after a TableHeader()
+// IM_ASSERT_USER_ERRORを処理する。IM_ASSERTを処理する。
 void ImGui::TableHeader(const char* label)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (window->SkipItems)
         return;
 
+    // * tableを用意する。
     ImGuiTable* table = g.CurrentTable;
     if (table == NULL)
     {
@@ -3168,27 +3526,38 @@ void ImGui::TableHeader(const char* label)
         return;
     }
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(table->CurrentColumn != -1);
+    // column_n は 列 nを保持し、配列や一覧の参照位置を指定する。
     const int column_n = table->CurrentColumn;
+    // column は 列を保持し、配列や一覧の参照位置を指定する。
     ImGuiTableColumn* column = &table->Columns[column_n];
 
     // Label
     if (label == NULL)
         label = "";
+    // label_end は FindRenderedTextEnd から取得した label 終了。CalcTextSize に渡すときに使う。
     const char* label_end = FindRenderedTextEnd(label);
+    // label_size は CalcTextSize から取得した label サイズ。ImMax に渡すときに使う。
     ImVec2 label_size = CalcTextSize(label, label_end, true);
+    // label_pos は label 位置を保持し、ImMax に渡すときに使う。
     ImVec2 label_pos = window->DC.CursorPos;
 
     // If we already got a row height, there's use that.
     // FIXME-TABLE: Padding problem if the correct outer-padding CellBgRect strays off our ClipRect?
     ImRect cell_r = TableGetCellBgRect(table, column_n);
+    // label_height は ImMax から取得した label 高さ。ImMax に渡すときに使う。
     float label_height = ImMax(label_size.y, table->RowMinHeight - table->RowCellPaddingY * 2.0f);
 
     // Calculate ideal size for sort order arrow
     float w_arrow = 0.0f;
+    // w_sort_text は w sort テキストを保持し、ImMax に渡すときに使う。
     float w_sort_text = 0.0f;
+    // sort_arrow は sort_arrowのフラグ。ImMax に渡す判定値として使う。
     bool sort_arrow = false;
+    // sort_order_suf は sort_order_sufを保持し、ImFormatString に渡すときに使う。
     char sort_order_suf[4] = "";
+    // ARROW_SCALE は ARROW 倍率を保持し、ImTrunc に渡すときに使う。
     const float ARROW_SCALE = 0.65f;
     if ((table->Flags & ImGuiTableFlags_Sortable) && !(column->Flags & ImGuiTableColumnFlags_NoSort))
     {
@@ -3209,6 +3578,7 @@ void ImGui::TableHeader(const char* label)
 
     // Keep header highlighted when context menu is open.
     ImGuiID id = window->GetID(label);
+    // bb は bbを保持し、条件を満たすか判定するために使う。
     ImRect bb(cell_r.Min.x, cell_r.Min.y, cell_r.Max.x, ImMax(cell_r.Max.y, cell_r.Min.y + label_height + g.Style.CellPadding.y * 2.0f));
     ItemSize(ImVec2(0.0f, label_height)); // Don't declare unclipped width, it'll be fed ContentMaxPosHeadersIdeal
     if (!ItemAdd(bb, id))
@@ -3219,10 +3589,13 @@ void ImGui::TableHeader(const char* label)
 
     // Using AllowOverlap mode because we cover the whole cell, and we want user to be able to submit subsequent items.
     const bool highlight = (table->HighlightColumnHeader == column_n);
+    // hovered は hoveredのフラグ。条件分岐の切り替えに使う。 held は heldのフラグ。条件分岐の切り替えに使う。
     bool hovered, held;
+    // pressed は pressedのフラグ。条件分岐の切り替えに使う。
     bool pressed = ButtonBehavior(bb, id, &hovered, &held, ImGuiButtonFlags_AllowOverlap);
     if (held || hovered || highlight)
     {
+        // col は GetColorU32 から取得した 列。TableSetBgColor に渡すときに使う。
         const ImU32 col = GetColorU32(held ? ImGuiCol_HeaderActive : hovered ? ImGuiCol_HeaderHovered : ImGuiCol_Header);
         //RenderFrame(bb.Min, bb.Max, col, false, 0.0f);
         TableSetBgColor(ImGuiTableBgTarget_CellBg, col, table->CurrentColumn);
@@ -3265,7 +3638,9 @@ void ImGui::TableHeader(const char* label)
     {
         if (column->SortOrder != -1)
         {
+            // x は ImMax から取得した X座標。後続処理を続けられるか判定するために使う。
             float x = ImMax(cell_r.Min.x, cell_r.Max.x - w_arrow - w_sort_text);
+            // y は Y座標を保持し、ImMax に渡すときに使う。
             float y = label_pos.y;
             if (column->SortOrder > 0)
             {
@@ -3280,6 +3655,7 @@ void ImGui::TableHeader(const char* label)
         // Handle clicking on column header to adjust Sort Order
         if (pressed && table->ReorderColumn != column_n)
         {
+            // sort_direction は TableGetColumnNextSortDirection から取得した sort 方向。TableSetColumnSortDirection に渡すときに使う。
             ImGuiSortDirection sort_direction = TableGetColumnNextSortDirection(column);
             TableSetColumnSortDirection(column_n, sort_direction, g.IO.KeyShift);
         }
@@ -3290,6 +3666,7 @@ void ImGui::TableHeader(const char* label)
     //window->DrawList->AddCircleFilled(ImVec2(ellipsis_max, label_pos.y), 40, IM_COL32_WHITE);
     RenderTextEllipsis(window->DrawList, label_pos, ImVec2(ellipsis_max, bb.Max.y), ellipsis_max, label, label_end, &label_size);
 
+    // text_clippedを用意する。
     const bool text_clipped = label_size.x > (ellipsis_max - label_pos.x);
     if (text_clipped && hovered && g.ActiveId == 0)
         SetItemTooltip("%.*s", (int)(label_end - label), label);
@@ -3301,17 +3678,22 @@ void ImGui::TableHeader(const char* label)
 
 // Unlike TableHeadersRow() it is not expected that you can reimplement or customize this with custom widgets.
 // FIXME: No hit-testing/button on the angled header.
+// resizeを処理する。reserveを処理する。
 void ImGui::TableAngledHeadersRow()
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
+    // temp_data は temp データを保持し、TableAngledHeadersRowEx に渡すときに使う。
     ImGuiTableTempData* temp_data = table->TempData;
     temp_data->AngledHeadersRequests.resize(0);
     temp_data->AngledHeadersRequests.reserve(table->ColumnsEnabledCount);
 
     // Which column needs highlight?
     const ImGuiID row_id = GetID("##AngledHeaders");
+    // table_instance は TableGetInstanceData から取得した table_instance。後続処理を続けられるか判定するために使う。
     ImGuiTableInstanceData* table_instance = TableGetInstanceData(table, table->InstanceCurrent);
+    // highlight_column_n は highlight 列 nを保持し、条件を満たすか判定するために使う。
     int highlight_column_n = table->HighlightColumnHeader;
     if (highlight_column_n == -1 && table->HoveredColumnBody != -1)
         if (table_instance->HoveredRowLast == 0 && table->HoveredColumnBorder == -1 && (g.ActiveId == 0 || g.ActiveId == row_id || (table->IsActiveIdInTable || g.DragDropActive)))
@@ -3319,11 +3701,15 @@ void ImGui::TableAngledHeadersRow()
 
     // Build up request
     ImU32 col_header_bg = GetColorU32(ImGuiCol_TableHeaderBg);
+    // col_text は GetColorU32 から取得した 列 テキスト。後続の計算や参照に使う。
     ImU32 col_text = GetColorU32(ImGuiCol_Text);
+    // order_nがtable->ColumnsCount未満の範囲を順に処理する。各回で push_backを処理する。
     for (int order_n = 0; order_n < table->ColumnsCount; order_n++)
         if (IM_BITARRAY_TESTBIT(table->EnabledMaskByDisplayOrder, order_n))
         {
+            // column_n は 列 nを保持し、配列や一覧の参照位置を指定する。
             const int column_n = table->DisplayOrderToIndex[order_n];
+            // column は 列を保持し、条件を満たすか判定するために使う。
             ImGuiTableColumn* column = &table->Columns[column_n];
             if ((column->Flags & ImGuiTableColumnFlags_AngledHeader) == 0) // Note: can't rely on ImGuiTableColumnFlags_IsVisible test here.
                 continue;
@@ -3336,11 +3722,15 @@ void ImGui::TableAngledHeadersRow()
 }
 
 // Important: data must be fed left to right
+// IM_ASSERT_USER_ERRORを処理する。IM_ASSERTを処理する。
 void ImGui::TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label_width, const ImGuiTableHeaderData* data, int data_count)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、配列や一覧の参照位置を指定する。
     ImGuiTable* table = g.CurrentTable;
+    // window は ウィンドウを保持し、ImVec2 に渡すときに使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // draw_list は draw 一覧を保持し、SetCurrentChannel に渡すときに使う。
     ImDrawList* draw_list = window->DrawList;
     if (table == NULL)
     {
@@ -3349,21 +3739,28 @@ void ImGui::TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label
     }
     IM_ASSERT(table->CurrentRow == -1 && "Must be first row");
 
+    // 条件 (max_label_width == 0.0f) を確認する。
     if (max_label_width == 0.0f)
         max_label_width = TableGetHeaderAngledMaxLabelWidth();
 
     // Angle argument expressed in (-IM_PI/2 .. +IM_PI/2) as it is easier to think about for user.
     const bool flip_label = (angle < 0.0f);
     angle -= IM_PI * 0.5f;
+    // cos_a は ImCos から取得した cos_a。ImVec2 に渡すときに使う。
     const float cos_a = ImCos(angle);
+    // sin_a は ImSin から取得した sin_a。ImVec2 に渡すときに使う。
     const float sin_a = ImSin(angle);
+    // label_cos_a は label_cos_aを保持し、ShadeVertsTransformPos に渡すときに使う。
     const float label_cos_a = flip_label ? ImCos(angle + IM_PI) : cos_a;
+    // label_sin_a は label_sin_aを保持し、ShadeVertsTransformPos に渡すときに使う。
     const float label_sin_a = flip_label ? ImSin(angle + IM_PI) : sin_a;
+    // unit_right は ImVec2 から取得した unit_right。後続の計算や参照に使う。
     const ImVec2 unit_right = ImVec2(cos_a, sin_a);
 
     // Calculate our base metrics and set angled headers data _before_ the first call to TableNextRow()
     // FIXME-STYLE: Would it be better for user to submit 'max_label_width' or 'row_height' ? One can be derived from the other.
     const float header_height = g.FontSize + g.Style.CellPadding.x * 2.0f;
+    // row_height は ImTrunc から取得した 行 高さ。TableNextRow に渡すときに使う。
     const float row_height = ImTrunc(ImFabs(ImRotate(ImVec2(max_label_width, flip_label ? +header_height : -header_height), cos_a, sin_a).y));
     table->AngledHeadersHeight = row_height;
     table->AngledHeadersSlope = (sin_a != 0.0f) ? (cos_a / sin_a) : 0.0f;
@@ -3372,8 +3769,10 @@ void ImGui::TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label
     // Declare row, override and draw our own background
     TableNextRow(ImGuiTableRowFlags_Headers, row_height);
     TableNextColumn();
+    // row_r は 行 rを保持し、ImVec2 に渡すときに使う。
     const ImRect row_r(table->WorkRect.Min.x, table->BgClipRect.Min.y, table->WorkRect.Max.x, table->RowPosY2);
     table->DrawSplitter->SetCurrentChannel(draw_list, TABLE_DRAW_CHANNEL_BG0);
+    // clip_rect_min_x は clip rect 最小 X座標を保持し、ImMax に渡すときに使う。
     float clip_rect_min_x = table->BgClipRect.Min.x;
     if (table->FreezeColumnsCount > 0)
         clip_rect_min_x = ImMax(clip_rect_min_x, table->Columns[table->FreezeColumnsCount - 1].MaxX);
@@ -3385,20 +3784,29 @@ void ImGui::TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label
     ButtonBehavior(row_r, row_id, NULL, NULL);
     KeepAliveID(row_id);
 
+    // ascent_scaledを用意する。
     const float ascent_scaled = g.FontBaked->Ascent * g.FontBakedScale; // FIXME: Standardize those scaling factors better
+    // line_off_for_ascent_x は line off for ascent X座標を保持し、関連する処理で状態や値を参照するために使う。
     const float line_off_for_ascent_x = (ImMax((g.FontSize - ascent_scaled) * 0.5f, 0.0f) / -sin_a) * (flip_label ? -1.0f : 1.0f);
     const ImVec2 padding = g.Style.CellPadding; // We will always use swapped component
+    // align は alignを保持し、ImFloor に渡すときに使う。
     const ImVec2 align = g.Style.TableAngledHeadersTextAlign;
 
     // Draw background and labels in first pass, then all borders.
     float max_x = -FLT_MAX;
+    // passが2未満の範囲を順に処理する。各回で bg_shape[0]を更新する。bg_shape[1]を更新する。
     for (int pass = 0; pass < 2; pass++)
+        // order_nがdata_count未満の範囲を順に処理する。各回で bg_shape[0]を更新する。bg_shape[1]を更新する。
         for (int order_n = 0; order_n < data_count; order_n++)
         {
+            // request は requestを保持し、AddQuadFilled に渡すときに使う。
             const ImGuiTableHeaderData* request = &data[order_n];
+            // column_n は 列 nを保持し、配列や一覧の参照位置を指定する。
             const int column_n = request->Index;
+            // column は 列を保持し、ImVec2 に渡すときに使う。
             ImGuiTableColumn* column = &table->Columns[column_n];
 
+            // bg_shapeを用意する。
             ImVec2 bg_shape[4];
             bg_shape[0] = ImVec2(column->MaxX, row_r.Max.y);
             bg_shape[1] = ImVec2(column->MinX, row_r.Max.y);
@@ -3415,20 +3823,26 @@ void ImGui::TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label
                 // - First draw at an offset where RenderTextXXX() function won't meddle with applying current ClipRect, then transform to final offset.
                 // - Handle multiple lines manually, as we want each lines to follow on the horizontal border, rather than see a whole block rotated.
                 const char* label_name = TableGetColumnName(table, column_n);
+                // label_name_end は FindRenderedTextEnd から取得した label 名前 終了。後続処理を続けられるか判定するために使う。
                 const char* label_name_end = FindRenderedTextEnd(label_name);
+                // line_off_step_x は line off ステップ X座標を保持し、ImMax に渡すときに使う。
                 const float line_off_step_x = (g.FontSize / -sin_a);
+                // label_lines は ImTextCountLines から取得した label_lines。ImMax に渡すときに使う。
                 const int label_lines = ImTextCountLines(label_name, label_name_end);
 
                 // Left<>Right alignment
                 float line_off_curr_x = flip_label ? (label_lines - 1) * line_off_step_x : 0.0f;
+                // line_off_for_align_x は ImFloor から取得した line off for align X座標。ImCeil に渡すときに使う。
                 float line_off_for_align_x = ImFloor(ImMax((((column->MaxX - column->MinX) - padding.x * 2.0f) - (label_lines * line_off_step_x)), 0.0f) * align.x);
                 line_off_curr_x += line_off_for_align_x - line_off_for_ascent_x;
 
                 // Register header width
                 column->ContentMaxXHeadersUsed = column->ContentMaxXHeadersIdeal = column->WorkMinX + ImCeil(label_lines * line_off_step_x - line_off_for_align_x);
 
+                // 条件 (label_name < label_name_end) を満たす間繰り返す。各回で label_name_eolを更新する。Style 色を積む。
                 while (label_name < label_name_end)
                 {
+                    // label_name_eol は strchr から取得した label 名前 eol。後続処理を続けられるか判定するために使う。
                     const char* label_name_eol = strchr(label_name, '\n');
                     if (label_name_eol == NULL)
                         label_name_eol = label_name_end;
@@ -3436,20 +3850,26 @@ void ImGui::TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label
                     // FIXME: Individual line clipping for right-most column is broken for negative angles.
                     ImVec2 label_size = CalcTextSize(label_name, label_name_eol);
                     float clip_width = max_label_width - padding.y; // Using padding.y*2.0f would be symmetrical but hide more text.
+                    // clip_height は ImMin から取得した clip 高さ。ImVec2 に渡すときに使う。
                     float clip_height = ImMin(label_size.y, column->ClipRect.Max.x - column->WorkMinX - line_off_curr_x);
+                    // clip_r は clip_rを保持し、RenderTextEllipsis に渡すときに使う。
                     ImRect clip_r(window->ClipRect.Min, window->ClipRect.Min + ImVec2(clip_width, clip_height));
+                    // vtx_idx_begin は vtx_idx_beginを保持し、ShadeVertsTransformPos に渡すときに使う。
                     int vtx_idx_begin = draw_list->_VtxCurrentIdx;
                     PushStyleColor(ImGuiCol_Text, request->TextColor);
                     RenderTextEllipsis(draw_list, clip_r.Min, clip_r.Max, clip_r.Max.x, label_name, label_name_eol, &label_size);
                     PopStyleColor();
+                    // vtx_idx_end は vtx idx 終了を保持し、ShadeVertsTransformPos に渡すときに使う。
                     int vtx_idx_end = draw_list->_VtxCurrentIdx;
 
                     // Up<>Down alignment
                     const float available_space = ImMax(clip_width - label_size.x + ImAbs(padding.x * cos_a) * 2.0f - ImAbs(padding.y * sin_a) * 2.0f, 0.0f);
+                    // vertical_offset は vertical オフセットを保持し、ImVec2 に渡すときに使う。
                     const float vertical_offset = available_space * align.y * (flip_label ? -1.0f : 1.0f);
 
                     // Rotate and offset label
                     ImVec2 pivot_in = ImVec2(window->ClipRect.Min.x - vertical_offset, window->ClipRect.Min.y + label_size.y);
+                    // pivot_out は ImVec2 から取得した pivot_out。ShadeVertsTransformPos に渡すときに使う。
                     ImVec2 pivot_out = ImVec2(column->WorkMinX, row_r.Max.y);
                     line_off_curr_x += flip_label ? -line_off_step_x : line_off_step_x;
                     pivot_out += unit_right * padding.y;
@@ -3482,9 +3902,11 @@ void ImGui::TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label
 //-------------------------------------------------------------------------
 
 // Use -1 to open menu not specific to a given column.
+// column_nを更新する。IM_ASSERTを処理する。
 void ImGui::TableOpenContextMenu(int column_n)
 {
     ImGuiContext& g = *GImGui;
+    // table は tableを保持し、条件を満たすか判定するために使う。
     ImGuiTable* table = g.CurrentTable;
     if (column_n == -1 && table->CurrentColumn != -1)   // When called within a column automatically use this one (for consistency)
         column_n = table->CurrentColumn;
@@ -3496,15 +3918,18 @@ void ImGui::TableOpenContextMenu(int column_n)
         table->IsContextPopupOpen = true;
         table->ContextPopupColumn = (ImGuiTableColumnIdx)column_n;
         table->InstanceInteracted = table->InstanceCurrent;
+        // context_menu_id は ImHashStr から取得した コンテキスト menu ID。OpenPopupEx に渡すときに使う。
         const ImGuiID context_menu_id = ImHashStr("##ContextMenu", 0, table->ID);
         OpenPopupEx(context_menu_id, ImGuiPopupFlags_None);
     }
 }
 
+// TableBeginContextMenuPopup の条件を判定して結果を返す。
 bool ImGui::TableBeginContextMenuPopup(ImGuiTable* table)
 {
     if (!table->IsContextPopupOpen || table->InstanceCurrent != table->InstanceInteracted)
         return false;
+    // context_menu_id は ImHashStr から取得した コンテキスト menu ID。後続処理を続けられるか判定するために使う。
     const ImGuiID context_menu_id = ImHashStr("##ContextMenu", 0, table->ID);
     if (BeginPopupEx(context_menu_id, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings))
         return true;
@@ -3520,15 +3945,20 @@ bool ImGui::TableBeginContextMenuPopup(ImGuiTable* table)
 ////- ImGuiTableFlags_Sortable   -> display sorting options (disabled)
 // - ImGuiTableFlags_Hideable    -> display columns visibility menu items
 // It means if you have a custom context menus you can call this section and omit some sections, and add your own.
+// Table Set Column 幅 Auto Singleを処理する。サイズ all descを更新する。
 void ImGui::TableDrawDefaultContextMenu(ImGuiTable* table, ImGuiTableFlags flags_for_section_to_display)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、条件を満たすか判定するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     if (window->SkipItems)
         return;
 
+    // want_separatorを用意する。
     bool want_separator = false;
+    // column_n は 列 nを保持し、配列や一覧の参照位置を指定する。
     const int column_n = (table->ContextPopupColumn >= 0 && table->ContextPopupColumn < table->ColumnsCount) ? table->ContextPopupColumn : -1;
+    // column は 列を保持し、条件を満たすか判定するために使う。
     ImGuiTableColumn* column = (column_n != -1) ? &table->Columns[column_n] : NULL;
 
     // Sizing
@@ -3536,11 +3966,13 @@ void ImGui::TableDrawDefaultContextMenu(ImGuiTable* table, ImGuiTableFlags flags
     {
         if (column != NULL)
         {
+            // can_resize は can_resizeのフラグ。条件分岐の切り替えに使う。
             const bool can_resize = !(column->Flags & ImGuiTableColumnFlags_NoResize) && column->IsEnabled;
             if (MenuItem(LocalizeGetMsg(ImGuiLocKey_TableSizeOne), NULL, false, can_resize)) // "###SizeOne"
                 TableSetColumnWidthAutoSingle(table, column_n);
         }
 
+        // サイズ all descを用意する。
         const char* size_all_desc;
         if (table->ColumnsEnabledFixedCount == table->ColumnsEnabledCount && (table->Flags & ImGuiTableFlags_SizingMask_) != ImGuiTableFlags_SizingFixedSame)
             size_all_desc = LocalizeGetMsg(ImGuiLocKey_TableSizeAllFit);        // "###SizeAll" All fixed
@@ -3572,6 +4004,7 @@ void ImGui::TableDrawDefaultContextMenu(ImGuiTable* table, ImGuiTableFlags flags
             Separator();
         want_separator = true;
 
+        // append_to_sort_specsを用意する。
         bool append_to_sort_specs = g.IO.KeyShift;
         if (MenuItem("Sort in Ascending Order", NULL, column->SortOrder != -1 && column->SortDirection == ImGuiSortDirection_Ascending, (column->Flags & ImGuiTableColumnFlags_NoSortAscending) == 0))
             TableSetColumnSortDirection(table, column_n, ImGuiSortDirection_Ascending, append_to_sort_specs);
@@ -3587,13 +4020,17 @@ void ImGui::TableDrawDefaultContextMenu(ImGuiTable* table, ImGuiTableFlags flags
             Separator();
         want_separator = true;
 
+        // アイテム Flagを積む。
         PushItemFlag(ImGuiItemFlags_AutoClosePopups, false);
+        // other_column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で nameを更新する。メニュー アイテム 有効を更新する。
         for (int other_column_n = 0; other_column_n < table->ColumnsCount; other_column_n++)
         {
+            // other_column は other 列を保持し、条件を満たすか判定するために使う。
             ImGuiTableColumn* other_column = &table->Columns[other_column_n];
             if (other_column->Flags & ImGuiTableColumnFlags_Disabled)
                 continue;
 
+            // * nameを用意する。
             const char* name = TableGetColumnName(table, other_column_n);
             if (name == NULL || name[0] == 0)
                 name = "<Unknown>";
@@ -3636,10 +4073,13 @@ void ImGui::TableDrawDefaultContextMenu(ImGuiTable* table, ImGuiTableFlags flags
 //-------------------------------------------------------------------------
 
 // Clear and initialize empty settings instance
+// IM_PLACEMENT_NEWを処理する。Im Gui Table 設定を処理する。
 static void TableSettingsInit(ImGuiTableSettings* settings, ImGuiID id, int columns_count, int columns_count_max)
 {
     IM_PLACEMENT_NEW(settings) ImGuiTableSettings();
+    // settings_column は GetColumnSettings から取得した settings 列。IM_PLACEMENT_NEW に渡すときに使う。
     ImGuiTableColumnSettings* settings_column = settings->GetColumnSettings();
+    // nがcolumns_count_max未満の範囲を順に処理する。各回で IM_PLACEMENT_NEWを処理する。
     for (int n = 0; n < columns_count_max; n++, settings_column++)
         IM_PLACEMENT_NEW(settings_column) ImGuiTableColumnSettings();
     settings->ID = id;
@@ -3648,24 +4088,29 @@ static void TableSettingsInit(ImGuiTableSettings* settings, ImGuiID id, int colu
     settings->WantApply = true;
 }
 
+// Table 設定 Calc Chunk サイズを処理する。
 static size_t TableSettingsCalcChunkSize(int columns_count)
 {
     return sizeof(ImGuiTableSettings) + (size_t)columns_count * sizeof(ImGuiTableColumnSettings);
 }
 
+// Table 設定 Initを処理する。
 ImGuiTableSettings* ImGui::TableSettingsCreate(ImGuiID id, int columns_count)
 {
     ImGuiContext& g = *GImGui;
+    // settings は alloc_chunk から取得した settings。処理結果として呼び出し元に返す。
     ImGuiTableSettings* settings = g.SettingsTables.alloc_chunk(TableSettingsCalcChunkSize(columns_count));
     TableSettingsInit(settings, id, columns_count, columns_count);
     return settings;
 }
 
 // Find existing settings
+// Table 設定 Find By IDを処理する。
 ImGuiTableSettings* ImGui::TableSettingsFindByID(ImGuiID id)
 {
     // FIXME-OPT: Might want to store a lookup map for this?
     ImGuiContext& g = *GImGui;
+    // 継続条件 settings != NULL を満たす間繰り返す。
     for (ImGuiTableSettings* settings = g.SettingsTables.begin(); settings != NULL; settings = g.SettingsTables.next_chunk(settings))
         if (settings->ID == id)
             return settings;
@@ -3673,11 +4118,13 @@ ImGuiTableSettings* ImGui::TableSettingsFindByID(ImGuiID id)
 }
 
 // Get settings for a given table, NULL if none
+// IM_ASSERTを処理する。settings->IDを更新する。
 ImGuiTableSettings* ImGui::TableGetBoundSettings(ImGuiTable* table)
 {
     if (table->SettingsOffset != -1)
     {
         ImGuiContext& g = *GImGui;
+        // settings は ptr_from_offset から取得した settings。処理結果として呼び出し元に返す。
         ImGuiTableSettings* settings = g.SettingsTables.ptr_from_offset(table->SettingsOffset);
         IM_ASSERT(settings->ID == table->ID);
         if (settings->ColumnsCountMax >= table->ColumnsCount)
@@ -3688,6 +4135,7 @@ ImGuiTableSettings* ImGui::TableGetBoundSettings(ImGuiTable* table)
 }
 
 // Restore initial state of table (with or without saved settings)
+// table->IsInitializingを更新する。table->IsResetAllRequestを更新する。
 void ImGui::TableResetSettings(ImGuiTable* table)
 {
     table->IsInitializing = table->IsSettingsDirty = true;
@@ -3696,6 +4144,7 @@ void ImGui::TableResetSettings(ImGuiTable* table)
     table->SettingsLoadedFlags = ImGuiTableFlags_None;      // Mark as nothing loaded so our initialized data becomes authoritative
 }
 
+// table->IsSettingsDirtyを更新する。設定を更新する。
 void ImGui::TableSaveSettings(ImGuiTable* table)
 {
     table->IsSettingsDirty = false;
@@ -3704,6 +4153,7 @@ void ImGui::TableSaveSettings(ImGuiTable* table)
 
     // Bind or create settings data
     ImGuiContext& g = *GImGui;
+    // settings は TableGetBoundSettings から取得した settings。後続処理を続けられるか判定するために使う。
     ImGuiTableSettings* settings = TableGetBoundSettings(table);
     if (settings == NULL)
     {
@@ -3715,13 +4165,18 @@ void ImGui::TableSaveSettings(ImGuiTable* table)
     // Serialize ImGuiTable/ImGuiTableColumn into ImGuiTableSettings/ImGuiTableColumnSettings
     IM_ASSERT(settings->ID == table->ID);
     IM_ASSERT(settings->ColumnsCount == table->ColumnsCount && settings->ColumnsCountMax >= settings->ColumnsCount);
+    // column は 列を保持し、条件を満たすか判定するために使う。
     ImGuiTableColumn* column = table->Columns.Data;
+    // column_settings は GetColumnSettings から取得した 列 settings。処理に合わせて更新する。
     ImGuiTableColumnSettings* column_settings = settings->GetColumnSettings();
 
+    // 保存 ref scaleを用意する。
     bool save_ref_scale = false;
     settings->SaveFlags = ImGuiTableFlags_None;
+    // nがtable->ColumnsCount未満の範囲を順に処理する。各回で column_settings->WidthOrWeightを更新する。column_settings->Indexを更新する。
     for (int n = 0; n < table->ColumnsCount; n++, column++, column_settings++)
     {
+        // width_or_weight は 幅 or weightを保持し、条件を満たすか判定するために使う。
         const float width_or_weight = (column->Flags & ImGuiTableColumnFlags_WidthStretch) ? column->StretchWeight : column->WidthRequest;
         column_settings->WidthOrWeight = width_or_weight;
         column_settings->Index = (ImGuiTableColumnIdx)n;
@@ -3748,9 +4203,11 @@ void ImGui::TableSaveSettings(ImGuiTable* table)
     settings->SaveFlags &= table->Flags;
     settings->RefScale = save_ref_scale ? table->RefScale : 0.0f;
 
+    // Mark Ini 設定 Dirtyを処理する。
     MarkIniSettingsDirty();
 }
 
+// table->IsSettingsRequestLoadを更新する。設定を更新する。
 void ImGui::TableLoadSettings(ImGuiTable* table)
 {
     ImGuiContext& g = *GImGui;
@@ -3774,12 +4231,15 @@ void ImGui::TableLoadSettings(ImGuiTable* table)
         settings = TableGetBoundSettings(table);
     }
 
+    // table->SettingsLoadedFlagsを更新する。
     table->SettingsLoadedFlags = settings->SaveFlags;
     table->RefScale = settings->RefScale;
 
     // Initialize default columns settings
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で TableInitColumnDefaultsを処理する。column->AutoFitQueueを更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
     {
+        // column は 列を保持し、TableInitColumnDefaults に渡すときに使う。
         ImGuiTableColumn* column = &table->Columns[column_n];
         TableInitColumnDefaults(table, column, ~0);
         column->AutoFitQueue = 0x00;
@@ -3787,13 +4247,17 @@ void ImGui::TableLoadSettings(ImGuiTable* table)
 
     // Serialize ImGuiTableSettings/ImGuiTableColumnSettings into ImGuiTable/ImGuiTableColumn
     ImGuiTableColumnSettings* column_settings = settings->GetColumnSettings();
+    // display_order_mask は display_order_maskを保持し、条件を満たすか判定するために使う。
     ImU64 display_order_mask = 0;
+    // data_nがsettings->ColumnsCount未満の範囲を順に処理する。各回で column->StretchWeightを更新する。column->WidthRequestを更新する。
     for (int data_n = 0; data_n < settings->ColumnsCount; data_n++, column_settings++)
     {
+        // column_n は 列 nを保持し、配列や一覧の参照位置を指定する。
         int column_n = column_settings->Index;
         if (column_n < 0 || column_n >= table->ColumnsCount)
             continue;
 
+        // * columnを用意する。
         ImGuiTableColumn* column = &table->Columns[column_n];
         if (settings->SaveFlags & ImGuiTableFlags_Resizable)
         {
@@ -3814,17 +4278,21 @@ void ImGui::TableLoadSettings(ImGuiTable* table)
     // Validate and fix invalid display order data
     const ImU64 expected_display_order_mask = (settings->ColumnsCount == 64) ? ~0 : ((ImU64)1 << settings->ColumnsCount) - 1;
     if (display_order_mask != expected_display_order_mask)
+        // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で table->Columns[column_n].DisplayOrderを更新する。
         for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
             table->Columns[column_n].DisplayOrder = (ImGuiTableColumnIdx)column_n;
 
     // Rebuild index
+    // column_nがtable->ColumnsCount未満の範囲を順に処理する。各回で table->DisplayOrderToIndex[table->Columns[column_n].DisplayOrder]を更新する。
     for (int column_n = 0; column_n < table->ColumnsCount; column_n++)
         table->DisplayOrderToIndex[table->Columns[column_n].DisplayOrder] = (ImGuiTableColumnIdx)column_n;
 }
 
+// table->SettingsOffsetを更新する。clearを処理する。
 static void TableSettingsHandler_ClearAll(ImGuiContext* ctx, ImGuiSettingsHandler*)
 {
     ImGuiContext& g = *ctx;
+    // 継続条件 i != g.Tables.GetMapSize() を満たす間繰り返す。各回で table->SettingsOffsetを更新する。
     for (int i = 0; i != g.Tables.GetMapSize(); i++)
         if (ImGuiTable* table = g.Tables.TryGetMapData(i))
             table->SettingsOffset = -1;
@@ -3832,9 +4300,11 @@ static void TableSettingsHandler_ClearAll(ImGuiContext* ctx, ImGuiSettingsHandle
 }
 
 // Apply to existing windows (if any)
+// table->IsSettingsRequestLoadを更新する。table->SettingsOffsetを更新する。
 static void TableSettingsHandler_ApplyAll(ImGuiContext* ctx, ImGuiSettingsHandler*)
 {
     ImGuiContext& g = *ctx;
+    // 継続条件 i != g.Tables.GetMapSize() を満たす間繰り返す。各回で table->IsSettingsRequestLoadを更新する。table->SettingsOffsetを更新する。
     for (int i = 0; i != g.Tables.GetMapSize(); i++)
         if (ImGuiTable* table = g.Tables.TryGetMapData(i))
         {
@@ -3843,13 +4313,17 @@ static void TableSettingsHandler_ApplyAll(ImGuiContext* ctx, ImGuiSettingsHandle
         }
 }
 
+// Table 設定 Initを処理する。settings->IDを更新する。
 static void* TableSettingsHandler_ReadOpen(ImGuiContext*, ImGuiSettingsHandler*, const char* name)
 {
+    // id は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID id = 0;
+    // columns_count は columns 件数を保持し、処理結果として呼び出し元へ返す。
     int columns_count = 0;
     if (sscanf(name, "0x%08X,%d", &id, &columns_count) < 2)
         return NULL;
 
+    // 条件 (ImGuiTableSettings* settings = ImGui::TableSettingsFindByID(id)) を確認する。
     if (ImGuiTableSettings* settings = ImGui::TableSettingsFindByID(id))
     {
         if (settings->ColumnsCountMax >= columns_count)
@@ -3862,21 +4336,28 @@ static void* TableSettingsHandler_ReadOpen(ImGuiContext*, ImGuiSettingsHandler*,
     return ImGui::TableSettingsCreate(id, columns_count);
 }
 
+// settings->RefScaleを更新する。線を更新する。
 static void TableSettingsHandler_ReadLine(ImGuiContext*, ImGuiSettingsHandler*, void* entry, const char* line)
 {
     // "Column 0  UserID=0x42AD2D21 Width=100 Visible=1 Order=0 Sort=0v"
     ImGuiTableSettings* settings = (ImGuiTableSettings*)entry;
+    // f は fを保持し、条件を満たすか判定するために使う。
     float f = 0.0f;
+    // column_n は 列 nを保持し、条件を満たすか判定するために使う。 r は rを保持し、条件を満たすか判定するために使う。 n は nを保持し、条件を満たすか判定するために使う。
     int column_n = 0, r = 0, n = 0;
 
+    // 条件 (sscanf(line, "RefScale=%f", &f) == 1) を確認する。
     if (sscanf(line, "RefScale=%f", &f) == 1) { settings->RefScale = f; return; }
 
+    // 条件 (sscanf(line, "Column %d%n", &column_n, &r) == 1) を確認する。
     if (sscanf(line, "Column %d%n", &column_n, &r) == 1)
     {
         if (column_n < 0 || column_n >= settings->ColumnsCount)
             return;
         line = ImStrSkipBlank(line + r);
+        // c は cを保持し、条件を満たすか判定するために使う。
         char c = 0;
+        // column は 列を作業値として保持し、処理中に更新する。
         ImGuiTableColumnSettings* column = settings->GetColumnSettings() + column_n;
         column->Index = (ImGuiTableColumnIdx)column_n;
         if (sscanf(line, "UserID=0x%08X%n", (ImU32*)&n, &r)==1) { line = ImStrSkipBlank(line + r); column->UserID = (ImGuiID)n; }
@@ -3888,9 +4369,11 @@ static void TableSettingsHandler_ReadLine(ImGuiContext*, ImGuiSettingsHandler*, 
     }
 }
 
+// reserveを処理する。appendfを処理する。
 static void TableSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettingsHandler* handler, ImGuiTextBuffer* buf)
 {
     ImGuiContext& g = *ctx;
+    // 継続条件 settings != NULL を満たす間繰り返す。各回で reserveを処理する。appendfを処理する。
     for (ImGuiTableSettings* settings = g.SettingsTables.begin(); settings != NULL; settings = g.SettingsTables.next_chunk(settings))
     {
         if (settings->ID == 0) // Skip ditched settings
@@ -3899,8 +4382,11 @@ static void TableSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettingsHandle
         // TableSaveSettings() may clear some of those flags when we establish that the data can be stripped
         // (e.g. Order was unchanged)
         const bool save_size    = (settings->SaveFlags & ImGuiTableFlags_Resizable) != 0;
+        // save_visible は 保存 表示のフラグ。条件分岐の切り替えに使う。
         const bool save_visible = (settings->SaveFlags & ImGuiTableFlags_Hideable) != 0;
+        // save_order は 保存 orderのフラグ。条件分岐の切り替えに使う。
         const bool save_order   = (settings->SaveFlags & ImGuiTableFlags_Reorderable) != 0;
+        // save_sort は 保存 sortのフラグ。条件分岐の切り替えに使う。
         const bool save_sort    = (settings->SaveFlags & ImGuiTableFlags_Sortable) != 0;
         // We need to save the [Table] entry even if all the bools are false, since this records a table with "default settings".
 
@@ -3908,7 +4394,9 @@ static void TableSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettingsHandle
         buf->appendf("[%s][0x%08X,%d]\n", handler->TypeName, settings->ID, settings->ColumnsCount);
         if (settings->RefScale != 0.0f)
             buf->appendf("RefScale=%g\n", settings->RefScale);
+        // column は GetColumnSettings から取得した 列。後続処理を続けられるか判定するために使う。
         ImGuiTableColumnSettings* column = settings->GetColumnSettings();
+        // column_nがsettings->ColumnsCount未満の範囲を順に処理する。各回で appendfを処理する。appendを処理する。
         for (int column_n = 0; column_n < settings->ColumnsCount; column_n++, column++)
         {
             // "Column 0  UserID=0x42AD2D21 Width=100 Visible=1 Order=0 Sort=0v"
@@ -3928,8 +4416,10 @@ static void TableSettingsHandler_WriteAll(ImGuiContext* ctx, ImGuiSettingsHandle
     }
 }
 
+// ini_handler.TypeNameを更新する。ini_handler.TypeHashを更新する。
 void ImGui::TableSettingsAddSettingsHandler()
 {
+    // ini_handler は ini_handlerを保持し、AddSettingsHandler に渡すときに使う。
     ImGuiSettingsHandler ini_handler;
     ini_handler.TypeName = "Table";
     ini_handler.TypeHash = ImHashStr("Table");
@@ -3950,10 +4440,12 @@ void ImGui::TableSettingsAddSettingsHandler()
 //-------------------------------------------------------------------------
 
 // Remove Table data (currently only used by TestEngine)
+// Removeを処理する。g.TablesLastTimeActive[table_idx]を更新する。
 void ImGui::TableRemove(ImGuiTable* table)
 {
     //IMGUI_DEBUG_PRINT("TableRemove() id=0x%08X\n", table->ID);
     ImGuiContext& g = *GImGui;
+    // table_idx は table_idxを保持し、配列や一覧の参照位置を指定する。
     int table_idx = g.Tables.GetIndex(table);
     //memset(table->RawData.Data, 0, table->RawData.size_in_bytes());
     //memset(table, 0, sizeof(ImGuiTable));
@@ -3962,6 +4454,7 @@ void ImGui::TableRemove(ImGuiTable* table)
 }
 
 // Free up/compact internal Table buffers for when it gets unused
+// IM_ASSERTを処理する。table->SortSpecs.Specsを更新する。
 void ImGui::TableGcCompactTransientBuffers(ImGuiTable* table)
 {
     //IMGUI_DEBUG_PRINT("TableGcCompactTransientBuffers() id=0x%08X\n", table->ID);
@@ -3972,11 +4465,13 @@ void ImGui::TableGcCompactTransientBuffers(ImGuiTable* table)
     table->IsSortSpecsDirty = true; // FIXME: In theory shouldn't have to leak into user performing a sort on resume.
     table->ColumnsNames.clear();
     table->MemoryCompacted = true;
+    // nがtable->ColumnsCount未満の範囲を順に処理する。各回で table->Columns[n].NameOffsetを更新する。
     for (int n = 0; n < table->ColumnsCount; n++)
         table->Columns[n].NameOffset = -1;
     g.TablesLastTimeActive[g.Tables.GetIndex(table)] = -1.0f;
 }
 
+// Free_Memoryを空にする。temp_data->LastTimeActiveを更新する。
 void ImGui::TableGcCompactTransientBuffers(ImGuiTableTempData* temp_data)
 {
     temp_data->DrawSplitter.ClearFreeMemory();
@@ -3984,17 +4479,22 @@ void ImGui::TableGcCompactTransientBuffers(ImGuiTableTempData* temp_data)
 }
 
 // Compact and remove unused settings data (currently only used by TestEngine)
+// required_memoryを更新する。reserveを処理する。
 void ImGui::TableGcCompactSettings()
 {
     ImGuiContext& g = *GImGui;
+    // required_memory は required_memoryを保持し、条件を満たすか判定するために使う。
     int required_memory = 0;
+    // 継続条件 settings != NULL を満たす間繰り返す。各回で required_memoryを更新する。
     for (ImGuiTableSettings* settings = g.SettingsTables.begin(); settings != NULL; settings = g.SettingsTables.next_chunk(settings))
         if (settings->ID != 0)
             required_memory += (int)TableSettingsCalcChunkSize(settings->ColumnsCount);
     if (required_memory == g.SettingsTables.Buf.Size)
         return;
+    // new_chunk_stream は new_chunk_streamを保持し、memcpy に渡すときに使う。
     ImChunkStream<ImGuiTableSettings> new_chunk_stream;
     new_chunk_stream.Buf.reserve(required_memory);
+    // 継続条件 settings != NULL を満たす間繰り返す。各回で memcpyを処理する。
     for (ImGuiTableSettings* settings = g.SettingsTables.begin(); settings != NULL; settings = g.SettingsTables.next_chunk(settings))
         if (settings->ID != 0)
             memcpy(new_chunk_stream.alloc_chunk(TableSettingsCalcChunkSize(settings->ColumnsCount)), settings, TableSettingsCalcChunkSize(settings->ColumnsCount));
@@ -4010,6 +4510,7 @@ void ImGui::TableGcCompactSettings()
 
 #ifndef IMGUI_DISABLE_DEBUG_TOOLS
 
+// sizing_policyを更新する。
 static const char* DebugNodeTableGetSizingPolicyDesc(ImGuiTableFlags sizing_policy)
 {
     sizing_policy &= ImGuiTableFlags_SizingMask_;
@@ -4020,11 +4521,13 @@ static const char* DebugNodeTableGetSizingPolicyDesc(ImGuiTableFlags sizing_poli
     return "N/A";
 }
 
+// Style 色を積む。Style 色を取り出す。
 void ImGui::DebugNodeTable(ImGuiTable* table)
 {
     ImGuiContext& g = *GImGui;
     const bool is_active = (table->LastFrameActive >= g.FrameCount - 2); // Note that fully clipped early out scrolling tables will appear as inactive here.
     if (!is_active) { PushStyleColor(ImGuiCol_Text, GetStyleColorVec4(ImGuiCol_TextDisabled)); }
+    // open は 開くのフラグ。条件分岐の切り替えに使う。
     bool open = TreeNode(table, "Table 0x%08X (%d columns, in '%s')%s", table->ID, table->ColumnsCount, table->OuterWindow->Name, is_active ? "" : " *Inactive*");
     if (!is_active) { PopStyleColor(); }
     if (IsItemHovered())
@@ -4042,26 +4545,34 @@ void ImGui::DebugNodeTable(ImGuiTable* table)
         SameLine();
     }
 
+    // clear 設定を用意する。
     bool clear_settings = SmallButton("Clear settings");
     BulletText("OuterRect: Pos: (%.1f,%.1f) Size: (%.1f,%.1f) Sizing: '%s'", table->OuterRect.Min.x, table->OuterRect.Min.y, table->OuterRect.GetWidth(), table->OuterRect.GetHeight(), DebugNodeTableGetSizingPolicyDesc(table->Flags));
     BulletText("ColumnsGivenWidth: %.1f, ColumnsAutoFitWidth: %.1f, InnerWidth: %.1f%s", table->ColumnsGivenWidth, table->ColumnsAutoFitWidth, table->InnerWidth, table->InnerWidth == 0.0f ? " (auto)" : "");
     BulletText("CellPaddingX: %.1f, CellSpacingX: %.1f/%.1f, OuterPaddingX: %.1f", table->CellPaddingX, table->CellSpacingX1, table->CellSpacingX2, table->OuterPaddingX);
     BulletText("HoveredColumnBody: %d, HoveredColumnBorder: %d", table->HoveredColumnBody, table->HoveredColumnBorder);
     BulletText("ResizedColumn: %d, ReorderColumn: %d, HeldHeaderColumn: %d", table->ResizedColumn, table->ReorderColumn, table->HeldHeaderColumn);
+    // nがtable->InstanceCurrent + 1未満の範囲を順に処理する。各回で BulletTextを処理する。
     for (int n = 0; n < table->InstanceCurrent + 1; n++)
     {
+        // table_instance は TableGetInstanceData から取得した table_instance。BulletText に渡すときに使う。
         ImGuiTableInstanceData* table_instance = TableGetInstanceData(table, n);
         BulletText("Instance %d: HoveredRow: %d, LastOuterHeight: %.2f", n, table_instance->HoveredRowLast, table_instance->LastOuterHeight);
     }
     //BulletText("BgDrawChannels: %d/%d", 0, table->BgDrawChannelUnfrozen);
     float sum_weights = 0.0f;
+    // nがtable->ColumnsCount未満の範囲を順に処理する。各回で sum_weightsを更新する。
     for (int n = 0; n < table->ColumnsCount; n++)
         if (table->Columns[n].Flags & ImGuiTableColumnFlags_WidthStretch)
             sum_weights += table->Columns[n].StretchWeight;
+    // nがtable->ColumnsCount未満の範囲を順に処理する。各回で Im 形式 Stringを処理する。Bulletを処理する。
     for (int n = 0; n < table->ColumnsCount; n++)
     {
+        // column は 列を保持し、ImFormatString に渡すときに使う。
         ImGuiTableColumn* column = &table->Columns[n];
+        // name は TableGetColumnName から取得した 名前。ImFormatString に渡すときに使う。
         const char* name = TableGetColumnName(table, n);
+        // buf は bufを保持し、ImFormatString に渡すときに使う。
         char buf[512];
         ImFormatString(buf, IM_ARRAYSIZE(buf),
             "Column %d order %d '%s': offset %+.2f to %+.2f%s\n"
@@ -4083,6 +4594,7 @@ void ImGui::DebugNodeTable(ImGuiTable* table)
         Selectable(buf);
         if (IsItemHovered())
         {
+            // r は rを保持し、AddRect に渡すときに使う。
             ImRect r(column->MinX, table->OuterRect.Min.y, column->MaxX, table->OuterRect.Max.y);
             GetForegroundDrawList(table->OuterWindow)->AddRect(r.Min, r.Max, IM_COL32(255, 255, 0, 255));
         }
@@ -4094,15 +4606,19 @@ void ImGui::DebugNodeTable(ImGuiTable* table)
     TreePop();
 }
 
+// BulletTextを処理する。TreePopを処理する。
 void ImGui::DebugNodeTableSettings(ImGuiTableSettings* settings)
 {
     if (!TreeNode((void*)(intptr_t)settings->ID, "Settings 0x%08X (%d columns)", settings->ID, settings->ColumnsCount))
         return;
     BulletText("SaveFlags: 0x%08X", settings->SaveFlags);
     BulletText("ColumnsCount: %d (max %d)", settings->ColumnsCount, settings->ColumnsCountMax);
+    // nがsettings->ColumnsCount未満の範囲を順に処理する。各回で BulletTextを処理する。
     for (int n = 0; n < settings->ColumnsCount; n++)
     {
+        // column_settings は 列 settingsを保持し、BulletText に渡すときに使う。
         ImGuiTableColumnSettings* column_settings = &settings->GetColumnSettings()[n];
+        // sort_dir は sort_dirを保持し、BulletText に渡すときに使う。
         ImGuiSortDirection sort_dir = (column_settings->SortOrder != -1) ? (ImGuiSortDirection)column_settings->SortDirection : ImGuiSortDirection_None;
         BulletText("Column %d Order %d SortOrder %d %s Vis %d %s %7.3f UserID 0x%08X",
             n, column_settings->DisplayOrder, column_settings->SortOrder,
@@ -4114,7 +4630,9 @@ void ImGui::DebugNodeTableSettings(ImGuiTableSettings* settings)
 
 #else // #ifndef IMGUI_DISABLE_DEBUG_TOOLS
 
+// デバッグ Node Tableを処理する。
 void ImGui::DebugNodeTable(ImGuiTable*) {}
+// デバッグ Node Table 設定を処理する。
 void ImGui::DebugNodeTableSettings(ImGuiTableSettings*) {}
 
 #endif
@@ -4148,76 +4666,97 @@ void ImGui::DebugNodeTableSettings(ImGuiTableSettings*) {}
 // they would meddle many times with the underlying ImDrawCmd.
 // Instead, we do a preemptive overwrite of clipping rectangle _without_ altering the command-buffer and let
 // the subsequent single call to SetCurrentChannel() does it things once.
+// ウィンドウ Clip Rect Before Set Channelを設定する。
 void ImGui::SetWindowClipRectBeforeSetChannel(ImGuiWindow* window, const ImRect& clip_rect)
 {
+    // clip_rect_vec4 は ToVec4 から取得した clip_rect_vec4。後続の計算や参照に使う。
     ImVec4 clip_rect_vec4 = clip_rect.ToVec4();
     window->ClipRect = clip_rect;
     window->DrawList->_CmdHeader.ClipRect = clip_rect_vec4;
     window->DrawList->_ClipRectStack.Data[window->DrawList->_ClipRectStack.Size - 1] = clip_rect_vec4;
 }
 
+// Column インデックスを取得する。
 int ImGui::GetColumnIndex()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->DC.CurrentColumns ? window->DC.CurrentColumns->Current : 0;
 }
 
+// Columns 件数を取得する。
 int ImGui::GetColumnsCount()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。処理結果として呼び出し元に返す。
     ImGuiWindow* window = GetCurrentWindowRead();
     return window->DC.CurrentColumns ? window->DC.CurrentColumns->Count : 1;
 }
 
+// Column オフセット From Normを取得する。
 float ImGui::GetColumnOffsetFromNorm(const ImGuiOldColumns* columns, float offset_norm)
 {
     return offset_norm * (columns->OffMaxX - columns->OffMinX);
 }
 
+// Column Norm From オフセットを取得する。
 float ImGui::GetColumnNormFromOffset(const ImGuiOldColumns* columns, float offset)
 {
     return offset / (columns->OffMaxX - columns->OffMinX);
 }
 
+// COLUMNS_HIT_RECT_HALF_THICKNESS は COLUMNS 命中 RECT HALF THICKNESSを保持し、ImTrunc に渡すときに使う。
 static const float COLUMNS_HIT_RECT_HALF_THICKNESS = 4.0f;
 
+// Dragged Column オフセットを取得する。
 static float GetDraggedColumnOffset(ImGuiOldColumns* columns, int column_index)
 {
     // Active (dragged) column always follow mouse. The reason we need this is that dragging a column to the right edge of an auto-resizing
     // window creates a feedback loop because we store normalized positions. So while dragging we enforce absolute positioning.
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
     IM_ASSERT(column_index > 0); // We are not supposed to drag column 0.
     IM_ASSERT(g.ActiveId == columns->ID + ImGuiID(column_index));
 
+    // xを用意する。
     float x = g.IO.MousePos.x - g.ActiveIdClickOffset.x + ImTrunc(COLUMNS_HIT_RECT_HALF_THICKNESS * g.CurrentDpiScale) - window->Pos.x;
     x = ImMax(x, ImGui::GetColumnOffset(column_index - 1) + g.Style.ColumnsMinSpacing);
     if ((columns->Flags & ImGuiOldColumnFlags_NoPreserveWidths))
         x = ImMin(x, ImGui::GetColumnOffset(column_index + 1) - g.Style.ColumnsMinSpacing);
 
+    // xを返す。
     return x;
 }
 
+// Column オフセットを取得する。
 float ImGui::GetColumnOffset(int column_index)
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。後続の計算や参照に使う。
     ImGuiWindow* window = GetCurrentWindowRead();
+    // columns は columnsを保持し、条件を満たすか判定するために使う。
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     if (columns == NULL)
         return 0.0f;
 
+    // 条件 (column_index < 0) を確認する。
     if (column_index < 0)
         column_index = columns->Current;
     IM_ASSERT(column_index < columns->Columns.Size);
 
+    // tを用意する。
     const float t = columns->Columns[column_index].OffsetNorm;
+    // x_offset は ImLerp から取得した X座標 オフセット。処理結果として呼び出し元に返す。
     const float x_offset = ImLerp(columns->OffMinX, columns->OffMaxX, t);
     return x_offset;
 }
 
+// Column 幅 Exを取得する。
 static float GetColumnWidthEx(ImGuiOldColumns* columns, int column_index, bool before_resize = false)
 {
     if (column_index < 0)
         column_index = columns->Current;
 
+    // オフセット normを用意する。
     float offset_norm;
     if (before_resize)
         offset_norm = columns->Columns[column_index + 1].OffsetNormBeforeResize - columns->Columns[column_index].OffsetNormBeforeResize;
@@ -4226,67 +4765,89 @@ static float GetColumnWidthEx(ImGuiOldColumns* columns, int column_index, bool b
     return ImGui::GetColumnOffsetFromNorm(columns, offset_norm);
 }
 
+// Column 幅を取得する。
 float ImGui::GetColumnWidth(int column_index)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // columns は columnsを保持し、処理結果として呼び出し元へ返す。
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     if (columns == NULL)
         return GetContentRegionAvail().x;
 
+    // 条件 (column_index < 0) を確認する。
     if (column_index < 0)
         column_index = columns->Current;
     return GetColumnOffsetFromNorm(columns, columns->Columns[column_index + 1].OffsetNorm - columns->Columns[column_index].OffsetNorm);
 }
 
+// Column オフセットを設定する。
 void ImGui::SetColumnOffset(int column_index, float offset)
 {
     ImGuiContext& g = *GImGui;
+    // window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow* window = g.CurrentWindow;
+    // columns は columnsを保持し、条件を満たすか判定するために使う。
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     IM_ASSERT(columns != NULL);
 
+    // 条件 (column_index < 0) を確認する。
     if (column_index < 0)
         column_index = columns->Current;
     IM_ASSERT(column_index < columns->Columns.Size);
 
+    // preserve 幅を用意する。
     const bool preserve_width = !(columns->Flags & ImGuiOldColumnFlags_NoPreserveWidths) && (column_index < columns->Count - 1);
+    // width は 幅を保持し、ImMax に渡すときに使う。
     const float width = preserve_width ? GetColumnWidthEx(columns, column_index, columns->IsBeingResized) : 0.0f;
 
+    // 条件 (!(columns->Flags & ImGuiOldColumnFlags_NoForceWithinWindow)) を確認する。
     if (!(columns->Flags & ImGuiOldColumnFlags_NoForceWithinWindow))
         offset = ImMin(offset, columns->OffMaxX - g.Style.ColumnsMinSpacing * (columns->Count - column_index));
     columns->Columns[column_index].OffsetNorm = GetColumnNormFromOffset(columns, offset - columns->OffMinX);
 
+    // 条件 (preserve_width) を確認する。
     if (preserve_width)
         SetColumnOffset(column_index + 1, offset + ImMax(g.Style.ColumnsMinSpacing, width));
 }
 
+// Column 幅を設定する。
 void ImGui::SetColumnWidth(int column_index, float width)
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。後続の計算や参照に使う。
     ImGuiWindow* window = GetCurrentWindowRead();
+    // columns は columnsを保持し、IM_ASSERT に渡すときに使う。
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     IM_ASSERT(columns != NULL);
 
+    // 条件 (column_index < 0) を確認する。
     if (column_index < 0)
         column_index = columns->Current;
     SetColumnOffset(column_index + 1, GetColumnOffset(column_index) + width);
 }
 
+// Column_Clip_Rectを積む。
 void ImGui::PushColumnClipRect(int column_index)
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。後続の計算や参照に使う。
     ImGuiWindow* window = GetCurrentWindowRead();
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     if (column_index < 0)
         column_index = columns->Current;
 
+    // * columnを用意する。
     ImGuiOldColumnData* column = &columns->Columns[column_index];
     PushClipRect(column->ClipRect.Min, column->ClipRect.Max, false);
 }
 
 // Get into the columns background draw command (which is generally the same draw command as before we called BeginColumns)
+// Columns_Backgroundを積む。
 void ImGui::PushColumnsBackground()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。SetWindowClipRectBeforeSetChannel に渡すときに使う。
     ImGuiWindow* window = GetCurrentWindowRead();
+    // columns は columnsを保持し、条件を満たすか判定するために使う。
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     if (columns->Count == 1)
         return;
@@ -4297,9 +4858,12 @@ void ImGui::PushColumnsBackground()
     columns->Splitter.SetCurrentChannel(window->DrawList, 0);
 }
 
+// Columns_Backgroundを取り出す。
 void ImGui::PopColumnsBackground()
 {
+    // window は GetCurrentWindowRead から取得した ウィンドウ。SetWindowClipRectBeforeSetChannel に渡すときに使う。
     ImGuiWindow* window = GetCurrentWindowRead();
+    // columns は columnsを保持し、条件を満たすか判定するために使う。
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     if (columns->Count == 1)
         return;
@@ -4309,42 +4873,54 @@ void ImGui::PopColumnsBackground()
     columns->Splitter.SetCurrentChannel(window->DrawList, columns->Current + 1);
 }
 
+// Or_Create_Columnsを検索する。
 ImGuiOldColumns* ImGui::FindOrCreateColumns(ImGuiWindow* window, ImGuiID id)
 {
     // We have few columns per window so for now we don't need bother much with turning this into a faster lookup.
+    // nがwindow->ColumnsStorage.Size未満の範囲を順に処理する。
     for (int n = 0; n < window->ColumnsStorage.Size; n++)
         if (window->ColumnsStorage[n].ID == id)
             return &window->ColumnsStorage[n];
 
+    // push_backを処理する。
     window->ColumnsStorage.push_back(ImGuiOldColumns());
+    // columns は columnsを保持し、処理結果として呼び出し元へ返す。
     ImGuiOldColumns* columns = &window->ColumnsStorage.back();
     columns->ID = id;
     return columns;
 }
 
+// Columns IDを取得する。
 ImGuiID ImGui::GetColumnsID(const char* str_id, int columns_count)
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。後続の計算や参照に使う。
     ImGuiWindow* window = GetCurrentWindow();
 
     // Differentiate column ID with an arbitrary prefix for cases where users name their columns set the same as another widget.
     // In addition, when an identifier isn't explicitly provided we include the number of columns in the hash to make it uniquer.
     PushID(0x11223347 + (str_id ? 0 : columns_count));
+    // id は GetID から取得した ID。処理結果として呼び出し元に返す。
     ImGuiID id = window->GetID(str_id ? str_id : "columns");
     PopID();
 
+    // IDを返す。
     return id;
 }
 
+// Columnsを開始する。
 void ImGui::BeginColumns(const char* str_id, int columns_count, ImGuiOldColumnFlags flags)
 {
     ImGuiContext& g = *GImGui;
+    // window は GetCurrentWindow から取得した ウィンドウ。IM_ASSERT に渡すときに使う。
     ImGuiWindow* window = GetCurrentWindow();
 
+    // IM_ASSERTを処理する。
     IM_ASSERT(columns_count >= 1);
     IM_ASSERT(window->DC.CurrentColumns == NULL);   // Nested columns are currently not supported
 
     // Acquire storage for the columns set
     ImGuiID id = GetColumnsID(str_id, columns_count);
+    // columns は FindOrCreateColumns から取得した columns。後続処理を続けられるか判定するために使う。
     ImGuiOldColumns* columns = FindOrCreateColumns(window, id);
     IM_ASSERT(columns->ID == id);
     columns->Current = 0;
@@ -4362,8 +4938,11 @@ void ImGui::BeginColumns(const char* str_id, int columns_count, ImGuiOldColumnFl
     // Set state for first column
     // We aim so that the right-most column will have the same clipping width as other after being clipped by parent ClipRect
     const float column_padding = g.Style.ItemSpacing.x;
+    // half_clip_extend_x は ImTrunc から取得した half clip extend X座標。後続の計算や参照に使う。
     const float half_clip_extend_x = ImTrunc(ImMax(window->WindowPadding.x * 0.5f, window->WindowBorderSize));
+    // max_1 は 最大 1を保持し、ImMin に渡すときに使う。
     const float max_1 = window->WorkRect.Max.x + column_padding - ImMax(column_padding - window->WindowPadding.x, 0.0f);
+    // max_2 は 最大 2を保持し、ImMin に渡すときに使う。
     const float max_2 = window->WorkRect.Max.x + half_clip_extend_x;
     columns->OffMinX = window->DC.Indent.x - column_padding + ImMax(column_padding - window->WindowPadding.x, 0.0f);
     columns->OffMaxX = ImMax(ImMin(max_1, max_2) - window->Pos.x, columns->OffMinX + 1.0f);
@@ -4378,24 +4957,30 @@ void ImGui::BeginColumns(const char* str_id, int columns_count, ImGuiOldColumnFl
     if (columns->Columns.Size == 0)
     {
         columns->Columns.reserve(columns_count + 1);
+        // nがcolumns_count + 1未満の範囲を順に処理する。各回で column.OffsetNormを更新する。push_backを処理する。
         for (int n = 0; n < columns_count + 1; n++)
         {
+            // column は 列を作業値として保持し、処理中に更新する。
             ImGuiOldColumnData column;
             column.OffsetNorm = n / (float)columns_count;
             columns->Columns.push_back(column);
         }
     }
 
+    // nがcolumns_count未満の範囲を順に処理する。各回で column->ClipRectを更新する。ClipWithFullを処理する。
     for (int n = 0; n < columns_count; n++)
     {
         // Compute clipping rectangle
         ImGuiOldColumnData* column = &columns->Columns[n];
+        // clip_x1 は IM_ROUND から取得した clip_x1。ImRect に渡すときに使う。
         float clip_x1 = IM_ROUND(window->Pos.x + GetColumnOffset(n));
+        // clip_x2 は IM_ROUND から取得した clip_x2。ImRect に渡すときに使う。
         float clip_x2 = IM_ROUND(window->Pos.x + GetColumnOffset(n + 1) - 1.0f);
         column->ClipRect = ImRect(clip_x1, -FLT_MAX, clip_x2, +FLT_MAX);
         column->ClipRect.ClipWithFull(window->ClipRect);
     }
 
+    // 条件 (columns->Count > 1) を確認する。
     if (columns->Count > 1)
     {
         columns->Splitter.Split(window->DrawList, 1 + columns->Count);
@@ -4405,7 +4990,9 @@ void ImGui::BeginColumns(const char* str_id, int columns_count, ImGuiOldColumnFl
 
     // We don't generally store Indent.x inside ColumnsOffset because it may be manipulated by the user.
     float offset_0 = GetColumnOffset(columns->Current);
+    // offset_1 は GetColumnOffset から取得した オフセット 1。後続の計算や参照に使う。
     float offset_1 = GetColumnOffset(columns->Current + 1);
+    // width は 幅を保持し、PushItemWidth に渡すときに使う。
     float width = offset_1 - offset_0;
     PushItemWidth(width * 0.65f);
     window->DC.ColumnsOffset.x = ImMax(column_padding - window->WindowPadding.x, 0.0f);
@@ -4414,15 +5001,20 @@ void ImGui::BeginColumns(const char* str_id, int columns_count, ImGuiOldColumnFl
     window->WorkRect.Max.y = window->ContentRegionRect.Max.y;
 }
 
+// window->DC.CursorPos.xを更新する。IM_ASSERTを処理する。
 void ImGui::NextColumn()
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems || window->DC.CurrentColumns == NULL)
         return;
 
+    // & gを用意する。
     ImGuiContext& g = *GImGui;
+    // columns は columnsを保持し、配列や一覧の参照位置を指定する。
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
 
+    // 条件 (columns->Count == 1) を確認する。
     if (columns->Count == 1)
     {
         window->DC.CursorPos.x = IM_TRUNC(window->Pos.x + window->DC.Indent.x + window->DC.ColumnsOffset.x);
@@ -4434,6 +5026,7 @@ void ImGui::NextColumn()
     if (++columns->Current == columns->Count)
         columns->Current = 0;
 
+    // アイテム 幅を取り出す。
     PopItemWidth();
 
     // Optimization: avoid PopClipRect() + SetCurrentChannel() + PushClipRect()
@@ -4442,6 +5035,7 @@ void ImGui::NextColumn()
     SetWindowClipRectBeforeSetChannel(window, column->ClipRect);
     columns->Splitter.SetCurrentChannel(window->DrawList, columns->Current + 1);
 
+    // column_paddingを用意する。
     const float column_padding = g.Style.ItemSpacing.x;
     columns->LineMaxY = ImMax(columns->LineMaxY, window->DC.CursorPos.y);
     if (columns->Current > 0)
@@ -4464,19 +5058,25 @@ void ImGui::NextColumn()
 
     // FIXME-COLUMNS: Share code with BeginColumns() - move code on columns setup.
     float offset_0 = GetColumnOffset(columns->Current);
+    // offset_1 は GetColumnOffset から取得した オフセット 1。後続の計算や参照に使う。
     float offset_1 = GetColumnOffset(columns->Current + 1);
+    // width は 幅を保持し、PushItemWidth に渡すときに使う。
     float width = offset_1 - offset_0;
     PushItemWidth(width * 0.65f);
     window->WorkRect.Max.x = window->Pos.x + offset_1 - column_padding;
 }
 
+// Columnsを終える。
 void ImGui::EndColumns()
 {
     ImGuiContext& g = *GImGui;
+    // window は GetCurrentWindow から取得した ウィンドウ。後続処理を続けられるか判定するために使う。
     ImGuiWindow* window = GetCurrentWindow();
+    // columns は columnsを保持し、条件を満たすか判定するために使う。
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     IM_ASSERT(columns != NULL);
 
+    // アイテム 幅を取り出す。
     PopItemWidth();
     if (columns->Count > 1)
     {
@@ -4484,6 +5084,7 @@ void ImGui::EndColumns()
         columns->Splitter.Merge(window->DrawList);
     }
 
+    // フラグを用意する。
     const ImGuiOldColumnFlags flags = columns->Flags;
     columns->LineMaxY = ImMax(columns->LineMaxY, window->DC.CursorPos.y);
     window->DC.CursorPos.y = columns->LineMaxY;
@@ -4497,18 +5098,27 @@ void ImGui::EndColumns()
     {
         // We clip Y boundaries CPU side because very long triangles are mishandled by some GPU drivers.
         const float y1 = ImMax(columns->HostCursorPosY, window->ClipRect.Min.y);
+        // y2 は ImMin から取得した y2。ImVec2 に渡すときに使う。
         const float y2 = ImMin(window->DC.CursorPos.y, window->ClipRect.Max.y);
+        // dragging_column は dragging 列を保持し、条件を満たすか判定するために使う。
         int dragging_column = -1;
+        // nがcolumns->Count未満の範囲を順に処理する。各回で ボタン Behaviorを処理する。Mouse_Cursorを設定する。
         for (int n = 1; n < columns->Count; n++)
         {
+            // column は 列を保持し、条件を満たすか判定するために使う。
             ImGuiOldColumnData* column = &columns->Columns[n];
+            // x は X座標を保持し、ImVec2 に渡すときに使う。
             float x = window->Pos.x + GetColumnOffset(n);
+            // column_id は 列 IDを保持し、条件を満たすか判定するために使う。
             const ImGuiID column_id = columns->ID + ImGuiID(n);
+            // column_hit_hw は ImTrunc から取得した 列 命中 hw。ImVec2 に渡すときに使う。
             const float column_hit_hw = ImTrunc(COLUMNS_HIT_RECT_HALF_THICKNESS * g.CurrentDpiScale);
+            // column_hit_rect は 列 命中 rectを保持し、条件を満たすか判定するために使う。
             const ImRect column_hit_rect(ImVec2(x - column_hit_hw, y1), ImVec2(x + column_hit_hw, y2));
             if (!ItemAdd(column_hit_rect, column_id, NULL, ImGuiItemFlags_NoNav))
                 continue;
 
+            // hoveredを用意する。
             bool hovered = false, held = false;
             if (!(flags & ImGuiOldColumnFlags_NoResize))
             {
@@ -4521,6 +5131,7 @@ void ImGui::EndColumns()
 
             // Draw column
             const ImU32 col = GetColorU32(held ? ImGuiCol_SeparatorActive : hovered ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator);
+            // xi は IM_TRUNC から取得した xi。ImVec2 に渡すときに使う。
             const float xi = IM_TRUNC(x);
             window->DrawList->AddLine(ImVec2(xi, y1 + 1.0f), ImVec2(xi, y2), col);
         }
@@ -4529,15 +5140,18 @@ void ImGui::EndColumns()
         if (dragging_column != -1)
         {
             if (!columns->IsBeingResized)
+                // nがcolumns->Count + 1未満の範囲を順に処理する。各回で columns->Columns[n].OffsetNormBeforeResizeを更新する。
                 for (int n = 0; n < columns->Count + 1; n++)
                     columns->Columns[n].OffsetNormBeforeResize = columns->Columns[n].OffsetNorm;
             columns->IsBeingResized = is_being_resized = true;
+            // x は GetDraggedColumnOffset から取得した X座標。ImVec2 に渡すときに使う。
             float x = GetDraggedColumnOffset(columns, dragging_column);
             SetColumnOffset(dragging_column, x);
         }
     }
     columns->IsBeingResized = is_being_resized;
 
+    // window->WorkRectを更新する。
     window->WorkRect = window->ParentWorkRect;
     window->ParentWorkRect = columns->HostBackupParentWorkRect;
     window->DC.CurrentColumns = NULL;
@@ -4546,20 +5160,25 @@ void ImGui::EndColumns()
     NavUpdateCurrentWindowIsScrollPushableX();
 }
 
+// IM_ASSERTを処理する。Columnsを終える。
 void ImGui::Columns(int columns_count, const char* id, bool borders)
 {
+    // window は GetCurrentWindow から取得した ウィンドウ。後続の計算や参照に使う。
     ImGuiWindow* window = GetCurrentWindow();
     IM_ASSERT(columns_count >= 1);
 
+    // フラグを用意する。
     ImGuiOldColumnFlags flags = (borders ? 0 : ImGuiOldColumnFlags_NoBorder);
     //flags |= ImGuiOldColumnFlags_NoPreserveWidths; // NB: Legacy behavior
     ImGuiOldColumns* columns = window->DC.CurrentColumns;
     if (columns != NULL && columns->Count == columns_count && columns->Flags == flags)
         return;
 
+    // 条件 (columns != NULL) を確認する。
     if (columns != NULL)
         EndColumns();
 
+    // 条件 (columns_count != 1) を確認する。
     if (columns_count != 1)
         BeginColumns(id, columns_count, flags);
 }

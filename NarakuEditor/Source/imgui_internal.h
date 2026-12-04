@@ -1,3 +1,4 @@
+// Dear ImGui のUI状態と描画や入力を扱う共通コード。
 // dear imgui, v1.92.5 WIP
 // (internal structures/api)
 
@@ -382,6 +383,7 @@ IMGUI_API const char*   ImHashSkipUncontributingPrefix(const char* label);
 
 // Helpers: Sorting
 #ifndef ImQsort
+/// @brief qsortを処理する。
 inline void             ImQsort(void* base, size_t count, size_t size_of_element, int(IMGUI_CDECL *compare_func)(void const*, void const*)) { if (count > 1) qsort(base, count, size_of_element, compare_func); }
 #endif
 
@@ -389,9 +391,13 @@ inline void             ImQsort(void* base, size_t count, size_t size_of_element
 IMGUI_API ImU32         ImAlphaBlendColors(ImU32 col_a, ImU32 col_b);
 
 // Helpers: Bit manipulation
+/// @brief ImIsPowerOfTwo の条件を判定して結果を返す。
 inline bool             ImIsPowerOfTwo(int v)               { return v != 0 && (v & (v - 1)) == 0; }
+/// @brief ImIsPowerOfTwo の条件を判定して結果を返す。
 inline bool             ImIsPowerOfTwo(ImU64 v)             { return v != 0 && (v & (v - 1)) == 0; }
+/// @brief vを更新する。
 inline int              ImUpperPowerOfTwo(int v)            { v--; v |= v >> 1; v |= v >> 2; v |= v >> 4; v |= v >> 8; v |= v >> 16; v++; return v; }
+/// @brief vを更新する。
 inline unsigned int     ImCountSetBits(unsigned int v)      { unsigned int count = 0; while (v > 0) { v = v & (v - 1); count++; } return count; }
 
 // Helpers: String
@@ -410,10 +416,14 @@ IMGUI_API void          ImStrTrimBlanks(char* str);                             
 IMGUI_API const char*   ImStrSkipBlank(const char* str);                                    // Find first non-blank character.
 IMGUI_API int           ImStrlenW(const ImWchar* str);                                      // Computer string length (ImWchar string)
 IMGUI_API const char*   ImStrbol(const char* buf_mid_line, const char* buf_begin);          // Find beginning-of-line
+/// @brief ImToUpperを処理する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 inline char             ImToUpper(char c)               { return (c >= 'a' && c <= 'z') ? c &= ~32 : c; }
+/// @brief ImCharIsBlankA の条件を判定して結果を返す。
 inline bool             ImCharIsBlankA(char c)          { return c == ' ' || c == '\t'; }
+/// @brief ImCharIsBlankW の条件を判定して結果を返す。
 inline bool             ImCharIsBlankW(unsigned int c)  { return c == ' ' || c == '\t' || c == 0x3000; }
+/// @brief ImCharIsXdigitA の条件を判定して結果を返す。
 inline bool             ImCharIsXdigitA(char c)         { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'); }
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
@@ -457,10 +467,15 @@ IMGUI_API const char*   ImTextCalcWordWrapNextLineStart(const char* text, const 
 #ifdef IMGUI_DISABLE_FILE_FUNCTIONS
 #define IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS
 typedef void* ImFileHandle;
+/// @brief Im ファイル Openを処理する。
 inline ImFileHandle         ImFileOpen(const char*, const char*)                    { return NULL; }
+/// @brief ImFileClose の条件を判定して結果を返す。
 inline bool                 ImFileClose(ImFileHandle)                               { return false; }
+/// @brief Im ファイル Get サイズを処理する。
 inline ImU64                ImFileGetSize(ImFileHandle)                             { return (ImU64)-1; }
+/// @brief Im ファイル Readを処理する。
 inline ImU64                ImFileRead(void*, ImU64, ImU64, ImFileHandle)           { return 0; }
+/// @brief Im ファイル Writeを処理する。
 inline ImU64                ImFileWrite(const void*, ImU64, ImU64, ImFileHandle)    { return 0; }
 #endif
 #ifndef IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS
@@ -488,55 +503,98 @@ IM_MSVC_RUNTIME_CHECKS_OFF
 #define ImAtan2(Y, X)       atan2f((Y), (X))
 #define ImAtof(STR)         atof(STR)
 #define ImCeil(X)           ceilf(X)
+/// @brief ImPowを処理する。
 inline float  ImPow(float x, float y)    { return powf(x, y); }          // DragBehaviorT/SliderBehaviorT uses ImPow with either float/double and need the precision
+/// @brief ImPowを処理する。
 inline double ImPow(double x, double y)  { return pow(x, y); }
+/// @brief ImLogを処理する。
 inline float  ImLog(float x)             { return logf(x); }             // DragBehaviorT/SliderBehaviorT uses ImLog with either float/double and need the precision
+/// @brief ImLogを処理する。
 inline double ImLog(double x)            { return log(x); }
+/// @brief ImAbsを処理する。
 inline int    ImAbs(int x)               { return x < 0 ? -x : x; }
+/// @brief ImAbsを処理する。
 inline float  ImAbs(float x)             { return fabsf(x); }
+/// @brief ImAbsを処理する。
 inline double ImAbs(double x)            { return fabs(x); }
+/// @brief ImSignを処理する。
 inline float  ImSign(float x)            { return (x < 0.0f) ? -1.0f : (x > 0.0f) ? 1.0f : 0.0f; } // Sign operator - returns -1, 0 or 1 based on sign of argument
+/// @brief ImSignを処理する。
 inline double ImSign(double x)           { return (x < 0.0) ? -1.0 : (x > 0.0) ? 1.0 : 0.0; }
 #ifdef IMGUI_ENABLE_SSE
+/// @brief ImRsqrtを処理する。
 inline float  ImRsqrt(float x)           { return _mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(x))); }
 #else
+/// @brief ImRsqrtを処理する。
 inline float  ImRsqrt(float x)           { return 1.0f / sqrtf(x); }
 #endif
+/// @brief ImRsqrtを処理する。
 inline double ImRsqrt(double x)          { return 1.0 / sqrt(x); }
 #endif
 // - ImMin/ImMax/ImClamp/ImLerp/ImSwap are used by widgets which support variety of types: signed/unsigned int/long long float/double
 // (Exceptionally using templates here but we could also redefine them for those types)
+/// @brief Im 最小を処理する。
 template<typename T> T ImMin(T lhs, T rhs)                              { return lhs < rhs ? lhs : rhs; }
+/// @brief Im 最大を処理する。
 template<typename T> T ImMax(T lhs, T rhs)                              { return lhs >= rhs ? lhs : rhs; }
+/// @brief ImClampを処理する。
 template<typename T> T ImClamp(T v, T mn, T mx)                         { return (v < mn) ? mn : (v > mx) ? mx : v; }
+/// @brief ImLerpを処理する。
 template<typename T> T ImLerp(T a, T b, float t)                        { return (T)(a + (b - a) * t); }
+/// @brief aを更新する。bを更新する。
 template<typename T> void ImSwap(T& a, T& b)                            { T tmp = a; a = b; b = tmp; }
+/// @brief ImAddClampOverflowを処理する。
 template<typename T> T ImAddClampOverflow(T a, T b, T mn, T mx)         { if (b < 0 && (a < mn - b)) return mn; if (b > 0 && (a > mx - b)) return mx; return a + b; }
+/// @brief ImSubClampOverflowを処理する。
 template<typename T> T ImSubClampOverflow(T a, T b, T mn, T mx)         { if (b > 0 && (a < mn + b)) return mn; if (b < 0 && (a > mx + b)) return mx; return a - b; }
 // - Misc maths helpers
+/// @brief Im 最小を処理する。
 inline ImVec2 ImMin(const ImVec2& lhs, const ImVec2& rhs)               { return ImVec2(lhs.x < rhs.x ? lhs.x : rhs.x, lhs.y < rhs.y ? lhs.y : rhs.y); }
+/// @brief Im 最大を処理する。
 inline ImVec2 ImMax(const ImVec2& lhs, const ImVec2& rhs)               { return ImVec2(lhs.x >= rhs.x ? lhs.x : rhs.x, lhs.y >= rhs.y ? lhs.y : rhs.y); }
+/// @brief ImClampを処理する。
 inline ImVec2 ImClamp(const ImVec2& v, const ImVec2&mn, const ImVec2&mx){ return ImVec2((v.x < mn.x) ? mn.x : (v.x > mx.x) ? mx.x : v.x, (v.y < mn.y) ? mn.y : (v.y > mx.y) ? mx.y : v.y); }
+/// @brief ImLerpを処理する。
 inline ImVec2 ImLerp(const ImVec2& a, const ImVec2& b, float t)         { return ImVec2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); }
+/// @brief ImLerpを処理する。
 inline ImVec2 ImLerp(const ImVec2& a, const ImVec2& b, const ImVec2& t) { return ImVec2(a.x + (b.x - a.x) * t.x, a.y + (b.y - a.y) * t.y); }
+/// @brief ImLerpを処理する。
 inline ImVec4 ImLerp(const ImVec4& a, const ImVec4& b, float t)         { return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t); }
+/// @brief ImSaturateを処理する。
 inline float  ImSaturate(float f)                                       { return (f < 0.0f) ? 0.0f : (f > 1.0f) ? 1.0f : f; }
+/// @brief ImLengthSqrを処理する。
 inline float  ImLengthSqr(const ImVec2& lhs)                            { return (lhs.x * lhs.x) + (lhs.y * lhs.y); }
+/// @brief ImLengthSqrを処理する。
 inline float  ImLengthSqr(const ImVec4& lhs)                            { return (lhs.x * lhs.x) + (lhs.y * lhs.y) + (lhs.z * lhs.z) + (lhs.w * lhs.w); }
+/// @brief ImInvLengthを処理する。
 inline float  ImInvLength(const ImVec2& lhs, float fail_value)          { float d = (lhs.x * lhs.x) + (lhs.y * lhs.y); if (d > 0.0f) return ImRsqrt(d); return fail_value; }
+/// @brief ImTruncを処理する。
 inline float  ImTrunc(float f)                                          { return (float)(int)(f); }
+/// @brief ImTruncを処理する。
 inline ImVec2 ImTrunc(const ImVec2& v)                                  { return ImVec2((float)(int)(v.x), (float)(int)(v.y)); }
+/// @brief Im 床を処理する。
 inline float  ImFloor(float f)                                          { return (float)((f >= 0 || (float)(int)f == f) ? (int)f : (int)f - 1); } // Decent replacement for floorf()
+/// @brief Im 床を処理する。
 inline ImVec2 ImFloor(const ImVec2& v)                                  { return ImVec2(ImFloor(v.x), ImFloor(v.y)); }
+/// @brief ImTrunc64を処理する。
 inline float  ImTrunc64(float f)                                        { return (float)(ImS64)(f); }
+/// @brief ImRound64を処理する。
 inline float  ImRound64(float f)                                        { return (float)(ImS64)(f + 0.5f); }
+/// @brief ImModPositiveを処理する。
 inline int    ImModPositive(int a, int b)                               { return (a + b) % b; }
+/// @brief ImDotを処理する。
 inline float  ImDot(const ImVec2& a, const ImVec2& b)                   { return a.x * b.x + a.y * b.y; }
+/// @brief ImRotateを処理する。
 inline ImVec2 ImRotate(const ImVec2& v, float cos_a, float sin_a)       { return ImVec2(v.x * cos_a - v.y * sin_a, v.x * sin_a + v.y * cos_a); }
+/// @brief ImLinearSweepを処理する。
 inline float  ImLinearSweep(float current, float target, float speed)   { if (current < target) return ImMin(current + speed, target); if (current > target) return ImMax(current - speed, target); return current; }
+/// @brief ImLinearRemapClampを処理する。
 inline float  ImLinearRemapClamp(float s0, float s1, float d0, float d1, float x) { return ImSaturate((x - s0) / (s1 - s0)) * (d1 - d0) + d0; }
+/// @brief ImMulを処理する。
 inline ImVec2 ImMul(const ImVec2& lhs, const ImVec2& rhs)               { return ImVec2(lhs.x * rhs.x, lhs.y * rhs.y); }
+/// @brief ImIsFloatAboveGuaranteedIntegerPrecision の条件を判定して結果を返す。
 inline bool   ImIsFloatAboveGuaranteedIntegerPrecision(float f)         { return f <= -16777216 || f >= 16777216; }
+/// @brief avgを更新する。
 inline float  ImExponentialMovingAverage(float avg, float sample, int n){ avg -= avg / n; avg += sample / n; return avg; }
 IM_MSVC_RUNTIME_CHECKS_RESTORE
 
@@ -549,87 +607,138 @@ IMGUI_API ImVec2     ImLineClosestPoint(const ImVec2& a, const ImVec2& b, const 
 IMGUI_API bool       ImTriangleContainsPoint(const ImVec2& a, const ImVec2& b, const ImVec2& c, const ImVec2& p);
 IMGUI_API ImVec2     ImTriangleClosestPoint(const ImVec2& a, const ImVec2& b, const ImVec2& c, const ImVec2& p);
 IMGUI_API void       ImTriangleBarycentricCoords(const ImVec2& a, const ImVec2& b, const ImVec2& c, const ImVec2& p, float& out_u, float& out_v, float& out_w);
+/// @brief Im 三角形 エリアを処理する。
 inline float         ImTriangleArea(const ImVec2& a, const ImVec2& b, const ImVec2& c)          { return ImFabs((a.x * (b.y - c.y)) + (b.x * (c.y - a.y)) + (c.x * (a.y - b.y))) * 0.5f; }
+/// @brief ImTriangleIsClockwise の条件を判定して結果を返す。
 inline bool          ImTriangleIsClockwise(const ImVec2& a, const ImVec2& b, const ImVec2& c)   { return ((b.x - a.x) * (c.y - b.y)) - ((c.x - b.x) * (b.y - a.y)) > 0.0f; }
 
 // Helper: ImVec1 (1D vector)
 // (this odd construct is used to facilitate the transition between 1D and 2D, and the maintenance of some branches/patches)
+/// @brief struct ImVec1を処理する。
 IM_MSVC_RUNTIME_CHECKS_OFF
 struct ImVec1
 {
+    // x は X座標を保持し、関連する処理で状態や値を参照するために使う。
     float   x;
+    /// @brief ImVec1を処理する。
     constexpr ImVec1()         : x(0.0f) { }
+    /// @brief ImVec1を処理する。
     constexpr ImVec1(float _x) : x(_x) { }
 };
 
 // Helper: ImVec2i (2D vector, integer)
 struct ImVec2i
 {
+    /// x は X座標を保持し、処理結果として呼び出し元へ返す。 y は Y座標を保持し、処理結果として呼び出し元へ返す。
     int         x, y;
+    /// @brief ImVec2iを処理する。
     constexpr ImVec2i()                             : x(0), y(0) {}
+    /// @brief ImVec2iを処理する。
     constexpr ImVec2i(int _x, int _y)               : x(_x), y(_y) {}
 };
 
 // Helper: ImVec2ih (2D vector, half-size integer, for long-term packed storage)
 struct ImVec2ih
 {
+    /// x は X座標を保持し、処理結果として呼び出し元へ返す。 y は Y座標を保持し、処理結果として呼び出し元へ返す。
     short   x, y;
+    /// @brief ImVec2ihを処理する。
     constexpr ImVec2ih()                           : x(0), y(0) {}
+    /// @brief ImVec2ihを処理する。
     constexpr ImVec2ih(short _x, short _y)         : x(_x), y(_y) {}
+    /// @brief ImVec2ihを処理する。
     constexpr explicit ImVec2ih(const ImVec2& rhs) : x((short)rhs.x), y((short)rhs.y) {}
 };
 
 // Helper: ImRect (2D axis aligned bounding-box)
 // NB: we can't rely on ImVec2 math operators being available here!
+/// @brief Min.xを更新する。Min.yを更新する。
 struct IMGUI_API ImRect
 {
     ImVec2      Min;    // Upper-left
     ImVec2      Max;    // Lower-right
 
+    /// @brief ImRectを処理する。
     constexpr ImRect()                                        : Min(0.0f, 0.0f), Max(0.0f, 0.0f)  {}
+    /// @brief ImRectを処理する。
     constexpr ImRect(const ImVec2& min, const ImVec2& max)    : Min(min), Max(max)                {}
+    /// @brief ImRectを処理する。
     constexpr ImRect(const ImVec4& v)                         : Min(v.x, v.y), Max(v.z, v.w)      {}
+    /// @brief ImRectを処理する。
     constexpr ImRect(float x1, float y1, float x2, float y2)  : Min(x1, y1), Max(x2, y2)          {}
 
+    /// @brief 中心を取得する。
     ImVec2      GetCenter() const                   { return ImVec2((Min.x + Max.x) * 0.5f, (Min.y + Max.y) * 0.5f); }
+    /// @brief サイズを取得する。
     ImVec2      GetSize() const                     { return ImVec2(Max.x - Min.x, Max.y - Min.y); }
+    /// @brief 幅を取得する。
     float       GetWidth() const                    { return Max.x - Min.x; }
+    /// @brief 高さを取得する。
     float       GetHeight() const                   { return Max.y - Min.y; }
+    /// @brief エリアを取得する。
     float       GetArea() const                     { return (Max.x - Min.x) * (Max.y - Min.y); }
+    /// @brief TLを取得する。
     ImVec2      GetTL() const                       { return Min; }                   // Top-left
+    /// @brief TRを取得する。
     ImVec2      GetTR() const                       { return ImVec2(Max.x, Min.y); }  // Top-right
+    /// @brief BLを取得する。
     ImVec2      GetBL() const                       { return ImVec2(Min.x, Max.y); }  // Bottom-left
+    /// @brief BRを取得する。
     ImVec2      GetBR() const                       { return Max; }                   // Bottom-right
+    /// @brief 各辺と判定点の外積の符号を比較しXZ平面で三角形内にあるか判定する。
     bool        Contains(const ImVec2& p) const     { return p.x     >= Min.x && p.y     >= Min.y && p.x     <  Max.x && p.y     <  Max.y; }
+    /// @brief 各辺と判定点の外積の符号を比較しXZ平面で三角形内にあるか判定する。
     bool        Contains(const ImRect& r) const     { return r.Min.x >= Min.x && r.Min.y >= Min.y && r.Max.x <= Max.x && r.Max.y <= Max.y; }
+    /// @brief ContainsWithPad の条件を判定して結果を返す。
     bool        ContainsWithPad(const ImVec2& p, const ImVec2& pad) const { return p.x >= Min.x - pad.x && p.y >= Min.y - pad.y && p.x < Max.x + pad.x && p.y < Max.y + pad.y; }
+    /// @brief Overlaps の条件を判定して結果を返す。
     bool        Overlaps(const ImRect& r) const     { return r.Min.y <  Max.y && r.Max.y >  Min.y && r.Min.x <  Max.x && r.Max.x >  Min.x; }
+    /// @brief Min.xを更新する。Min.yを更新する。
     void        Add(const ImVec2& p)                { if (Min.x > p.x)     Min.x = p.x;     if (Min.y > p.y)     Min.y = p.y;     if (Max.x < p.x)     Max.x = p.x;     if (Max.y < p.y)     Max.y = p.y; }
+    /// @brief Min.xを更新する。Min.yを更新する。
     void        Add(const ImRect& r)                { if (Min.x > r.Min.x) Min.x = r.Min.x; if (Min.y > r.Min.y) Min.y = r.Min.y; if (Max.x < r.Max.x) Max.x = r.Max.x; if (Max.y < r.Max.y) Max.y = r.Max.y; }
+    /// @brief Min.xを更新する。Min.yを更新する。
     void        Expand(const float amount)          { Min.x -= amount;   Min.y -= amount;   Max.x += amount;   Max.y += amount; }
+    /// @brief Min.xを更新する。Min.yを更新する。
     void        Expand(const ImVec2& amount)        { Min.x -= amount.x; Min.y -= amount.y; Max.x += amount.x; Max.y += amount.y; }
+    /// @brief Min.xを更新する。Min.yを更新する。
     void        Translate(const ImVec2& d)          { Min.x += d.x; Min.y += d.y; Max.x += d.x; Max.y += d.y; }
+    /// @brief Min.xを更新する。Max.xを更新する。
     void        TranslateX(float dx)                { Min.x += dx; Max.x += dx; }
+    /// @brief Min.yを更新する。Max.yを更新する。
     void        TranslateY(float dy)                { Min.y += dy; Max.y += dy; }
+    /// @brief 最小を更新する。最大を更新する。
     void        ClipWith(const ImRect& r)           { Min = ImMax(Min, r.Min); Max = ImMin(Max, r.Max); }                   // Simple version, may lead to an inverted rectangle, which is fine for Contains/Overlaps test but not for display.
+    /// @brief 最小を更新する。最大を更新する。
     void        ClipWithFull(const ImRect& r)       { Min = ImClamp(Min, r.Min, r.Max); Max = ImClamp(Max, r.Min, r.Max); } // Full version, ensure both points are fully clipped.
+    /// @brief Min.xを更新する。Min.yを更新する。
     void        Floor()                             { Min.x = IM_TRUNC(Min.x); Min.y = IM_TRUNC(Min.y); Max.x = IM_TRUNC(Max.x); Max.y = IM_TRUNC(Max.y); }
+    /// @brief Invertedに該当するか判定する。
     bool        IsInverted() const                  { return Min.x > Max.x || Min.y > Max.y; }
+    /// @brief Vec4へ変換する。
     ImVec4      ToVec4() const                      { return ImVec4(Min.x, Min.y, Max.x, Max.y); }
+    /// @brief & AsVec4() constを処理する。
     const ImVec4& AsVec4() const                    { return *(const ImVec4*)&Min.x; }
 };
 
 // Helper: ImBitArray
 #define         IM_BITARRAY_TESTBIT(_ARRAY, _N)                 ((_ARRAY[(_N) >> 5] & ((ImU32)1 << ((_N) & 31))) != 0) // Macro version of ImBitArrayTestBit(): ensure args have side-effect or are costly!
 #define         IM_BITARRAY_CLEARBIT(_ARRAY, _N)                ((_ARRAY[(_N) >> 5] &= ~((ImU32)1 << ((_N) & 31))))    // Macro version of ImBitArrayClearBit(): ensure args have side-effect or are costly!
+/// @brief Im Bit Array Get Storage サイズ In Bytesを処理する。
 inline size_t   ImBitArrayGetStorageSizeInBytes(int bitcount)   { return (size_t)((bitcount + 31) >> 5) << 2; }
+/// @brief memsetを処理する。
 inline void     ImBitArrayClearAllBits(ImU32* arr, int bitcount){ memset(arr, 0, ImBitArrayGetStorageSizeInBytes(bitcount)); }
+/// @brief ImBitArrayTestBit の条件を判定して結果を返す。
 inline bool     ImBitArrayTestBit(const ImU32* arr, int n)      { ImU32 mask = (ImU32)1 << (n & 31); return (arr[n >> 5] & mask) != 0; }
+/// @brief arr[n >> 5]を更新する。
 inline void     ImBitArrayClearBit(ImU32* arr, int n)           { ImU32 mask = (ImU32)1 << (n & 31); arr[n >> 5] &= ~mask; }
+/// @brief arr[n >> 5]を更新する。
 inline void     ImBitArraySetBit(ImU32* arr, int n)             { ImU32 mask = (ImU32)1 << (n & 31); arr[n >> 5] |= mask; }
+/// @brief arr[n >> 5]を更新する。nを更新する。
 inline void     ImBitArraySetBitRange(ImU32* arr, int n, int n2) // Works on range [n..n2)
 {
     n2--;
+    // 条件 (n <= n2) を満たす間繰り返す。各回で arr[n >> 5]を更新する。nを更新する。
     while (n <= n2)
     {
         int a_mod = (n & 31);
@@ -647,26 +756,42 @@ typedef ImU32* ImBitArrayPtr; // Name for use in structs
 template<int BITCOUNT, int OFFSET = 0>
 struct ImBitArray
 {
+    /// Storage は Storageを保持し、処理結果として呼び出し元へ返す。
     ImU32           Storage[(BITCOUNT + 31) >> 5];
+    /// @brief All_Bitsを空にする。
     ImBitArray()                                { ClearAllBits(); }
+    /// @brief All_Bitsを空にする。
     void            ClearAllBits()              { memset(Storage, 0, sizeof(Storage)); }
+    /// @brief All_Bitsを設定する。
     void            SetAllBits()                { memset(Storage, 255, sizeof(Storage)); }
+    /// @brief TestBit の条件を判定して結果を返す。
     bool            TestBit(int n) const        { n += OFFSET; IM_ASSERT(n >= 0 && n < BITCOUNT); return IM_BITARRAY_TESTBIT(Storage, n); }
+    /// @brief Bitを設定する。
     void            SetBit(int n)               { n += OFFSET; IM_ASSERT(n >= 0 && n < BITCOUNT); ImBitArraySetBit(Storage, n); }
+    /// @brief Bitを空にする。
     void            ClearBit(int n)             { n += OFFSET; IM_ASSERT(n >= 0 && n < BITCOUNT); ImBitArrayClearBit(Storage, n); }
+    /// @brief Bit 範囲を設定する。
     void            SetBitRange(int n, int n2)  { n += OFFSET; n2 += OFFSET; IM_ASSERT(n >= 0 && n < BITCOUNT && n2 > n && n2 <= BITCOUNT); ImBitArraySetBitRange(Storage, n, n2); } // Works on range [n..n2)
+    /// @brief operator[] の条件を判定して結果を返す。
     bool            operator[](int n) const     { n += OFFSET; IM_ASSERT(n >= 0 && n < BITCOUNT); return IM_BITARRAY_TESTBIT(Storage, n); }
 };
 
 // Helper: ImBitVector
 // Store 1-bit per value.
+/// @brief resizeを処理する。memsetを処理する。
 struct IMGUI_API ImBitVector
 {
+    // Storage は Storageを保持し、処理結果として呼び出し元へ返す。
     ImVector<ImU32> Storage;
+    /// @brief resizeを処理する。memsetを処理する。
     void            Create(int sz)              { Storage.resize((sz + 31) >> 5); memset(Storage.Data, 0, (size_t)Storage.Size * sizeof(Storage.Data[0])); }
+    /// @brief clearを処理する。
     void            Clear()                     { Storage.clear(); }
+    /// @brief TestBit の条件を判定して結果を返す。
     bool            TestBit(int n) const        { IM_ASSERT(n < (Storage.Size << 5)); return IM_BITARRAY_TESTBIT(Storage.Data, n); }
+    /// @brief Bitを設定する。
     void            SetBit(int n)               { IM_ASSERT(n < (Storage.Size << 5)); ImBitArraySetBit(Storage.Data, n); }
+    /// @brief Bitを空にする。
     void            ClearBit(int n)             { IM_ASSERT(n < (Storage.Size << 5)); ImBitArrayClearBit(Storage.Data, n); }
 };
 IM_MSVC_RUNTIME_CHECKS_RESTORE
@@ -767,24 +892,40 @@ struct ImPool
     ImPoolIdx       FreeIdx;    // Next free idx to use
     ImPoolIdx       AliveCount; // Number of active/alive items (for display purpose)
 
+    /// @brief FreeIdxを更新する。
     ImPool()    { FreeIdx = AliveCount = 0; }
+    /// @brief ImPool が破棄されるときに保持している状態を終了する。
     ~ImPool()   { Clear(); }
+    /// @brief By キーを取得する。
     T*          GetByKey(ImGuiID key)               { int idx = Map.GetInt(key, -1); return (idx != -1) ? &Buf[idx] : NULL; }
+    /// @brief By インデックスを取得する。
     T*          GetByIndex(ImPoolIdx n)             { return &Buf[n]; }
+    /// @brief インデックスを取得する。
     ImPoolIdx   GetIndex(const T* p) const          { IM_ASSERT(p >= Buf.Data && p < Buf.Data + Buf.Size); return (ImPoolIdx)(p - Buf.Data); }
+    /// @brief Or Add By キーを取得する。
     T*          GetOrAddByKey(ImGuiID key)          { int* p_idx = Map.GetIntRef(key, -1); if (*p_idx != -1) return &Buf[*p_idx]; *p_idx = FreeIdx; return Add(); }
+    /// @brief 各辺と判定点の外積の符号を比較しXZ平面で三角形内にあるか判定する。
     bool        Contains(const T* p) const          { return (p >= Buf.Data && p < Buf.Data + Buf.Size); }
+    /// @brief Clearを処理する。clearを処理する。
     void        Clear()                             { for (int n = 0; n < Map.Data.Size; n++) { int idx = Map.Data[n].val_i; if (idx != -1) Buf[idx].~T(); } Map.Clear(); Buf.clear(); FreeIdx = AliveCount = 0; }
+    /// @brief resizeを処理する。FreeIdxを更新する。
     T*          Add()                               { int idx = FreeIdx; if (idx == Buf.Size) { Buf.resize(Buf.Size + 1); FreeIdx++; } else { FreeIdx = *(int*)&Buf[idx]; } IM_PLACEMENT_NEW(&Buf[idx]) T(); AliveCount++; return &Buf[idx]; }
+    /// @brief Removeを処理する。
     void        Remove(ImGuiID key, const T* p)     { Remove(key, GetIndex(p)); }
+    /// @brief *(int*)&Buf[idx]を更新する。FreeIdxを更新する。
     void        Remove(ImGuiID key, ImPoolIdx idx)  { Buf[idx].~T(); *(int*)&Buf[idx] = FreeIdx; FreeIdx = idx; Map.SetInt(key, -1); AliveCount--; }
+    /// @brief reserveを処理する。
     void        Reserve(int capacity)               { Buf.reserve(capacity); Map.Data.reserve(capacity); }
 
     // To iterate a ImPool: for (int n = 0; n < pool.GetMapSize(); n++) if (T* t = pool.TryGetMapData(n)) { ... }
     // Can be avoided if you know .Remove() has never been called on the pool, or AliveCount == GetMapSize()
+    /// @brief Alive 件数を取得する。
     int         GetAliveCount() const               { return AliveCount; }      // Number of active/alive items in the pool (for display purpose)
+    /// @brief Buf サイズを取得する。
     int         GetBufSize() const                  { return Buf.Size; }
+    /// @brief マップ サイズを取得する。
     int         GetMapSize() const                  { return Map.Data.Size; }   // It is the map we need iterate to find valid items, since we don't have "alive" storage anywhere
+    /// @brief Get マップ データの条件を満たす場合に処理する。
     T*          TryGetMapData(ImPoolIdx n)          { int idx = Map.Data[n].val_i; if (idx == -1) return NULL; return GetByIndex(idx); }
 };
 
@@ -910,25 +1051,33 @@ struct ImFontStackData
 struct ImGuiStyleVarInfo
 {
     ImU32           Count : 8;      // 1+
+    /// DataType は データ Typeを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDataType   DataType : 8;
     ImU32           Offset : 16;    // Offset in parent structure
+    /// @brief Var_Ptrを取得する。
     void* GetVarPtr(void* parent) const { return (void*)((unsigned char*)parent + Offset); }
 };
 
 // Stacked color modifier, backup of modified data so we can restore it
 struct ImGuiColorMod
 {
+    /// Col は 列を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiCol        Col;
+    /// BackupValue は Backup 値を保持し、関連する処理で状態や値を参照するために使う。
     ImVec4          BackupValue;
 };
 
 // Stacked style modifier, backup of modified data so we can restore it. Data type inferred from the variable.
 struct ImGuiStyleMod
 {
+    /// VarIdx は VarIdxを保持し、一覧から対象を特定するために使う。
     ImGuiStyleVar   VarIdx;
     union           { int BackupInt[2]; float BackupFloat[2]; };
+    /// @brief VarIdxを更新する。BackupInt[0]を更新する。
     ImGuiStyleMod(ImGuiStyleVar idx, int v)     { VarIdx = idx; BackupInt[0] = v; }
+    /// @brief VarIdxを更新する。BackupFloat[0]を更新する。
     ImGuiStyleMod(ImGuiStyleVar idx, float v)   { VarIdx = idx; BackupFloat[0] = v; }
+    /// @brief VarIdxを更新する。BackupFloat[0]を更新する。
     ImGuiStyleMod(ImGuiStyleVar idx, ImVec2 v)  { VarIdx = idx; BackupFloat[0] = v.x; BackupFloat[1] = v.y; }
 };
 
@@ -1163,12 +1312,18 @@ enum ImGuiPlotType
 struct IMGUI_API ImGuiComboPreviewData
 {
     ImRect          PreviewRect;
+    /// BackupCursorPos は Backup Cursor 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2          BackupCursorPos;
+    /// BackupCursorMaxPos は Backup Cursor 最大 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2          BackupCursorMaxPos;
+    /// BackupCursorPosPrevLine は Backup Cursor 位置 Prev Lineを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2          BackupCursorPosPrevLine;
+    /// BackupPrevLineTextBaseOffset は Backup Prev Line テキスト Base オフセットを保持し、関連する処理で状態や値を参照するために使う。
     float           BackupPrevLineTextBaseOffset;
+    /// BackupLayout は Backup レイアウトを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiLayoutType BackupLayout;
 
+    /// @brief memsetを処理する。
     ImGuiComboPreviewData() { memset(this, 0, sizeof(*this)); }
 };
 
@@ -1215,7 +1370,9 @@ struct IMGUI_API ImGuiInputTextDeactivatedState
     ImGuiID            ID;              // widget id owning the text state (which just got deactivated)
     ImVector<char>     TextA;           // text buffer
 
+    /// @brief memsetを処理する。
     ImGuiInputTextDeactivatedState()    { memset(this, 0, sizeof(*this)); }
+    /// @brief Free_Memoryを空にする。
     void    ClearFreeMemory()           { ID = 0; TextA.clear(); }
 };
 
@@ -1254,12 +1411,16 @@ struct IMGUI_API ImGuiInputTextState
     bool                    Edited;                 // edited this frame
     bool                    WantReloadUserBuf;      // force a reload of user buf so it may be modified externally. may be automatic in future version.
     ImS8                    LastMoveDirectionLR;    // ImGuiDir_Left or ImGuiDir_Right. track last movement direction so when cursor cross over a word-wrapping boundaries we can display it on either line depending on last move.s
+    // ReloadSelectionStart は Reload Selection 開始を保持し、関連する処理で状態や値を参照するために使う。
     int                     ReloadSelectionStart;
+    // ReloadSelectionEnd は Reload Selection 終了を保持し、関連する処理で状態や値を参照するために使う。
     int                     ReloadSelectionEnd;
 
     ImGuiInputTextState();
     ~ImGuiInputTextState();
+    /// @brief Textを空にする。
     void        ClearText()                 { TextLen = 0; TextA[0] = 0; CursorClamp(); }
+    /// @brief Free_Memoryを空にする。
     void        ClearFreeMemory()           { TextA.clear(); TextToRevertTo.clear(); }
     void        OnKeyPressed(int key);      // Cannot be inline because we call in code in stb_textedit.h implementation
     void        OnCharPressed(unsigned int c);
@@ -1322,33 +1483,51 @@ enum ImGuiNextWindowDataFlags_
 // Storage for SetNexWindow** functions
 struct ImGuiNextWindowData
 {
+    /// HasFlags は Has フラグを作業値として保持し、処理中に更新する。
     ImGuiNextWindowDataFlags    HasFlags;
 
     // Members below are NOT cleared. Always rely on HasFlags.
     ImGuiCond                   PosCond;
+    /// SizeCond は サイズ Condを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiCond                   SizeCond;
     ImGuiCond                   CollapsedCond;
     ImGuiCond                   DockCond;
+    /// PosVal は 位置 Valを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                      PosVal;
+    /// PosPivotVal は 位置 Pivot Valを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                      PosPivotVal;
+    /// SizeVal は サイズ Valを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                      SizeVal;
+    /// ContentSizeVal は Content サイズ Valを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2                      ContentSizeVal;
     ImVec2                      ScrollVal;
     ImGuiWindowFlags            WindowFlags;            // Only honored by BeginTable()
+    /// ChildFlags は Child フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiChildFlags             ChildFlags;
+    /// PosUndock は 位置 Undockのフラグ。対象の状態を表すために使う。
     bool                        PosUndock;
+    /// CollapsedVal は CollapsedValのフラグ。対象の状態を表すために使う。
     bool                        CollapsedVal;
+    /// SizeConstraintRect は サイズ Constraint Rectを保持し、関連する処理で状態や値を参照するために使う。
     ImRect                      SizeConstraintRect;
+    /// SizeCallback は サイズ Callbackを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiSizeCallback           SizeCallback;
+    /// SizeCallbackUserData は サイズ Callback User データを保持し、関連する処理で状態や値を参照するために使う。
     void*                       SizeCallbackUserData;
     float                       BgAlphaVal;             // Override background alpha
+    /// ViewportId は Viewport IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                     ViewportId;
+    /// DockId は Dock IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                     DockId;
+    /// WindowClass は ウィンドウ Classを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindowClass            WindowClass;
     ImVec2                      MenuBarOffsetMinVal;    // (Always on) This is not exposed publicly, so we don't clear it and it doesn't have a corresponding flag (could we? for consistency?)
+    /// RefreshFlagsVal は Refresh フラグ Valを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindowRefreshFlags     RefreshFlagsVal;
 
+    /// @brief memsetを処理する。
     ImGuiNextWindowData()       { memset(this, 0, sizeof(*this)); }
+    /// @brief フラグを空にする。
     inline void ClearFlags()    { HasFlags = ImGuiNextWindowDataFlags_None; }
 };
 
@@ -1378,13 +1557,16 @@ struct ImGuiNextItemData
     ImGuiDataTypeStorage        RefVal;             // Not exposed yet, for ImGuiInputTextFlags_ParseEmptyAsRefVal
     ImGuiID                     StorageId;          // Set by SetNextItemStorageID()
 
+    /// @brief memsetを処理する。Selection User データを更新する。
     ImGuiNextItemData()         { memset(this, 0, sizeof(*this)); SelectionUserData = -1; }
+    /// @brief フラグを空にする。
     inline void ClearFlags()    { HasFlags = ImGuiNextItemDataFlags_None; ItemFlags = ImGuiItemFlags_None; } // Also cleared manually by ItemAdd()!
 };
 
 // Status storage for the last submitted item
 struct ImGuiLastItemData
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID                 ID;
     ImGuiItemFlags          ItemFlags;          // See ImGuiItemFlags_ (called 'InFlags' before v1.91.4).
     ImGuiItemStatusFlags    StatusFlags;        // See ImGuiItemStatusFlags_
@@ -1395,6 +1577,7 @@ struct ImGuiLastItemData
     ImRect                  ClipRect;           // Clip rectangle at the time of submitting item. ONLY VALID IF (StatusFlags & ImGuiItemStatusFlags_HasClipRect) is set..
     ImGuiKeyChord           Shortcut;           // Shortcut at the time of submitting item. ONLY VALID IF (StatusFlags & ImGuiItemStatusFlags_HasShortcut) is set..
 
+    /// @brief memsetを処理する。
     ImGuiLastItemData()     { memset(this, 0, sizeof(*this)); }
 };
 
@@ -1404,47 +1587,69 @@ struct ImGuiLastItemData
 //   Only stored when the node is a potential candidate for landing on a Left arrow jump.
 struct ImGuiTreeNodeStackData
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID                 ID;
+    /// TreeFlags は Tree フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTreeNodeFlags      TreeFlags;
     ImGuiItemFlags          ItemFlags;      // Used for nav landing
     ImRect                  NavRect;        // Used for nav landing
     float                   DrawLinesX1;
     float                   DrawLinesToNodesY2;
+    /// DrawLinesTableColumn は Draw Lines Table 列を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTableColumnIdx     DrawLinesTableColumn;
 };
 
 // sizeof() = 20
+/// @brief memsetを処理する。
 struct IMGUI_API ImGuiErrorRecoveryState
 {
+    // SizeOfWindowStack は サイズ Of ウィンドウ Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfWindowStack;
+    // SizeOfIDStack は サイズ Of ID Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfIDStack;
+    // SizeOfTreeStack は サイズ Of Tree Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfTreeStack;
+    // SizeOfColorStack は サイズ Of 色 Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfColorStack;
+    // SizeOfStyleVarStack は サイズ Of Style Var Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfStyleVarStack;
+    // SizeOfFontStack は サイズ Of Font Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfFontStack;
+    // SizeOfFocusScopeStack は サイズ Of Focus Scope Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfFocusScopeStack;
+    // SizeOfGroupStack は サイズ Of Group Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfGroupStack;
+    // SizeOfItemFlagsStack は サイズ Of アイテム フラグ Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfItemFlagsStack;
+    // SizeOfBeginPopupStack は サイズ Of Begin Popup Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfBeginPopupStack;
+    // SizeOfDisabledStack は サイズ Of 無効 Stackを保持し、関連する処理で状態や値を参照するために使う。
     short   SizeOfDisabledStack;
 
+    /// @brief memsetを処理する。
     ImGuiErrorRecoveryState() { memset(this, 0, sizeof(*this)); }
 };
 
 // Data saved for each window pushed into the stack
 struct ImGuiWindowStackData
 {
+    /// Window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow*            Window;
+    /// ParentLastItemDataBackup は Parent 末尾 アイテム データ Backupを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiLastItemData       ParentLastItemDataBackup;
     ImGuiErrorRecoveryState StackSizesInBegin;          // Store size of various stacks for asserting
     bool                    DisabledOverrideReenable;   // Non-child window override disabled flag
+    /// DisabledOverrideReenableAlphaBackup は 無効 Override Reenable Alpha Backupを保持し、関連する処理で状態や値を参照するために使う。
     float                   DisabledOverrideReenableAlphaBackup;
 };
 
 struct ImGuiShrinkWidthItem
 {
+    /// Index は インデックスを保持し、一覧から対象を特定するために使う。
     int         Index;
+    /// Width は 幅を保持し、関連する処理で状態や値を参照するために使う。
     float       Width;
+    /// InitialWidth は Initial 幅を保持し、関連する処理で状態や値を参照するために使う。
     float       InitialWidth;
 };
 
@@ -1453,16 +1658,22 @@ struct ImGuiPtrOrIndex
     void*       Ptr;            // Either field can be set, not both. e.g. Dock node tab bars are loose while BeginTabBar() ones are in a pool.
     int         Index;          // Usually index in a main pool.
 
+    /// @brief Ptrを更新する。インデックスを更新する。
     ImGuiPtrOrIndex(void* ptr)  { Ptr = ptr; Index = -1; }
+    /// @brief Ptrを更新する。インデックスを更新する。
     ImGuiPtrOrIndex(int index)  { Ptr = NULL; Index = index; }
 };
 
 // Data used by IsItemDeactivated()/IsItemDeactivatedAfterEdit() functions
 struct ImGuiDeactivatedItemData
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID     ID;
+    /// ElapseFrame は Elapse フレームを保持し、関連する処理で状態や値を参照するために使う。
     int         ElapseFrame;
+    /// HasBeenEditedBefore は Has Been Edited 変更前のフラグ。対象の状態を表すために使う。
     bool        HasBeenEditedBefore;
+    /// IsAlive は IsAliveのフラグ。対象の状態を表すために使う。
     bool        IsAlive;
 };
 
@@ -1489,6 +1700,7 @@ struct ImGuiPopupData
     ImVec2              OpenPopupPos;   // Set on OpenPopup(), preferred popup position (typically == OpenMousePos when using mouse)
     ImVec2              OpenMousePos;   // Set on OpenPopup(), copy of mouse position at the time of opening popup
 
+    /// @brief memsetを処理する。Parent Nav レイヤーを更新する。
     ImGuiPopupData()    { memset(this, 0, sizeof(*this)); ParentNavLayer = OpenFrameCount = -1; }
 };
 
@@ -1556,6 +1768,7 @@ struct ImGuiInputEventAppFocused    { bool Focused; };
 struct ImGuiInputEvent
 {
     ImGuiInputEventType             Type;
+    /// Source は 元を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiInputSource                Source;
     ImU32                           EventId;        // Unique, sequential increasing integer to identify an event (if you need to correlate them to other data).
     union
@@ -1568,8 +1781,10 @@ struct ImGuiInputEvent
         ImGuiInputEventText         Text;           // if Type == ImGuiInputEventType_Text
         ImGuiInputEventAppFocused   AppFocused;     // if Type == ImGuiInputEventType_Focus
     };
+    /// AddedByTestEngine は Added By テスト Engineのフラグ。対象の状態を表すために使う。
     bool                            AddedByTestEngine;
 
+    /// @brief memsetを処理する。
     ImGuiInputEvent() { memset(this, 0, sizeof(*this)); }
 };
 
@@ -1583,13 +1798,17 @@ typedef ImS16 ImGuiKeyRoutingIndex;
 // Routing table entry (sizeof() == 16 bytes)
 struct ImGuiKeyRoutingData
 {
+    /// NextEntryIndex は 次 Entry インデックスを保持し、一覧から対象を特定するために使う。
     ImGuiKeyRoutingIndex            NextEntryIndex;
     ImU16                           Mods;               // Technically we'd only need 4-bits but for simplify we store ImGuiMod_ values which need 16-bits.
     ImU16                           RoutingCurrScore;   // [DEBUG] For debug display
     ImU16                           RoutingNextScore;   // Lower is better (0: perfect score)
+    /// RoutingCurr は RoutingCurrを作業値として保持し、処理中に更新する。
     ImGuiID                         RoutingCurr;
+    /// RoutingNext は Routing 次を作業値として保持し、処理中に更新する。
     ImGuiID                         RoutingNext;
 
+    /// @brief Next Entry インデックスを更新する。Modsを更新する。
     ImGuiKeyRoutingData()           { NextEntryIndex = -1; Mods = 0; RoutingCurrScore = RoutingNextScore = 0; RoutingCurr = RoutingNext = ImGuiKeyOwner_NoOwner; }
 };
 
@@ -1601,7 +1820,9 @@ struct ImGuiKeyRoutingTable
     ImVector<ImGuiKeyRoutingData>   Entries;
     ImVector<ImGuiKeyRoutingData>   EntriesNext;                    // Double-buffer to avoid reallocation (could use a shared buffer)
 
+    /// @brief Clearを処理する。
     ImGuiKeyRoutingTable()          { Clear(); }
+    /// @brief Index[n]を更新する。clearを処理する。
     void Clear()                    { for (int n = 0; n < IM_ARRAYSIZE(Index); n++) Index[n] = -1; Entries.clear(); EntriesNext.clear(); }
 };
 
@@ -1609,11 +1830,14 @@ struct ImGuiKeyRoutingTable
 // Stored in main context (1 per named key). In the future it might be merged into ImGuiKeyData.
 struct ImGuiKeyOwnerData
 {
+    /// OwnerCurr は OwnerCurrを作業値として保持し、処理中に更新する。
     ImGuiID     OwnerCurr;
+    /// OwnerNext は Owner 次を作業値として保持し、処理中に更新する。
     ImGuiID     OwnerNext;
     bool        LockThisFrame;      // Reading this key requires explicit owner id (until end of frame). Set by ImGuiInputFlags_LockThisFrame.
     bool        LockUntilRelease;   // Reading this key requires explicit owner id (until key is released). Set by ImGuiInputFlags_LockUntilRelease. When this is true LockThisFrame is always true as well.
 
+    /// @brief OwnerCurrを更新する。Lock This フレームを更新する。
     ImGuiKeyOwnerData()             { OwnerCurr = OwnerNext = ImGuiKeyOwner_NoOwner; LockThisFrame = LockUntilRelease = false; }
 };
 
@@ -1666,26 +1890,36 @@ enum ImGuiInputFlagsPrivate_
 // Note that Max is exclusive, so perhaps should be using a Begin/End convention.
 struct ImGuiListClipperRange
 {
+    /// Min は 最小を保持し、処理結果として呼び出し元へ返す。
     int     Min;
+    /// Max は 最大を保持し、処理結果として呼び出し元へ返す。
     int     Max;
     bool    PosToIndexConvert;      // Begin/End are absolute position (will be converted to indices later)
     ImS8    PosToIndexOffsetMin;    // Add to Min after converting to indices
     ImS8    PosToIndexOffsetMax;    // Add to Min after converting to indices
 
+    /// @brief FromIndicesを処理する。
     static ImGuiListClipperRange    FromIndices(int min, int max)                               { ImGuiListClipperRange r = { min, max, false, 0, 0 }; return r; }
+    /// @brief FromPositionsを処理する。
     static ImGuiListClipperRange    FromPositions(float y1, float y2, int off_min, int off_max) { ImGuiListClipperRange r = { (int)y1, (int)y2, true, (ImS8)off_min, (ImS8)off_max }; return r; }
 };
 
 // Temporary clipper data, buffers shared/reused between instances
 struct ImGuiListClipperData
 {
+    /// ListClipper は 一覧 Clipperを作業値として保持し、処理中に更新する。
     ImGuiListClipper*               ListClipper;
+    /// LossynessOffset は Lossyness オフセットを保持し、関連する処理で状態や値を参照するために使う。
     float                           LossynessOffset;
+    /// StepNo は ステップ Noを作業値として保持し、処理中に更新する。
     int                             StepNo;
+    /// ItemsFrozen は ItemsFrozenを作業値として保持し、処理中に更新する。
     int                             ItemsFrozen;
     ImVector<ImGuiListClipperRange> Ranges;
 
+    /// @brief memsetを処理する。
     ImGuiListClipperData()          { memset(this, 0, sizeof(*this)); }
+    /// @brief 一覧 Clipperを更新する。ステップ Noを更新する。
     void                            Reset(ImGuiListClipper* clipper) { ListClipper = clipper; StepNo = ItemsFrozen = 0; Ranges.resize(0); }
 };
 
@@ -1776,14 +2010,18 @@ struct ImGuiNavItemData
     float               DistAxial;      //      Move    // Best candidate axial distance to current NavId
     ImGuiSelectionUserData SelectionUserData;//I+Mov    // Best candidate SetNextItemSelectionUserData() value. Valid if (ItemFlags & ImGuiItemFlags_HasSelectionUserData)
 
+    /// @brief Clearを処理する。
     ImGuiNavItemData()  { Clear(); }
+    /// @brief ウィンドウを更新する。IDを更新する。
     void Clear()        { Window = NULL; ID = FocusScopeId = 0; ItemFlags = 0; SelectionUserData = -1; DistBox = DistCenter = DistAxial = FLT_MAX; }
 };
 
 // Storage for PushFocusScope(), g.FocusScopeStack[], g.NavFocusRoute[]
 struct ImGuiFocusScopeData
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID             ID;
+    /// WindowID は ウィンドウ IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID             WindowID;
 };
 
@@ -1800,9 +2038,11 @@ enum ImGuiTypingSelectFlags_
 };
 
 // Returned by GetTypingSelectRequest(), designed to eventually be public.
+/// @brief ImGuiTypingSelectRequestを処理する。
 struct IMGUI_API ImGuiTypingSelectRequest
 {
     ImGuiTypingSelectFlags  Flags;              // Flags passed to GetTypingSelectRequest()
+    // SearchBufferLen は Search バッファ Lenを保持し、関連する処理で状態や値を参照するために使う。
     int                     SearchBufferLen;
     const char*             SearchBuffer;       // Search buffer contents (use full string. unless SingleCharMode is set, in which case use SingleCharSize).
     bool                    SelectRequest;      // Set when buffer was modified this frame, requesting a selection.
@@ -1811,16 +2051,21 @@ struct IMGUI_API ImGuiTypingSelectRequest
 };
 
 // Storage for GetTypingSelectRequest()
+/// @brief memsetを処理する。SearchBuffer[0]を更新する。
 struct IMGUI_API ImGuiTypingSelectState
 {
     ImGuiTypingSelectRequest Request;           // User-facing data
     char            SearchBuffer[64];           // Search buffer: no need to make dynamic as this search is very transient.
     ImGuiID         FocusScope;
+    // LastRequestFrame は 末尾 Request フレームを保持し、関連する処理で状態や値を参照するために使う。
     int             LastRequestFrame = 0;
+    // LastRequestTime は 末尾 Request 時間を保持し、関連する処理で状態や値を参照するために使う。
     float           LastRequestTime = 0.0f;
     bool            SingleCharModeLock = false; // After a certain single char repeat count we lock into SingleCharMode. Two benefits: 1) buffer never fill, 2) we can provide an immediate SingleChar mode without timer elapsing.
 
+    /// @brief memsetを処理する。
     ImGuiTypingSelectState() { memset(this, 0, sizeof(*this)); }
+    /// @brief SearchBuffer[0]を更新する。Single Char モード Lockを更新する。
     void            Clear()  { SearchBuffer[0] = 0; SingleCharModeLock = false; } // We preserve remaining data for easier debugging
 };
 
@@ -1852,22 +2097,31 @@ enum ImGuiOldColumnFlags_
 struct ImGuiOldColumnData
 {
     float               OffsetNorm;             // Column start offset, normalized 0.0 (far left) -> 1.0 (far right)
+    /// OffsetNormBeforeResize は オフセット Norm 変更前 Resizeを保持し、処理対象の数や範囲を決めるために使う。
     float               OffsetNormBeforeResize;
     ImGuiOldColumnFlags Flags;                  // Not exposed
     ImRect              ClipRect;
 
+    /// @brief memsetを処理する。
     ImGuiOldColumnData() { memset(this, 0, sizeof(*this)); }
 };
 
 struct ImGuiOldColumns
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID             ID;
+    /// Flags は フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiOldColumnFlags Flags;
+    /// IsFirstFrame は Is 先頭 フレームのフラグ。対象の状態を表すために使う。
     bool                IsFirstFrame;
+    /// IsBeingResized は IsBeingResizedのフラグ。対象の状態を表すために使う。
     bool                IsBeingResized;
+    /// Current は 現在を保持し、関連する処理で状態や値を参照するために使う。
     int                 Current;
+    /// Count は 件数を保持し、関連する処理で状態や値を参照するために使う。
     int                 Count;
     float               OffMinX, OffMaxX;       // Offsets from HostWorkRect.Min.x
+    /// LineMinY は Line 最小 Y座標を保持し、関連する処理で状態や値を参照するために使う。 LineMaxY は Line 最大 Y座標を保持し、関連する処理で状態や値を参照するために使う。
     float               LineMinY, LineMaxY;
     float               HostCursorPosY;         // Backup of CursorPos at the time of BeginColumns()
     float               HostCursorMaxPosX;      // Backup of CursorMaxPos at the time of BeginColumns()
@@ -1877,6 +2131,7 @@ struct ImGuiOldColumns
     ImVector<ImGuiOldColumnData> Columns;
     ImDrawListSplitter  Splitter;
 
+    /// @brief memsetを処理する。
     ImGuiOldColumns()   { memset(this, 0, sizeof(*this)); }
 };
 
@@ -1888,15 +2143,20 @@ struct ImGuiBoxSelectState
 {
     // Active box-selection data (persistent, 1 active at a time)
     ImGuiID                 ID;
+    /// IsActive は Is 有効のフラグ。判定結果として呼び出し元に返す。
     bool                    IsActive;
+    /// IsStarting は IsStartingのフラグ。対象の状態を表すために使う。
     bool                    IsStarting;
     bool                    IsStartedFromVoid;  // Starting click was not from an item.
+    /// IsStartedSetNavIdOnce は Is Started Set Nav ID Onceのフラグ。対象の状態を表すために使う。
     bool                    IsStartedSetNavIdOnce;
+    /// RequestClear は RequestClearのフラグ。対象の状態を表すために使う。
     bool                    RequestClear;
     ImGuiKeyChord           KeyMods : 16;       // Latched key-mods for box-select logic.
     ImVec2                  StartPosRel;        // Start position in window-contents relative space (to support scrolling)
     ImVec2                  EndPosRel;          // End position in window-contents relative space
     ImVec2                  ScrollAccum;        // Scrolling accumulator (to behave at high-frame spaces)
+    /// Window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow*            Window;
 
     // Temporary/Transient data
@@ -1905,6 +2165,7 @@ struct ImGuiBoxSelectState
     ImRect                  BoxSelectRectPrev;  // Selection rectangle in absolute coordinates (derived every frame from BoxSelectStartPosRel and MousePos)
     ImRect                  BoxSelectRectCurr;
 
+    /// @brief memsetを処理する。
     ImGuiBoxSelectState()   { memset(this, 0, sizeof(*this)); }
 };
 
@@ -1916,34 +2177,47 @@ struct ImGuiBoxSelectState
 #define ImGuiSelectionUserData_Invalid        ((ImGuiSelectionUserData)-1)
 
 // Temporary storage for multi-select
+/// @brief Clearを処理する。IOを空にする。
 struct IMGUI_API ImGuiMultiSelectTempData
 {
     ImGuiMultiSelectIO      IO;                 // MUST BE FIRST FIELD. Requests are set and returned by BeginMultiSelect()/EndMultiSelect() + written to by user during the loop.
     ImGuiMultiSelectState*  Storage;
     ImGuiID                 FocusScopeId;       // Copied from g.CurrentFocusScopeId (unless another selection scope was pushed manually)
+    // Flags は フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiMultiSelectFlags   Flags;
+    // ScopeRectMin は Scope Rect 最小を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  ScopeRectMin;
+    // BackupCursorMaxPos は Backup Cursor 最大 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  BackupCursorMaxPos;
     ImGuiSelectionUserData  LastSubmittedItem;  // Copy of last submitted item data, used to merge output ranges.
+    // BoxSelectId は Box Select IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                 BoxSelectId;
+    // KeyMods は キー Modsを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiKeyChord           KeyMods;
     ImS8                    LoopRequestSetAll;  // -1: no operation, 0: clear all, 1: select all.
     bool                    IsEndIO;            // Set when switching IO from BeginMultiSelect() to EndMultiSelect() state.
     bool                    IsFocused;          // Set if currently focusing the selection scope (any item of the selection). May be used if you have custom shortcut associated to selection.
     bool                    IsKeyboardSetRange; // Set by BeginMultiSelect() when using Shift+Navigation. Because scrolling may be affected we can't afford a frame of lag with Shift+Navigation.
+    // NavIdPassedBy は Nav ID Passed Byのフラグ。対象の状態を表すために使う。
     bool                    NavIdPassedBy;
     bool                    RangeSrcPassedBy;   // Set by the item that matches RangeSrcItem.
     bool                    RangeDstPassedBy;   // Set by the item that matches NavJustMovedToId when IsSetRange is set.
 
+    /// @brief Clearを処理する。
     ImGuiMultiSelectTempData()  { Clear(); }
+    /// @brief IOを空にする。memsetを処理する。
     void Clear()            { size_t io_sz = sizeof(IO); ClearIO(); memset((void*)(&IO + 1), 0, sizeof(*this) - io_sz); } // Zero-clear except IO as we preserve IO.Requests[] buffer allocation.
+    /// @brief IOを空にする。
     void ClearIO()          { IO.Requests.resize(0); IO.RangeSrcItem = IO.NavIdItem = ImGuiSelectionUserData_Invalid; IO.NavIdSelected = IO.RangeSrcReset = false; }
 };
 
 // Persistent storage for multi-select (as long as selection is alive)
+/// @brief ウィンドウを更新する。IDを更新する。
 struct IMGUI_API ImGuiMultiSelectState
 {
+    // Window は ウィンドウを作業値として保持し、処理中に更新する。
     ImGuiWindow*            Window;
+    // ID は IDを作業値として保持し、処理中に更新する。
     ImGuiID                 ID;
     int                     LastFrameActive;    // Last used frame-count, for GC.
     int                     LastSelectionSize;  // Set by BeginMultiSelect() based on optional info provided by user. May be -1 if unknown.
@@ -1952,6 +2226,7 @@ struct IMGUI_API ImGuiMultiSelectState
     ImGuiSelectionUserData  RangeSrcItem;       //
     ImGuiSelectionUserData  NavIdItem;          // SetNextItemSelectionUserData() value for NavId (if part of submitted items)
 
+    /// @brief ウィンドウを更新する。IDを更新する。
     ImGuiMultiSelectState() { Window = NULL; ID = 0; LastFrameActive = LastSelectionSize = 0; RangeSelected = NavIdSelected = -1; RangeSrcItem = NavIdItem = ImGuiSelectionUserData_Invalid; }
 };
 
@@ -2013,6 +2288,7 @@ enum ImGuiDockNodeState
 };
 
 // sizeof() 156~192
+/// @brief Local フラグを更新する。Merged フラグの状態を進める。
 struct IMGUI_API ImGuiDockNode
 {
     ImGuiID                 ID;
@@ -2021,6 +2297,7 @@ struct IMGUI_API ImGuiDockNode
     ImGuiDockNodeFlags      LocalFlagsInWindows;        // (Write) Flags specific to this node, applied from windows
     ImGuiDockNodeFlags      MergedFlags;                // (Read)  Effective flags (== SharedFlags | LocalFlagsInNode | LocalFlagsInWindows)
     ImGuiDockNodeState      State;
+    // ParentNode は ParentNodeを保持し、処理結果として呼び出し元へ返す。
     ImGuiDockNode*          ParentNode;
     ImGuiDockNode*          ChildNodes[2];              // [Split node only] Child nodes (left/right or top/bottom). Consider switching to an array.
     ImVector<ImGuiWindow*>  Windows;                    // Note: unordered list! Iterate TabBar->Tabs for user-order.
@@ -2030,8 +2307,10 @@ struct IMGUI_API ImGuiDockNode
     ImVec2                  SizeRef;                    // [Split node only] Last explicitly written-to size (overridden when using a splitter affecting the node), used to calculate Size.
     ImGuiAxis               SplitAxis;                  // [Split node only] Split axis (X or Y)
     ImGuiWindowClass        WindowClass;                // [Root node only]
+    // LastBgColor は 末尾 Bg 色を保持し、関連する処理で状態や値を参照するために使う。
     ImU32                   LastBgColor;
 
+    // Host ウィンドウを用意する。
     ImGuiWindow*            HostWindow;
     ImGuiWindow*            VisibleWindow;              // Generally point to window which is ID is == SelectedTabID, but when CTRL+Tabbing this can be a different window.
     ImGuiDockNode*          CentralNode;                // [Root node only] Pointer to central node.
@@ -2044,35 +2323,56 @@ struct IMGUI_API ImGuiDockNode
     ImGuiID                 SelectedTabId;              // [Leaf node only] Which of our tab/window is selected.
     ImGuiID                 WantCloseTabId;             // [Leaf node only] Set when closing a specific tab/window.
     ImGuiID                 RefViewportId;              // Reference viewport ID from visible window when HostWindow == NULL.
+    // AuthorityForPos は Authority For 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDataAuthority      AuthorityForPos         :3;
+    // AuthorityForSize は Authority For サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImGuiDataAuthority      AuthorityForSize        :3;
     ImGuiDataAuthority      AuthorityForViewport    :3;
     bool                    IsVisible               :1; // Set to false when the node is hidden (usually disabled as it has no active window)
+    // IsFocused は IsFocusedのフラグ。対象の状態を表すために使う。
     bool                    IsFocused               :1;
+    // IsBgDrawnThisFrame は Is Bg Drawn This フレームのフラグ。対象の状態を表すために使う。
     bool                    IsBgDrawnThisFrame      :1;
     bool                    HasCloseButton          :1; // Provide space for a close button (if any of the docked window has one). Note that button may be hidden on window without one.
+    // HasWindowMenuButton は Has ウィンドウ Menu ボタンのフラグ。対象の状態を表すために使う。
     bool                    HasWindowMenuButton     :1;
+    // HasCentralNodeChild は HasCentralNodeChildのフラグ。対象の状態を表すために使う。
     bool                    HasCentralNodeChild     :1;
     bool                    WantCloseAll            :1; // Set when closing all tabs at once.
+    // WantLockSizeOnce は Want Lock サイズ Onceのフラグ。対象の状態を表すために使う。
     bool                    WantLockSizeOnce        :1;
     bool                    WantMouseMove           :1; // After a node extraction we need to transition toward moving the newly created host window
+    // WantHiddenTabBarUpdate は WantHiddenTabBarUpdateのフラグ。対象の状態を表すために使う。
     bool                    WantHiddenTabBarUpdate  :1;
+    // WantHiddenTabBarToggle は WantHiddenTabBarToggleのフラグ。対象の状態を表すために使う。
     bool                    WantHiddenTabBarToggle  :1;
 
     ImGuiDockNode(ImGuiID id);
     ~ImGuiDockNode();
+    /// @brief Root_Nodeに該当するか判定する。
     bool                    IsRootNode() const      { return ParentNode == NULL; }
+    /// @brief Dock_Spaceに該当するか判定する。
     bool                    IsDockSpace() const     { return (MergedFlags & ImGuiDockNodeFlags_DockSpace) != 0; }
+    /// @brief Floating_Nodeに該当するか判定する。
     bool                    IsFloatingNode() const  { return ParentNode == NULL && (MergedFlags & ImGuiDockNodeFlags_DockSpace) == 0; }
+    /// @brief Central_Nodeに該当するか判定する。
     bool                    IsCentralNode() const   { return (MergedFlags & ImGuiDockNodeFlags_CentralNode) != 0; }
+    /// @brief Hidden タブ Barに該当するか判定する。
     bool                    IsHiddenTabBar() const  { return (MergedFlags & ImGuiDockNodeFlags_HiddenTabBar) != 0; } // Hidden tab bar can be shown back by clicking the small triangle
+    /// @brief No タブ Barに該当するか判定する。
     bool                    IsNoTabBar() const      { return (MergedFlags & ImGuiDockNodeFlags_NoTabBar) != 0; }     // Never show a tab bar
+    /// @brief Split_Nodeに該当するか判定する。
     bool                    IsSplitNode() const     { return ChildNodes[0] != NULL; }
+    /// @brief Leaf_Nodeに該当するか判定する。
     bool                    IsLeafNode() const      { return ChildNodes[0] == NULL; }
+    /// @brief Emptyに該当するか判定する。
     bool                    IsEmpty() const         { return ChildNodes[0] == NULL && Windows.Size == 0; }
+    /// @brief Rectを処理する。
     ImRect                  Rect() const            { return ImRect(Pos.x, Pos.y, Pos.x + Size.x, Pos.y + Size.y); }
 
+    /// @brief Local フラグを設定する。
     void                    SetLocalFlags(ImGuiDockNodeFlags flags) { LocalFlags = flags; UpdateMergedFlags(); }
+    /// @brief Merged フラグの状態を進める。
     void                    UpdateMergedFlags()     { MergedFlags = SharedFlags | LocalFlags | LocalFlagsInWindows; }
 };
 
@@ -2105,7 +2405,9 @@ struct ImGuiDockContext
     ImGuiStorage                    Nodes;          // Map ID -> ImGuiDockNode*: Active nodes
     ImVector<ImGuiDockRequest>      Requests;
     ImVector<ImGuiDockNodeSettings> NodesSettings;
+    /// WantFullRebuild は WantFullRebuildのフラグ。対象の状態を表すために使う。
     bool                            WantFullRebuild;
+    /// @brief memsetを処理する。
     ImGuiDockContext()              { memset(this, 0, sizeof(*this)); }
 };
 
@@ -2120,22 +2422,32 @@ struct ImGuiDockContext
 struct ImGuiViewportP : public ImGuiViewport
 {
     ImGuiWindow*        Window;                 // Set when the viewport is owned by a window (and ImGuiViewportFlags_CanHostOtherWindows is NOT set)
+    /// Idx は Idxを保持し、一覧から対象を特定するために使う。
     int                 Idx;
     int                 LastFrameActive;        // Last frame number this viewport was activated by a window
     int                 LastFocusedStampCount;  // Last stamp number from when a window hosted by this viewport was focused (by comparing this value between two viewport we have an implicit viewport z-order we use as fallback)
+    /// LastNameHash は 末尾 名前 Hashを作業値として保持し、処理中に更新する。
     ImGuiID             LastNameHash;
+    /// LastPos は 末尾 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2              LastPos;
+    /// LastSize は 末尾 サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2              LastSize;
     float               Alpha;                  // Window opacity (when dragging dockable windows/viewports we make them transparent)
+    /// LastAlpha は 末尾 Alphaを作業値として保持し、処理中に更新する。
     float               LastAlpha;
     bool                LastFocusedHadNavWindow;// Instead of maintaining a LastFocusedWindow (which may harder to correctly maintain), we merely store weither NavWindow != NULL last time the viewport was focused.
+    /// PlatformMonitor は PlatformMonitorを作業値として保持し、処理中に更新する。
     short               PlatformMonitor;
     int                 BgFgDrawListsLastFrame[2]; // Last frame number the background (0) and foreground (1) draw lists were used
     ImDrawList*         BgFgDrawLists[2];       // Convenience background (0) and foreground (1) draw lists. We use them to draw software mouser cursor when io.MouseDrawCursor is set and to draw most debug overlays.
+    /// DrawDataP は Draw データ Pを保持し、関連する処理で状態や値を参照するために使う。
     ImDrawData          DrawDataP;
     ImDrawDataBuilder   DrawDataBuilder;        // Temporary data while building final ImDrawData
+    /// LastPlatformPos は 末尾 Platform 位置を作業値として保持し、処理中に更新する。
     ImVec2              LastPlatformPos;
+    /// LastPlatformSize は 末尾 Platform サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2              LastPlatformSize;
+    /// LastRendererSize は 末尾 Renderer サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2              LastRendererSize;
 
     // Per-viewport work area
@@ -2147,18 +2459,27 @@ struct ImGuiViewportP : public ImGuiViewport
     ImVec2              BuildWorkInsetMin;      // Work Area inset accumulator for current frame, to become next frame's WorkInset
     ImVec2              BuildWorkInsetMax;      // "
 
+    /// @brief ウィンドウを更新する。Idxを更新する。
     ImGuiViewportP()                    { Window = NULL; Idx = -1; LastFrameActive = BgFgDrawListsLastFrame[0] = BgFgDrawListsLastFrame[1] = LastFocusedStampCount = -1; LastNameHash = 0; Alpha = LastAlpha = 1.0f; LastFocusedHadNavWindow = false; PlatformMonitor = -1; BgFgDrawLists[0] = BgFgDrawLists[1] = NULL; LastPlatformPos = LastPlatformSize = LastRendererSize = ImVec2(FLT_MAX, FLT_MAX); }
+    /// @brief ImGuiViewportP が破棄されるときに保持している状態を終了する。
     ~ImGuiViewportP()                   { if (BgFgDrawLists[0]) IM_DELETE(BgFgDrawLists[0]); if (BgFgDrawLists[1]) IM_DELETE(BgFgDrawLists[1]); }
+    /// @brief Request フラグを空にする。
     void    ClearRequestFlags()         { PlatformRequestClose = PlatformRequestMove = PlatformRequestResize = false; }
 
     // Calculate work rect pos/size given a set of offset (we have 1 pair of offset for rect locked from last frame data, and 1 pair for currently building rect)
+    /// @brief Work_Rect_Posを算出する。
     ImVec2  CalcWorkRectPos(const ImVec2& inset_min) const                           { return ImVec2(Pos.x + inset_min.x, Pos.y + inset_min.y); }
+    /// @brief Work Rect サイズを算出する。
     ImVec2  CalcWorkRectSize(const ImVec2& inset_min, const ImVec2& inset_max) const { return ImVec2(ImMax(0.0f, Size.x - inset_min.x - inset_max.x), ImMax(0.0f, Size.y - inset_min.y - inset_max.y)); }
+    /// @brief Work_Rectの状態を進める。
     void    UpdateWorkRect()            { WorkPos = CalcWorkRectPos(WorkInsetMin); WorkSize = CalcWorkRectSize(WorkInsetMin, WorkInsetMax); } // Update public fields
 
     // Helpers to retrieve ImRect (we don't need to store BuildWorkRect as every access tend to change it, hence the code asymmetry)
+    /// @brief Main_Rectを取得する。
     ImRect  GetMainRect() const         { return ImRect(Pos.x, Pos.y, Pos.x + Size.x, Pos.y + Size.y); }
+    /// @brief Work_Rectを取得する。
     ImRect  GetWorkRect() const         { return ImRect(WorkPos.x, WorkPos.y, WorkPos.x + WorkSize.x, WorkPos.y + WorkSize.y); }
+    /// @brief Build_Work_Rectを取得する。
     ImRect  GetBuildWorkRect() const    { ImVec2 pos = CalcWorkRectPos(BuildWorkInsetMin); ImVec2 size = CalcWorkRectSize(BuildWorkInsetMin, BuildWorkInsetMax); return ImRect(pos.x, pos.y, pos.x + size.x, pos.y + size.y); }
 };
 
@@ -2171,20 +2492,28 @@ struct ImGuiViewportP : public ImGuiViewport
 // (this is designed to be stored in a ImChunkStream buffer, with the variable-length Name following our structure)
 struct ImGuiWindowSettings
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID     ID;
     ImVec2ih    Pos;            // NB: Settings position are stored RELATIVE to the viewport! Whereas runtime ones are absolute positions.
+    /// Size は サイズを保持し、処理結果として呼び出し元へ返す。
     ImVec2ih    Size;
+    /// ViewportPos は Viewport 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2ih    ViewportPos;
+    /// ViewportId は Viewport IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID     ViewportId;
     ImGuiID     DockId;         // ID of last known DockNode (even if the DockNode is invisible because it has only 1 active window), or 0 if none.
     ImGuiID     ClassId;        // ID of window class if specified
     short       DockOrder;      // Order of the last time the window was visible within its DockNode. This is used to reorder windows that are reappearing on the same frame. Same value between windows that were active and windows that were none are possible.
+    /// Collapsed は Collapsedのフラグ。対象の状態を表すために使う。
     bool        Collapsed;
+    /// IsChild は IsChildのフラグ。対象の状態を表すために使う。
     bool        IsChild;
     bool        WantApply;      // Set when loaded from .ini data (to enable merging/loading .ini data into an already running context)
     bool        WantDelete;     // Set to invalidate/delete the settings entry
 
+    /// @brief memsetを処理する。DockOrderを更新する。
     ImGuiWindowSettings()       { memset(this, 0, sizeof(*this)); DockOrder = -1; }
+    /// @brief Nameを取得する。
     char* GetName()             { return (char*)(this + 1); }
 };
 
@@ -2198,8 +2527,10 @@ struct ImGuiSettingsHandler
     void        (*ReadLineFn)(ImGuiContext* ctx, ImGuiSettingsHandler* handler, void* entry, const char* line); // Read: Called for every line of text within an ini entry
     void        (*ApplyAllFn)(ImGuiContext* ctx, ImGuiSettingsHandler* handler);                                // Read: Called after reading (in registration order)
     void        (*WriteAllFn)(ImGuiContext* ctx, ImGuiSettingsHandler* handler, ImGuiTextBuffer* out_buf);      // Write: Output every entries into 'out_buf'
+    /// UserData は User データを保持し、関連する処理で状態や値を参照するために使う。
     void*       UserData;
 
+    /// @brief memsetを処理する。
     ImGuiSettingsHandler() { memset(this, 0, sizeof(*this)); }
 };
 
@@ -2228,7 +2559,9 @@ enum ImGuiLocKey : int
 
 struct ImGuiLocEntry
 {
+    /// Key は キーを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiLocKey     Key;
+    /// Text は テキストを保持し、関連する処理で状態や値を参照するために使う。
     const char*     Text;
 };
 
@@ -2277,65 +2610,92 @@ enum ImGuiDebugLogFlags_
 
 struct ImGuiDebugAllocEntry
 {
+    /// FrameCount は フレーム 件数を保持し、処理対象の数や範囲を決めるために使う。
     int         FrameCount;
+    /// AllocCount は Alloc 件数を保持し、処理対象の数や範囲を決めるために使う。
     ImS16       AllocCount;
+    /// FreeCount は Free 件数を保持し、処理対象の数や範囲を決めるために使う。
     ImS16       FreeCount;
 };
 
 struct ImGuiDebugAllocInfo
 {
     int         TotalAllocCount;            // Number of call to MemAlloc().
+    /// TotalFreeCount は Total Free 件数を保持し、処理対象の数や範囲を決めるために使う。
     int         TotalFreeCount;
     ImS16       LastEntriesIdx;             // Current index in buffer
     ImGuiDebugAllocEntry LastEntriesBuf[6]; // Track last 6 frames that had allocations
 
+    /// @brief memsetを処理する。
     ImGuiDebugAllocInfo() { memset(this, 0, sizeof(*this)); }
 };
 
 struct ImGuiMetricsConfig
 {
+    /// ShowDebugLog は Show デバッグ ログのフラグ。対象の状態を表すために使う。
     bool        ShowDebugLog = false;
+    /// ShowIDStackTool は Show ID Stack Toolのフラグ。対象の状態を表すために使う。
     bool        ShowIDStackTool = false;
+    /// ShowWindowsRects は ShowWindowsRectsのフラグ。対象の状態を表すために使う。
     bool        ShowWindowsRects = false;
+    /// ShowWindowsBeginOrder は ShowWindowsBeginOrderのフラグ。対象の状態を表すために使う。
     bool        ShowWindowsBeginOrder = false;
+    /// ShowTablesRects は ShowTablesRectsのフラグ。対象の状態を表すために使う。
     bool        ShowTablesRects = false;
+    /// ShowDrawCmdMesh は Show Draw Cmd メッシュのフラグ。対象の状態を表すために使う。
     bool        ShowDrawCmdMesh = true;
+    /// ShowDrawCmdBoundingBoxes は ShowDrawCmdBoundingBoxesのフラグ。対象の状態を表すために使う。
     bool        ShowDrawCmdBoundingBoxes = true;
+    /// ShowTextEncodingViewer は Show テキスト Encoding Viewerのフラグ。対象の状態を表すために使う。
     bool        ShowTextEncodingViewer = false;
+    /// ShowTextureUsedRect は Show テクスチャ Used Rectのフラグ。対象の状態を表すために使う。
     bool        ShowTextureUsedRect = false;
+    /// ShowDockingNodes は ShowDockingNodesのフラグ。対象の状態を表すために使う。
     bool        ShowDockingNodes = false;
     int         ShowWindowsRectsType = -1;
     int         ShowTablesRectsType = -1;
+    /// HighlightMonitorIdx は HighlightMonitorIdxを保持し、一覧から対象を特定するために使う。
     int         HighlightMonitorIdx = -1;
+    /// HighlightViewportID は Highlight Viewport IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID     HighlightViewportID = 0;
+    /// ShowFontPreview は ShowFontPreviewのフラグ。対象の状態を表すために使う。
     bool        ShowFontPreview = true;
 };
 
 struct ImGuiStackLevelInfo
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID                 ID;
     ImS8                    QueryFrameCount;            // >= 1: Query in progress
     bool                    QuerySuccess;               // Obtained result from DebugHookIdInfo()
     ImS8                    DataType;                   // ImGuiDataType
     int                     DescOffset;                 // -1 or offset into parent's ResultPathsBuf
 
+    /// @brief memsetを処理する。Desc オフセットを更新する。
     ImGuiStackLevelInfo()   { memset(this, 0, sizeof(*this)); DescOffset = -1; }
 };
 
 // State for ID Stack tool queries
 struct ImGuiIDStackTool
 {
+    /// LastActiveFrame は 末尾 有効 フレームを作業値として保持し、処理中に更新する。
     int                     LastActiveFrame;
     int                     StackLevel;                 // -1: query stack and resize Results, >= 0: individual stack level
     ImGuiID                 QueryMainId;                // ID to query details for
     ImVector<ImGuiStackLevelInfo> Results;
     bool                    QueryHookActive;            // Used to disambiguate the case where DebugHookIdInfoId == 0 which is valid.
+    /// OptHexEncodeNonAsciiChars は OptHexEncodeNonAsciiCharsのフラグ。対象の状態を表すために使う。
     bool                    OptHexEncodeNonAsciiChars;
+    /// OptCopyToClipboardOnCtrlC は OptCopyToClipboardOnCtrlCのフラグ。対象の状態を表すために使う。
     bool                    OptCopyToClipboardOnCtrlC;
+    /// CopyToClipboardLastTime は Copy To Clipboard 末尾 時間を作業値として保持し、処理中に更新する。
     float                   CopyToClipboardLastTime;
+    /// ResultPathsBuf は 結果 Paths Bufを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTextBuffer         ResultPathsBuf;
+    /// ResultTempBuf は 結果 Temp Bufを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTextBuffer         ResultTempBuf;
 
+    /// @brief memsetを処理する。Last 有効 フレームを更新する。
     ImGuiIDStackTool()      { memset(this, 0, sizeof(*this)); LastActiveFrame = -1; OptHexEncodeNonAsciiChars = true; CopyToClipboardLastTime = -FLT_MAX; }
 };
 
@@ -2352,8 +2712,10 @@ struct ImGuiContextHook
     ImGuiContextHookType        Type;
     ImGuiID                     Owner;
     ImGuiContextHookCallback    Callback;
+    /// UserData は User データを保持し、関連する処理で状態や値を参照するために使う。
     void*                       UserData;
 
+    /// @brief memsetを処理する。
     ImGuiContextHook()          { memset(this, 0, sizeof(*this)); }
 };
 
@@ -2363,20 +2725,28 @@ struct ImGuiContextHook
 
 struct ImGuiContext
 {
+    /// Initialized は Initializedのフラグ。対象の状態を表すために使う。
     bool                    Initialized;
     bool                    WithinFrameScope;                   // Set by NewFrame(), cleared by EndFrame()
     bool                    WithinFrameScopeWithImplicitWindow; // Set by NewFrame(), cleared by EndFrame() when the implicit debug window has been pushed
     bool                    TestEngineHookItems;                // Will call test engine hooks: ImGuiTestEngineHook_ItemAdd(), ImGuiTestEngineHook_ItemInfo(), ImGuiTestEngineHook_Log()
+    /// FrameCount は フレーム 件数を保持し、処理対象の数や範囲を決めるために使う。
     int                     FrameCount;
+    /// FrameCountEnded は フレーム 件数 Endedを保持し、処理対象の数や範囲を決めるために使う。
     int                     FrameCountEnded;
+    /// FrameCountPlatformEnded は フレーム 件数 Platform Endedを保持し、処理対象の数や範囲を決めるために使う。
     int                     FrameCountPlatformEnded;
+    /// FrameCountRendered は フレーム 件数 Renderedを保持し、処理対象の数や範囲を決めるために使う。
     int                     FrameCountRendered;
+    /// Time は 時間を保持し、関連する処理で状態や値を参照するために使う。
     double                  Time;
     char                    ContextName[16];                    // Storage for a context name (to facilitate debugging multi-context setups)
+    /// IO は IOを保持し、memset に渡すときに使う。
     ImGuiIO                 IO;
     ImGuiPlatformIO         PlatformIO;
     ImGuiStyle              Style;
     ImGuiConfigFlags        ConfigFlagsCurrFrame;               // = g.IO.ConfigFlags at the time of NewFrame()
+    /// ConfigFlagsLastFrame は Config フラグ 末尾 フレームを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiConfigFlags        ConfigFlagsLastFrame;
     ImVector<ImFontAtlas*>  FontAtlases;                        // List of font atlases used by the context (generally only contains g.IO.Fonts aka the main font atlas)
     ImFont*                 Font;                               // Currently bound font. (== FontStack.back().Font)
@@ -2386,6 +2756,7 @@ struct ImGuiContext
     float                   FontBakedScale;                     // == FontBaked->Size / FontSize. Scale factor over baked size. Rarely used nowadays, very often == 1.0f.
     float                   FontRasterizerDensity;              // Current font density. Used by all calls to GetFontBaked().
     float                   CurrentDpiScale;                    // Current window/viewport DpiScale == CurrentViewport->DpiScale
+    /// DrawListSharedData は Draw 一覧 Shared データを保持し、関連する処理で状態や値を参照するために使う。
     ImDrawListSharedData    DrawListSharedData;
     ImGuiID                 WithinEndChildID;                   // Set within EndChild()
     void*                   TestEngine;                         // Test engine user data
@@ -2393,13 +2764,16 @@ struct ImGuiContext
     // Inputs
     ImVector<ImGuiInputEvent> InputEventsQueue;                 // Input events which will be trickled/written into IO structure.
     ImVector<ImGuiInputEvent> InputEventsTrail;                 // Past input events processed in NewFrame(). This is to allow domain-specific application to access e.g mouse/pen trail.
+    /// InputEventsNextMouseSource は 入力 Events 次 Mouse 元を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiMouseSource        InputEventsNextMouseSource;
+    /// InputEventsNextEventId は 入力 Events 次 Event IDを保持し、関連する処理で状態や値を参照するために使う。
     ImU32                   InputEventsNextEventId;
 
     // Windows state
     ImVector<ImGuiWindow*>  Windows;                            // Windows, sorted in display order, back to front
     ImVector<ImGuiWindow*>  WindowsFocusOrder;                  // Root windows, sorted in focus order, back to front.
     ImVector<ImGuiWindow*>  WindowsTempSortBuffer;              // Temporary buffer used in EndFrame() to reorder windows so parents are kept before their child
+    /// CurrentWindowStack は 現在 ウィンドウ Stackを保持し、関連する処理で状態や値を参照するために使う。
     ImVector<ImGuiWindowStackData> CurrentWindowStack;
     ImGuiStorage            WindowsById;                        // Map window's ImGuiID to ImGuiWindow*
     int                     WindowsActiveCount;                 // Number of unique windows submitted by frame
@@ -2411,40 +2785,54 @@ struct ImGuiContext
     ImGuiWindow*            HoveredWindowBeforeClear;           // Window the mouse is hovering. Filled even with _NoMouse. This is currently useful for multi-context compositors.
     ImGuiWindow*            MovingWindow;                       // Track the window we clicked on (in order to preserve focus). The actual window that is moved is generally MovingWindow->RootWindowDockTree.
     ImGuiWindow*            WheelingWindow;                     // Track the window we started mouse-wheeling on. Until a timer elapse or mouse has moved, generally keep scrolling the same window even if during the course of scrolling the mouse ends up hovering a child window.
+    /// WheelingWindowRefMousePos は Wheeling ウィンドウ Ref Mouse 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  WheelingWindowRefMousePos;
     int                     WheelingWindowStartFrame;           // This may be set one frame before WheelingWindow is != NULL
+    /// WheelingWindowScrolledFrame は Wheeling ウィンドウ Scrolled フレームを保持し、関連する処理で状態や値を参照するために使う。
     int                     WheelingWindowScrolledFrame;
+    /// WheelingWindowReleaseTimer は Wheeling ウィンドウ Release タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float                   WheelingWindowReleaseTimer;
+    /// WheelingWindowWheelRemainder は Wheeling ウィンドウ Wheel Remainderを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  WheelingWindowWheelRemainder;
+    /// WheelingAxisAvg は Wheeling 軸 Avgを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  WheelingAxisAvg;
 
     // Item/widgets state and tracking information
     ImGuiID                 DebugDrawIdConflictsId;             // Set when we detect multiple items with the same identifier
     ImGuiID                 DebugHookIdInfoId;                  // Will call core hooks: DebugHookIdInfo() from GetID functions, used by ID Stack Tool [next HoveredId/ActiveId to not pull in an extra cache-line]
     ImGuiID                 HoveredId;                          // Hovered widget, filled during the frame
+    /// HoveredIdPreviousFrame は Hovered ID 直前 フレームを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                 HoveredIdPreviousFrame;
     int                     HoveredIdPreviousFrameItemCount;    // Count numbers of items using the same ID as last frame's hovered id
     float                   HoveredIdTimer;                     // Measure contiguous hovering time
     float                   HoveredIdNotActiveTimer;            // Measure contiguous hovering time where the item has not been active
+    /// HoveredIdAllowOverlap は Hovered ID Allow Overlapのフラグ。対象の状態を表すために使う。
     bool                    HoveredIdAllowOverlap;
     bool                    HoveredIdIsDisabled;                // At least one widget passed the rect test, but has been discarded by disabled flag or popup inhibit. May be true even if HoveredId == 0.
     bool                    ItemUnclipByLog;                    // Disable ItemAdd() clipping, essentially a memory-locality friendly copy of LogEnabled
     ImGuiID                 ActiveId;                           // Active widget
     ImGuiID                 ActiveIdIsAlive;                    // Active widget has been seen this frame (we can't use a bool as the ActiveId may change within the frame)
+    /// ActiveIdTimer は 有効 ID タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float                   ActiveIdTimer;
     bool                    ActiveIdIsJustActivated;            // Set at the time of activation for one frame
     bool                    ActiveIdAllowOverlap;               // Active widget allows another widget to steal active id (generally for overlapping widgets, but not always)
     bool                    ActiveIdNoClearOnFocusLoss;         // Disable losing active id if the active id window gets unfocused.
     bool                    ActiveIdHasBeenPressedBefore;       // Track whether the active id led to a press (this is to allow changing between PressOnClick and PressOnRelease without pressing twice). Used by range_select branch.
     bool                    ActiveIdHasBeenEditedBefore;        // Was the value associated to the widget Edited over the course of the Active state.
+    /// ActiveIdHasBeenEditedThisFrame は 有効 ID Has Been Edited This フレームのフラグ。対象の状態を表すために使う。
     bool                    ActiveIdHasBeenEditedThisFrame;
+    /// ActiveIdFromShortcut は 有効 ID From Shortcutのフラグ。対象の状態を表すために使う。
     bool                    ActiveIdFromShortcut;
+    /// ActiveIdMouseButton は 有効 ID Mouse ボタンを保持し、関連する処理で状態や値を参照するために使う。
     ImS8                    ActiveIdMouseButton;
     ImGuiID                 ActiveIdDisabledId;                 // When clicking a disabled item we set ActiveId=window->MoveId to avoid interference with widget code. Actual item ID is stored here.
     ImVec2                  ActiveIdClickOffset;                // Clicked offset from upper-left corner, if applicable (currently only set by ButtonBehavior)
     ImGuiInputSource        ActiveIdSource;                     // Activating source: ImGuiInputSource_Mouse OR ImGuiInputSource_Keyboard OR ImGuiInputSource_Gamepad
+    /// ActiveIdWindow は 有効 ID ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow*            ActiveIdWindow;
+    /// ActiveIdPreviousFrame は 有効 ID 直前 フレームを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                 ActiveIdPreviousFrame;
+    /// DeactivatedItemData は Deactivated アイテム データを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDeactivatedItemData DeactivatedItemData;
     ImGuiDataTypeStorage    ActiveIdValueOnActivation;          // Backup of initial value at the time of activation. ONLY SET BY SPECIFIC WIDGETS: DragXXX and SliderXXX.
     ImGuiID                 LastActiveId;                       // Store the last non-zero ActiveId, useful for animation.
@@ -2458,6 +2846,7 @@ struct ImGuiContext
     double                  LastKeyModsChangeFromNoneTime;      // Record the last time key mods changed away from being 0 (affect repeat delay when using shortcut logic)
     double                  LastKeyboardKeyPressTime;           // Record the last time a keyboard key (ignore mouse/gamepad ones) was pressed.
     ImBitArrayForNamedKeys  KeysMayBeCharInput;                 // Lookup to tell if a key can emit char input, see IsKeyChordPotentiallyCharInput(). sizeof() = 20 bytes
+    /// KeysOwnerData は Keys Owner データを保持し、処理結果として呼び出し元へ返す。
     ImGuiKeyOwnerData       KeysOwnerData[ImGuiKey_NamedKey_COUNT];
     ImGuiKeyRoutingTable    KeysRoutingTable;
     ImU32                   ActiveIdUsingNavDirMask;            // Active widget will want to read those nav move requests (e.g. can activate a button and move away from it)
@@ -2472,6 +2861,7 @@ struct ImGuiContext
     ImGuiNextItemData       NextItemData;                       // Storage for SetNextItem** functions
     ImGuiLastItemData       LastItemData;                       // Storage for last submitted item (setup by ItemAdd)
     ImGuiNextWindowData     NextWindowData;                     // Storage for SetNextWindow** functions
+    /// DebugShowGroupRects は デバッグ Show Group Rectsのフラグ。対象の状態を表すために使う。
     bool                    DebugShowGroupRects;
     bool                    GcCompactAll;                       // Request full GC
 
@@ -2492,6 +2882,7 @@ struct ImGuiContext
     ImGuiViewportP*         CurrentViewport;                    // We track changes of viewport (happening in Begin) so we can call Platform_OnChangedViewport()
     ImGuiViewportP*         MouseViewport;
     ImGuiViewportP*         MouseLastHoveredViewport;           // Last known viewport that was hovered by mouse (even if we are not hovering any viewport any more) + honoring the _NoInputs flag.
+    /// PlatformLastFocusedViewportId は Platform 末尾 Focused Viewport IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                 PlatformLastFocusedViewportId;
     ImGuiPlatformMonitor    FallbackMonitor;                    // Virtual monitor used as fallback if backend doesn't provide monitor information.
     ImRect                  PlatformMonitorsFullWorkRect;       // Bounding box of all platform monitors
@@ -2513,11 +2904,15 @@ struct ImGuiContext
     ImGuiID                 NavActivateId;                      // ~~ (g.ActiveId == 0) && (IsKeyPressed(ImGuiKey_Space) || IsKeyDown(ImGuiKey_Enter) || IsKeyPressed(ImGuiKey_NavGamepadActivate)) ? NavId : 0, also set when calling ActivateItemByID()
     ImGuiID                 NavActivateDownId;                  // ~~ IsKeyDown(ImGuiKey_Space) || IsKeyDown(ImGuiKey_Enter) || IsKeyDown(ImGuiKey_NavGamepadActivate) ? NavId : 0
     ImGuiID                 NavActivatePressedId;               // ~~ IsKeyPressed(ImGuiKey_Space) || IsKeyPressed(ImGuiKey_Enter) || IsKeyPressed(ImGuiKey_NavGamepadActivate) ? NavId : 0 (no repeat)
+    /// NavActivateFlags は Nav Activate フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiActivateFlags      NavActivateFlags;
     ImVector<ImGuiFocusScopeData> NavFocusRoute;                // Reversed copy focus scope stack for NavId (should contains NavFocusScopeId). This essentially follow the window->ParentWindowForFocusRoute chain.
+    /// NavHighlightActivatedId は Nav Highlight Activated IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                 NavHighlightActivatedId;
+    /// NavHighlightActivatedTimer は Nav Highlight Activated タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float                   NavHighlightActivatedTimer;
     ImGuiID                 NavNextActivateId;                  // Set by ActivateItemByID(), queued until next frame.
+    /// NavNextActivateFlags は Nav 次 Activate フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiActivateFlags      NavNextActivateFlags;
     ImGuiInputSource        NavInputSource;                     // Keyboard or Gamepad mode? THIS CAN ONLY BE ImGuiInputSource_Keyboard or ImGuiInputSource_Gamepad
     ImGuiSelectionUserData  NavLastValidSelectionUserData;      // Last valid data passed to SetNextItemSelectionUser(), or -1. For current window. Not reset when focusing an item that doesn't have selection data.
@@ -2527,15 +2922,21 @@ struct ImGuiContext
     // Navigation: Init & Move Requests
     bool                    NavAnyRequest;                      // ~~ NavMoveRequest || NavInitRequest this is to perform early out in ItemAdd()
     bool                    NavInitRequest;                     // Init request for appearing window to select first item
+    /// NavInitRequestFromMove は Nav Init Request From 移動のフラグ。対象の状態を表すために使う。
     bool                    NavInitRequestFromMove;
     ImGuiNavItemData        NavInitResult;                      // Init request result (first item of the window, or one for which SetItemDefaultFocus() was called)
     bool                    NavMoveSubmitted;                   // Move request submitted, will process result on next NewFrame()
     bool                    NavMoveScoringItems;                // Move request submitted, still scoring incoming items
+    /// NavMoveForwardToNextFrame は Nav 移動 Forward To 次 フレームのフラグ。対象の状態を表すために使う。
     bool                    NavMoveForwardToNextFrame;
+    /// NavMoveFlags は Nav 移動 フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiNavMoveFlags       NavMoveFlags;
+    /// NavMoveScrollFlags は Nav 移動 Scroll フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiScrollFlags        NavMoveScrollFlags;
+    /// NavMoveKeyMods は Nav 移動 キー Modsを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiKeyChord           NavMoveKeyMods;
     ImGuiDir                NavMoveDir;                         // Direction of the move request (left/right/up/down)
+    /// NavMoveDirForDebug は Nav 移動 Dir For デバッグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDir                NavMoveDirForDebug;
     ImGuiDir                NavMoveClipDir;                     // FIXME-NAV: Describe the purpose of this better. Might want to rename?
     ImRect                  NavScoringRect;                     // Rectangle used for scoring, in screen space. Based of window->NavRectRel[], modified for directional navigation scoring.
@@ -2552,6 +2953,7 @@ struct ImGuiContext
     ImGuiID                 NavJustMovedFromFocusScopeId;       // Just navigated from this focus scope id (result of a successfully MoveRequest).
     ImGuiID                 NavJustMovedToId;                   // Just navigated to this id (result of a successfully MoveRequest).
     ImGuiID                 NavJustMovedToFocusScopeId;         // Just navigated to this focus scope id (result of a successfully MoveRequest).
+    /// NavJustMovedToKeyMods は Nav Just Moved To キー Modsを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiKeyChord           NavJustMovedToKeyMods;
     bool                    NavJustMovedToIsTabbing;            // Copy of ImGuiNavMoveFlags_IsTabbing. Maybe we should store whole flags.
     bool                    NavJustMovedToHasSelectionData;     // Copy of move result's ItemFlags & ImGuiItemFlags_HasSelectionUserData). Maybe we should just store ImGuiNavItemData.
@@ -2563,12 +2965,16 @@ struct ImGuiContext
     ImGuiWindow*            NavWindowingTarget;                 // Target window when doing CTRL+Tab (or Pad Menu + FocusPrev/Next), this window is temporarily displayed top-most!
     ImGuiWindow*            NavWindowingTargetAnim;             // Record of last valid NavWindowingTarget until DimBgRatio and NavWindowingHighlightAlpha becomes 0.0f, so the fade-out can stay on it.
     ImGuiWindow*            NavWindowingListWindow;             // Internal window actually listing the CTRL+Tab contents
+    /// NavWindowingTimer は Nav Windowing タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float                   NavWindowingTimer;
     float                   NavWindowingHighlightAlpha;
+    /// NavWindowingInputSource は Nav Windowing 入力 元を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiInputSource        NavWindowingInputSource;
     bool                    NavWindowingToggleLayer;            // Set while Alt or GamepadMenu is held, may be cleared by other operations, and processed when releasing the key.
     ImGuiKey                NavWindowingToggleKey;              // Keyboard/gamepad key used when toggling to menu layer.
+    /// NavWindowingAccumDeltaPos は Nav Windowing Accum 差分 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  NavWindowingAccumDeltaPos;
+    /// NavWindowingAccumDeltaSize は Nav Windowing Accum 差分 サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2                  NavWindowingAccumDeltaSize;
 
     // Render
@@ -2578,15 +2984,22 @@ struct ImGuiContext
     bool                    DragDropActive;
     bool                    DragDropWithinSource;               // Set when within a BeginDragDropXXX/EndDragDropXXX block for a drag source.
     bool                    DragDropWithinTarget;               // Set when within a BeginDragDropXXX/EndDragDropXXX block for a drag target.
+    /// DragDropSourceFlags は Drag Drop 元 フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDragDropFlags      DragDropSourceFlags;
+    /// DragDropSourceFrameCount は Drag Drop 元 フレーム 件数を保持し、処理対象の数や範囲を決めるために使う。
     int                     DragDropSourceFrameCount;
+    /// DragDropMouseButton は Drag Drop Mouse ボタンを保持し、関連する処理で状態や値を参照するために使う。
     int                     DragDropMouseButton;
     ImGuiPayload            DragDropPayload;
     ImRect                  DragDropTargetRect;                 // Store rectangle of current target candidate (we favor small targets when overlapping)
     ImRect                  DragDropTargetClipRect;             // Store ClipRect at the time of item's drawing
+    /// DragDropTargetId は Drag Drop 対象 IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                 DragDropTargetId;
+    /// DragDropTargetFullViewport は Drag Drop 対象 Full Viewportを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                 DragDropTargetFullViewport;
+    /// DragDropAcceptFlagsCurr は Drag Drop Accept フラグ Currを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDragDropFlags      DragDropAcceptFlagsCurr;
+    /// DragDropAcceptFlagsPrev は Drag Drop Accept フラグ Prevを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDragDropFlags      DragDropAcceptFlagsPrev;
     float                   DragDropAcceptIdCurrRectSurface;    // Target item surface (we resolve overlapping targets by prioritizing the smaller surface)
     ImGuiID                 DragDropAcceptIdCurr;               // Target item id (set at the time of accepting the payload)
@@ -2598,6 +3011,7 @@ struct ImGuiContext
 
     // Clipper
     int                             ClipperTempDataStacked;
+    /// ClipperTempData は Clipper Temp データを保持し、関連する処理で状態や値を参照するために使う。
     ImVector<ImGuiListClipperData>  ClipperTempData;
 
     // Tables
@@ -2607,23 +3021,30 @@ struct ImGuiContext
     ImVector<ImGuiTableTempData>    TablesTempData;             // Temporary table data (buffers reused/shared across instances, support nesting)
     ImPool<ImGuiTable>              Tables;                     // Persistent table data
     ImVector<float>                 TablesLastTimeActive;       // Last used timestamp of each tables (SOA, for efficient GC)
+    /// DrawChannelsTempMergeBuffer は Draw Channels Temp Merge バッファを保持し、関連する処理で状態や値を参照するために使う。
     ImVector<ImDrawChannel>         DrawChannelsTempMergeBuffer;
 
     // Tab bars
     ImGuiTabBar*                    CurrentTabBar;
     ImPool<ImGuiTabBar>             TabBars;
+    /// CurrentTabBarStack は 現在 Tab Bar Stackを保持し、関連する処理で状態や値を参照するために使う。
     ImVector<ImGuiPtrOrIndex>       CurrentTabBarStack;
+    /// ShrinkWidthBuffer は Shrink 幅 バッファを保持し、関連する処理で状態や値を参照するために使う。
     ImVector<ImGuiShrinkWidthItem>  ShrinkWidthBuffer;
 
     // Multi-Select state
     ImGuiBoxSelectState             BoxSelectState;
+    /// CurrentMultiSelect は 現在 Multi Selectを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiMultiSelectTempData*       CurrentMultiSelect;
     int                             MultiSelectTempDataStacked; // Temporary multi-select data size (because we leave previous instances undestructed, we generally don't use MultiSelectTempData.Size)
+    /// MultiSelectTempData は Multi Select Temp データを保持し、関連する処理で状態や値を参照するために使う。
     ImVector<ImGuiMultiSelectTempData> MultiSelectTempData;
+    /// MultiSelectStorage は MultiSelectStorageを保持し、処理結果として呼び出し元へ返す。
     ImPool<ImGuiMultiSelectState>   MultiSelectStorage;
 
     // Hover Delay system
     ImGuiID                 HoverItemDelayId;
+    /// HoverItemDelayIdPreviousFrame は Hover アイテム Delay ID 直前 フレームを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID                 HoverItemDelayIdPreviousFrame;
     float                   HoverItemDelayTimer;                // Currently used by IsItemHovered()
     float                   HoverItemDelayClearTimer;           // Currently used by IsItemHovered(): grace time before g.TooltipHoverTimer gets cleared.
@@ -2633,17 +3054,23 @@ struct ImGuiContext
     // Mouse state
     ImGuiMouseCursor        MouseCursor;
     float                   MouseStationaryTimer;               // Time the mouse has been stationary (with some loose heuristic)
+    /// MouseLastValidPos は Mouse 末尾 有効 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  MouseLastValidPos;
 
     // Widget state
     ImGuiInputTextState     InputTextState;
     ImGuiTextIndex          InputTextLineIndex;                 // Temporary storage
+    /// InputTextDeactivatedState は 入力 テキスト Deactivated Stateを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiInputTextDeactivatedState InputTextDeactivatedState;
+    /// InputTextPasswordFontBackupBaked は 入力 テキスト Password Font Backup Bakedを保持し、関連する処理で状態や値を参照するために使う。
     ImFontBaked             InputTextPasswordFontBackupBaked;
+    /// InputTextPasswordFontBackupFlags は 入力 テキスト Password Font Backup フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImFontFlags             InputTextPasswordFontBackupFlags;
     ImGuiID                 TempInputId;                        // Temporary text input when CTRL+clicking on a slider, etc.
     ImGuiDataTypeStorage    DataTypeZeroValue;                  // 0 for all data types
+    /// BeginMenuDepth は Begin Menu 深度を保持し、関連する処理で状態や値を参照するために使う。
     int                     BeginMenuDepth;
+    /// BeginComboDepth は Begin Combo 深度を保持し、関連する処理で状態や値を参照するために使う。
     int                     BeginComboDepth;
     ImGuiColorEditFlags     ColorEditOptions;                   // Store user options for color edit widgets
     ImGuiID                 ColorEditCurrentID;                 // Set temporarily while inside of the parent-most ColorEdit4/ColorPicker4 (because they call each others).
@@ -2652,19 +3079,25 @@ struct ImGuiContext
     float                   ColorEditSavedSat;                  // Backup of last Saturation associated to LastColor, so we can restore Saturation in lossy RGB<>HSV round trips
     ImU32                   ColorEditSavedColor;                // RGB value with alpha set to 0.
     ImVec4                  ColorPickerRef;                     // Initial/reference color at the time of opening the color picker.
+    /// ComboPreviewData は Combo Preview データを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiComboPreviewData   ComboPreviewData;
     ImRect                  WindowResizeBorderExpectedRect;     // Expected border rect, switch to relative edit if moving
+    /// WindowResizeRelativeMode は ウィンドウ Resize Relative モードのフラグ。対象の状態を表すために使う。
     bool                    WindowResizeRelativeMode;
     short                   ScrollbarSeekMode;                  // 0: scroll to clicked location, -1/+1: prev/next page.
     float                   ScrollbarClickDeltaToGrabCenter;    // When scrolling to mouse location: distance between mouse and center of grab box, normalized in parent space.
+    /// SliderGrabClickOffset は Slider Grab Click オフセットを保持し、関連する処理で状態や値を参照するために使う。
     float                   SliderGrabClickOffset;
     float                   SliderCurrentAccum;                 // Accumulated slider delta when using navigation controls.
     bool                    SliderCurrentAccumDirty;            // Has the accumulated slider delta changed since last time we tried to apply it?
+    /// DragCurrentAccumDirty は Drag 現在 Accum Dirtyのフラグ。対象の状態を表すために使う。
     bool                    DragCurrentAccumDirty;
     float                   DragCurrentAccum;                   // Accumulator for dragging modification. Always high-precision, not rounded by end-user precision settings
     float                   DragSpeedDefaultRatio;              // If speed == 0.0f, uses (max-min) * DragSpeedDefaultRatio
     float                   DisabledAlphaBackup;                // Backup for style.Alpha for BeginDisabled()
+    /// DisabledStackSize は 無効 Stack サイズを保持し、処理対象の数や範囲を決めるために使う。
     short                   DisabledStackSize;
+    /// TooltipOverrideCount は Tooltip Override 件数を保持し、処理対象の数や範囲を決めるために使う。
     short                   TooltipOverrideCount;
     ImGuiWindow*            TooltipPreviousWindow;              // Window of last tooltip submitted during the frame
     ImVector<char>          ClipboardHandlerData;               // If no custom clipboard handler is defined
@@ -2678,6 +3111,7 @@ struct ImGuiContext
     // Extensions
     // FIXME: We could provide an API to register one slot in an array held in ImGuiContext?
     ImVector<ImTextureData*> UserTextures;                      // List of textures created/managed by user or third-party extension. Automatically appended into platform_io.Textures[].
+    /// DockContext は Dock コンテキストを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDockContext        DockContext;
     void                    (*DockNodeWindowMenuHandler)(ImGuiContext* ctx, ImGuiDockNode* node, ImGuiTabBar* tab_bar);
 
@@ -2696,22 +3130,30 @@ struct ImGuiContext
 
     // Capture/Logging
     bool                    LogEnabled;                         // Currently capturing
+    /// LogLineFirstItem は ログ Line 先頭 アイテムのフラグ。対象の状態を表すために使う。
     bool                    LogLineFirstItem;
     ImGuiLogFlags           LogFlags;                           // Capture flags/type
+    /// LogWindow は ログ ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow*            LogWindow;
     ImFileHandle            LogFile;                            // If != NULL log to stdout/ file
     ImGuiTextBuffer         LogBuffer;                          // Accumulation buffer when log to clipboard. This is pointer so our GImGui static constructor doesn't call heap allocators.
     const char*             LogNextPrefix;                      // See comment in LogSetNextTextDecoration(): doesn't copy underlying data, use carefully!
+    /// LogNextSuffix は ログ 次 Suffixを保持し、関連する処理で状態や値を参照するために使う。
     const char*             LogNextSuffix;
+    /// LogLinePosY は ログ Line 位置 Y座標を保持し、関連する処理で状態や値を参照するために使う。
     float                   LogLinePosY;
+    /// LogDepthRef は ログ 深度 Refを保持し、関連する処理で状態や値を参照するために使う。
     int                     LogDepthRef;
+    /// LogDepthToExpand は ログ 深度 To Expandを保持し、関連する処理で状態や値を参照するために使う。
     int                     LogDepthToExpand;
     int                     LogDepthToExpandDefault;            // Default/stored value for LogDepthMaxExpand if not specified in the LogXXX function call.
 
     // Error Handling
     ImGuiErrorCallback      ErrorCallback;                      // = NULL. May be exposed in public API eventually.
     void*                   ErrorCallbackUserData;              // = NULL
+    /// ErrorTooltipLockedPos は エラー Tooltip Locked 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  ErrorTooltipLockedPos;
+    /// ErrorFirst は エラー 先頭のフラグ。対象の状態を表すために使う。
     bool                    ErrorFirst;
     int                     ErrorCountCurrentFrame;             // [Internal] Number of errors submitted this frame.
     ImGuiErrorRecoveryState StackSizesInNewFrame;               // [Internal]
@@ -2720,39 +3162,57 @@ struct ImGuiContext
     // Debug Tools
     // (some of the highly frequently used data are interleaved in other structures above: DebugBreakXXX fields, DebugHookIdInfo, DebugLocateId etc.)
     int                     DebugDrawIdConflictsCount;          // Locked count (preserved when holding CTRL)
+    /// DebugLogFlags は デバッグ ログ フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDebugLogFlags      DebugLogFlags;
+    /// DebugLogBuf は デバッグ ログ Bufを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTextBuffer         DebugLogBuf;
+    /// DebugLogIndex は デバッグ ログ インデックスを保持し、一覧から対象を特定するために使う。
     ImGuiTextIndex          DebugLogIndex;
+    /// DebugLogSkippedErrors は デバッグ ログ Skipped Errorsを保持し、関連する処理で状態や値を参照するために使う。
     int                     DebugLogSkippedErrors;
+    /// DebugLogAutoDisableFlags は デバッグ ログ Auto Disable フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDebugLogFlags      DebugLogAutoDisableFlags;
+    /// DebugLogAutoDisableFrames は デバッグ ログ Auto Disable Framesを保持し、関連する処理で状態や値を参照するために使う。
     ImU8                    DebugLogAutoDisableFrames;
     ImU8                    DebugLocateFrames;                  // For DebugLocateItemOnHover(). This is used together with DebugLocateId which is in a hot/cached spot above.
     bool                    DebugBreakInLocateId;               // Debug break in ItemAdd() call for g.DebugLocateId.
     ImGuiKeyChord           DebugBreakKeyChord;                 // = ImGuiKey_Pause
     ImS8                    DebugBeginReturnValueCullDepth;     // Cycle between 0..9 then wrap around.
     bool                    DebugItemPickerActive;              // Item picker is active (started with DebugStartItemPicker())
+    /// DebugItemPickerMouseButton は デバッグ アイテム Picker Mouse ボタンを保持し、関連する処理で状態や値を参照するために使う。
     ImU8                    DebugItemPickerMouseButton;
     ImGuiID                 DebugItemPickerBreakId;             // Will call IM_DEBUG_BREAK() when encountering this ID
+    /// DebugFlashStyleColorTime は デバッグ Flash Style 色 時間を保持し、関連する処理で状態や値を参照するために使う。
     float                   DebugFlashStyleColorTime;
+    /// DebugFlashStyleColorBackup は デバッグ Flash Style 色 Backupを保持し、関連する処理で状態や値を参照するために使う。
     ImVec4                  DebugFlashStyleColorBackup;
+    /// DebugMetricsConfig は デバッグ Metrics Configを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiMetricsConfig      DebugMetricsConfig;
+    /// DebugIDStackTool は デバッグ ID Stack Toolを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiIDStackTool        DebugIDStackTool;
+    /// DebugAllocInfo は デバッグ Alloc Infoを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDebugAllocInfo     DebugAllocInfo;
     ImGuiDockNode*          DebugHoveredDockNode;               // Hovered dock node.
 #if defined(IMGUI_DEBUG_HIGHLIGHT_ALL_ID_CONFLICTS) && !defined(IMGUI_DISABLE_DEBUG_TOOLS)
+    /// DebugDrawIdConflictsAliveCount は デバッグ Draw ID Conflicts Alive 件数を保持し、処理対象の数や範囲を決めるために使う。
     ImGuiStorage            DebugDrawIdConflictsAliveCount;
+    /// DebugDrawIdConflictsHighlightSet は デバッグ Draw ID Conflicts Highlight Setを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiStorage            DebugDrawIdConflictsHighlightSet;
 #endif
 
     // Misc
     float                   FramerateSecPerFrame[60];           // Calculate estimate of framerate for user over the last 60 frames..
+    /// FramerateSecPerFrameIdx は Framerate Sec Per フレーム Idxを保持し、一覧から対象を特定するために使う。
     int                     FramerateSecPerFrameIdx;
+    /// FramerateSecPerFrameCount は Framerate Sec Per フレーム 件数を保持し、処理対象の数や範囲を決めるために使う。
     int                     FramerateSecPerFrameCount;
+    /// FramerateSecPerFrameAccum は Framerate Sec Per フレーム Accumを保持し、関連する処理で状態や値を参照するために使う。
     float                   FramerateSecPerFrameAccum;
     int                     WantCaptureMouseNextFrame;          // Explicit capture override via SetNextFrameWantCaptureMouse()/SetNextFrameWantCaptureKeyboard(). Default to -1.
     int                     WantCaptureKeyboardNextFrame;       // "
     int                     WantTextInputNextFrame;             // Copied in EndFrame() from g.PlatformImeData.WantTextInput. Needs to be set for some backends (SDL3) to emit character inputs.
     ImVector<char>          TempBuffer;                         // Temporary text buffer
+    /// TempKeychordName は Temp Keychord 名前を保持し、関連する処理で状態や値を参照するために使う。
     char                    TempKeychordName[64];
 
     ImGuiContext(ImFontAtlas* shared_font_atlas);
@@ -2766,22 +3226,30 @@ struct ImGuiContext
 // Transient per-window data, reset at the beginning of the frame. This used to be called ImGuiDrawContext, hence the DC variable name in ImGuiWindow.
 // (That's theory, in practice the delimitation between ImGuiWindow and ImGuiWindowTempData is quite tenuous and could be reconsidered..)
 // (This doesn't need a constructor because we zero-clear it as part of ImGuiWindow and all frame-temporary data are setup on Begin)
+/// @brief Im Gui ウィンドウ Temp データを処理する。
 struct IMGUI_API ImGuiWindowTempData
 {
     // Layout
     ImVec2                  CursorPos;              // Current emitting position, in absolute coordinates.
+    // CursorPosPrevLine は Cursor 位置 Prev Lineを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  CursorPosPrevLine;
     ImVec2                  CursorStartPos;         // Initial position after Begin(), generally ~ window position + WindowPadding.
     ImVec2                  CursorMaxPos;           // Used to implicitly calculate ContentSize at the beginning of next frame, for scrolling range and auto-resize. Always growing during the frame.
     ImVec2                  IdealMaxPos;            // Used to implicitly calculate ContentSizeIdeal at the beginning of next frame, for auto-resize only. Always growing during the frame.
+    // CurrLineSize は Curr Line サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2                  CurrLineSize;
+    // PrevLineSize は Prev Line サイズを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2                  PrevLineSize;
     float                   CurrLineTextBaseOffset; // Baseline offset (0.0f by default on a new line, generally == style.FramePadding.y when a framed item has been added).
+    // PrevLineTextBaseOffset は Prev Line テキスト Base オフセットを保持し、関連する処理で状態や値を参照するために使う。
     float                   PrevLineTextBaseOffset;
+    // IsSameLine は IsSameLineのフラグ。対象の状態を表すために使う。
     bool                    IsSameLine;
+    // IsSetPos は Is Set 位置のフラグ。対象の状態を表すために使う。
     bool                    IsSetPos;
     ImVec1                  Indent;                 // Indentation / start position from left of window (increased by TreePush/TreePop, etc.)
     ImVec1                  ColumnsOffset;          // Offset to the current column (if ColumnsCurrent > 0). FIXME: This and the above should be a stack to allow use cases like Tree->Column->Tree. Need revamp columns API.
+    // GroupOffset は Group オフセットを保持し、関連する処理で状態や値を参照するために使う。
     ImVec1                  GroupOffset;
     ImVec2                  CursorStartPosLossyness;// Record the loss of precision of CursorStartPos due to really large scrolling amount. This is used by clipper to compensate and fix the most common use case of large scroll area.
 
@@ -2790,6 +3258,7 @@ struct IMGUI_API ImGuiWindowTempData
     short                   NavLayersActiveMask;    // Which layers have been written to (result from previous frame)
     short                   NavLayersActiveMaskNext;// Which layers have been written to (accumulator for current frame)
     bool                    NavIsScrollPushableX;   // Set when current work location may be scrolled horizontally when moving left / right. This is generally always true UNLESS within a column.
+    // NavHideHighlightOneFrame は Nav Hide Highlight One フレームのフラグ。対象の状態を表すために使う。
     bool                    NavHideHighlightOneFrame;
     bool                    NavWindowHasScrollY;    // Set per window when scrolling can be used (== ScrollMax.y > 0.0f)
 
@@ -2804,14 +3273,19 @@ struct IMGUI_API ImGuiWindowTempData
     ImGuiStorage*           StateStorage;           // Current persistent per-window storage (store e.g. tree node open/close state)
     ImGuiOldColumns*        CurrentColumns;         // Current columns set
     int                     CurrentTableIdx;        // Current table index (into g.Tables)
+    // LayoutType は レイアウト Typeを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiLayoutType         LayoutType;
     ImGuiLayoutType         ParentLayoutType;       // Layout type of parent window at the time of Begin()
+    // ModalDimBgColor は Modal Dim Bg 色を保持し、関連する処理で状態や値を参照するために使う。
     ImU32                   ModalDimBgColor;
 
     // Status flags
     ImGuiItemStatusFlags    WindowItemStatusFlags;
+    // ChildItemStatusFlags は Child アイテム Status フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiItemStatusFlags    ChildItemStatusFlags;
+    // DockTabItemStatusFlags は Dock Tab アイテム Status フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiItemStatusFlags    DockTabItemStatusFlags;
+    // DockTabItemRect は Dock Tab アイテム Rectを保持し、関連する処理で状態や値を参照するために使う。
     ImRect                  DockTabItemRect;
 
     // Local parameters stacks
@@ -2823,6 +3297,7 @@ struct IMGUI_API ImGuiWindowTempData
 };
 
 // Storage for one window
+/// @brief Im Gui ウィンドウを処理する。
 struct IMGUI_API ImGuiWindow
 {
     ImGuiContext*           Ctx;                                // Parent UI context (needs to be set explicitly by parent).
@@ -2839,6 +3314,7 @@ struct IMGUI_API ImGuiWindow
     ImVec2                  Size;                               // Current size (==SizeFull or collapsed title bar size)
     ImVec2                  SizeFull;                           // Size when non collapsed
     ImVec2                  ContentSize;                        // Size of contents/scrollable client area (calculated from the extents reach of the cursor) from previous frame. Does not include window decoration or window padding.
+    // ContentSizeIdeal は Content サイズ Idealを保持し、処理対象の数や範囲を決めるために使う。
     ImVec2                  ContentSizeIdeal;
     ImVec2                  ContentSizeExplicit;                // Size of contents/scrollable client area explicitly request by the user via SetNextWindowContentSize().
     ImVec2                  WindowPadding;                      // Window padding at the time of Begin().
@@ -2854,6 +3330,7 @@ struct IMGUI_API ImGuiWindow
     ImGuiID                 ChildId;                            // ID of corresponding item in parent window (for navigation to return from child window to parent window)
     ImGuiID                 PopupId;                            // ID in the popup stack when this window is used as a popup/menu (because we use generic Name/ID for recycling)
     ImVec2                  Scroll;
+    // ScrollMax は Scroll 最大を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2                  ScrollMax;
     ImVec2                  ScrollTarget;                       // target scroll position. stored as cursor position with scrolling canceled out, so the highest point is always 0.0f. (FLT_MAX for no change)
     ImVec2                  ScrollTargetCenterRatio;            // 0.0f = scroll so that target position is at top, 0.5f = scroll so that target position is centered
@@ -2862,11 +3339,14 @@ struct IMGUI_API ImGuiWindow
     bool                    ScrollbarX, ScrollbarY;             // Are scrollbars visible?
     bool                    ScrollbarXStabilizeEnabled;         // Was ScrollbarX previously auto-stabilized?
     ImU8                    ScrollbarXStabilizeToggledHistory;  // Used to stabilize scrollbar visibility in case of feedback loops
+    // ViewportOwned は ViewportOwnedのフラグ。対象の状態を表すために使う。
     bool                    ViewportOwned;
     bool                    Active;                             // Set to true on Begin(), unless Collapsed
+    // WasActive は Was 有効のフラグ。対象の状態を表すために使う。
     bool                    WasActive;
     bool                    WriteAccessed;                      // Set to true when any widget access the current window
     bool                    Collapsed;                          // Set when collapsing window to become only title-bar
+    // WantCollapseToggle は WantCollapseToggleのフラグ。対象の状態を表すために使う。
     bool                    WantCollapseToggle;
     bool                    SkipItems;                          // Set when items can safely be all clipped (e.g. window not visible or collapsed)
     bool                    SkipRefresh;                        // [EXPERIMENTAL] Reuse previous frame drawn contents, Begin() returns false.
@@ -2882,8 +3362,11 @@ struct IMGUI_API ImGuiWindow
     short                   BeginOrderWithinParent;             // Begin() order within immediate parent window, if we are a child window. Otherwise 0.
     short                   BeginOrderWithinContext;            // Begin() order within entire imgui context. This is mostly used for debugging submission order related issues.
     short                   FocusOrder;                         // Order within WindowsFocusOrder[], altered when windows are focused.
+    // AutoPosLastDirection は Auto 位置 末尾 方向を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiDir                AutoPosLastDirection;
+    // AutoFitFramesX は Auto Fit Frames X座標を保持し、関連する処理で状態や値を参照するために使う。 AutoFitFramesY は Auto Fit Frames Y座標を保持し、関連する処理で状態や値を参照するために使う。
     ImS8                    AutoFitFramesX, AutoFitFramesY;
+    // AutoFitOnlyGrows は AutoFitOnlyGrowsのフラグ。対象の状態を表すために使う。
     bool                    AutoFitOnlyGrows;
     ImS8                    HiddenFramesCanSkipItems;           // Hide the window for N frames
     ImS8                    HiddenFramesCannotSkipItems;        // Hide the window for N frames while allowing items to be submitted so we can measure their size
@@ -2910,22 +3393,28 @@ struct IMGUI_API ImGuiWindow
     ImRect                  ClipRect;                           // Current clipping/scissoring rectangle, evolve as we are using PushClipRect(), etc. == DrawList->clip_rect_stack.back().
     ImRect                  ContentRegionRect;                  // FIXME: This is currently confusing/misleading. It is essentially WorkRect but not handling of scrolling. We currently rely on it as right/bottom aligned sizing operation need some size to rely on.
     ImVec2ih                HitTestHoleSize;                    // Define an optional rectangular hole where mouse will pass-through the window.
+    // HitTestHoleOffset は 命中 テスト Hole オフセットを保持し、関連する処理で状態や値を参照するために使う。
     ImVec2ih                HitTestHoleOffset;
 
+    // Last フレーム 有効を用意する。
     int                     LastFrameActive;                    // Last frame number the window was Active.
     int                     LastFrameJustFocused;               // Last frame number the window was made Focused.
     float                   LastTimeActive;                     // Last timestamp the window was Active (using float as we don't need high precision there)
+    // ItemWidthDefault は アイテム 幅 既定を保持し、関連する処理で状態や値を参照するために使う。
     float                   ItemWidthDefault;
     ImGuiStorage            StateStorage;
     ImVector<ImGuiOldColumns> ColumnsStorage;
     float                   FontWindowScale;                    // User scale multiplier per-window, via SetWindowFontScale()
+    // FontWindowScaleParents は Font ウィンドウ 倍率 Parentsを保持し、関連する処理で状態や値を参照するために使う。
     float                   FontWindowScaleParents;
     float                   FontRefSize;                        // This is a copy of window->CalcFontSize() at the time of Begin(), trying to phase out CalcFontSize() especially as it may be called on non-current window.
     int                     SettingsOffset;                     // Offset into SettingsWindows[] (offsets are always valid as we only grow the array from the back)
 
     ImDrawList*             DrawList;                           // == &DrawListInst (for backward compatibility reason with code using imgui_internal.h we keep this a pointer)
+    // DrawListInst は Draw 一覧 Instを保持し、関連する処理で状態や値を参照するために使う。
     ImDrawList              DrawListInst;
     ImGuiWindow*            ParentWindow;                       // If we are a child _or_ popup _or_ docked window, this is pointing to our parent. Otherwise NULL.
+    // ParentWindowInBeginStack は Parent ウィンドウ In Begin Stackを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow*            ParentWindowInBeginStack;
     ImGuiWindow*            RootWindow;                         // Point to ourself or first ancestor that is not a child window. Doesn't cross through popups/dock nodes.
     ImGuiWindow*            RootWindowPopupTree;                // Point to ourself or first ancestor that is not a child window. Cross through popups parent<>child.
@@ -2941,13 +3430,16 @@ struct IMGUI_API ImGuiWindow
     ImGuiID                 NavRootFocusScopeId;                // Focus Scope ID at the time of Begin()
 
     int                     MemoryDrawListIdxCapacity;          // Backup of last idx/vtx count, so when waking up the window we can preallocate and avoid iterative alloc/copy
+    // MemoryDrawListVtxCapacity は Memory Draw 一覧 Vtx Capacityを保持し、関連する処理で状態や値を参照するために使う。
     int                     MemoryDrawListVtxCapacity;
     bool                    MemoryCompacted;                    // Set when window extraneous data have been garbage collected
 
     // Docking
     bool                    DockIsActive        :1;             // When docking artifacts are actually visible. When this is set, DockNode is guaranteed to be != NULL. ~~ (DockNode != NULL) && (DockNode->Windows.Size > 1).
+    // DockNodeIsVisible は Dock Node Is 表示のフラグ。対象の状態を表すために使う。
     bool                    DockNodeIsVisible   :1;
     bool                    DockTabIsVisible    :1;             // Is our window visible this frame? ~~ is the corresponding tab selected?
+    // DockTabWantClose は DockTabWantCloseのフラグ。対象の状態を表すために使う。
     bool                    DockTabWantClose    :1;
     short                   DockOrder;                          // Order of the last time the window was visible within its DockNode. This is used to reorder windows that are reappearing on the same frame. Same value between windows that were active and windows that were none are possible.
     ImGuiWindowDockStyle    DockStyle;
@@ -2959,6 +3451,7 @@ public:
     ImGuiWindow(ImGuiContext* context, const char* name);
     ~ImGuiWindow();
 
+    // Get IDを用意する。
     ImGuiID     GetID(const char* str, const char* str_end = NULL);
     ImGuiID     GetID(const void* ptr);
     ImGuiID     GetID(int n);
@@ -2966,8 +3459,11 @@ public:
     ImGuiID     GetIDFromRectangle(const ImRect& r_abs);
 
     // We don't use g.FontSize because the window may be != g.CurrentWindow.
+    /// @brief Rectを処理する。
     ImRect      Rect() const            { return ImRect(Pos.x, Pos.y, Pos.x + Size.x, Pos.y + Size.y); }
+    /// @brief タイトル Bar Rectを処理する。
     ImRect      TitleBarRect() const    { return ImRect(Pos, ImVec2(Pos.x + SizeFull.x, Pos.y + TitleBarHeight)); }
+    /// @brief メニュー Bar Rectを処理する。
     ImRect      MenuBarRect() const     { float y1 = Pos.y + TitleBarHeight; return ImRect(Pos.x, y1, Pos.x + SizeFull.x, y1 + MenuBarHeight); }
 
     // [OBSOLETE] ImGuiWindow::CalcFontSize() was removed in 1.92.0 because error-prone/misleading. You can use window->FontRefSize for a copy of g.FontSize at the time of the last Begin() call for this window.
@@ -2999,9 +3495,12 @@ enum ImGuiTabItemFlagsPrivate_
 // Storage for one active tab item (sizeof() 48 bytes)
 struct ImGuiTabItem
 {
+    /// ID は IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID             ID;
+    /// Flags は フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTabItemFlags   Flags;
     ImGuiWindow*        Window;                 // When TabItem is part of a DockNode's TabBar, we hold on to a window.
+    /// LastFrameVisible は 末尾 フレーム 表示を作業値として保持し、処理中に更新する。
     int                 LastFrameVisible;
     int                 LastFrameSelected;      // This allows us to infer an ordered list of the last activated tabs with little maintenance
     float               Offset;                 // Position relative to beginning of tab
@@ -3013,46 +3512,68 @@ struct ImGuiTabItem
     ImS16               IndexDuringLayout;      // Index only used during TabBarLayout(). Tabs gets reordered so 'Tabs[n].IndexDuringLayout == n' but may mismatch during additions.
     bool                WantClose;              // Marked as closed by SetTabItemClosed()
 
+    /// @brief memsetを処理する。Last フレーム 可視を更新する。
     ImGuiTabItem()      { memset(this, 0, sizeof(*this)); LastFrameVisible = LastFrameSelected = -1; RequestedWidth = -1.0f; NameOffset = -1; BeginOrder = IndexDuringLayout = -1; }
 };
 
 // Storage for a tab bar (sizeof() 160 bytes)
+/// @brief Im Gui タブ Barを処理する。
 struct IMGUI_API ImGuiTabBar
 {
+    // Window は ウィンドウを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiWindow*        Window;
     ImVector<ImGuiTabItem> Tabs;
+    // Flags は フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTabBarFlags    Flags;
     ImGuiID             ID;                     // Zero for tab-bars used by docking
     ImGuiID             SelectedTabId;          // Selected tab/window
     ImGuiID             NextSelectedTabId;      // Next selected tab/window. Will also trigger a scrolling animation
     ImGuiID             VisibleTabId;           // Can occasionally be != SelectedTabId (e.g. when previewing contents for CTRL+TAB preview)
+    // CurrFrameVisible は Curr フレーム 表示を保持し、関連する処理で状態や値を参照するために使う。
     int                 CurrFrameVisible;
+    // PrevFrameVisible は Prev フレーム 表示を保持し、関連する処理で状態や値を参照するために使う。
     int                 PrevFrameVisible;
     ImRect              BarRect;
     float               BarRectPrevWidth;       // Backup of previous width. When width change we enforce keep horizontal scroll on focused tab.
+    // CurrTabsContentsHeight は Curr Tabs Contents 高さを保持し、関連する処理で状態や値を参照するために使う。
     float               CurrTabsContentsHeight;
     float               PrevTabsContentsHeight; // Record the height of contents submitted below the tab bar
     float               WidthAllTabs;           // Actual width of all tabs (locked during layout)
     float               WidthAllTabsIdeal;      // Ideal width if all tabs were visible and not clipped
     float               ScrollingAnim;
+    // ScrollingTarget は Scrolling 対象を保持し、関連する処理で状態や値を参照するために使う。
     float               ScrollingTarget;
+    // ScrollingTargetDistToVisibility は Scrolling 対象 Dist To Visibilityを保持し、関連する処理で状態や値を参照するために使う。
     float               ScrollingTargetDistToVisibility;
+    // ScrollingSpeed は Scrolling 速度を保持し、関連する処理で状態や値を参照するために使う。
     float               ScrollingSpeed;
+    // ScrollingRectMinX は Scrolling Rect 最小 X座標を保持し、関連する処理で状態や値を参照するために使う。
     float               ScrollingRectMinX;
+    // ScrollingRectMaxX は Scrolling Rect 最大 X座標を保持し、関連する処理で状態や値を参照するために使う。
     float               ScrollingRectMaxX;
+    // SeparatorMinX は Separator 最小 X座標を保持し、関連する処理で状態や値を参照するために使う。
     float               SeparatorMinX;
+    // SeparatorMaxX は Separator 最大 X座標を保持し、関連する処理で状態や値を参照するために使う。
     float               SeparatorMaxX;
+    // ReorderRequestTabId は Reorder Request Tab IDを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiID             ReorderRequestTabId;
+    // ReorderRequestOffset は Reorder Request オフセットを保持し、関連する処理で状態や値を参照するために使う。
     ImS16               ReorderRequestOffset;
+    // BeginCount は Begin 件数を保持し、処理対象の数や範囲を決めるために使う。
     ImS8                BeginCount;
+    // WantLayout は Want レイアウトのフラグ。対象の状態を表すために使う。
     bool                WantLayout;
+    // VisibleTabWasSubmitted は 表示 Tab Was Submittedのフラグ。対象の状態を表すために使う。
     bool                VisibleTabWasSubmitted;
     bool                TabsAddedNew;           // Set to true when a new tab item or button has been added to the tab bar during last frame
+    // ScrollButtonEnabled は Scroll ボタン 有効のフラグ。対象の状態を表すために使う。
     bool                ScrollButtonEnabled;
     ImS16               TabsActiveCount;        // Number of tabs submitted this frame.
     ImS16               LastTabItemIdx;         // Index of last BeginTabItem() tab for use by EndTabItem()
+    // ItemSpacingY は アイテム Spacing Y座標を保持し、関連する処理で状態や値を参照するために使う。
     float               ItemSpacingY;
     ImVec2              FramePadding;           // style.FramePadding locked at the time of BeginTabBar()
+    // BackupCursorPos は Backup Cursor 位置を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2              BackupCursorPos;
     ImGuiTextBuffer     TabsNames;              // For non-docking tab bar we re-append names in a contiguous buffer.
 
@@ -3075,6 +3596,7 @@ struct ImGuiTableColumn
     ImGuiTableColumnFlags   Flags;                          // Flags after some patching (not directly same as provided by user). See ImGuiTableColumnFlags_
     float                   WidthGiven;                     // Final/actual width visible == (MaxX - MinX), locked in TableUpdateLayout(). May be > WidthRequest to honor minimum width, may be < WidthRequest to honor shrinking columns down in tight space.
     float                   MinX;                           // Absolute positions
+    /// MaxX は 最大 X座標を保持し、関連する処理で状態や値を参照するために使う。
     float                   MaxX;
     float                   WidthRequest;                   // Master width absolute value when !(Flags & _WidthStretch). When Stretch this is derived every frame from StretchWeight in TableUpdateLayout()
     float                   WidthAuto;                      // Automatic width
@@ -3087,8 +3609,10 @@ struct ImGuiTableColumn
     float                   WorkMaxX;                       // Contents region max ~(MaxX - CellPaddingX - CellSpacingX2)
     float                   ItemWidth;                      // Current item width for the column, preserved across rows
     float                   ContentMaxXFrozen;              // Contents maximum position for frozen rows (apart from headers), from which we can infer content width.
+    /// ContentMaxXUnfrozen は Content 最大 X座標 Unfrozenを保持し、関連する処理で状態や値を参照するために使う。
     float                   ContentMaxXUnfrozen;
     float                   ContentMaxXHeadersUsed;         // Contents maximum position for headers rows (regardless of freezing). TableHeader() automatically softclip itself + report ideal desired size, to avoid creating extraneous draw calls
+    /// ContentMaxXHeadersIdeal は Content 最大 X座標 Headers Idealを保持し、関連する処理で状態や値を参照するために使う。
     float                   ContentMaxXHeadersIdeal;
     ImS16                   NameOffset;                     // Offset into parent ColumnsNames[]
     ImGuiTableColumnIdx     DisplayOrder;                   // Index within Table's IndexToDisplayOrder[] (column may be reordered by users)
@@ -3101,11 +3625,14 @@ struct ImGuiTableColumn
     ImGuiTableDrawChannelIdx DrawChannelUnfrozen;           // Draw channels for unfrozen rows
     bool                    IsEnabled;                      // IsUserEnabled && (Flags & ImGuiTableColumnFlags_Disabled) == 0
     bool                    IsUserEnabled;                  // Is the column not marked Hidden by the user? (unrelated to being off view, e.g. clipped by scrolling).
+    /// IsUserEnabledNextFrame は Is User 有効 次 フレームのフラグ。対象の状態を表すために使う。
     bool                    IsUserEnabledNextFrame;
     bool                    IsVisibleX;                     // Is actually in view (e.g. overlapping the host window clipping rectangle, not scrolled).
+    /// IsVisibleY は Is 表示 Y座標のフラグ。対象の状態を表すために使う。
     bool                    IsVisibleY;
     bool                    IsRequestOutput;                // Return value for TableSetColumnIndex() / TableNextColumn(): whether we request user to output contents or not.
     bool                    IsSkipItems;                    // Do we want item submissions to this column to be completely ignored (no layout will happen).
+    /// IsPreserveWidthAuto は Is Preserve 幅 Autoのフラグ。対象の状態を表すために使う。
     bool                    IsPreserveWidthAuto;
     ImS8                    NavLayerCurrent;                // ImGuiNavLayer in 1 byte
     ImU8                    AutoFitQueue;                   // Queue of 8 values for the next 8 frames to request auto-fit
@@ -3115,6 +3642,7 @@ struct ImGuiTableColumn
     ImU8                    SortDirectionsAvailMask : 4;    // Mask of available sort directions (1-bit each)
     ImU8                    SortDirectionsAvailList;        // Ordered list of available sort directions (2-bits each, total 8-bits)
 
+    /// @brief memsetを処理する。StretchWeightを更新する。
     ImGuiTableColumn()
     {
         memset(this, 0, sizeof(*this));
@@ -3142,6 +3670,7 @@ struct ImGuiTableCellData
 struct ImGuiTableHeaderData
 {
     ImGuiTableColumnIdx         Index;      // Column index
+    /// TextColor は テキスト 色を保持し、関連する処理で状態や値を参照するために使う。
     ImU32                       TextColor;
     ImU32                       BgColor0;
     ImU32                       BgColor1;
@@ -3151,6 +3680,7 @@ struct ImGuiTableHeaderData
 // sizeof() ~ 24 bytes
 struct ImGuiTableInstanceData
 {
+    /// TableInstanceID は Table Instance IDを保持し、処理結果として呼び出し元へ返す。
     ImGuiID                     TableInstanceID;
     float                       LastOuterHeight;            // Outer height from last frame
     float                       LastTopHeadersRowHeight;    // Height of first consecutive header rows from last frame (FIXME: this is used assuming consecutive headers are in same frozen set)
@@ -3158,13 +3688,16 @@ struct ImGuiTableInstanceData
     int                         HoveredRowLast;             // Index of row which was hovered last frame.
     int                         HoveredRowNext;             // Index of row hovered this frame, set after encountering it.
 
+    /// @brief Table Instance IDを更新する。Last Outer 高さを更新する。
     ImGuiTableInstanceData()    { TableInstanceID = 0; LastOuterHeight = LastTopHeadersRowHeight = LastFrozenHeight = 0.0f; HoveredRowLast = HoveredRowNext = -1; }
 };
 
 // sizeof() ~ 592 bytes + heap allocs described in TableBeginInitMemory()
+/// @brief memsetを処理する。Last フレーム 有効を更新する。
 struct IMGUI_API ImGuiTable
 {
     ImGuiID                     ID;
+    // Flags は フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTableFlags             Flags;
     void*                       RawData;                    // Single allocation to hold Columns[], DisplayOrderToIndex[], and RowCellData[]
     ImGuiTableTempData*         TempData;                   // Transient data while table is active. Point within g.CurrentTableStack[]
@@ -3176,36 +3709,51 @@ struct IMGUI_API ImGuiTable
     ImBitArrayPtr               VisibleMaskByIndex;         // Column Index -> IsVisibleX|IsVisibleY map (== not hidden by user/api && not hidden by scrolling/cliprect)
     ImGuiTableFlags             SettingsLoadedFlags;        // Which data were loaded from the .ini file (e.g. when order is not altered we won't save order)
     int                         SettingsOffset;             // Offset in g.SettingsTables
+    // LastFrameActive は 末尾 フレーム 有効を作業値として保持し、処理中に更新する。
     int                         LastFrameActive;
     int                         ColumnsCount;               // Number of columns declared in BeginTable()
+    // CurrentRow は 現在 行を保持し、関連する処理で状態や値を参照するために使う。
     int                         CurrentRow;
+    // CurrentColumn は 現在 列を保持し、関連する処理で状態や値を参照するために使う。
     int                         CurrentColumn;
     ImS16                       InstanceCurrent;            // Count of BeginTable() calls with same ID in the same frame (generally 0). This is a little bit similar to BeginCount for a window, but multiple tables with the same ID are multiple tables, they are just synced.
     ImS16                       InstanceInteracted;         // Mark which instance (generally 0) of the same ID is being interacted with
+    // RowPosY1 は 行 位置 Y1を保持し、関連する処理で状態や値を参照するために使う。
     float                       RowPosY1;
+    // RowPosY2 は 行 位置 Y2を保持し、関連する処理で状態や値を参照するために使う。
     float                       RowPosY2;
     float                       RowMinHeight;               // Height submitted to TableNextRow()
     float                       RowCellPaddingY;            // Top and bottom padding. Reloaded during row change.
+    // RowTextBaseline は 行 テキスト Baselineを保持し、関連する処理で状態や値を参照するために使う。
     float                       RowTextBaseline;
+    // RowIndentOffsetX は 行 Indent オフセット X座標を保持し、関連する処理で状態や値を参照するために使う。
     float                       RowIndentOffsetX;
     ImGuiTableRowFlags          RowFlags : 16;              // Current row flags, see ImGuiTableRowFlags_
+    // LastRowFlags は 末尾 行 フラグを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTableRowFlags          LastRowFlags : 16;
     int                         RowBgColorCounter;          // Counter for alternating background colors (can be fast-forwarded by e.g clipper), not same as CurrentRow because header rows typically don't increase this.
     ImU32                       RowBgColor[2];              // Background color override for current row.
+    // BorderColorStrong は Border 色 Strongを保持し、関連する処理で状態や値を参照するために使う。
     ImU32                       BorderColorStrong;
+    // BorderColorLight は Border 色 光を保持し、関連する処理で状態や値を参照するために使う。
     ImU32                       BorderColorLight;
     float                       BorderX1;
     float                       BorderX2;
+    // HostIndentX は Host Indent X座標を保持し、関連する処理で状態や値を参照するために使う。
     float                       HostIndentX;
+    // MinColumnWidth は 最小 列 幅を保持し、関連する処理で状態や値を参照するために使う。
     float                       MinColumnWidth;
+    // OuterPaddingX は Outer Padding X座標を保持し、関連する処理で状態や値を参照するために使う。
     float                       OuterPaddingX;
     float                       CellPaddingX;               // Padding from each borders. Locked in BeginTable()/Layout.
     float                       CellSpacingX1;              // Spacing between non-bordered cells. Locked in BeginTable()/Layout.
+    // CellSpacingX2 は セル Spacing X2を保持し、関連する処理で状態や値を参照するために使う。
     float                       CellSpacingX2;
     float                       InnerWidth;                 // User value passed to BeginTable(), see comments at the top of BeginTable() for details.
     float                       ColumnsGivenWidth;          // Sum of current column width
     float                       ColumnsAutoFitWidth;        // Sum of ideal column width in order nothing to be clipped, used for auto-fitting and content width submission in outer window
     float                       ColumnsStretchSumWeights;   // Sum of weight of all enabled stretching columns
+    // ResizedColumnNextWidth は Resized 列 次 幅を保持し、処理対象の数や範囲を決めるために使う。
     float                       ResizedColumnNextWidth;
     float                       ResizeLockMinContentsX2;    // Lock minimum contents width while resizing down in order to not create feedback loops. But we allow growing the table.
     float                       RefScale;                   // Reference scale to be able to rescale columns on font/dpi changes.
@@ -3224,11 +3772,13 @@ struct IMGUI_API ImGuiTable
     ImGuiWindow*                InnerWindow;                // Window holding the table data (== OuterWindow or a child window)
     ImGuiTextBuffer             ColumnsNames;               // Contiguous buffer holding columns names
     ImDrawListSplitter*         DrawSplitter;               // Shortcut to TempData->DrawSplitter while in table. Isolate draw commands per columns to avoid switching clip rect constantly
+    // InstanceDataFirst は Instance データ 先頭を保持し、関連する処理で状態や値を参照するために使う。
     ImGuiTableInstanceData      InstanceDataFirst;
     ImVector<ImGuiTableInstanceData>    InstanceDataExtra;  // FIXME-OPT: Using a small-vector pattern would be good.
     ImGuiTableColumnSortSpecs   SortSpecsSingle;
     ImVector<ImGuiTableColumnSortSpecs> SortSpecsMulti;     // FIXME-OPT: Using a small-vector pattern would be good.
     ImGuiTableSortSpecs         SortSpecs;                  // Public facing sorts specs, this is what we return in TableGetSortSpecs()
+    // SortSpecsCount は Sort Specs 件数を保持し、処理対象の数や範囲を決めるために使う。
     ImGuiTableColumnIdx         SortSpecsCount;
     ImGuiTableColumnIdx         ColumnsEnabledCount;        // Number of enabled columns (<= ColumnsCount)
     ImGuiTableColumnIdx         ColumnsEnabledFixedCount;   // Number of enabled columns using fixed width (<= ColumnsCount)
@@ -3259,26 +3809,36 @@ struct IMGUI_API ImGuiTable
     ImS8                        NavLayer;                   // ImGuiNavLayer at the time of BeginTable().
     bool                        IsLayoutLocked;             // Set by TableUpdateLayout() which is called when beginning the first row.
     bool                        IsInsideRow;                // Set when inside TableBeginRow()/TableEndRow().
+    // IsInitializing は IsInitializingのフラグ。対象の状態を表すために使う。
     bool                        IsInitializing;
+    // IsSortSpecsDirty は IsSortSpecsDirtyのフラグ。対象の状態を表すために使う。
     bool                        IsSortSpecsDirty;
     bool                        IsUsingHeaders;             // Set when the first row had the ImGuiTableRowFlags_Headers flag.
     bool                        IsContextPopupOpen;         // Set when default context menu is open (also see: ContextPopupColumn, InstanceInteracted).
     bool                        DisableDefaultContextMenu;  // Disable default context menu. You may submit your own using TableBeginContextMenuPopup()/EndPopup()
+    // IsSettingsRequestLoad は IsSettingsRequestLoadのフラグ。対象の状態を表すために使う。
     bool                        IsSettingsRequestLoad;
     bool                        IsSettingsDirty;            // Set when table settings have changed and needs to be reported into ImGuiTableSettings data.
     bool                        IsDefaultDisplayOrder;      // Set when display order is unchanged from default (DisplayOrder contains 0...Count-1)
+    // IsResetAllRequest は IsResetAllRequestのフラグ。対象の状態を表すために使う。
     bool                        IsResetAllRequest;
+    // IsResetDisplayOrderRequest は IsResetDisplayOrderRequestのフラグ。対象の状態を表すために使う。
     bool                        IsResetDisplayOrderRequest;
     bool                        IsUnfrozenRows;             // Set when we got past the frozen row.
     bool                        IsDefaultSizingPolicy;      // Set if user didn't explicitly set a sizing policy in BeginTable()
+    // IsActiveIdAliveBeforeTable は Is 有効 ID Alive 変更前 Tableのフラグ。対象の状態を表すために使う。
     bool                        IsActiveIdAliveBeforeTable;
+    // IsActiveIdInTable は Is 有効 ID In Tableのフラグ。対象の状態を表すために使う。
     bool                        IsActiveIdInTable;
     bool                        HasScrollbarYCurr;          // Whether ANY instance of this table had a vertical scrollbar during the current frame.
     bool                        HasScrollbarYPrev;          // Whether ANY instance of this table had a vertical scrollbar during the previous.
+    // MemoryCompacted は MemoryCompactedのフラグ。対象の状態を表すために使う。
     bool                        MemoryCompacted;
     bool                        HostSkipItems;              // Backup of InnerWindow->SkipItem at the end of BeginTable(), because we will overwrite InnerWindow->SkipItem on a per-column basis
 
+    /// @brief memsetを処理する。Last フレーム 有効を更新する。
     ImGuiTable()                { memset(this, 0, sizeof(*this)); LastFrameActive = -1; }
+    /// @brief ImGuiTable が破棄されるときに保持している状態を終了する。
     ~ImGuiTable()               { IM_FREE(RawData); }
 };
 
@@ -3287,6 +3847,7 @@ struct IMGUI_API ImGuiTable
 // - We also leave out of this structure data that tend to be particularly useful for debugging/metrics.
 // FIXME-TABLE: more transient data could be stored in a stacked ImGuiTableTempData: e.g. SortSpecs.
 // sizeof() ~ 136 bytes.
+/// @brief memsetを処理する。Last 時間 有効を更新する。
 struct IMGUI_API ImGuiTableTempData
 {
     ImGuiID                     WindowID;                   // Shortcut to g.Tables[TableIndex]->OuterWindow->ID.
@@ -3298,6 +3859,7 @@ struct IMGUI_API ImGuiTableTempData
     ImVec2                      UserOuterSize;              // outer_size.x passed to BeginTable()
     ImDrawListSplitter          DrawSplitter;
 
+    // HostBackupWorkRectを用意する。
     ImRect                      HostBackupWorkRect;         // Backup of InnerWindow->WorkRect at the end of BeginTable()
     ImRect                      HostBackupParentWorkRect;   // Backup of InnerWindow->ParentWorkRect at the end of BeginTable()
     ImVec2                      HostBackupPrevLineSize;     // Backup of InnerWindow->DC.PrevLineSize at the end of BeginTable()
@@ -3307,21 +3869,30 @@ struct IMGUI_API ImGuiTableTempData
     float                       HostBackupItemWidth;        // Backup of OuterWindow->DC.ItemWidth at the end of BeginTable()
     int                         HostBackupItemWidthStackSize;//Backup of OuterWindow->DC.ItemWidthStack.Size at the end of BeginTable()
 
+    /// @brief memsetを処理する。Last 時間 有効を更新する。
     ImGuiTableTempData()        { memset(this, 0, sizeof(*this)); LastTimeActive = -1.0f; }
 };
 
 // sizeof() ~ 16
 struct ImGuiTableColumnSettings
 {
+    /// WidthOrWeight は 幅 Or Weightを作業値として保持し、処理中に更新する。
     float                   WidthOrWeight;
+    /// UserID は User IDを作業値として保持し、処理中に更新する。
     ImGuiID                 UserID;
+    /// Index は インデックスを保持し、一覧から対象を特定するために使う。
     ImGuiTableColumnIdx     Index;
+    /// DisplayOrder は DisplayOrderを作業値として保持し、処理中に更新する。
     ImGuiTableColumnIdx     DisplayOrder;
+    /// SortOrder は SortOrderを作業値として保持し、処理中に更新する。
     ImGuiTableColumnIdx     SortOrder;
+    /// SortDirection は Sort 方向を作業値として保持し、処理中に更新する。
     ImU8                    SortDirection : 2;
     ImS8                    IsEnabled : 2; // "Visible" in ini file
+    /// IsStretch は IsStretchを作業値として保持し、処理中に更新する。
     ImU8                    IsStretch : 1;
 
+    /// @brief 幅 Or Weightを更新する。User IDを更新する。
     ImGuiTableColumnSettings()
     {
         WidthOrWeight = 0.0f;
@@ -3340,11 +3911,14 @@ struct ImGuiTableSettings
     ImGuiID                     ID;                     // Set to 0 to invalidate/delete the setting
     ImGuiTableFlags             SaveFlags;              // Indicate data we want to save using the Resizable/Reorderable/Sortable/Hideable flags (could be using its own flags..)
     float                       RefScale;               // Reference scale to be able to rescale columns on font/dpi changes.
+    /// ColumnsCount は Columns 件数を保持し、処理対象の数や範囲を決めるために使う。
     ImGuiTableColumnIdx         ColumnsCount;
     ImGuiTableColumnIdx         ColumnsCountMax;        // Maximum number of columns this settings instance can store, we can recycle a settings instance with lower number of columns but not higher
     bool                        WantApply;              // Set when loaded from .ini data (to enable merging/loading .ini data into an already running context)
 
+    /// @brief memsetを処理する。
     ImGuiTableSettings()        { memset(this, 0, sizeof(*this)); }
+    /// @brief Column 設定を取得する。
     ImGuiTableColumnSettings*   GetColumnSettings()     { return (ImGuiTableColumnSettings*)(this + 1); }
 };
 
@@ -3362,9 +3936,13 @@ namespace ImGui
     // - You are calling ImGui functions after ImGui::EndFrame()/ImGui::Render() and before the next ImGui::NewFrame(), which is also illegal.
     IMGUI_API ImGuiIO&         GetIO(ImGuiContext* ctx);
     IMGUI_API ImGuiPlatformIO& GetPlatformIO(ImGuiContext* ctx);
+    /// @brief 現在 ウィンドウ Readを取得する。
     inline    ImGuiWindow*  GetCurrentWindowRead()      { ImGuiContext& g = *GImGui; return g.CurrentWindow; }
+    /// @brief 現在 ウィンドウを取得する。
     inline    ImGuiWindow*  GetCurrentWindow()          { ImGuiContext& g = *GImGui; g.CurrentWindow->WriteAccessed = true; return g.CurrentWindow; }
+    // ImGuiWindow*  FindWindowByID(ImGuiID id) は Im Gui Window* Find ウィンドウ By ID(Im Gui ID id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiWindow*  FindWindowByID(ImGuiID id);
+    // ImGuiWindow*  FindWindowByName(const char* name) は Im Gui Window* Find ウィンドウ By Name(const char* name)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiWindow*  FindWindowByName(const char* name);
     IMGUI_API void          UpdateWindowParentAndRootLinks(ImGuiWindow* window, ImGuiWindowFlags flags, ImGuiWindow* parent_window);
     IMGUI_API void          UpdateWindowSkipRefresh(ImGuiWindow* window);
@@ -3378,10 +3956,15 @@ namespace ImGui
     IMGUI_API void          SetWindowCollapsed(ImGuiWindow* window, bool collapsed, ImGuiCond cond = 0);
     IMGUI_API void          SetWindowHitTestHole(ImGuiWindow* window, const ImVec2& pos, const ImVec2& size);
     IMGUI_API void          SetWindowHiddenAndSkipItemsForCurrentFrame(ImGuiWindow* window);
+    /// @brief ウィンドウ Parent ウィンドウ For Focus 経路を設定する。
     inline void             SetWindowParentWindowForFocusRoute(ImGuiWindow* window, ImGuiWindow* parent_window) { window->ParentWindowForFocusRoute = parent_window; } // You may also use SetNextWindowClass()'s FocusRouteParentWindowId field.
+    /// @brief ウィンドウ Rect Abs To Relを処理する。
     inline ImRect           WindowRectAbsToRel(ImGuiWindow* window, const ImRect& r) { ImVec2 off = window->DC.CursorStartPos; return ImRect(r.Min.x - off.x, r.Min.y - off.y, r.Max.x - off.x, r.Max.y - off.y); }
+    /// @brief ウィンドウ Rect Rel To Absを処理する。
     inline ImRect           WindowRectRelToAbs(ImGuiWindow* window, const ImRect& r) { ImVec2 off = window->DC.CursorStartPos; return ImRect(r.Min.x + off.x, r.Min.y + off.y, r.Max.x + off.x, r.Max.y + off.y); }
+    /// @brief ウィンドウ Pos Abs To Relを処理する。
     inline ImVec2           WindowPosAbsToRel(ImGuiWindow* window, const ImVec2& p)  { ImVec2 off = window->DC.CursorStartPos; return ImVec2(p.x - off.x, p.y - off.y); }
+    /// @brief ウィンドウ Pos Rel To Absを処理する。
     inline ImVec2           WindowPosRelToAbs(ImGuiWindow* window, const ImVec2& p)  { ImVec2 off = window->DC.CursorStartPos; return ImVec2(p.x + off.x, p.y + off.y); }
 
     // Windows: Display Order and Focus Order
@@ -3392,6 +3975,7 @@ namespace ImGui
     IMGUI_API void          BringWindowToDisplayBack(ImGuiWindow* window);
     IMGUI_API void          BringWindowToDisplayBehind(ImGuiWindow* window, ImGuiWindow* above_window);
     IMGUI_API int           FindWindowDisplayIndex(ImGuiWindow* window);
+    // ImGuiWindow*  FindBottomMostVisibleWindowWithinBeginStack(ImGuiWindow* window) は Im Gui Window* Find Bottom Most 表示 ウィンドウ Within Begin Stack(Im Gui Window* window)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiWindow*  FindBottomMostVisibleWindowWithinBeginStack(ImGuiWindow* window);
 
     // Windows: Idle, Refresh Policies [EXPERIMENTAL]
@@ -3405,11 +3989,15 @@ namespace ImGui
     IMGUI_API void          SetCurrentFont(ImFont* font, float font_size_before_scaling, float font_size_after_scaling);
     IMGUI_API void          UpdateCurrentFontSize(float restore_font_size_after_scaling);
     IMGUI_API void          SetFontRasterizerDensity(float rasterizer_density);
+    /// @brief Font_Rasterizer_Densityを取得する。
     inline float            GetFontRasterizerDensity() { return GImGui->FontRasterizerDensity; }
+    /// @brief Rounded Font サイズを取得する。
     inline float            GetRoundedFontSize(float size) { return IM_ROUND(size); }
+    // ImFont*       GetDefaultFont() は Im Font* Get 既定 Font()を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImFont*       GetDefaultFont();
     IMGUI_API void          PushPasswordFont();
     IMGUI_API void          PopPasswordFont();
+    /// @brief Foreground 描画 一覧を取得する。
     inline ImDrawList*      GetForegroundDrawList(ImGuiWindow* window) { return GetForegroundDrawList(window->Viewport); }
     IMGUI_API void          AddDrawListToDrawDataEx(ImDrawData* draw_data, ImVector<ImDrawList*>* out_list, ImDrawList* draw_list);
 
@@ -3439,6 +4027,7 @@ namespace ImGui
     IMGUI_API void          SetWindowViewport(ImGuiWindow* window, ImGuiViewportP* viewport);
     IMGUI_API void          SetCurrentViewport(ImGuiWindow* window, ImGuiViewportP* viewport);
     IMGUI_API const ImGuiPlatformMonitor*   GetViewportPlatformMonitor(ImGuiViewport* viewport);
+    // ImGuiViewportP*               FindHoveredViewportFromPlatformWindowStack(const ImVec2& mouse_platform_pos) は Im Gui Viewport P* Find Hovered Viewport From Platform ウィンドウ Stack(const Im Vec2& mouse platform pos)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiViewportP*               FindHoveredViewportFromPlatformWindowStack(const ImVec2& mouse_platform_pos);
 
     // Settings
@@ -3451,12 +4040,15 @@ namespace ImGui
 
     // Settings - Windows
     IMGUI_API ImGuiWindowSettings*  CreateNewWindowSettings(const char* name);
+    // ImGuiWindowSettings*  FindWindowSettingsByID(ImGuiID id) は Im Gui ウィンドウ Settings* Find ウィンドウ Settings By ID(Im Gui ID id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiWindowSettings*  FindWindowSettingsByID(ImGuiID id);
+    // ImGuiWindowSettings*  FindWindowSettingsByWindow(ImGuiWindow* window) は Im Gui ウィンドウ Settings* Find ウィンドウ Settings By Window(Im Gui Window* window)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiWindowSettings*  FindWindowSettingsByWindow(ImGuiWindow* window);
     IMGUI_API void                  ClearWindowSettings(const char* name);
 
     // Localization
     IMGUI_API void          LocalizeRegisterEntries(const ImGuiLocEntry* entries, int count);
+    /// @brief LocalizeGetMsgを処理する。
     inline const char*      LocalizeGetMsg(ImGuiLocKey key) { ImGuiContext& g = *GImGui; const char* msg = g.LocalizationTable[key]; return msg ? msg : "*Missing Text*"; }
 
     // Scrolling
@@ -3470,13 +4062,18 @@ namespace ImGui
     IMGUI_API void          ScrollToRect(ImGuiWindow* window, const ImRect& rect, ImGuiScrollFlags flags = 0);
     IMGUI_API ImVec2        ScrollToRectEx(ImGuiWindow* window, const ImRect& rect, ImGuiScrollFlags flags = 0);
 //#ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+    /// @brief ScrollToRectを処理する。
     inline void             ScrollToBringRectIntoView(ImGuiWindow* window, const ImRect& rect) { ScrollToRect(window, rect, ImGuiScrollFlags_KeepVisibleEdgeY); }
 //#endif
 
     // Basic Accessors
+    /// @brief アイテム 状態 フラグを取得する。
     inline ImGuiItemStatusFlags GetItemStatusFlags() { ImGuiContext& g = *GImGui; return g.LastItemData.StatusFlags; }
+    /// @brief アイテム フラグを取得する。
     inline ImGuiItemFlags   GetItemFlags()  { ImGuiContext& g = *GImGui; return g.LastItemData.ItemFlags; }
+    /// @brief 有効 IDを取得する。
     inline ImGuiID          GetActiveID()   { ImGuiContext& g = *GImGui; return g.ActiveId; }
+    /// @brief Focus IDを取得する。
     inline ImGuiID          GetFocusID()    { ImGuiContext& g = *GImGui; return g.NavId; }
     IMGUI_API void          SetActiveID(ImGuiID id, ImGuiWindow* window);
     IMGUI_API void          SetFocusID(ImGuiID id, ImGuiWindow* window);
@@ -3491,6 +4088,7 @@ namespace ImGui
 
     // Basic Helpers for widget code
     IMGUI_API void          ItemSize(const ImVec2& size, float text_baseline_y = -1.0f);
+    /// @brief アイテム サイズを処理する。
     inline void             ItemSize(const ImRect& bb, float text_baseline_y = -1.0f) { ItemSize(bb.GetSize(), text_baseline_y); } // FIXME: This is a misleading API since we expect CursorPos to be bb.Min.
     IMGUI_API bool          ItemAdd(const ImRect& bb, ImGuiID id, const ImRect* nav_bb = NULL, ImGuiItemFlags extra_flags = 0);
     IMGUI_API bool          ItemHoverable(const ImRect& bb, ImGuiID id, ImGuiItemFlags item_flags);
@@ -3527,6 +4125,7 @@ namespace ImGui
     IMGUI_API bool          IsPopupOpen(ImGuiID id, ImGuiPopupFlags popup_flags);
     IMGUI_API ImRect        GetPopupAllowedExtentRect(ImGuiWindow* window);
     IMGUI_API ImGuiWindow*  GetTopMostPopupModal();
+    // ImGuiWindow*  GetTopMostAndVisiblePopupModal() は Im Gui Window* Get Top Most And 表示 Popup Modal()を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiWindow*  GetTopMostAndVisiblePopupModal();
     IMGUI_API ImGuiWindow*  FindBlockingModal(ImGuiWindow* window);
     IMGUI_API ImVec2        FindBestWindowPosForPopup(ImGuiWindow* window);
@@ -3573,15 +4172,24 @@ namespace ImGui
 
     // Inputs
     // FIXME: Eventually we should aim to move e.g. IsActiveIdUsingKey() into IsKeyXXX functions.
+    /// @brief Named キーに該当するか判定する。
     inline bool             IsNamedKey(ImGuiKey key)                    { return key >= ImGuiKey_NamedKey_BEGIN && key < ImGuiKey_NamedKey_END; }
+    /// @brief Named キー Or Modに該当するか判定する。
     inline bool             IsNamedKeyOrMod(ImGuiKey key)               { return (key >= ImGuiKey_NamedKey_BEGIN && key < ImGuiKey_NamedKey_END) || key == ImGuiMod_Ctrl || key == ImGuiMod_Shift || key == ImGuiMod_Alt || key == ImGuiMod_Super; }
+    /// @brief Legacy キーに該当するか判定する。
     inline bool             IsLegacyKey(ImGuiKey key)                   { return key >= ImGuiKey_LegacyNativeKey_BEGIN && key < ImGuiKey_LegacyNativeKey_END; }
+    /// @brief Keyboard キーに該当するか判定する。
     inline bool             IsKeyboardKey(ImGuiKey key)                 { return key >= ImGuiKey_Keyboard_BEGIN && key < ImGuiKey_Keyboard_END; }
+    /// @brief Gamepad キーに該当するか判定する。
     inline bool             IsGamepadKey(ImGuiKey key)                  { return key >= ImGuiKey_Gamepad_BEGIN && key < ImGuiKey_Gamepad_END; }
+    /// @brief Mouse キーに該当するか判定する。
     inline bool             IsMouseKey(ImGuiKey key)                    { return key >= ImGuiKey_Mouse_BEGIN && key < ImGuiKey_Mouse_END; }
+    /// @brief Alias キーに該当するか判定する。
     inline bool             IsAliasKey(ImGuiKey key)                    { return key >= ImGuiKey_Aliases_BEGIN && key < ImGuiKey_Aliases_END; }
+    /// @brief LR Mod キーに該当するか判定する。
     inline bool             IsLRModKey(ImGuiKey key)                    { return key >= ImGuiKey_LeftCtrl && key <= ImGuiKey_RightSuper; }
     ImGuiKeyChord           FixupKeyChord(ImGuiKeyChord key_chord);
+    /// @brief Single Mod Flag To キーを変換する。
     inline ImGuiKey         ConvertSingleModFlagToKey(ImGuiKey key)
     {
         if (key == ImGuiMod_Ctrl) return ImGuiKey_ReservedForModCtrl;
@@ -3591,9 +4199,12 @@ namespace ImGui
         return key;
     }
 
+    // ImGuiKeyData* GetKeyData(ImGuiContext* ctx, ImGuiKey key) は Im Gui キー Data* Get キー Data(Im Gui Context* ctx, Im Gui キー key)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiKeyData* GetKeyData(ImGuiContext* ctx, ImGuiKey key);
+    /// @brief キー データを取得する。
     inline ImGuiKeyData*    GetKeyData(ImGuiKey key)                                    { ImGuiContext& g = *GImGui; return GetKeyData(&g, key); }
     IMGUI_API const char*   GetKeyChordName(ImGuiKeyChord key_chord);
+    /// @brief IM_ASSERTを処理する。
     inline ImGuiKey         MouseButtonToKey(ImGuiMouseButton button)                   { IM_ASSERT(button >= 0 && button < ImGuiMouseButton_COUNT); return (ImGuiKey)(ImGuiKey_MouseLeft + button); }
     IMGUI_API bool          IsMouseDragPastThreshold(ImGuiMouseButton button, float lock_threshold = -1.0f);
     IMGUI_API ImVec2        GetKeyMagnitude2d(ImGuiKey key_left, ImGuiKey key_right, ImGuiKey key_up, ImGuiKey key_down);
@@ -3602,6 +4213,7 @@ namespace ImGui
     IMGUI_API void          GetTypematicRepeatRate(ImGuiInputFlags flags, float* repeat_delay, float* repeat_rate);
     IMGUI_API void          TeleportMousePos(const ImVec2& pos);
     IMGUI_API void          SetActiveIdUsingAllKeyboardKeys();
+    /// @brief 有効 ID Using Nav Dirに該当するか判定する。
     inline bool             IsActiveIdUsingNavDir(ImGuiDir dir)                         { ImGuiContext& g = *GImGui; return (g.ActiveIdUsingNavDirMask & (1 << dir)) != 0; }
 
     // [EXPERIMENTAL] Low-Level: Key/Input Ownership
@@ -3620,6 +4232,7 @@ namespace ImGui
     IMGUI_API void          SetKeyOwnersForKeyChord(ImGuiKeyChord key, ImGuiID owner_id, ImGuiInputFlags flags = 0);
     IMGUI_API void          SetItemKeyOwner(ImGuiKey key, ImGuiInputFlags flags);       // Set key owner to last item if it is hovered or active. Equivalent to 'if (IsItemHovered() || IsItemActive()) { SetKeyOwner(key, GetItemID());'.
     IMGUI_API bool          TestKeyOwner(ImGuiKey key, ImGuiID owner_id);               // Test that key is either not owned, either owned by 'owner_id'
+    /// @brief キー Owner データを取得する。
     inline ImGuiKeyOwnerData* GetKeyOwnerData(ImGuiContext* ctx, ImGuiKey key)          { if (key & ImGuiMod_Mask_) key = ConvertSingleModFlagToKey(key); IM_ASSERT(IsNamedKey(key)); return &ctx->KeysOwnerData[key - ImGuiKey_NamedKey_BEGIN]; }
 
     // [EXPERIMENTAL] High-Level: Input Access functions w/ support for Key/Input Ownership
@@ -3654,6 +4267,7 @@ namespace ImGui
     IMGUI_API bool          Shortcut(ImGuiKeyChord key_chord, ImGuiInputFlags flags, ImGuiID owner_id);
     IMGUI_API bool          SetShortcutRouting(ImGuiKeyChord key_chord, ImGuiInputFlags flags, ImGuiID owner_id); // owner_id needs to be explicit and cannot be 0
     IMGUI_API bool          TestShortcutRouting(ImGuiKeyChord key_chord, ImGuiID owner_id);
+    // ImGuiKeyRoutingData* GetShortcutRoutingData(ImGuiKeyChord key_chord) は Im Gui キー Routing Data* Get Shortcut Routing Data(Im Gui キー Chord キー chord)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiKeyRoutingData* GetShortcutRoutingData(ImGuiKeyChord key_chord);
 
     // Docking
@@ -3672,14 +4286,20 @@ namespace ImGui
     IMGUI_API void          DockContextProcessUndockWindow(ImGuiContext* ctx, ImGuiWindow* window, bool clear_persistent_docking_ref = true);
     IMGUI_API void          DockContextProcessUndockNode(ImGuiContext* ctx, ImGuiDockNode* node);
     IMGUI_API bool          DockContextCalcDropPosForDocking(ImGuiWindow* target, ImGuiDockNode* target_node, ImGuiWindow* payload_window, ImGuiDockNode* payload_node, ImGuiDir split_dir, bool split_outer, ImVec2* out_pos);
+    // ImGuiDockNode*DockContextFindNodeByID(ImGuiContext* ctx, ImGuiID id) は Im Gui Dock Node*Dock コンテキスト Find Node By ID(Im Gui Context* ctx, Im Gui ID id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiDockNode*DockContextFindNodeByID(ImGuiContext* ctx, ImGuiID id);
     IMGUI_API void          DockNodeWindowMenuHandler_Default(ImGuiContext* ctx, ImGuiDockNode* node, ImGuiTabBar* tab_bar);
     IMGUI_API bool          DockNodeBeginAmendTabBar(ImGuiDockNode* node);
     IMGUI_API void          DockNodeEndAmendTabBar();
+    /// @brief nodeを更新する。
     inline ImGuiDockNode*   DockNodeGetRootNode(ImGuiDockNode* node)                 { while (node->ParentNode) node = node->ParentNode; return node; }
+    /// @brief DockNodeIsInHierarchyOf の条件を判定して結果を返す。
     inline bool             DockNodeIsInHierarchyOf(ImGuiDockNode* node, ImGuiDockNode* parent) { while (node) { if (node == parent) return true; node = node->ParentNode; } return false; }
+    /// @brief nodeを更新する。
     inline int              DockNodeGetDepth(const ImGuiDockNode* node)              { int depth = 0; while (node->ParentNode) { node = node->ParentNode; depth++; } return depth; }
+    /// @brief Dock Node Get ウィンドウ メニュー ボタン IDを処理する。
     inline ImGuiID          DockNodeGetWindowMenuButtonId(const ImGuiDockNode* node) { return ImHashStr("#COLLAPSE", 0, node->ID); }
+    /// @brief ウィンドウ Dock Nodeを取得する。
     inline ImGuiDockNode*   GetWindowDockNode()                                      { ImGuiContext& g = *GImGui; return g.CurrentWindow->DockNode; }
     IMGUI_API bool          GetWindowAlwaysWantOwnTabBar(ImGuiWindow* window);
     IMGUI_API void          BeginDocked(ImGuiWindow* window, bool* p_open);
@@ -3697,7 +4317,9 @@ namespace ImGui
     //   to call DockBuilderSetNodeSize() beforehand. If you don't, the resulting split sizes may not be reliable.
     // - Call DockBuilderFinish() after you are done.
     IMGUI_API void          DockBuilderDockWindow(const char* window_name, ImGuiID node_id);
+    // ImGuiDockNode*DockBuilderGetNode(ImGuiID node_id) は Im Gui Dock Node*Dock Builder Get Node(Im Gui ID node id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiDockNode*DockBuilderGetNode(ImGuiID node_id);
+    /// @brief DockBuilderGetCentralNodeを処理する。
     inline ImGuiDockNode*   DockBuilderGetCentralNode(ImGuiID node_id)              { ImGuiDockNode* node = DockBuilderGetNode(node_id); if (!node) return NULL; return DockNodeGetRootNode(node)->CentralNode; }
     IMGUI_API ImGuiID       DockBuilderAddNode(ImGuiID node_id = 0, ImGuiDockNodeFlags flags = 0);
     IMGUI_API void          DockBuilderRemoveNode(ImGuiID node_id);                 // Remove node and all its child, undock all windows
@@ -3721,6 +4343,7 @@ namespace ImGui
     // We don't use the ID Stack for this as it is common to want them separate.
     IMGUI_API void          PushFocusScope(ImGuiID id);
     IMGUI_API void          PopFocusScope();
+    /// @brief 現在 Focus Scopeを取得する。
     inline ImGuiID          GetCurrentFocusScope() { ImGuiContext& g = *GImGui; return g.CurrentFocusScopeId; }   // Focus scope we are outputting into, set by PushFocusScope()
 
     // Drag and Drop
@@ -3749,7 +4372,9 @@ namespace ImGui
     IMGUI_API void          MultiSelectItemFooter(ImGuiID id, bool* p_selected, bool* p_pressed);
     IMGUI_API void          MultiSelectAddSetAll(ImGuiMultiSelectTempData* ms, bool selected);
     IMGUI_API void          MultiSelectAddSetRange(ImGuiMultiSelectTempData* ms, bool selected, int range_dir, ImGuiSelectionUserData first_item, ImGuiSelectionUserData last_item);
+    /// @brief ボックス Select 状態を取得する。
     inline ImGuiBoxSelectState*     GetBoxSelectState(ImGuiID id)   { ImGuiContext& g = *GImGui; return (id != 0 && g.BoxSelectState.ID == id && g.BoxSelectState.IsActive) ? &g.BoxSelectState : NULL; }
+    /// @brief Multi Select 状態を取得する。
     inline ImGuiMultiSelectState*   GetMultiSelectState(ImGuiID id) { ImGuiContext& g = *GImGui; return g.MultiSelectStorage.GetByKey(id); }
 
     // Internal Columns API (this is not exposed because we will encourage transitioning to the Tables API)
@@ -3760,6 +4385,7 @@ namespace ImGui
     IMGUI_API void          PushColumnsBackground();
     IMGUI_API void          PopColumnsBackground();
     IMGUI_API ImGuiID       GetColumnsID(const char* str_id, int count);
+    // ImGuiOldColumns* FindOrCreateColumns(ImGuiWindow* window, ImGuiID id) は Im Gui Old Columns* Find Or Create Columns(Im Gui Window* window, Im Gui ID id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiOldColumns* FindOrCreateColumns(ImGuiWindow* window, ImGuiID id);
     IMGUI_API float         GetColumnOffsetFromNorm(const ImGuiOldColumns* columns, float offset_norm);
     IMGUI_API float         GetColumnNormFromOffset(const ImGuiOldColumns* columns, float offset);
@@ -3778,7 +4404,9 @@ namespace ImGui
     IMGUI_API void          TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label_width, const ImGuiTableHeaderData* data, int data_count);
 
     // Tables: Internals
+    /// @brief 現在 Tableを取得する。
     inline    ImGuiTable*   GetCurrentTable() { ImGuiContext& g = *GImGui; return g.CurrentTable; }
+    // ImGuiTable*   TableFindByID(ImGuiID id) は Im Gui Table* Table Find By ID(Im Gui ID id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiTable*   TableFindByID(ImGuiID id);
     IMGUI_API bool          BeginTableEx(const char* name, ImGuiID id, int columns_count, ImGuiTableFlags flags = 0, const ImVec2& outer_size = ImVec2(0, 0), float inner_width = 0.0f);
     IMGUI_API void          TableBeginInitMemory(ImGuiTable* table, int columns_count);
@@ -3791,7 +4419,9 @@ namespace ImGui
     IMGUI_API void          TableDrawDefaultContextMenu(ImGuiTable* table, ImGuiTableFlags flags_for_section_to_display);
     IMGUI_API bool          TableBeginContextMenuPopup(ImGuiTable* table);
     IMGUI_API void          TableMergeDrawChannels(ImGuiTable* table);
+    /// @brief Table Get Instance データを処理する。
     inline ImGuiTableInstanceData*  TableGetInstanceData(ImGuiTable* table, int instance_no) { if (instance_no == 0) return &table->InstanceDataFirst; return &table->InstanceDataExtra[instance_no - 1]; }
+    /// @brief Table Get Instance IDを処理する。
     inline ImGuiID                  TableGetInstanceID(ImGuiTable* table, int instance_no)   { return TableGetInstanceData(table, instance_no)->TableInstanceID; }
     IMGUI_API void          TableSortSpecsSanitize(ImGuiTable* table);
     IMGUI_API void          TableSortSpecsBuild(ImGuiTable* table);
@@ -3819,18 +4449,26 @@ namespace ImGui
     IMGUI_API void                  TableResetSettings(ImGuiTable* table);
     IMGUI_API ImGuiTableSettings*   TableGetBoundSettings(ImGuiTable* table);
     IMGUI_API void                  TableSettingsAddSettingsHandler();
+    // ImGuiTableSettings*   TableSettingsCreate(ImGuiID id, int columns_count) は Im Gui Table Settings* Table Settings Create(Im Gui ID id, int columns count)を保持し、処理対象の数や範囲を決めるために使う。
     IMGUI_API ImGuiTableSettings*   TableSettingsCreate(ImGuiID id, int columns_count);
+    // ImGuiTableSettings*   TableSettingsFindByID(ImGuiID id) は Im Gui Table Settings* Table Settings Find By ID(Im Gui ID id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiTableSettings*   TableSettingsFindByID(ImGuiID id);
 
     // Tab Bars
+    /// @brief 現在 タブ Barを取得する。
     inline    ImGuiTabBar*  GetCurrentTabBar() { ImGuiContext& g = *GImGui; return g.CurrentTabBar; }
+    // ImGuiTabBar*  TabBarFindByID(ImGuiID id) は Im Gui Tab Bar* Tab Bar Find By ID(Im Gui ID id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiTabBar*  TabBarFindByID(ImGuiID id);
     IMGUI_API void          TabBarRemove(ImGuiTabBar* tab_bar);
     IMGUI_API bool          BeginTabBarEx(ImGuiTabBar* tab_bar, const ImRect& bb, ImGuiTabBarFlags flags);
+    // ImGuiTabItem* TabBarFindTabByID(ImGuiTabBar* tab_bar, ImGuiID tab_id) は Im Gui Tab Item* Tab Bar Find Tab By ID(Im Gui Tab Bar* tab bar, Im Gui ID tab id)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiTabItem* TabBarFindTabByID(ImGuiTabBar* tab_bar, ImGuiID tab_id);
     IMGUI_API ImGuiTabItem* TabBarFindTabByOrder(ImGuiTabBar* tab_bar, int order);
+    // ImGuiTabItem* TabBarFindMostRecentlySelectedTabForActiveWindow(ImGuiTabBar* tab_bar) は Im Gui Tab Item* Tab Bar Find Most Recently 選択 Tab For 有効 Window(Im Gui Tab Bar* tab bar)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiTabItem* TabBarFindMostRecentlySelectedTabForActiveWindow(ImGuiTabBar* tab_bar);
+    // ImGuiTabItem* TabBarGetCurrentTab(ImGuiTabBar* tab_bar) は Im Gui Tab Item* Tab Bar Get 現在 Tab(Im Gui Tab Bar* tab bar)を保持し、関連する処理で状態や値を参照するために使う。
     IMGUI_API ImGuiTabItem* TabBarGetCurrentTab(ImGuiTabBar* tab_bar);
+    /// @brief タブ Bar Get タブ Orderを処理する。
     inline int              TabBarGetTabOrder(ImGuiTabBar* tab_bar, ImGuiTabItem* tab) { return tab_bar->Tabs.index_from_ptr(tab); }
     IMGUI_API const char*   TabBarGetTabName(ImGuiTabBar* tab_bar, ImGuiTabItem* tab);
     IMGUI_API void          TabBarAddTab(ImGuiTabBar* tab_bar, ImGuiTabItemFlags tab_flags, ImGuiWindow* window);
@@ -3861,6 +4499,7 @@ namespace ImGui
     IMGUI_API void          RenderColorRectWithAlphaCheckerboard(ImDrawList* draw_list, ImVec2 p_min, ImVec2 p_max, ImU32 fill_col, float grid_step, ImVec2 grid_off, float rounding = 0.0f, ImDrawFlags flags = 0);
     IMGUI_API void          RenderNavCursor(const ImRect& bb, ImGuiID id, ImGuiNavRenderCursorFlags flags = ImGuiNavRenderCursorFlags_None); // Navigation highlight
 #ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+    /// @brief Nav_Highlightを描画する。
     inline    void          RenderNavHighlight(const ImRect& bb, ImGuiID id, ImGuiNavRenderCursorFlags flags = ImGuiNavRenderCursorFlags_None) { RenderNavCursor(bb, id, flags); } // Renamed in 1.91.4
 #endif
     IMGUI_API const char*   FindRenderedTextEnd(const char* text, const char* text_end = NULL); // Find the optional ## from which we stop displaying text.
@@ -3939,9 +4578,12 @@ namespace ImGui
     IMGUI_API void          InputTextDeactivateHook(ImGuiID id);
     IMGUI_API bool          TempInputText(const ImRect& bb, ImGuiID id, const char* label, char* buf, int buf_size, ImGuiInputTextFlags flags);
     IMGUI_API bool          TempInputScalar(const ImRect& bb, ImGuiID id, const char* label, ImGuiDataType data_type, void* p_data, const char* format, const void* p_clamp_min = NULL, const void* p_clamp_max = NULL);
+    /// @brief TempInputIsActive の条件を判定して結果を返す。
     inline bool             TempInputIsActive(ImGuiID id)       { ImGuiContext& g = *GImGui; return (g.ActiveId == id && g.TempInputId == id); }
+    /// @brief 入力 Text 状態を取得する。
     inline ImGuiInputTextState* GetInputTextState(ImGuiID id)   { ImGuiContext& g = *GImGui; return (id != 0 && g.InputTextState.ID == id) ? &g.InputTextState : NULL; } // Get input text state if active
     IMGUI_API void          SetNextItemRefVal(ImGuiDataType data_type, void* p_data);
+    /// @brief アイテム 有効 As 入力 Textに該当するか判定する。
     inline bool             IsItemActiveAsInputText() { ImGuiContext& g = *GImGui; return g.ActiveId != 0 && g.ActiveId == g.LastItemData.ID && g.InputTextState.ID == g.LastItemData.ID; } // This may be useful to apply workaround that a based on distinguish whenever an item is active as a text input field.
 
     // Color
@@ -4036,6 +4678,7 @@ namespace ImGui
 // Conceptually this could be public, but API is still going to be evolve.
 struct ImFontLoader
 {
+    /// Name は 名前を保持し、関連する処理で状態や値を参照するために使う。
     const char*     Name;
     bool            (*LoaderInit)(ImFontAtlas* atlas);
     void            (*LoaderShutdown)(ImFontAtlas* atlas);
@@ -4050,6 +4693,7 @@ struct ImFontLoader
     // FIXME: At this point the two other types of buffers may be managed by core to be consistent?
     size_t          FontBakedSrcLoaderDataSize;
 
+    /// @brief memsetを処理する。
     ImFontLoader()  { memset(this, 0, sizeof(*this)); }
 };
 
@@ -4069,15 +4713,20 @@ typedef ImFontLoader ImFontBuilderIO; // [renamed/changed in 1.92] The types are
 
 // Helpers: ImTextureRef ==/!= operators provided as convenience
 // (note that _TexID and _TexData are never set simultaneously)
+/// @brief operator== の条件を判定して結果を返す。
 inline bool operator==(const ImTextureRef& lhs, const ImTextureRef& rhs)    { return lhs._TexID == rhs._TexID && lhs._TexData == rhs._TexData; }
+/// @brief operator!= の条件を判定して結果を返す。
 inline bool operator!=(const ImTextureRef& lhs, const ImTextureRef& rhs)    { return lhs._TexID != rhs._TexID || lhs._TexData != rhs._TexData; }
 
 // Refer to ImFontAtlasPackGetRect() to better understand how this works.
 #define ImFontAtlasRectId_IndexMask_        (0x0007FFFF)    // 20-bits signed: index to access builder->RectsIndex[].
 #define ImFontAtlasRectId_GenerationMask_   (0x3FF00000)    // 10-bits: entry generation, so each ID is unique and get can safely detected old identifiers.
 #define ImFontAtlasRectId_GenerationShift_  (20)
+/// @brief Im Font Atlas Rect ID Get インデックスを処理する。
 inline int               ImFontAtlasRectId_GetIndex(ImFontAtlasRectId id)       { return (id & ImFontAtlasRectId_IndexMask_); }
+/// @brief Im Font Atlas Rect ID Get Generationを処理する。
 inline unsigned int      ImFontAtlasRectId_GetGeneration(ImFontAtlasRectId id)  { return (unsigned int)(id & ImFontAtlasRectId_GenerationMask_) >> ImFontAtlasRectId_GenerationShift_; }
+/// @brief IM_ASSERTを処理する。
 inline ImFontAtlasRectId ImFontAtlasRectId_Make(int index_idx, int gen_idx)     { IM_ASSERT(index_idx >= 0 && index_idx <= ImFontAtlasRectId_IndexMask_ && gen_idx <= (ImFontAtlasRectId_GenerationMask_ >> ImFontAtlasRectId_GenerationShift_)); return (ImFontAtlasRectId)(index_idx | (gen_idx << ImFontAtlasRectId_GenerationShift_)); }
 
 // Packed rectangle lookup entry (we need an indirection to allow removing/reordering rectangles)
@@ -4103,9 +4752,13 @@ struct ImFontAtlasPostProcessData
 
     // Pixel data
     void*               Pixels;
+    /// Format は 形式を保持し、関連する処理で状態や値を参照するために使う。
     ImTextureFormat     Format;
+    /// Pitch は 上下角を保持し、関連する処理で状態や値を参照するために使う。
     int                 Pitch;
+    /// Width は 幅を保持し、関連する処理で状態や値を参照するために使う。
     int                 Width;
+    /// Height は 高さを保持し、関連する処理で状態や値を参照するために使う。
     int                 Height;
 };
 
@@ -4130,6 +4783,7 @@ struct ImFontAtlasBuilder
     int                         RectsIndexFreeListStart;// First unused entry
     int                         RectsPackedCount;       // Number of packed rectangles.
     int                         RectsPackedSurface;     // Number of packed pixels. Used when compacting to heuristically find the ideal texture size.
+    /// RectsDiscardedCount は Rects Discarded 件数を保持し、処理対象の数や範囲を決めるために使う。
     int                         RectsDiscardedCount;
     int                         RectsDiscardedSurface;
     int                         FrameCount;             // Current frame count
@@ -4141,12 +4795,15 @@ struct ImFontAtlasBuilder
     // Cache of all ImFontBaked
     ImStableVector<ImFontBaked,32> BakedPool;
     ImGuiStorage                BakedMap;               // BakedId --> ImFontBaked*
+    /// BakedDiscardedCount は Baked Discarded 件数を保持し、処理対象の数や範囲を決めるために使う。
     int                         BakedDiscardedCount;
 
     // Custom rectangle identifiers
     ImFontAtlasRectId           PackIdMouseCursors;     // White pixel + mouse cursors. Also happen to be fallback in case of packing failure.
+    /// PackIdLinesTexData は Pack ID Lines Tex データを作業値として保持し、処理中に更新する。
     ImFontAtlasRectId           PackIdLinesTexData;
 
+    /// @brief memsetを処理する。フレーム 件数を更新する。
     ImFontAtlasBuilder()        { memset(this, 0, sizeof(*this)); FrameCount = -1; RectsIndexFreeListStart = -1; PackIdMouseCursors = PackIdLinesTexData = -1; }
 };
 
@@ -4158,6 +4815,7 @@ IMGUI_API void              ImFontAtlasBuildUpdatePointers(ImFontAtlas* atlas);
 IMGUI_API void              ImFontAtlasBuildRenderBitmapFromString(ImFontAtlas* atlas, int x, int y, int w, int h, const char* in_str, char in_marker_char);
 IMGUI_API void              ImFontAtlasBuildClear(ImFontAtlas* atlas); // Clear output and custom rects
 
+// ImTextureData*    ImFontAtlasTextureAdd(ImFontAtlas* atlas, int w, int h) は Im テクスチャ Data* Im Font Atlas テクスチャ Add(Im Font Atlas* atlas, int w, int h)を保持し、関連する処理で状態や値を参照するために使う。
 IMGUI_API ImTextureData*    ImFontAtlasTextureAdd(ImFontAtlas* atlas, int w, int h);
 IMGUI_API void              ImFontAtlasTextureMakeSpace(ImFontAtlas* atlas);
 IMGUI_API void              ImFontAtlasTextureRepack(ImFontAtlas* atlas, int w, int h);
@@ -4178,8 +4836,11 @@ IMGUI_API void              ImFontAtlasFontDestroyOutput(ImFontAtlas* atlas, ImF
 IMGUI_API void              ImFontAtlasFontDiscardBakes(ImFontAtlas* atlas, ImFont* font, int unused_frames);
 
 IMGUI_API ImGuiID           ImFontAtlasBakedGetId(ImGuiID font_id, float baked_size, float rasterizer_density);
+// ImFontBaked*      ImFontAtlasBakedGetOrAdd(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density) は ImFontBaked* ImFontAtlasBakedGetOrAdd(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density)を保持し、処理対象の数や範囲を決めるために使う。
 IMGUI_API ImFontBaked*      ImFontAtlasBakedGetOrAdd(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density);
+// ImFontBaked*      ImFontAtlasBakedGetClosestMatch(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density) は ImFontBaked* ImFontAtlasBakedGetClosestMatch(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density)を保持し、処理対象の数や範囲を決めるために使う。
 IMGUI_API ImFontBaked*      ImFontAtlasBakedGetClosestMatch(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density);
+// ImFontBaked*      ImFontAtlasBakedAdd(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density, ImGuiID baked_id) は Im Font Baked* Im Font Atlas Baked Add(Im Font Atlas* atlas, Im Font* font, float font size, float font rasterizer density, Im Gui ID baked id)を保持し、処理対象の数や範囲を決めるために使う。
 IMGUI_API ImFontBaked*      ImFontAtlasBakedAdd(ImFontAtlas* atlas, ImFont* font, float font_size, float font_rasterizer_density, ImGuiID baked_id);
 IMGUI_API void              ImFontAtlasBakedDiscard(ImFontAtlas* atlas, ImFont* font, ImFontBaked* baked);
 IMGUI_API ImFontGlyph*      ImFontAtlasBakedAddFontGlyph(ImFontAtlas* atlas, ImFontBaked* baked, ImFontConfig* src, const ImFontGlyph* in_glyph);
@@ -4189,7 +4850,9 @@ IMGUI_API void              ImFontAtlasBakedSetFontGlyphBitmap(ImFontAtlas* atla
 
 IMGUI_API void              ImFontAtlasPackInit(ImFontAtlas* atlas);
 IMGUI_API ImFontAtlasRectId ImFontAtlasPackAddRect(ImFontAtlas* atlas, int w, int h, ImFontAtlasRectEntry* overwrite_entry = NULL);
+// ImTextureRect*    ImFontAtlasPackGetRect(ImFontAtlas* atlas, ImFontAtlasRectId id) は Im テクスチャ Rect* Im Font Atlas Pack Get Rect(Im Font Atlas* atlas, Im Font Atlas Rect ID id)を保持し、関連する処理で状態や値を参照するために使う。
 IMGUI_API ImTextureRect*    ImFontAtlasPackGetRect(ImFontAtlas* atlas, ImFontAtlasRectId id);
+// ImTextureRect*    ImFontAtlasPackGetRectSafe(ImFontAtlas* atlas, ImFontAtlasRectId id) は Im テクスチャ Rect* Im Font Atlas Pack Get Rect Safe(Im Font Atlas* atlas, Im Font Atlas Rect ID id)を保持し、関連する処理で状態や値を参照するために使う。
 IMGUI_API ImTextureRect*    ImFontAtlasPackGetRectSafe(ImFontAtlas* atlas, ImFontAtlasRectId id);
 IMGUI_API void              ImFontAtlasPackDiscardRect(ImFontAtlas* atlas, ImFontAtlasRectId id);
 

@@ -1,4 +1,5 @@
-﻿// [DEAR IMGUI]
+﻿// Dear ImGui が内部で使用する stb の実装と宣言。
+// [DEAR IMGUI]
 // This is a slightly modified version of stb_textedit.h 1.14.
 // Those changes would need to be pushed into nothings/stb:
 // - Fix in stb_textedit_discard_redo (see https://github.com/nothings/stb/issues/321)
@@ -325,8 +326,11 @@ typedef struct
 {
    // private data
    IMSTB_TEXTEDIT_POSITIONTYPE  where;
+   /// insert_length は insert 長さを保持し、条件を満たすか判定するために使う。
    IMSTB_TEXTEDIT_POSITIONTYPE  insert_length;
+   /// delete_length は delete 長さを保持し、条件を満たすか判定するために使う。
    IMSTB_TEXTEDIT_POSITIONTYPE  delete_length;
+   /// char_storage は char_storageを保持し、配列や一覧の参照位置を指定する。
    int                        char_storage;
 } StbUndoRecord;
 
@@ -334,8 +338,11 @@ typedef struct
 {
    // private data
    StbUndoRecord          undo_rec [IMSTB_TEXTEDIT_UNDOSTATECOUNT];
+   /// undo_char は undo_charを保持し、処理結果として呼び出し元へ返す。
    IMSTB_TEXTEDIT_CHARTYPE  undo_char[IMSTB_TEXTEDIT_UNDOCHARCOUNT];
+   /// undo_point は undo 地点を保持し、配列や一覧の参照位置を指定する。 redo_point は redo 地点を保持し、配列や一覧の参照位置を指定する。
    short undo_point, redo_point;
+   /// undo_char_point は undo char 地点を保持し、条件を満たすか判定するために使う。 redo_char_point は redo char 地点を保持し、条件を満たすか判定するために使う。
    int undo_char_point, redo_char_point;
 } StbUndoState;
 
@@ -346,20 +353,24 @@ typedef struct STB_TexteditState
    // public data
    //
 
+   /// cursor は cursorを保持し、処理結果として呼び出し元へ返す。
    int cursor;
    // position of the text cursor within the string
 
    int select_start;          // selection start point
+   /// select_end は select 終了を保持し、条件を満たすか判定するために使う。
    int select_end;
    // selection start and end point in characters; if equal, no selection.
    // note that start may be less than or greater than end (e.g. when
    // dragging the mouse, start is where the initial click was, and you
    // can drag in either direction)
 
+   /// insert_mode は insert モードを保持し、条件を満たすか判定するために使う。
    unsigned char insert_mode;
    // each textfield keeps its own insert mode state. to keep an app-wide
    // insert mode, copy this value in/out of the app state
 
+   /// row_count_per_page は 行 件数 per pageを保持し、処理対象の数や範囲を決めるために使う。
    int row_count_per_page;
    // page size in number of row.
    // this value MUST be set to >0 for pageup or pagedown in multilines documents.
@@ -369,11 +380,15 @@ typedef struct STB_TexteditState
    // private data
    //
    unsigned char cursor_at_end_of_line; // not implemented yet
+   /// initialized は initializedを作業値として保持し、処理中に更新する。
    unsigned char initialized;
+   /// has_preferred_x は has preferred X座標を作業値として保持し、処理中に更新する。
    unsigned char has_preferred_x;
+   /// single_line は single_lineを保持し、条件を満たすか判定するために使う。
    unsigned char single_line;
    unsigned char padding1, padding2, padding3;
    float preferred_x; // this determines where the cursor up/down tries to seek to along x
+   /// undostate は undostateを保持し、stb_text_createundo に渡すときに使う。
    StbUndoState undostate;
 } STB_TexteditState;
 
@@ -391,6 +406,7 @@ typedef struct
    float x0,x1;             // starting x location, end x location (allows for align=right, etc)
    float baseline_y_delta;  // position of baseline relative to previous row's baseline
    float ymin,ymax;         // height of row above and below baseline
+   /// num_chars は 数 charsを保持し、処理結果として呼び出し元へ返す。
    int num_chars;
 } StbTexteditRow;
 #endif //INCLUDE_IMSTB_TEXTEDIT_H
@@ -430,30 +446,40 @@ typedef struct
 //
 
 // traverse the layout to locate the nearest character to a display position
+/// @brief r.x0を更新する。r.yminを更新する。
 static int stb_text_locate_coord(IMSTB_TEXTEDIT_STRING *str, float x, float y, int* out_side_on_line)
 {
+   // r は rを保持し、処理結果として呼び出し元へ返す。
    StbTexteditRow r;
+   // n は STB_TEXTEDIT_STRINGLEN から取得した n。処理結果として呼び出し元に返す。
    int n = STB_TEXTEDIT_STRINGLEN(str);
+   // base_y は base Y座標を保持し、条件を満たすか判定するために使う。 prev_x は prev X座標を保持し、条件を満たすか判定するために使う。
    float base_y = 0, prev_x;
+   // i は iを保持し、処理結果として呼び出し元へ返す。 k は kを保持し、処理結果として呼び出し元へ返す。
    int i=0, k;
 
+   // r.x0を更新する。
    r.x0 = r.x1 = 0;
    r.ymin = r.ymax = 0;
    r.num_chars = 0;
    *out_side_on_line = 0;
 
    // search rows to find one that straddles 'y'
+   // 条件 (i < n) を満たす間繰り返す。各回で STB_TEXTEDIT_LAYOUTROWを処理する。iを更新する。
    while (i < n) {
       STB_TEXTEDIT_LAYOUTROW(&r, str, i);
       if (r.num_chars <= 0)
          return n;
 
+      // 条件 (i==0 && y < base_y + r.ymin) を確認する。
       if (i==0 && y < base_y + r.ymin)
          return 0;
 
+      // 条件 (y < base_y + r.ymax) を確認する。
       if (y < base_y + r.ymax)
          break;
 
+      // iを更新する。
       i += r.num_chars;
       base_y += r.baseline_y_delta;
    }
@@ -473,7 +499,9 @@ static int stb_text_locate_coord(IMSTB_TEXTEDIT_STRING *str, float x, float y, i
    if (x < r.x1) {
       // search characters in row for one that straddles 'x'
       prev_x = r.x0;
+      // kがr.num_chars未満の範囲を順に処理する。各回で *out_side_on_lineを更新する。prev_xを更新する。
       for (k=0; k < r.num_chars; k = IMSTB_TEXTEDIT_GETNEXTCHARINDEX(str, i + k) - i) {
+         // w は STB_TEXTEDIT_GETWIDTH から取得した w。後続処理を続けられるか判定するために使う。
          float w = STB_TEXTEDIT_GETWIDTH(str, i, k);
          if (x < prev_x+w) {
             *out_side_on_line = (k == 0) ? 0 : 1;
@@ -496,6 +524,7 @@ static int stb_text_locate_coord(IMSTB_TEXTEDIT_STRING *str, float x, float y, i
 }
 
 // API click: on mouse down, move the cursor to the clicked location, and reset the selection
+/// @brief STB_TEXTEDIT_LAYOUTROWを処理する。yを更新する。
 static void stb_textedit_click(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, float x, float y)
 {
    // In single-line mode, just always make y = 0. This lets the drag keep working if the mouse
@@ -503,11 +532,13 @@ static void stb_textedit_click(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *st
    int side_on_line;
    if( state->single_line )
    {
+      // r は rを保持し、STB_TEXTEDIT_LAYOUTROW に渡すときに使う。
       StbTexteditRow r;
       STB_TEXTEDIT_LAYOUTROW(&r, str, 0);
       y = r.ymin;
    }
 
+   // state->cursorを更新する。
    state->cursor = stb_text_locate_coord(str, x, y, &side_on_line);
    state->select_start = state->cursor;
    state->select_end = state->cursor;
@@ -516,23 +547,29 @@ static void stb_textedit_click(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *st
 }
 
 // API drag: on mouse drag, move the cursor and selection endpoint to the clicked location
+/// @brief STB_TEXTEDIT_LAYOUTROWを処理する。yを更新する。
 static void stb_textedit_drag(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, float x, float y)
 {
+   // p は pを作業値として保持し、処理中に更新する。
    int p = 0;
+   // side_on_line は side_on_lineを保持し、stb_text_locate_coord に渡すときに使う。
    int side_on_line;
 
    // In single-line mode, just always make y = 0. This lets the drag keep working if the mouse
    // goes off the top or bottom of the text
    if( state->single_line )
    {
+      // r は rを保持し、STB_TEXTEDIT_LAYOUTROW に渡すときに使う。
       StbTexteditRow r;
       STB_TEXTEDIT_LAYOUTROW(&r, str, 0);
       y = r.ymin;
    }
 
+   // 条件 (state->select_start == state->select_end) を確認する。
    if (state->select_start == state->select_end)
       state->select_start = state->cursor;
 
+   // pを更新する。
    p = stb_text_locate_coord(str, x, y, &side_on_line);
    state->cursor = state->select_end = p;
    str->LastMoveDirectionLR = (ImS8)(side_on_line ? ImGuiDir_Right : ImGuiDir_Left);
@@ -560,13 +597,19 @@ typedef struct
 
 // find the x/y location of a character, and remember info about the previous row in
 // case we get a move-up event (for page up, we'll have to rescan)
+/// @brief STB_TEXTEDIT_LAYOUTROWを処理する。find->yを更新する。
 static void stb_textedit_find_charpos(StbFindState *find, IMSTB_TEXTEDIT_STRING *str, int n, int single_line)
 {
+   // r は rを保持し、条件を満たすか判定するために使う。
    StbTexteditRow r;
+   // prev_start は prev 開始を作業値として保持し、処理中に更新する。
    int prev_start = 0;
+   // z は STB_TEXTEDIT_STRINGLEN から取得した Z座標。後続処理を続けられるか判定するために使う。
    int z = STB_TEXTEDIT_STRINGLEN(str);
+   // i は iを保持し、条件を満たすか判定するために使う。 first は 先頭を保持し、IMSTB_TEXTEDIT_GETNEXTCHARINDEX に渡すときに使う。
    int i=0, first;
 
+   // 条件 (n == z && single_line) を確認する。
    if (n == z && single_line) {
       // special case if it's at the end (may not be needed?)
       STB_TEXTEDIT_LAYOUTROW(&r, str, 0);
@@ -581,6 +624,7 @@ static void stb_textedit_find_charpos(StbFindState *find, IMSTB_TEXTEDIT_STRING 
    // search rows to find the one that straddles character n
    find->y = 0;
 
+   // 終了条件に達するまで繰り返す。各回で STB_TEXTEDIT_LAYOUTROWを処理する。prev 開始を更新する。
    for(;;) {
       STB_TEXTEDIT_LAYOUTROW(&r, str, i);
       if (n < i + r.num_chars)
@@ -599,6 +643,7 @@ static void stb_textedit_find_charpos(StbFindState *find, IMSTB_TEXTEDIT_STRING 
       }
    }
 
+   // find->first_charを更新する。
    find->first_char = first = i;
    find->length = r.num_chars;
    find->height = r.ymax - r.ymin;
@@ -606,6 +651,7 @@ static void stb_textedit_find_charpos(StbFindState *find, IMSTB_TEXTEDIT_STRING 
 
    // now scan to find xpos
    find->x = r.x0;
+   // 継続条件 first+i < n を満たす間繰り返す。各回で find->xを更新する。
    for (i=0; first+i < n; i = IMSTB_TEXTEDIT_GETNEXTCHARINDEX(str, first + i) - first)
       find->x += STB_TEXTEDIT_GETWIDTH(str, first, i);
 }
@@ -613,8 +659,10 @@ static void stb_textedit_find_charpos(StbFindState *find, IMSTB_TEXTEDIT_STRING 
 #define STB_TEXT_HAS_SELECTION(s)   ((s)->select_start != (s)->select_end)
 
 // make the selection/cursor state valid if client altered the string
+/// @brief state->select_startを更新する。state->select_endを更新する。
 static void stb_textedit_clamp(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
 {
+   // n は STB_TEXTEDIT_STRINGLEN から取得した n。後続処理を続けられるか判定するために使う。
    int n = STB_TEXTEDIT_STRINGLEN(str);
    if (STB_TEXT_HAS_SELECTION(state)) {
       if (state->select_start > n) state->select_start = n;
@@ -627,6 +675,7 @@ static void stb_textedit_clamp(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *st
 }
 
 // delete characters while updating undo
+/// @brief stb_text_makeundo_deleteを処理する。STB_TEXTEDIT_DELETECHARSを処理する。
 static void stb_textedit_delete(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, int where, int len)
 {
    stb_text_makeundo_delete(str, state, where, len);
@@ -635,6 +684,7 @@ static void stb_textedit_delete(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *s
 }
 
 // delete the section
+/// @brief stb_textedit_clampを処理する。stb_textedit_deleteを処理する。
 static void stb_textedit_delete_selection(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
 {
    stb_textedit_clamp(str, state);
@@ -651,6 +701,7 @@ static void stb_textedit_delete_selection(IMSTB_TEXTEDIT_STRING *str, STB_Texted
 }
 
 // canoncialize the selection so start <= end
+/// @brief state->select_endを更新する。state->select_startを更新する。
 static void stb_textedit_sortselection(STB_TexteditState *state)
 {
    if (state->select_end < state->select_start) {
@@ -661,6 +712,7 @@ static void stb_textedit_sortselection(STB_TexteditState *state)
 }
 
 // move cursor to first character of selection
+/// @brief stb_textedit_sortselectionを処理する。state->cursorを更新する。
 static void stb_textedit_move_to_first(STB_TexteditState *state)
 {
    if (STB_TEXT_HAS_SELECTION(state)) {
@@ -672,6 +724,7 @@ static void stb_textedit_move_to_first(STB_TexteditState *state)
 }
 
 // move cursor to last character of selection
+/// @brief stb_textedit_sortselectionを処理する。stb_textedit_clampを処理する。
 static void stb_textedit_move_to_last(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
 {
    if (STB_TEXT_HAS_SELECTION(state)) {
@@ -685,11 +738,14 @@ static void stb_textedit_move_to_last(IMSTB_TEXTEDIT_STRING *str, STB_TexteditSt
 
 // [DEAR IMGUI] Extracted this function so we can more easily add support for word-wrapping.
 #ifndef STB_TEXTEDIT_MOVELINESTART
+/// @brief cursorを更新する。
 static int stb_textedit_move_line_start(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, int cursor)
 {
    if (state->single_line)
       return 0;
+   // 条件 (cursor > 0) を満たす間繰り返す。各回で cursorを更新する。
    while (cursor > 0) {
+      // prev は IMSTB_TEXTEDIT_GETPREVCHARINDEX から取得した prev。後続処理を続けられるか判定するために使う。
       int prev = IMSTB_TEXTEDIT_GETPREVCHARINDEX(str, cursor);
       if (STB_TEXTEDIT_GETCHAR(str, prev) == STB_TEXTEDIT_NEWLINE)
          break;
@@ -700,11 +756,14 @@ static int stb_textedit_move_line_start(IMSTB_TEXTEDIT_STRING *str, STB_Textedit
 #define STB_TEXTEDIT_MOVELINESTART stb_textedit_move_line_start
 #endif
 #ifndef STB_TEXTEDIT_MOVELINEEND
+/// @brief cursorを更新する。
 static int stb_textedit_move_line_end(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, int cursor)
 {
+   // n は STB_TEXTEDIT_STRINGLEN から取得した n。処理結果として呼び出し元に返す。
    int n = STB_TEXTEDIT_STRINGLEN(str);
    if (state->single_line)
       return n;
+   // 条件 (cursor < n && STB_TEXTEDIT_GETCHAR(str, cursor) != STB_TEXTEDIT_NEWLINE) を満たす間繰り返す。各回で cursorを更新する。
    while (cursor < n && STB_TEXTEDIT_GETCHAR(str, cursor) != STB_TEXTEDIT_NEWLINE)
       cursor = IMSTB_TEXTEDIT_GETNEXTCHARINDEX(str, cursor);
    return cursor;
@@ -713,37 +772,47 @@ static int stb_textedit_move_line_end(IMSTB_TEXTEDIT_STRING *str, STB_TexteditSt
 #endif
 
 #ifdef STB_TEXTEDIT_IS_SPACE
+/// @brief is_word_boundaryを処理する。
 static int is_word_boundary( IMSTB_TEXTEDIT_STRING *str, int idx )
 {
    return idx > 0 ? (STB_TEXTEDIT_IS_SPACE( STB_TEXTEDIT_GETCHAR(str,idx-1) ) && !STB_TEXTEDIT_IS_SPACE( STB_TEXTEDIT_GETCHAR(str, idx) ) ) : 1;
 }
 
 #ifndef STB_TEXTEDIT_MOVEWORDLEFT
+/// @brief cを更新する。
 static int stb_textedit_move_to_word_previous( IMSTB_TEXTEDIT_STRING *str, int c )
 {
    c = IMSTB_TEXTEDIT_GETPREVCHARINDEX( str, c ); // always move at least one character
+   // 条件 (c >= 0 && !is_word_boundary(str, c)) を満たす間繰り返す。各回で cを更新する。
    while (c >= 0 && !is_word_boundary(str, c))
       c = IMSTB_TEXTEDIT_GETPREVCHARINDEX(str, c);
 
+   // 条件 ( c < 0 ) を確認する。
    if( c < 0 )
       c = 0;
 
+   // cを返す。
    return c;
 }
 #define STB_TEXTEDIT_MOVEWORDLEFT stb_textedit_move_to_word_previous
 #endif
 
 #ifndef STB_TEXTEDIT_MOVEWORDRIGHT
+/// @brief cを更新する。
 static int stb_textedit_move_to_word_next( IMSTB_TEXTEDIT_STRING *str, int c )
 {
+   // len は STB_TEXTEDIT_STRINGLEN から取得した len。後続処理を続けられるか判定するために使う。
    const int len = STB_TEXTEDIT_STRINGLEN(str);
    c = IMSTB_TEXTEDIT_GETNEXTCHARINDEX(str, c); // always move at least one character
+   // 条件 ( c < len && !is_word_boundary( str, c ) ) を満たす間繰り返す。各回で cを更新する。
    while( c < len && !is_word_boundary( str, c ) )
       c = IMSTB_TEXTEDIT_GETNEXTCHARINDEX(str, c);
 
+   // 条件 ( c > len ) を確認する。
    if( c > len )
       c = len;
 
+   // cを返す。
    return c;
 }
 #define STB_TEXTEDIT_MOVEWORDRIGHT stb_textedit_move_to_word_next
@@ -752,6 +821,7 @@ static int stb_textedit_move_to_word_next( IMSTB_TEXTEDIT_STRING *str, int c )
 #endif
 
 // update selection and cursor to match each other
+/// @brief state->select_startを更新する。state->cursorを更新する。
 static void stb_textedit_prep_selection_at_cursor(STB_TexteditState *state)
 {
    if (!STB_TEXT_HAS_SELECTION(state))
@@ -761,6 +831,7 @@ static void stb_textedit_prep_selection_at_cursor(STB_TexteditState *state)
 }
 
 // API cut: delete selection
+/// @brief stb_textedit_delete_selectionを処理する。state->has_preferred_xを更新する。
 static int stb_textedit_cut(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
 {
    if (STB_TEXT_HAS_SELECTION(state)) {
@@ -772,6 +843,7 @@ static int stb_textedit_cut(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state
 }
 
 // API paste: replace existing selection with passed-in text
+/// @brief stb_textedit_clampを処理する。stb_textedit_delete_selectionを処理する。
 static int stb_textedit_paste_internal(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, IMSTB_TEXTEDIT_CHARTYPE *text, int len)
 {
    // if there's a selection, the paste should delete it
@@ -795,12 +867,14 @@ static int stb_textedit_paste_internal(IMSTB_TEXTEDIT_STRING *str, STB_TexteditS
 
 // API key: process text input
 // [DEAR IMGUI] Added stb_textedit_text(), extracted out and called by stb_textedit_key() for backward compatibility.
+/// @brief stb_text_makeundo_replaceを処理する。STB_TEXTEDIT_DELETECHARSを処理する。
 static void stb_textedit_text(IMSTB_TEXTEDIT_STRING* str, STB_TexteditState* state, const IMSTB_TEXTEDIT_CHARTYPE* text, int text_len)
 {
    // can't add newline in single-line mode
    if (text[0] == '\n' && state->single_line)
       return;
 
+   // 条件 (state->insert_mode && !STB_TEXT_HAS_SELECTION(state) && state->cursor < STB_TEXTE など を確認する。
    if (state->insert_mode && !STB_TEXT_HAS_SELECTION(state) && state->cursor < STB_TEXTEDIT_STRINGLEN(str)) {
       stb_text_makeundo_replace(str, state, state->cursor, 1, 1);
       STB_TEXTEDIT_DELETECHARS(str, state->cursor, 1);
@@ -821,15 +895,18 @@ static void stb_textedit_text(IMSTB_TEXTEDIT_STRING* str, STB_TexteditState* sta
 }
 
 // API key: process a keyboard input
+/// @brief stb_textedit_textを処理する。state->insert_modeを更新する。
 static void stb_textedit_key(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, STB_TEXTEDIT_KEYTYPE key)
 {
 retry:
+   // (key) に応じて 既定値 と STB_TEXTEDIT_K_UNDO と STB_TEXTEDIT_K_REDO と STB_TEXTEDIT_K_LEFT と STB_TEXTEDIT_K_RIGHT などの処理を振り分ける。
    switch (key) {
       default: {
 #ifdef STB_TEXTEDIT_KEYTOTEXT
          // This is not suitable for UTF-8 support.
          int c = STB_TEXTEDIT_KEYTOTEXT(key);
          if (c > 0) {
+            // ch は chを保持し、stb_textedit_text に渡すときに使う。
             IMSTB_TEXTEDIT_CHARTYPE ch = (IMSTB_TEXTEDIT_CHARTYPE)c;
             stb_textedit_text(str, state, &ch, 1);
          }
@@ -938,18 +1015,25 @@ retry:
       case STB_TEXTEDIT_K_DOWN | STB_TEXTEDIT_K_SHIFT:
       case STB_TEXTEDIT_K_PGDOWN:
       case STB_TEXTEDIT_K_PGDOWN | STB_TEXTEDIT_K_SHIFT: {
+         // find は findを保持し、条件を満たすか判定するために使う。
          StbFindState find;
+         // row は 行を保持し、STB_TEXTEDIT_LAYOUTROW に渡すときに使う。
          StbTexteditRow row;
+         // i は iを保持し、STB_TEXTEDIT_GETWIDTH に渡すときに使う。 j は jを作業値として保持し、処理中に更新する。 sel は selを保持し、条件を満たすか判定するために使う。
          int i, j, sel = (key & STB_TEXTEDIT_K_SHIFT) != 0;
+         // is_page は is_pageを保持し、条件を満たすか判定するために使う。
          int is_page = (key & ~STB_TEXTEDIT_K_SHIFT) == STB_TEXTEDIT_K_PGDOWN;
+         // row_count は 行 件数を保持し、処理対象の数や範囲を決めるために使う。
          int row_count = is_page ? state->row_count_per_page : 1;
 
+         // 条件 (!is_page && state->single_line) を確認する。
          if (!is_page && state->single_line) {
             // on windows, up&down in single-line behave like left&right
             key = STB_TEXTEDIT_K_RIGHT | (key & STB_TEXTEDIT_K_SHIFT);
             goto retry;
          }
 
+         // 条件 (sel) を確認する。
          if (sel)
             stb_textedit_prep_selection_at_cursor(state);
          else if (STB_TEXT_HAS_SELECTION(state))
@@ -959,10 +1043,14 @@ retry:
          stb_textedit_clamp(str, state);
          stb_textedit_find_charpos(&find, str, state->cursor, state->single_line);
 
+         // jがrow_count未満の範囲を順に処理する。各回で state->cursorを更新する。STB_TEXTEDIT_LAYOUTROWを処理する。
          for (j = 0; j < row_count; ++j) {
+            // x は X座標を保持し、条件を満たすか判定するために使う。 goal_x は goal X座標を保持し、条件を満たすか判定するために使う。
             float x, goal_x = state->has_preferred_x ? state->preferred_x : find.x;
+            // start は 開始を保持し、STB_TEXTEDIT_GETWIDTH に渡すときに使う。
             int start = find.first_char + find.length;
 
+            // 条件 (find.length == 0) を確認する。
             if (find.length == 0)
                break;
 
@@ -975,8 +1063,11 @@ retry:
             state->cursor = start;
             STB_TEXTEDIT_LAYOUTROW(&row, str, state->cursor);
             x = row.x0;
+            // iがrow.num_chars未満の範囲を順に処理する。各回で xを更新する。iを更新する。
             for (i=0; i < row.num_chars; ) {
+               // dx は STB_TEXTEDIT_GETWIDTH から取得した dx。後続処理を続けられるか判定するために使う。
                float dx = STB_TEXTEDIT_GETWIDTH(str, start, i);
+               // next は IMSTB_TEXTEDIT_GETNEXTCHARINDEX から取得した 次。後続の計算や参照に使う。
                int next = IMSTB_TEXTEDIT_GETNEXTCHARINDEX(str, state->cursor);
                #ifdef IMSTB_TEXTEDIT_GETWIDTH_NEWLINE
                if (dx == IMSTB_TEXTEDIT_GETWIDTH_NEWLINE)
@@ -990,11 +1081,13 @@ retry:
             }
             stb_textedit_clamp(str, state);
 
+            // 条件 (state->cursor == find.first_char + find.length) を確認する。
             if (state->cursor == find.first_char + find.length)
                str->LastMoveDirectionLR = ImGuiDir_Left;
             state->has_preferred_x = 1;
             state->preferred_x = goal_x;
 
+            // 条件 (sel) を確認する。
             if (sel)
                state->select_end = state->cursor;
 
@@ -1009,18 +1102,25 @@ retry:
       case STB_TEXTEDIT_K_UP | STB_TEXTEDIT_K_SHIFT:
       case STB_TEXTEDIT_K_PGUP:
       case STB_TEXTEDIT_K_PGUP | STB_TEXTEDIT_K_SHIFT: {
+         // find は findを保持し、条件を満たすか判定するために使う。
          StbFindState find;
+         // row は 行を保持し、STB_TEXTEDIT_LAYOUTROW に渡すときに使う。
          StbTexteditRow row;
+         // i は iを保持し、STB_TEXTEDIT_GETWIDTH に渡すときに使う。 j は jを作業値として保持し、処理中に更新する。 prev_scan は prev_scanを保持し、条件を満たすか判定するために使う。 sel は selを保持し、条件を満たすか判定するために使う。
          int i, j, prev_scan, sel = (key & STB_TEXTEDIT_K_SHIFT) != 0;
+         // is_page は is_pageを保持し、条件を満たすか判定するために使う。
          int is_page = (key & ~STB_TEXTEDIT_K_SHIFT) == STB_TEXTEDIT_K_PGUP;
+         // row_count は 行 件数を保持し、処理対象の数や範囲を決めるために使う。
          int row_count = is_page ? state->row_count_per_page : 1;
 
+         // 条件 (!is_page && state->single_line) を確認する。
          if (!is_page && state->single_line) {
             // on windows, up&down become left&right
             key = STB_TEXTEDIT_K_LEFT | (key & STB_TEXTEDIT_K_SHIFT);
             goto retry;
          }
 
+         // 条件 (sel) を確認する。
          if (sel)
             stb_textedit_prep_selection_at_cursor(state);
          else if (STB_TEXT_HAS_SELECTION(state))
@@ -1030,7 +1130,9 @@ retry:
          stb_textedit_clamp(str, state);
          stb_textedit_find_charpos(&find, str, state->cursor, state->single_line);
 
+         // jがrow_count未満の範囲を順に処理する。各回で state->cursorを更新する。STB_TEXTEDIT_LAYOUTROWを処理する。
          for (j = 0; j < row_count; ++j) {
+            // x は X座標を保持し、条件を満たすか判定するために使う。 goal_x は goal X座標を保持し、条件を満たすか判定するために使う。
             float  x, goal_x = state->has_preferred_x ? state->preferred_x : find.x;
 
             // can only go up if there's a previous row
@@ -1041,8 +1143,11 @@ retry:
             state->cursor = find.prev_first;
             STB_TEXTEDIT_LAYOUTROW(&row, str, state->cursor);
             x = row.x0;
+            // iがrow.num_chars未満の範囲を順に処理する。各回で xを更新する。iを更新する。
             for (i=0; i < row.num_chars; ) {
+               // dx は STB_TEXTEDIT_GETWIDTH から取得した dx。後続処理を続けられるか判定するために使う。
                float dx = STB_TEXTEDIT_GETWIDTH(str, find.prev_first, i);
+               // next は IMSTB_TEXTEDIT_GETNEXTCHARINDEX から取得した 次。後続の計算や参照に使う。
                int next = IMSTB_TEXTEDIT_GETNEXTCHARINDEX(str, state->cursor);
                #ifdef IMSTB_TEXTEDIT_GETWIDTH_NEWLINE
                if (dx == IMSTB_TEXTEDIT_GETWIDTH_NEWLINE)
@@ -1056,6 +1161,7 @@ retry:
             }
             stb_textedit_clamp(str, state);
 
+            // 条件 (state->cursor == find.first_char) を確認する。
             if (state->cursor == find.first_char)
                str->LastMoveDirectionLR = ImGuiDir_Right;
             else if (state->cursor == find.prev_first)
@@ -1063,14 +1169,17 @@ retry:
             state->has_preferred_x = 1;
             state->preferred_x = goal_x;
 
+            // 条件 (sel) を確認する。
             if (sel)
                state->select_end = state->cursor;
 
             // go to previous line
             // (we need to scan previous line the hard way. maybe we could expose this as a new API function?)
             prev_scan = find.prev_first > 0 ? find.prev_first - 1 : 0;
+            // 条件 (prev_scan > 0) を満たす間繰り返す。各回で prev_scanを更新する。
             while (prev_scan > 0)
             {
+               // prev は IMSTB_TEXTEDIT_GETPREVCHARINDEX から取得した prev。後続処理を続けられるか判定するために使う。
                int prev = IMSTB_TEXTEDIT_GETPREVCHARINDEX(str, prev_scan);
                if (STB_TEXTEDIT_GETCHAR(str, prev) == STB_TEXTEDIT_NEWLINE)
                   break;
@@ -1087,6 +1196,7 @@ retry:
          if (STB_TEXT_HAS_SELECTION(state))
             stb_textedit_delete_selection(str, state);
          else {
+            // n は STB_TEXTEDIT_STRINGLEN から取得した n。後続処理を続けられるか判定するために使う。
             int n = STB_TEXTEDIT_STRINGLEN(str);
             if (state->cursor < n)
                stb_textedit_delete(str, state, state->cursor, IMSTB_TEXTEDIT_GETNEXTCHARINDEX(str, state->cursor) - state->cursor);
@@ -1101,6 +1211,7 @@ retry:
          else {
             stb_textedit_clamp(str, state);
             if (state->cursor > 0) {
+               // prev は IMSTB_TEXTEDIT_GETPREVCHARINDEX から取得した prev。後続処理を続けられるか判定するために使う。
                int prev = IMSTB_TEXTEDIT_GETPREVCHARINDEX(str, state->cursor);
                stb_textedit_delete(str, state, prev, state->cursor - prev);
                state->cursor = prev;
@@ -1197,6 +1308,7 @@ retry:
 //
 // @OPTIMIZE: the undo/redo buffer should be circular
 
+/// @brief state->redo_pointを更新する。state->redo_char_pointを更新する。
 static void stb_textedit_flush_redo(StbUndoState *state)
 {
    state->redo_point = IMSTB_TEXTEDIT_UNDOSTATECOUNT;
@@ -1204,15 +1316,18 @@ static void stb_textedit_flush_redo(StbUndoState *state)
 }
 
 // discard the oldest entry in the undo list
+/// @brief state->undo_char_pointを更新する。IMSTB_TEXTEDIT_memmoveを処理する。
 static void stb_textedit_discard_undo(StbUndoState *state)
 {
    if (state->undo_point > 0) {
       // if the 0th undo state has characters, clean those up
       if (state->undo_rec[0].char_storage >= 0) {
+         // n は nを保持し、IMSTB_TEXTEDIT_memmove に渡すときに使う。 i は iを保持し、配列や一覧の参照位置を指定する。
          int n = state->undo_rec[0].insert_length, i;
          // delete n characters from all other records
          state->undo_char_point -= n;
          IMSTB_TEXTEDIT_memmove(state->undo_char, state->undo_char + n, (size_t) (state->undo_char_point*sizeof(IMSTB_TEXTEDIT_CHARTYPE)));
+         // iがstate->undo_point未満の範囲を順に処理する。各回で state->undo_rec[i].char_storageを更新する。
          for (i=0; i < state->undo_point; ++i)
             if (state->undo_rec[i].char_storage >= 0)
                state->undo_rec[i].char_storage -= n; // @OPTIMIZE: get rid of char_storage and infer it
@@ -1226,18 +1341,23 @@ static void stb_textedit_discard_undo(StbUndoState *state)
 // ever happens, but because undo & redo have to store the actual
 // characters in different cases, the redo character buffer can
 // fill up even though the undo buffer didn't
+/// @brief state->redo_char_pointを更新する。IMSTB_TEXTEDIT_memmoveを処理する。
 static void stb_textedit_discard_redo(StbUndoState *state)
 {
+   // k は kを保持し、配列や一覧の参照位置を指定する。
    int k = IMSTB_TEXTEDIT_UNDOSTATECOUNT-1;
 
+   // 条件 (state->redo_point <= k) を確認する。
    if (state->redo_point <= k) {
       // if the k'th undo state has characters, clean those up
       if (state->undo_rec[k].char_storage >= 0) {
+         // n は nを保持し、IMSTB_TEXTEDIT_memmove に渡すときに使う。 i は iを保持し、配列や一覧の参照位置を指定する。
          int n = state->undo_rec[k].insert_length, i;
          // move the remaining redo character data to the end of the buffer
          state->redo_char_point += n;
          IMSTB_TEXTEDIT_memmove(state->undo_char + state->redo_char_point, state->undo_char + state->redo_char_point-n, (size_t) ((IMSTB_TEXTEDIT_UNDOCHARCOUNT - state->redo_char_point)*sizeof(IMSTB_TEXTEDIT_CHARTYPE)));
          // adjust the position of all the other records to account for above memmove
+         // iがk未満の範囲を順に処理する。各回で state->undo_rec[i].char_storageを更新する。
          for (i=state->redo_point; i < k; ++i)
             if (state->undo_rec[i].char_storage >= 0)
                state->undo_rec[i].char_storage += n;
@@ -1245,7 +1365,9 @@ static void stb_textedit_discard_redo(StbUndoState *state)
       // now move all the redo records towards the end of the buffer; the first one is at 'redo_point'
       // [DEAR IMGUI]
       size_t move_size = (size_t)((IMSTB_TEXTEDIT_UNDOSTATECOUNT - state->redo_point - 1) * sizeof(state->undo_rec[0]));
+      // buf_begin は buf_beginを保持し、IM_ASSERT に渡すときに使う。
       const char* buf_begin = (char*)state->undo_rec; (void)buf_begin;
+      // buf_end は buf 終了を保持し、IM_ASSERT に渡すときに使う。
       const char* buf_end   = (char*)state->undo_rec + sizeof(state->undo_rec); (void)buf_end;
       IM_ASSERT(((char*)(state->undo_rec + state->redo_point)) >= buf_begin);
       IM_ASSERT(((char*)(state->undo_rec + state->redo_point + 1) + move_size) <= buf_end);
@@ -1256,6 +1378,7 @@ static void stb_textedit_discard_redo(StbUndoState *state)
    }
 }
 
+/// @brief stb_textedit_flush_redoを処理する。stb_textedit_discard_undoを処理する。
 static StbUndoRecord *stb_text_create_undo_record(StbUndoState *state, int numchars)
 {
    // any time we create a new undo record, we discard redo
@@ -1274,22 +1397,28 @@ static StbUndoRecord *stb_text_create_undo_record(StbUndoState *state, int numch
    }
 
    // if we don't have enough free characters in the buffer, we have to make room
+   // 条件 (state->undo_char_point + numchars > IMSTB_TEXTEDIT_UNDOCHARCOUNT) を満たす間繰り返す。各回で stb_textedit_discard_undoを処理する。
    while (state->undo_char_point + numchars > IMSTB_TEXTEDIT_UNDOCHARCOUNT)
       stb_textedit_discard_undo(state);
 
+   // &state->undo_rec[state->undo_point++]を返す。
    return &state->undo_rec[state->undo_point++];
 }
 
+/// @brief r->whereを更新する。r->insert_lengthを更新する。
 static IMSTB_TEXTEDIT_CHARTYPE *stb_text_createundo(StbUndoState *state, int pos, int insert_len, int delete_len)
 {
+   // r は rを保持し、配列や一覧の参照位置を指定する。
    StbUndoRecord *r = stb_text_create_undo_record(state, insert_len);
    if (r == NULL)
       return NULL;
 
+   // r->whereを更新する。
    r->where = pos;
    r->insert_length = (IMSTB_TEXTEDIT_POSITIONTYPE) insert_len;
    r->delete_length = (IMSTB_TEXTEDIT_POSITIONTYPE) delete_len;
 
+   // 条件 (insert_len == 0) を確認する。
    if (insert_len == 0) {
       r->char_storage = -1;
       return NULL;
@@ -1300,9 +1429,12 @@ static IMSTB_TEXTEDIT_CHARTYPE *stb_text_createundo(StbUndoState *state, int pos
    }
 }
 
+/// @brief uを更新する。rを更新する。
 static void stb_text_undo(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
 {
+   // s は sを保持し、配列や一覧の参照位置を指定する。
    StbUndoState *s = &state->undostate;
+   // u は uを保持し、配列や一覧の参照位置を指定する。 r は rを保持し、配列や一覧の参照位置を指定する。
    StbUndoRecord u, *r;
    if (s->undo_point == 0)
       return;
@@ -1312,10 +1444,12 @@ static void stb_text_undo(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
    r = &s->undo_rec[s->redo_point-1];
    r->char_storage = -1;
 
+   // r->insert_lengthを更新する。
    r->insert_length = u.delete_length;
    r->delete_length = u.insert_length;
    r->where = u.where;
 
+   // 条件 (u.delete_length) を確認する。
    if (u.delete_length) {
       // if the undo record says to delete characters, then the redo record will
       // need to re-insert the characters that get deleted, so we need to store
@@ -1331,9 +1465,11 @@ static void stb_text_undo(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
          // the undo records take up too much character space; there's no space to store the redo characters
          r->insert_length = 0;
       } else {
+         // i は iを保持し、配列や一覧の参照位置を指定する。
          int i;
 
          // there's definitely room to store the characters eventually
+         // 条件 (s->undo_char_point + u.delete_length > s->redo_char_point) を満たす間繰り返す。各回で stb_textedit_discard_redoを処理する。
          while (s->undo_char_point + u.delete_length > s->redo_char_point) {
             // should never happen:
             if (s->redo_point == IMSTB_TEXTEDIT_UNDOSTATECOUNT)
@@ -1343,10 +1479,12 @@ static void stb_text_undo(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
          }
          r = &s->undo_rec[s->redo_point-1];
 
+         // r->char_storageを更新する。
          r->char_storage = s->redo_char_point - u.delete_length;
          s->redo_char_point = s->redo_char_point - u.delete_length;
 
          // now save the characters
+         // iがu.delete_length未満の範囲を順に処理する。各回で s->undo_char[r->char_storage + i]を更新する。
          for (i=0; i < u.delete_length; ++i)
             s->undo_char[r->char_storage + i] = STB_TEXTEDIT_GETCHAR(str, u.where + i);
       }
@@ -1362,15 +1500,19 @@ static void stb_text_undo(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
       s->undo_char_point -= u.insert_length;
    }
 
+   // state->cursorを更新する。
    state->cursor = u.where + u.insert_length;
 
    s->undo_point--;
    s->redo_point--;
 }
 
+/// @brief uを更新する。rを更新する。
 static void stb_text_redo(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
 {
+   // s は sを保持し、配列や一覧の参照位置を指定する。
    StbUndoState *s = &state->undostate;
+   // u は uを保持し、配列や一覧の参照位置を指定する。 r は rを保持し、配列や一覧の参照位置を指定する。
    StbUndoRecord *u, r;
    if (s->redo_point == IMSTB_TEXTEDIT_UNDOSTATECOUNT)
       return;
@@ -1387,6 +1529,7 @@ static void stb_text_redo(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
    u->where = r.where;
    u->char_storage = -1;
 
+   // 条件 (r.delete_length) を確認する。
    if (r.delete_length) {
       // the redo record requires us to delete characters, so the undo record
       // needs to store the characters
@@ -1395,56 +1538,71 @@ static void stb_text_redo(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state)
          u->insert_length = 0;
          u->delete_length = 0;
       } else {
+         // i は iを保持し、配列や一覧の参照位置を指定する。
          int i;
          u->char_storage = s->undo_char_point;
          s->undo_char_point = s->undo_char_point + u->insert_length;
 
          // now save the characters
+         // iがu->insert_length未満の範囲を順に処理する。各回で s->undo_char[u->char_storage + i]を更新する。
          for (i=0; i < u->insert_length; ++i)
             s->undo_char[u->char_storage + i] = STB_TEXTEDIT_GETCHAR(str, u->where + i);
       }
 
+      // STB_TEXTEDIT_DELETECHARSを処理する。
       STB_TEXTEDIT_DELETECHARS(str, r.where, r.delete_length);
    }
 
+   // 条件 (r.insert_length) を確認する。
    if (r.insert_length) {
       // easy case: need to insert n characters
       r.insert_length = STB_TEXTEDIT_INSERTCHARS(str, r.where, &s->undo_char[r.char_storage], r.insert_length);
       s->redo_char_point += r.insert_length;
    }
 
+   // state->cursorを更新する。
    state->cursor = r.where + r.insert_length;
 
    s->undo_point++;
    s->redo_point++;
 }
 
+/// @brief stb_text_createundoを処理する。
 static void stb_text_makeundo_insert(STB_TexteditState *state, int where, int length)
 {
    stb_text_createundo(&state->undostate, where, 0, length);
 }
 
+/// @brief p[i]を更新する。
 static void stb_text_makeundo_delete(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, int where, int length)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。
    int i;
+   // p は stb_text_createundo から取得した p。後続処理を続けられるか判定するために使う。
    IMSTB_TEXTEDIT_CHARTYPE *p = stb_text_createundo(&state->undostate, where, length, 0);
    if (p) {
+      // iがlength未満の範囲を順に処理する。各回で p[i]を更新する。
       for (i=0; i < length; ++i)
          p[i] = STB_TEXTEDIT_GETCHAR(str, where+i);
    }
 }
 
+/// @brief p[i]を更新する。
 static void stb_text_makeundo_replace(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, int where, int old_length, int new_length)
 {
+   // i は iを保持し、配列や一覧の参照位置を指定する。
    int i;
+   // p は stb_text_createundo から取得した p。後続処理を続けられるか判定するために使う。
    IMSTB_TEXTEDIT_CHARTYPE *p = stb_text_createundo(&state->undostate, where, old_length, new_length);
    if (p) {
+      // iがold_length未満の範囲を順に処理する。各回で p[i]を更新する。
       for (i=0; i < old_length; ++i)
          p[i] = STB_TEXTEDIT_GETCHAR(str, where+i);
    }
 }
 
 // reset the state to default
+/// @brief state->undostate.undo_pointを更新する。state->undostate.undo_char_pointを更新する。
 static void stb_textedit_clear_state(STB_TexteditState *state, int is_single_line)
 {
    state->undostate.undo_point = 0;
@@ -1463,6 +1621,7 @@ static void stb_textedit_clear_state(STB_TexteditState *state, int is_single_lin
 }
 
 // API initialize
+/// @brief stb textedit clear 状態を処理する。
 static void stb_textedit_initialize_state(STB_TexteditState *state, int is_single_line)
 {
    stb_textedit_clear_state(state, is_single_line);
@@ -1473,6 +1632,7 @@ static void stb_textedit_initialize_state(STB_TexteditState *state, int is_singl
 #pragma GCC diagnostic ignored "-Wcast-qual"
 #endif
 
+/// @brief stb_textedit_pasteを処理する。
 static int stb_textedit_paste(IMSTB_TEXTEDIT_STRING *str, STB_TexteditState *state, IMSTB_TEXTEDIT_CHARTYPE const *ctext, int len)
 {
    return stb_textedit_paste_internal(str, state, (IMSTB_TEXTEDIT_CHARTYPE *) ctext, len);

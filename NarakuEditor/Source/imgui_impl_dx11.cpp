@@ -1,3 +1,4 @@
+// Dear ImGui の描画コマンドを DirectX 11 に渡すバックエンド。
 // dear imgui: Renderer Backend for DirectX11
 // This needs to be used along with a Platform Backend (e.g. Win32)
 
@@ -65,39 +66,60 @@
 // DirectX11 data
 struct ImGui_ImplDX11_Texture
 {
+    /// pTexture は p テクスチャを保持し、CreateTexture2D に渡すときに使う。
     ID3D11Texture2D*            pTexture;
+    /// pTextureView は p テクスチャ ビューを保持し、IM_ASSERT に渡すときに使う。
     ID3D11ShaderResourceView*   pTextureView;
 };
 
 struct ImGui_ImplDX11_Data
 {
+    /// pd3dDevice は pd3d デバイスを保持し、条件を満たすか判定するために使う。
     ID3D11Device*               pd3dDevice;
+    /// pd3dDeviceContext は pd3d デバイス コンテキストを保持し、条件を満たすか判定するために使う。
     ID3D11DeviceContext*        pd3dDeviceContext;
+    /// pFactory は pFactoryを保持し、条件を満たすか判定するために使う。
     IDXGIFactory*               pFactory;
+    /// pVB は pVBを保持し、条件を満たすか判定するために使う。
     ID3D11Buffer*               pVB;
+    /// pIB は pIBを保持し、条件を満たすか判定するために使う。
     ID3D11Buffer*               pIB;
+    /// pVertexShader は p 頂点 シェーダーを保持し、条件を満たすか判定するために使う。
     ID3D11VertexShader*         pVertexShader;
+    /// pInputLayout は p 入力 レイアウトを保持し、条件を満たすか判定するために使う。
     ID3D11InputLayout*          pInputLayout;
+    /// pVertexConstantBuffer は p 頂点 Constant バッファを保持し、条件を満たすか判定するために使う。
     ID3D11Buffer*               pVertexConstantBuffer;
+    /// pPixelShader は p Pixel シェーダーを保持し、条件を満たすか判定するために使う。
     ID3D11PixelShader*          pPixelShader;
+    /// pTexSamplerLinear は pTexSamplerLinearを保持し、条件を満たすか判定するために使う。
     ID3D11SamplerState*         pTexSamplerLinear;
+    /// pRasterizerState は pRasterizerStateを保持し、条件を満たすか判定するために使う。
     ID3D11RasterizerState*      pRasterizerState;
+    /// pBlendState は pBlendStateを保持し、条件を満たすか判定するために使う。
     ID3D11BlendState*           pBlendState;
+    /// pDepthStencilState は p 深度 Stencil Stateを保持し、条件を満たすか判定するために使う。
     ID3D11DepthStencilState*    pDepthStencilState;
+    /// VertexBufferSize は 頂点 バッファ サイズを保持し、条件を満たすか判定するために使う。
     int                         VertexBufferSize;
+    /// IndexBufferSize は インデックス バッファ サイズを保持し、条件を満たすか判定するために使う。
     int                         IndexBufferSize;
+    /// SwapChainDescsForViewports は SwapChainDescsForViewportsを保持し、memcpy に渡すときに使う。
     ImVector<DXGI_SWAP_CHAIN_DESC> SwapChainDescsForViewports;
 
+    // memsetを処理する。頂点 バッファ サイズを更新する。
     ImGui_ImplDX11_Data()       { memset((void*)this, 0, sizeof(*this)); VertexBufferSize = 5000; IndexBufferSize = 10000; }
 };
 
 struct VERTEX_CONSTANT_BUFFER_DX11
 {
+    /// mvp は mvpを保持し、memcpy に渡すときに使う。
     float   mvp[4][4];
 };
 
 // Backend data stored in io.BackendRendererUserData to allow support for multiple Dear ImGui contexts
 // It is STRONGLY preferred that you use docking branch with multi-viewports (== single Dear ImGui context + multiple windows) instead of multiple Dear ImGui contexts.
+// Im Gui Impl DX11 Get Backend データを処理する。
 static ImGui_ImplDX11_Data* ImGui_ImplDX11_GetBackendData()
 {
     return ImGui::GetCurrentContext() ? (ImGui_ImplDX11_Data*)ImGui::GetIO().BackendRendererUserData : nullptr;
@@ -108,8 +130,10 @@ static void ImGui_ImplDX11_InitMultiViewportSupport();
 static void ImGui_ImplDX11_ShutdownMultiViewportSupport();
 
 // Functions
+// vp.Widthを更新する。vp.Heightを更新する。
 static void ImGui_ImplDX11_SetupRenderState(const ImDrawData* draw_data, ID3D11DeviceContext* device_ctx)
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
 
     // Setup viewport
@@ -126,11 +150,13 @@ static void ImGui_ImplDX11_SetupRenderState(const ImDrawData* draw_data, ID3D11D
     D3D11_MAPPED_SUBRESOURCE mapped_resource;
     if (device_ctx->Map(bd->pVertexConstantBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped_resource) == S_OK)
     {
+        // constant_buffer は constant バッファを保持し、memcpy に渡すときに使う。
         VERTEX_CONSTANT_BUFFER_DX11* constant_buffer = (VERTEX_CONSTANT_BUFFER_DX11*)mapped_resource.pData;
         float L = draw_data->DisplayPos.x;
         float R = draw_data->DisplayPos.x + draw_data->DisplaySize.x;
         float T = draw_data->DisplayPos.y;
         float B = draw_data->DisplayPos.y + draw_data->DisplaySize.y;
+        // mvp は mvpを保持し、memcpy に渡すときに使う。
         float mvp[4][4] =
         {
             { 2.0f/(R-L),   0.0f,           0.0f,       0.0f },
@@ -144,6 +170,7 @@ static void ImGui_ImplDX11_SetupRenderState(const ImDrawData* draw_data, ID3D11D
 
     // Setup shader and vertex buffers
     unsigned int stride = sizeof(ImDrawVert);
+    // offset は オフセットを保持し、IASetVertexBuffers に渡すときに使う。
     unsigned int offset = 0;
     device_ctx->IASetInputLayout(bd->pInputLayout);
     device_ctx->IASetVertexBuffers(0, 1, &bd->pVB, &stride, &offset);
@@ -166,18 +193,22 @@ static void ImGui_ImplDX11_SetupRenderState(const ImDrawData* draw_data, ID3D11D
 }
 
 // Render function
+// Im Gui Impl DX11 Update テクスチャを処理する。Releaseを処理する。
 void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
 {
     // Avoid rendering when minimized
     if (draw_data->DisplaySize.x <= 0.0f || draw_data->DisplaySize.y <= 0.0f)
         return;
 
+    // * bdを用意する。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
+    // device は デバイスを保持し、条件を満たすか判定するために使う。
     ID3D11DeviceContext* device = bd->pd3dDeviceContext;
 
     // Catch up with texture updates. Most of the times, the list will have 1 element with an OK status, aka nothing to do.
     // (This almost always points to ImGui::GetPlatformIO().Textures[] but is part of ImDrawData to allow overriding or disabling texture updates).
     if (draw_data->Textures != nullptr)
+        // *draw_data->Texturesの要素数分を順に処理する。各回で Im Gui Impl DX11 Update テクスチャを処理する。
         for (ImTextureData* tex : *draw_data->Textures)
             if (tex->Status != ImTextureStatus_OK)
                 ImGui_ImplDX11_UpdateTexture(tex);
@@ -187,6 +218,7 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
     {
         if (bd->pVB) { bd->pVB->Release(); bd->pVB = nullptr; }
         bd->VertexBufferSize = draw_data->TotalVtxCount + 5000;
+        // desc は descを保持し、条件を満たすか判定するために使う。
         D3D11_BUFFER_DESC desc = {};
         desc.Usage = D3D11_USAGE_DYNAMIC;
         desc.ByteWidth = bd->VertexBufferSize * sizeof(ImDrawVert);
@@ -200,6 +232,7 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
     {
         if (bd->pIB) { bd->pIB->Release(); bd->pIB = nullptr; }
         bd->IndexBufferSize = draw_data->TotalIdxCount + 10000;
+        // desc は descを保持し、条件を満たすか判定するために使う。
         D3D11_BUFFER_DESC desc = {};
         desc.Usage = D3D11_USAGE_DYNAMIC;
         desc.ByteWidth = bd->IndexBufferSize * sizeof(ImDrawIdx);
@@ -215,8 +248,11 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
         return;
     if (device->Map(bd->pIB, 0, D3D11_MAP_WRITE_DISCARD, 0, &idx_resource) != S_OK)
         return;
+    // vtx_dst は vtx_dstを保持し、memcpy に渡すときに使う。
     ImDrawVert* vtx_dst = (ImDrawVert*)vtx_resource.pData;
+    // idx_dst は idx_dstを保持し、memcpy に渡すときに使う。
     ImDrawIdx* idx_dst = (ImDrawIdx*)idx_resource.pData;
+    // draw_data->CmdListsの要素数分を順に処理する。各回で memcpyを処理する。vtx_dstを更新する。
     for (const ImDrawList* draw_list : draw_data->CmdLists)
     {
         memcpy(vtx_dst, draw_list->VtxBuffer.Data, draw_list->VtxBuffer.Size * sizeof(ImDrawVert));
@@ -230,28 +266,49 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
     // Backup DX state that will be modified to restore it afterwards (unfortunately this is very ugly looking and verbose. Close your eyes!)
     struct BACKUP_DX11_STATE
     {
+        /// ScissorRectsCount は Scissor Rects 件数を保持し、RSGetScissorRects に渡すときに使う。 ViewportsCount は Viewports 件数を保持し、RSGetViewports に渡すときに使う。
         UINT                        ScissorRectsCount, ViewportsCount;
+        /// ScissorRects は ScissorRectsを保持し、RSGetScissorRects に渡すときに使う。
         D3D11_RECT                  ScissorRects[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
+        /// Viewports は Viewportsを保持し、RSGetViewports に渡すときに使う。
         D3D11_VIEWPORT              Viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
+        /// RS は RSを保持し、条件を満たすか判定するために使う。
         ID3D11RasterizerState*      RS;
+        /// BlendState は BlendStateを保持し、条件を満たすか判定するために使う。
         ID3D11BlendState*           BlendState;
+        /// BlendFactor は BlendFactorを保持し、OMGetBlendState に渡すときに使う。
         FLOAT                       BlendFactor[4];
+        /// SampleMask は SampleMaskを保持し、OMGetBlendState に渡すときに使う。
         UINT                        SampleMask;
+        /// StencilRef は StencilRefを保持し、OMGetDepthStencilState に渡すときに使う。
         UINT                        StencilRef;
+        /// DepthStencilState は 深度 Stencil Stateを保持し、条件を満たすか判定するために使う。
         ID3D11DepthStencilState*    DepthStencilState;
+        /// PSShaderResource は PS シェーダー Resourceを保持し、条件を満たすか判定するために使う。
         ID3D11ShaderResourceView*   PSShaderResource;
+        /// PSSampler は PSSamplerを保持し、条件を満たすか判定するために使う。
         ID3D11SamplerState*         PSSampler;
+        /// PS は PSを保持し、条件を満たすか判定するために使う。
         ID3D11PixelShader*          PS;
+        /// VS は VSを保持し、条件を満たすか判定するために使う。
         ID3D11VertexShader*         VS;
+        /// GS は GSを保持し、条件を満たすか判定するために使う。
         ID3D11GeometryShader*       GS;
+        /// PSInstancesCount は PS Instances 件数を保持し、PSGetShader に渡すときに使う。 VSInstancesCount は VS Instances 件数を保持し、VSGetShader に渡すときに使う。 GSInstancesCount は GS Instances 件数を保持し、GSGetShader に渡すときに使う。
         UINT                        PSInstancesCount, VSInstancesCount, GSInstancesCount;
         ID3D11ClassInstance         *PSInstances[256], *VSInstances[256], *GSInstances[256];   // 256 is max according to PSSetShader documentation
+        /// PrimitiveTopology は PrimitiveTopologyを保持し、IAGetPrimitiveTopology に渡すときに使う。
         D3D11_PRIMITIVE_TOPOLOGY    PrimitiveTopology;
+        /// IndexBuffer は インデックス バッファを保持し、条件を満たすか判定するために使う。 VertexBuffer は 頂点 バッファを保持し、条件を満たすか判定するために使う。 VSConstantBuffer は VS Constant バッファを保持し、条件を満たすか判定するために使う。
         ID3D11Buffer*               IndexBuffer, *VertexBuffer, *VSConstantBuffer;
+        /// IndexBufferOffset は インデックス バッファ オフセットを保持し、IAGetIndexBuffer に渡すときに使う。 VertexBufferStride は 頂点 バッファ Strideを保持し、IAGetVertexBuffers に渡すときに使う。 VertexBufferOffset は 頂点 バッファ オフセットを保持し、IAGetVertexBuffers に渡すときに使う。
         UINT                        IndexBufferOffset, VertexBufferStride, VertexBufferOffset;
+        /// IndexBufferFormat は インデックス バッファ 形式を保持し、IAGetIndexBuffer に渡すときに使う。
         DXGI_FORMAT                 IndexBufferFormat;
+        /// InputLayout は 入力 レイアウトを保持し、条件を満たすか判定するために使う。
         ID3D11InputLayout*          InputLayout;
     };
+    // old は oldを保持し、条件を満たすか判定するために使う。
     BACKUP_DX11_STATE old = {};
     old.ScissorRectsCount = old.ViewportsCount = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
     device->RSGetScissorRects(&old.ScissorRectsCount, old.ScissorRects);
@@ -267,6 +324,7 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
     device->VSGetConstantBuffers(0, 1, &old.VSConstantBuffer);
     device->GSGetShader(&old.GS, old.GSInstances, &old.GSInstancesCount);
 
+    // IAGetPrimitiveTopologyを処理する。
     device->IAGetPrimitiveTopology(&old.PrimitiveTopology);
     device->IAGetIndexBuffer(&old.IndexBuffer, &old.IndexBufferFormat, &old.IndexBufferOffset);
     device->IAGetVertexBuffers(0, 1, &old.VertexBuffer, &old.VertexBufferStride, &old.VertexBufferOffset);
@@ -277,6 +335,7 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
 
     // Setup render state structure (for callbacks and custom texture bindings)
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
+    // render_state は render_stateを作業値として保持し、処理中に更新する。
     ImGui_ImplDX11_RenderState render_state;
     render_state.Device = bd->pd3dDevice;
     render_state.DeviceContext = bd->pd3dDeviceContext;
@@ -287,13 +346,18 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
     // Render command lists
     // (Because we merged all buffers into a single one, we maintain our own offset into them)
     int global_idx_offset = 0;
+    // global_vtx_offset は global vtx オフセットを保持し、DrawIndexed に渡すときに使う。
     int global_vtx_offset = 0;
     ImVec2 clip_off = draw_data->DisplayPos;
+    // clip_scale は clip 倍率を保持し、関連する処理で状態や値を参照するために使う。
     ImVec2 clip_scale = draw_data->FramebufferScale;
+    // draw_data->CmdListsの要素数分を順に処理する。各回で Im Gui Impl DX11 Setup 描画 状態を処理する。UserCallbackを処理する。
     for (const ImDrawList* draw_list : draw_data->CmdLists)
     {
+        // cmd_iがdraw_list->CmdBuffer.Size未満の範囲を順に処理する。各回で Im Gui Impl DX11 Setup 描画 状態を処理する。UserCallbackを処理する。
         for (int cmd_i = 0; cmd_i < draw_list->CmdBuffer.Size; cmd_i++)
         {
+            // pcmd は pcmdを保持し、条件を満たすか判定するために使う。
             const ImDrawCmd* pcmd = &draw_list->CmdBuffer[cmd_i];
             if (pcmd->UserCallback != nullptr)
             {
@@ -308,6 +372,7 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
             {
                 // Project scissor/clipping rectangles into framebuffer space
                 ImVec2 clip_min((pcmd->ClipRect.x - clip_off.x) * clip_scale.x, (pcmd->ClipRect.y - clip_off.y) * clip_scale.y);
+                // clip_max は clip 最大を保持し、条件を満たすか判定するために使う。
                 ImVec2 clip_max((pcmd->ClipRect.z - clip_off.x) * clip_scale.x, (pcmd->ClipRect.w - clip_off.y) * clip_scale.y);
                 if (clip_max.x <= clip_min.x || clip_max.y <= clip_min.y)
                     continue;
@@ -336,10 +401,12 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
     device->PSSetShaderResources(0, 1, &old.PSShaderResource); if (old.PSShaderResource) old.PSShaderResource->Release();
     device->PSSetSamplers(0, 1, &old.PSSampler); if (old.PSSampler) old.PSSampler->Release();
     device->PSSetShader(old.PS, old.PSInstances, old.PSInstancesCount); if (old.PS) old.PS->Release();
+    // iがold.PSInstancesCount未満の範囲を順に処理する。各回で Releaseを処理する。
     for (UINT i = 0; i < old.PSInstancesCount; i++) if (old.PSInstances[i]) old.PSInstances[i]->Release();
     device->VSSetShader(old.VS, old.VSInstances, old.VSInstancesCount); if (old.VS) old.VS->Release();
     device->VSSetConstantBuffers(0, 1, &old.VSConstantBuffer); if (old.VSConstantBuffer) old.VSConstantBuffer->Release();
     device->GSSetShader(old.GS, old.GSInstances, old.GSInstancesCount); if (old.GS) old.GS->Release();
+    // iがold.VSInstancesCount未満の範囲を順に処理する。各回で Releaseを処理する。
     for (UINT i = 0; i < old.VSInstancesCount; i++) if (old.VSInstances[i]) old.VSInstances[i]->Release();
     device->IASetPrimitiveTopology(old.PrimitiveTopology);
     device->IASetIndexBuffer(old.IndexBuffer, old.IndexBufferFormat, old.IndexBufferOffset); if (old.IndexBuffer) old.IndexBuffer->Release();
@@ -347,6 +414,7 @@ void ImGui_ImplDX11_RenderDrawData(ImDrawData* draw_data)
     device->IASetInputLayout(old.InputLayout); if (old.InputLayout) old.InputLayout->Release();
 }
 
+// IM_ASSERTを処理する。Releaseを処理する。
 static void ImGui_ImplDX11_DestroyTexture(ImTextureData* tex)
 {
     if (ImGui_ImplDX11_Texture* backend_tex = (ImGui_ImplDX11_Texture*)tex->BackendUserData)
@@ -363,8 +431,10 @@ static void ImGui_ImplDX11_DestroyTexture(ImTextureData* tex)
     tex->SetStatus(ImTextureStatus_Destroyed);
 }
 
+// IM_ASSERTを処理する。ZeroMemoryを処理する。
 void ImGui_ImplDX11_UpdateTexture(ImTextureData* tex)
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。後続の計算や参照に使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
     if (tex->Status == ImTextureStatus_WantCreate)
     {
@@ -373,6 +443,7 @@ void ImGui_ImplDX11_UpdateTexture(ImTextureData* tex)
         IM_ASSERT(tex->TexID == ImTextureID_Invalid && tex->BackendUserData == nullptr);
         IM_ASSERT(tex->Format == ImTextureFormat_RGBA32);
         unsigned int* pixels = (unsigned int*)tex->GetPixels();
+        // backend_tex は backend_texを保持し、CreateTexture2D に渡すときに使う。
         ImGui_ImplDX11_Texture* backend_tex = IM_NEW(ImGui_ImplDX11_Texture)();
 
         // Create texture
@@ -387,6 +458,7 @@ void ImGui_ImplDX11_UpdateTexture(ImTextureData* tex)
         desc.Usage = D3D11_USAGE_DEFAULT;
         desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
         desc.CPUAccessFlags = 0;
+        // subResource は subResourceを保持し、CreateTexture2D に渡すときに使う。
         D3D11_SUBRESOURCE_DATA subResource;
         subResource.pSysMem = pixels;
         subResource.SysMemPitch = desc.Width * 4;
@@ -415,8 +487,10 @@ void ImGui_ImplDX11_UpdateTexture(ImTextureData* tex)
         // This backend choose to use tex->Updates[] but you can use tex->UpdateRect to upload a single region.
         ImGui_ImplDX11_Texture* backend_tex = (ImGui_ImplDX11_Texture*)tex->BackendUserData;
         IM_ASSERT(backend_tex->pTextureView == (ID3D11ShaderResourceView*)(intptr_t)tex->TexID);
+        // tex->Updatesの要素数分を順に処理する。各回で Subresourceの状態を進める。
         for (ImTextureRect& r : tex->Updates)
         {
+            // box は boxを保持し、UpdateSubresource に渡すときに使う。
             D3D11_BOX box = { (UINT)r.x, (UINT)r.y, (UINT)0, (UINT)(r.x + r.w), (UINT)(r.y + r .h), (UINT)1 };
             bd->pd3dDeviceContext->UpdateSubresource(backend_tex->pTexture, 0, &box, tex->GetPixelsAt(r.x, r.y), (UINT)tex->GetPitch(), 0);
         }
@@ -426,8 +500,10 @@ void ImGui_ImplDX11_UpdateTexture(ImTextureData* tex)
         ImGui_ImplDX11_DestroyTexture(tex);
 }
 
+// ImGui_ImplDX11_CreateDeviceObjects の条件を判定して結果を返す。
 bool    ImGui_ImplDX11_CreateDeviceObjects()
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
     if (!bd->pd3dDevice)
         return false;
@@ -441,6 +517,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
 
     // Create the vertex shader
     {
+        // vertexShader は 頂点 シェーダーを保持し、条件を満たすか判定するために使う。
         static const char* vertexShader =
             "cbuffer vertexBuffer : register(b0) \
             {\
@@ -469,6 +546,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
               return output;\
             }";
 
+        // 頂点 シェーダー Blobを用意する。
         ID3DBlob* vertexShaderBlob;
         if (FAILED(D3DCompile(vertexShader, strlen(vertexShader), nullptr, nullptr, nullptr, "main", "vs_4_0", 0, 0, &vertexShaderBlob, nullptr)))
             return false; // NB: Pass ID3DBlob* pErrorBlob to D3DCompile() to get error showing in (const char*)pErrorBlob->GetBufferPointer(). Make sure to Release() the blob!
@@ -494,6 +572,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
 
         // Create the constant buffer
         {
+            // desc は descを保持し、CreateBuffer に渡すときに使う。
             D3D11_BUFFER_DESC desc = {};
             desc.ByteWidth = sizeof(VERTEX_CONSTANT_BUFFER_DX11);
             desc.Usage = D3D11_USAGE_DYNAMIC;
@@ -506,6 +585,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
 
     // Create the pixel shader
     {
+        // pixelShader は pixel シェーダーを保持し、条件を満たすか判定するために使う。
         static const char* pixelShader =
             "struct PS_INPUT\
             {\
@@ -522,6 +602,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
             return out_col; \
             }";
 
+        // pixelShaderBlob は pixel シェーダー Blobを保持し、条件を満たすか判定するために使う。
         ID3DBlob* pixelShaderBlob;
         if (FAILED(D3DCompile(pixelShader, strlen(pixelShader), nullptr, nullptr, nullptr, "main", "ps_4_0", 0, 0, &pixelShaderBlob, nullptr)))
             return false; // NB: Pass ID3DBlob* pErrorBlob to D3DCompile() to get error showing in (const char*)pErrorBlob->GetBufferPointer(). Make sure to Release() the blob!
@@ -535,6 +616,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
 
     // Create the blending setup
     {
+        // desc は descを保持し、条件を満たすか判定するために使う。
         D3D11_BLEND_DESC desc;
         ZeroMemory(&desc, sizeof(desc));
         desc.AlphaToCoverageEnable = false;
@@ -551,6 +633,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
 
     // Create the rasterizer state
     {
+        // desc は descを保持し、条件を満たすか判定するために使う。
         D3D11_RASTERIZER_DESC desc;
         ZeroMemory(&desc, sizeof(desc));
         desc.FillMode = D3D11_FILL_SOLID;
@@ -562,6 +645,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
 
     // Create depth-stencil State
     {
+        // desc は descを保持し、条件を満たすか判定するために使う。
         D3D11_DEPTH_STENCIL_DESC desc;
         ZeroMemory(&desc, sizeof(desc));
         desc.DepthEnable = false;
@@ -577,6 +661,7 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
     // Create texture sampler
     // (Bilinear sampling is required by default. Set 'io.Fonts->Flags |= ImFontAtlasFlags_NoBakedLines' or 'style.AntiAliasedLinesUseTex = false' to allow point/nearest sampling)
     {
+        // desc は descを保持し、条件を満たすか判定するために使う。
         D3D11_SAMPLER_DESC desc;
         ZeroMemory(&desc, sizeof(desc));
         desc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
@@ -593,17 +678,21 @@ bool    ImGui_ImplDX11_CreateDeviceObjects()
     return true;
 }
 
+// Im Gui Impl DX11 Destroy テクスチャを処理する。Releaseを処理する。
 void    ImGui_ImplDX11_InvalidateDeviceObjects()
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
     if (!bd->pd3dDevice)
         return;
 
     // Destroy all textures
+    // ImGui::GetPlatformIO().Texturesの要素数分を順に処理する。各回で Im Gui Impl DX11 Destroy テクスチャを処理する。
     for (ImTextureData* tex : ImGui::GetPlatformIO().Textures)
         if (tex->RefCount == 1)
             ImGui_ImplDX11_DestroyTexture(tex);
 
+    // 条件 (bd->pTexSamplerLinear) を確認する。
     if (bd->pTexSamplerLinear)      { bd->pTexSamplerLinear->Release(); bd->pTexSamplerLinear = nullptr; }
     if (bd->pIB)                    { bd->pIB->Release(); bd->pIB = nullptr; }
     if (bd->pVB)                    { bd->pVB->Release(); bd->pVB = nullptr; }
@@ -616,6 +705,7 @@ void    ImGui_ImplDX11_InvalidateDeviceObjects()
     if (bd->pVertexShader)          { bd->pVertexShader->Release(); bd->pVertexShader = nullptr; }
 }
 
+// ImGui_ImplDX11_Init の条件を判定して結果を返す。
 bool    ImGui_ImplDX11_Init(ID3D11Device* device, ID3D11DeviceContext* device_context)
 {
     ImGuiIO& io = ImGui::GetIO();
@@ -635,9 +725,12 @@ bool    ImGui_ImplDX11_Init(ID3D11Device* device, ID3D11DeviceContext* device_co
 
     // Get factory from device
     IDXGIDevice* pDXGIDevice = nullptr;
+    // pDXGIAdapter は pDXGIAdapterを保持し、条件を満たすか判定するために使う。
     IDXGIAdapter* pDXGIAdapter = nullptr;
+    // pFactory は pFactoryを保持し、IID_PPV_ARGS に渡すときに使う。
     IDXGIFactory* pFactory = nullptr;
 
+    // 条件 (device->QueryInterface(IID_PPV_ARGS(&pDXGIDevice)) == S_OK) を確認する。
     if (device->QueryInterface(IID_PPV_ARGS(&pDXGIDevice)) == S_OK)
         if (pDXGIDevice->GetParent(IID_PPV_ARGS(&pDXGIAdapter)) == S_OK)
             if (pDXGIAdapter->GetParent(IID_PPV_ARGS(&pFactory)) == S_OK)
@@ -651,24 +744,30 @@ bool    ImGui_ImplDX11_Init(ID3D11Device* device, ID3D11DeviceContext* device_co
     bd->pd3dDevice->AddRef();
     bd->pd3dDeviceContext->AddRef();
 
+    // ImGui_ImplDX11_InitMultiViewportSupportを処理する。
     ImGui_ImplDX11_InitMultiViewportSupport();
 
+    // trueを返す。
     return true;
 }
 
+// IM_ASSERTを処理する。ImGui_ImplDX11_ShutdownMultiViewportSupportを処理する。
 void ImGui_ImplDX11_Shutdown()
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
     IM_ASSERT(bd != nullptr && "No renderer backend to shutdown, or already shutdown?");
     ImGuiIO& io = ImGui::GetIO();
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
 
+    // ImGui_ImplDX11_ShutdownMultiViewportSupportを処理する。
     ImGui_ImplDX11_ShutdownMultiViewportSupport();
     ImGui_ImplDX11_InvalidateDeviceObjects();
     if (bd->pFactory)             { bd->pFactory->Release(); }
     if (bd->pd3dDevice)           { bd->pd3dDevice->Release(); }
     if (bd->pd3dDeviceContext)    { bd->pd3dDeviceContext->Release(); }
 
+    // io.BackendRendererNameを更新する。
     io.BackendRendererName = nullptr;
     io.BackendRendererUserData = nullptr;
     io.BackendFlags &= ~(ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasViewports);
@@ -676,11 +775,14 @@ void ImGui_ImplDX11_Shutdown()
     IM_DELETE(bd);
 }
 
+// IM_ASSERTを処理する。
 void ImGui_ImplDX11_NewFrame()
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
     IM_ASSERT(bd != nullptr && "Context or backend not initialized! Did you call ImGui_ImplDX11_Init()?");
 
+    // 条件 (!bd->pVertexShader) を確認する。
     if (!bd->pVertexShader)
         if (!ImGui_ImplDX11_CreateDeviceObjects())
             IM_ASSERT(0 && "ImGui_ImplDX11_CreateDeviceObjects() failed!");
@@ -695,26 +797,35 @@ void ImGui_ImplDX11_NewFrame()
 // Helper structure we store in the void* RendererUserData field of each ImGuiViewport to easily retrieve our backend data.
 struct ImGui_ImplDX11_ViewportData
 {
+    /// SwapChain は SwapChainを保持し、条件を満たすか判定するために使う。
     IDXGISwapChain*                 SwapChain;
+    /// RTView は RT ビューを保持し、条件を満たすか判定するために使う。
     ID3D11RenderTargetView*         RTView;
 
+    // SwapChainを更新する。RT ビューを更新する。
     ImGui_ImplDX11_ViewportData()   { SwapChain = nullptr; RTView = nullptr; }
+    // ImGui_ImplDX11_ViewportData が破棄されるときに保持している状態を終了する。
     ~ImGui_ImplDX11_ViewportData()  { IM_ASSERT(SwapChain == nullptr && RTView == nullptr); }
 };
 
 // Multi-Viewports: configure templates used when creating swapchains for secondary viewports. Will try them in order.
 // This is intentionally not declared in the .h file yet, so you will need to copy this declaration:
 void ImGui_ImplDX11_SetSwapChainDescs(const DXGI_SWAP_CHAIN_DESC* desc_templates, int desc_templates_count);
+// resizeを処理する。memcpyを処理する。
 void ImGui_ImplDX11_SetSwapChainDescs(const DXGI_SWAP_CHAIN_DESC* desc_templates, int desc_templates_count)
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。memcpy に渡すときに使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
     bd->SwapChainDescsForViewports.resize(desc_templates_count);
     memcpy(bd->SwapChainDescsForViewports.Data, desc_templates, sizeof(DXGI_SWAP_CHAIN_DESC));
 }
 
+// viewport->RendererUserDataを更新する。IM_ASSERTを処理する。
 static void ImGui_ImplDX11_CreateWindow(ImGuiViewport* viewport)
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。CreateSwapChain に渡すときに使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
+    // vd は vdを保持し、条件を満たすか判定するために使う。
     ImGui_ImplDX11_ViewportData* vd = IM_NEW(ImGui_ImplDX11_ViewportData)();
     viewport->RendererUserData = vd;
 
@@ -726,9 +837,11 @@ static void ImGui_ImplDX11_CreateWindow(ImGuiViewport* viewport)
 
     // Create swap chain
     HRESULT hr = DXGI_ERROR_UNSUPPORTED;
+    // bd->SwapChainDescsForViewportsの要素数分を順に処理する。各回で IM_ASSERTを処理する。sd.BufferDesc.Widthを更新する。
     for (const DXGI_SWAP_CHAIN_DESC& sd_template : bd->SwapChainDescsForViewports)
     {
         IM_ASSERT(sd_template.BufferDesc.Width == 0 && sd_template.BufferDesc.Height == 0 && sd_template.OutputWindow == nullptr);
+        // sd は sdを保持し、CreateSwapChain に渡すときに使う。
         DXGI_SWAP_CHAIN_DESC sd = sd_template;
         sd.BufferDesc.Width = (UINT)viewport->Size.x;
         sd.BufferDesc.Height = (UINT)viewport->Size.y;
@@ -743,6 +856,7 @@ static void ImGui_ImplDX11_CreateWindow(ImGuiViewport* viewport)
     // Create the render target
     if (vd->SwapChain != nullptr)
     {
+        // pBackBuffer は p Back バッファを保持し、IID_PPV_ARGS に渡すときに使う。
         ID3D11Texture2D* pBackBuffer;
         vd->SwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
         bd->pd3dDevice->CreateRenderTargetView(pBackBuffer, nullptr, &vd->RTView);
@@ -750,6 +864,7 @@ static void ImGui_ImplDX11_CreateWindow(ImGuiViewport* viewport)
     }
 }
 
+// Releaseを処理する。vd->SwapChainを更新する。
 static void ImGui_ImplDX11_DestroyWindow(ImGuiViewport* viewport)
 {
     // The main viewport (owned by the application) will always have RendererUserData == nullptr since we didn't create the data for it.
@@ -766,9 +881,12 @@ static void ImGui_ImplDX11_DestroyWindow(ImGuiViewport* viewport)
     viewport->RendererUserData = nullptr;
 }
 
+// Releaseを処理する。vd->RTViewを更新する。
 static void ImGui_ImplDX11_SetWindowSize(ImGuiViewport* viewport, ImVec2 size)
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。後続の計算や参照に使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
+    // vd は vdを保持し、条件を満たすか判定するために使う。
     ImGui_ImplDX11_ViewportData* vd = (ImGui_ImplDX11_ViewportData*)viewport->RendererUserData;
     if (vd->RTView)
     {
@@ -777,6 +895,7 @@ static void ImGui_ImplDX11_SetWindowSize(ImGuiViewport* viewport, ImVec2 size)
     }
     if (vd->SwapChain)
     {
+        // pBackBuffer は p Back バッファを保持し、条件を満たすか判定するために使う。
         ID3D11Texture2D* pBackBuffer = nullptr;
         vd->SwapChain->ResizeBuffers(0, (UINT)size.x, (UINT)size.y, DXGI_FORMAT_UNKNOWN, 0);
         vd->SwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
@@ -786,10 +905,14 @@ static void ImGui_ImplDX11_SetWindowSize(ImGuiViewport* viewport, ImVec2 size)
     }
 }
 
+// OM Set 描画 Targetsを処理する。描画 対象 ビューを空にする。
 static void ImGui_ImplDX11_RenderWindow(ImGuiViewport* viewport, void*)
 {
+    // bd は ImGui_ImplDX11_GetBackendData から取得した bd。後続の計算や参照に使う。
     ImGui_ImplDX11_Data* bd = ImGui_ImplDX11_GetBackendData();
+    // vd は vdを保持し、OMSetRenderTargets に渡すときに使う。
     ImGui_ImplDX11_ViewportData* vd = (ImGui_ImplDX11_ViewportData*)viewport->RendererUserData;
+    // clear_color は ImVec4 から取得した clear 色。ClearRenderTargetView に渡すときに使う。
     ImVec4 clear_color = ImVec4(0.0f, 0.0f, 0.0f, 1.0f);
     bd->pd3dDeviceContext->OMSetRenderTargets(1, &vd->RTView, nullptr);
     if (!(viewport->Flags & ImGuiViewportFlags_NoRendererClear))
@@ -797,13 +920,16 @@ static void ImGui_ImplDX11_RenderWindow(ImGuiViewport* viewport, void*)
     ImGui_ImplDX11_RenderDrawData(viewport->DrawData);
 }
 
+// Presentを処理する。
 static void ImGui_ImplDX11_SwapBuffers(ImGuiViewport* viewport, void*)
 {
+    // vd は vdを保持し、条件を満たすか判定するために使う。
     ImGui_ImplDX11_ViewportData* vd = (ImGui_ImplDX11_ViewportData*)viewport->RendererUserData;
     if (vd->SwapChain)
         vd->SwapChain->Present(0, 0); // Present without vsync
 }
 
+// platform_io.Renderer_CreateWindowを更新する。platform_io.Renderer_DestroyWindowを更新する。
 static void ImGui_ImplDX11_InitMultiViewportSupport()
 {
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
@@ -827,6 +953,7 @@ static void ImGui_ImplDX11_InitMultiViewportSupport()
     ImGui_ImplDX11_SetSwapChainDescs(&sd, 1);
 }
 
+// DestroyPlatformWindowsを処理する。
 static void ImGui_ImplDX11_ShutdownMultiViewportSupport()
 {
     ImGui::DestroyPlatformWindows();

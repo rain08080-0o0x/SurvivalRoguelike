@@ -1,3 +1,4 @@
+// Win32 のウィンドウ操作と入力を Dear ImGui に渡すバックエンド。
 // dear imgui: Platform Backend for Windows (standard windows API for 32-bits AND 64-bits applications)
 // This needs to be used along with a Renderer (e.g. DirectX11, OpenGL3, Vulkan..)
 
@@ -124,24 +125,38 @@ static void ImGui_ImplWin32_UpdateMonitors();
 
 struct ImGui_ImplWin32_Data
 {
+    /// hWnd は hWndを保持し、処理結果として呼び出し元へ返す。
     HWND                        hWnd;
+    /// MouseHwnd は MouseHwndを保持し、条件を満たすか判定するために使う。
     HWND                        MouseHwnd;
     int                         MouseTrackedArea;   // 0: not tracked, 1: client area, 2: non-client area
+    /// MouseButtonsDown は MouseButtonsDownを保持し、条件を満たすか判定するために使う。
     int                         MouseButtonsDown;
+    /// Time は 時間を作業値として保持し、処理中に更新する。
     INT64                       Time;
+    /// TicksPerSecond は TicksPerSecondを作業値として保持し、処理中に更新する。
     INT64                       TicksPerSecond;
+    /// LastMouseCursor は 末尾 Mouse Cursorを保持し、条件を満たすか判定するために使う。
     ImGuiMouseCursor            LastMouseCursor;
+    /// KeyboardCodePage は KeyboardCodePageを保持し、条件を満たすか判定するために使う。
     UINT32                      KeyboardCodePage;
+    /// WantUpdateMonitors は WantUpdateMonitorsのフラグ。条件分岐の切り替えに使う。
     bool                        WantUpdateMonitors;
 
 #ifndef IMGUI_IMPL_WIN32_DISABLE_GAMEPAD
+    /// HasGamepad は HasGamepadのフラグ。条件分岐の切り替えに使う。
     bool                        HasGamepad;
+    /// WantUpdateHasGamepad は WantUpdateHasGamepadのフラグ。条件分岐の切り替えに使う。
     bool                        WantUpdateHasGamepad;
+    /// XInputDLL は X座標 入力 DLLを保持し、条件を満たすか判定するために使う。
     HMODULE                     XInputDLL;
+    /// XInputGetCapabilities は X座標 入力 Get Capabilitiesを作業値として保持し、処理中に更新する。
     PFN_XInputGetCapabilities   XInputGetCapabilities;
+    /// XInputGetState は X座標 入力 Get Stateを保持し、条件を満たすか判定するために使う。
     PFN_XInputGetState          XInputGetState;
 #endif
 
+    // memsetを処理する。
     ImGui_ImplWin32_Data()      { memset((void*)this, 0, sizeof(*this)); }
 };
 
@@ -149,32 +164,39 @@ struct ImGui_ImplWin32_Data
 // It is STRONGLY preferred that you use docking branch with multi-viewports (== single Dear ImGui context + multiple windows) instead of multiple Dear ImGui contexts.
 // FIXME: multi-context support is not well tested and probably dysfunctional in this backend.
 // FIXME: some shared resources (mouse cursor shape, gamepad) are mishandled when using multi-context.
+// Im Gui Impl Win32 Get Backend データを処理する。
 static ImGui_ImplWin32_Data* ImGui_ImplWin32_GetBackendData()
 {
     return ImGui::GetCurrentContext() ? (ImGui_ImplWin32_Data*)ImGui::GetIO().BackendPlatformUserData : nullptr;
 }
+// Im Gui Impl Win32 Get Backend データを処理する。
 static ImGui_ImplWin32_Data* ImGui_ImplWin32_GetBackendData(ImGuiIO& io)
 {
     return (ImGui_ImplWin32_Data*)io.BackendPlatformUserData;
 }
 
 // Functions
+// bd->KeyboardCodePageを更新する。
 static void ImGui_ImplWin32_UpdateKeyboardCodePage(ImGuiIO& io)
 {
     // Retrieve keyboard code page, required for handling of non-Unicode Windows.
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData(io);
+    // keyboard_layout は GetKeyboardLayout から取得した keyboard レイアウト。HIWORD に渡すときに使う。
     HKL keyboard_layout = ::GetKeyboardLayout(0);
+    // keyboard_lcid は MAKELCID から取得した keyboard_lcid。後続処理を続けられるか判定するために使う。
     LCID keyboard_lcid = MAKELCID(HIWORD(keyboard_layout), SORT_DEFAULT);
     if (::GetLocaleInfoA(keyboard_lcid, (LOCALE_RETURN_NUMBER | LOCALE_IDEFAULTANSICODEPAGE), (LPSTR)&bd->KeyboardCodePage, sizeof(bd->KeyboardCodePage)) == 0)
         bd->KeyboardCodePage = CP_ACP; // Fallback to default ANSI code page when fails.
 }
 
+// ImGui_ImplWin32_InitEx の条件を判定して結果を返す。
 static bool ImGui_ImplWin32_InitEx(void* hwnd, bool platform_has_own_dc)
 {
     ImGuiIO& io = ImGui::GetIO();
     IMGUI_CHECKVERSION();
     IM_ASSERT(io.BackendPlatformUserData == nullptr && "Already initialized a platform backend!");
 
+    // perf_frequencyを用意する。
     INT64 perf_frequency, perf_counter;
     if (!::QueryPerformanceFrequency((LARGE_INTEGER*)&perf_frequency))
         return false;
@@ -212,6 +234,7 @@ static bool ImGui_ImplWin32_InitEx(void* hwnd, bool platform_has_own_dc)
     // Dynamically load XInput library
 #ifndef IMGUI_IMPL_WIN32_DISABLE_GAMEPAD
     bd->WantUpdateHasGamepad = true;
+    // xinput_dll_names は xinput_dll_namesを保持し、条件を満たすか判定するために使う。
     const char* xinput_dll_names[] =
     {
         "xinput1_4.dll",   // Windows 8+
@@ -220,6 +243,7 @@ static bool ImGui_ImplWin32_InitEx(void* hwnd, bool platform_has_own_dc)
         "xinput1_2.dll",   // DirectX SDK
         "xinput1_1.dll"    // DirectX SDK
     };
+    // nがIM_ARRAYSIZE(xinput_dll_names)未満の範囲を順に処理する。各回で bd->XInputDLLを更新する。bd->XInputGetCapabilitiesを更新する。
     for (int n = 0; n < IM_ARRAYSIZE(xinput_dll_names); n++)
         if (HMODULE dll = ::LoadLibraryA(xinput_dll_names[n]))
         {
@@ -233,24 +257,29 @@ static bool ImGui_ImplWin32_InitEx(void* hwnd, bool platform_has_own_dc)
     return true;
 }
 
+// ImGui_ImplWin32_Initを処理する。
 IMGUI_IMPL_API bool     ImGui_ImplWin32_Init(void* hwnd)
 {
     return ImGui_ImplWin32_InitEx(hwnd, false);
 }
 
+// ImGui_ImplWin32_InitForOpenGLを処理する。
 IMGUI_IMPL_API bool     ImGui_ImplWin32_InitForOpenGL(void* hwnd)
 {
     // OpenGL needs CS_OWNDC
     return ImGui_ImplWin32_InitEx(hwnd, true);
 }
 
+// IM_ASSERTを処理する。Prop_Aを設定する。
 void    ImGui_ImplWin32_Shutdown()
 {
+    // bd は ImGui_ImplWin32_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData();
     IM_ASSERT(bd != nullptr && "No platform backend to shutdown, or already shutdown?");
     ImGuiIO& io = ImGui::GetIO();
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
 
+    // Prop_Aを設定する。
     ::SetPropA(bd->hWnd, "IMGUI_CONTEXT", nullptr);
     ImGui_ImplWin32_ShutdownMultiViewportSupport();
 
@@ -267,11 +296,13 @@ void    ImGui_ImplWin32_Shutdown()
     IM_DELETE(bd);
 }
 
+// ImGui_ImplWin32_UpdateMouseCursor の条件を判定して結果を返す。
 static bool ImGui_ImplWin32_UpdateMouseCursor(ImGuiIO& io, ImGuiMouseCursor imgui_cursor)
 {
     if (io.ConfigFlags & ImGuiConfigFlags_NoMouseCursorChange)
         return false;
 
+    // 条件 (imgui_cursor == ImGuiMouseCursor_None || io.MouseDrawCursor) を確認する。
     if (imgui_cursor == ImGuiMouseCursor_None || io.MouseDrawCursor)
     {
         // Hide OS mouse cursor if imgui is drawing it or if it wants no cursor
@@ -281,6 +312,7 @@ static bool ImGui_ImplWin32_UpdateMouseCursor(ImGuiIO& io, ImGuiMouseCursor imgu
     {
         // Show OS mouse cursor
         LPTSTR win32_cursor = IDC_ARROW;
+        // (imgui_cursor) に応じて ImGuiMouseCursor_Arrow と Im Gui Mouse Cursor Text 入力 と ImGuiMouseCursor_ResizeAll と ImGuiMouseCursor_ResizeEW と ImGuiMouseCursor_ResizeNS などの処理を振り分ける。
         switch (imgui_cursor)
         {
         case ImGuiMouseCursor_Arrow:        win32_cursor = IDC_ARROW; break;
@@ -300,11 +332,13 @@ static bool ImGui_ImplWin32_UpdateMouseCursor(ImGuiIO& io, ImGuiMouseCursor imgu
     return true;
 }
 
+// Vk_Downに該当するか判定する。
 static bool IsVkDown(int vk)
 {
     return (::GetKeyState(vk) & 0x8000) != 0;
 }
 
+// キー Eventを加える。キー Event Native データを設定する。
 static void ImGui_ImplWin32_AddKeyEvent(ImGuiIO& io, ImGuiKey key, bool down, int native_keycode, int native_scancode = -1)
 {
     io.AddKeyEvent(key, down);
@@ -312,6 +346,7 @@ static void ImGui_ImplWin32_AddKeyEvent(ImGuiIO& io, ImGuiKey key, bool down, in
     IM_UNUSED(native_scancode);
 }
 
+// Im Gui Impl Win32 Add キー Eventを処理する。
 static void ImGui_ImplWin32_ProcessKeyEventsWorkarounds(ImGuiIO& io)
 {
     // Left & right Shift keys: when both are pressed together, Windows tend to not generate the WM_KEYUP event for the first released one.
@@ -327,6 +362,7 @@ static void ImGui_ImplWin32_ProcessKeyEventsWorkarounds(ImGuiIO& io)
         ImGui_ImplWin32_AddKeyEvent(io, ImGuiKey_RightSuper, false, VK_RWIN);
 }
 
+// キー Eventを加える。
 static void ImGui_ImplWin32_UpdateKeyModifiers(ImGuiIO& io)
 {
     io.AddKeyEvent(ImGuiMod_Ctrl, IsVkDown(VK_CONTROL));
@@ -335,11 +371,13 @@ static void ImGui_ImplWin32_UpdateKeyModifiers(ImGuiIO& io)
     io.AddKeyEvent(ImGuiMod_Super, IsVkDown(VK_LWIN) || IsVkDown(VK_RWIN));
 }
 
+// ImGui_ImplWin32_FindViewportByPlatformHandleを処理する。
 static ImGuiViewport* ImGui_ImplWin32_FindViewportByPlatformHandle(ImGuiPlatformIO& platform_io, HWND hwnd)
 {
     // We cannot use ImGui::FindViewportByPlatformHandle() because it doesn't take a context.
     // When called from ImGui_ImplWin32_WndProcHandler_PlatformWindow() we don't assume that context is bound.
     //return ImGui::FindViewportByPlatformHandle((void*)hwnd);
+    // platform_io.Viewportsの要素数分を順に処理する。
     for (ImGuiViewport* viewport : platform_io.Viewports)
         if (viewport->PlatformHandle == hwnd)
             return viewport;
@@ -348,15 +386,21 @@ static ImGuiViewport* ImGui_ImplWin32_FindViewportByPlatformHandle(ImGuiPlatform
 
 // This code supports multi-viewports (multiple OS Windows mapped into different Dear ImGui viewports)
 // Because of that, it is a little more complicated than your typical single-viewport binding code!
+// IM_ASSERTを処理する。ClientToScreenを処理する。
 static void ImGui_ImplWin32_UpdateMouseData(ImGuiIO& io, ImGuiPlatformIO& platform_io)
 {
+    // bd は ImGui_ImplWin32_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData(io);
     IM_ASSERT(bd->hWnd != 0);
 
+    // mouse_screen_posを用意する。
     POINT mouse_screen_pos;
+    // has_mouse_screen_pos は has mouse screen 位置のフラグ。条件分岐の切り替えに使う。
     bool has_mouse_screen_pos = ::GetCursorPos(&mouse_screen_pos) != 0;
 
+    // focused ウィンドウを用意する。
     HWND focused_window = ::GetForegroundWindow();
+    // is_app_focused は is_app_focusedのフラグ。条件分岐の切り替えに使う。
     const bool is_app_focused = (focused_window && (focused_window == bd->hWnd || ::IsChild(focused_window, bd->hWnd) || ImGui_ImplWin32_FindViewportByPlatformHandle(platform_io, focused_window)));
     if (is_app_focused)
     {
@@ -364,6 +408,7 @@ static void ImGui_ImplWin32_UpdateMouseData(ImGuiIO& io, ImGuiPlatformIO& platfo
         // When multi-viewports are enabled, all Dear ImGui positions are same as OS positions.
         if (io.WantSetMousePos)
         {
+            // pos は 位置を保持し、ClientToScreen に渡すときに使う。
             POINT pos = { (int)io.MousePos.x, (int)io.MousePos.y };
             if ((io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) == 0)
                 ::ClientToScreen(focused_window, &pos);
@@ -401,21 +446,25 @@ static void ImGui_ImplWin32_UpdateMouseData(ImGuiIO& io, ImGuiPlatformIO& platfo
 }
 
 // Gamepad navigation mapping
+// bd->HasGamepadを更新する。bd->WantUpdateHasGamepadを更新する。
 static void ImGui_ImplWin32_UpdateGamepads(ImGuiIO& io)
 {
 #ifndef IMGUI_IMPL_WIN32_DISABLE_GAMEPAD
+    // bd は ImGui_ImplWin32_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData(io);
 
     // Calling XInputGetState() every frame on disconnected gamepads is unfortunately too slow.
     // Instead we refresh gamepad availability by calling XInputGetCapabilities() _only_ after receiving WM_DEVICECHANGE.
     if (bd->WantUpdateHasGamepad)
     {
+        // caps は capsを保持し、XInputGetCapabilities に渡すときに使う。
         XINPUT_CAPABILITIES caps = {};
         bd->HasGamepad = bd->XInputGetCapabilities ? (bd->XInputGetCapabilities(0, XINPUT_FLAG_GAMEPAD, &caps) == ERROR_SUCCESS) : false;
         bd->WantUpdateHasGamepad = false;
     }
 
     io.BackendFlags &= ~ImGuiBackendFlags_HasGamepad;
+    // xinput_state は xinput_stateを保持し、条件を満たすか判定するために使う。
     XINPUT_STATE xinput_state;
     XINPUT_GAMEPAD& gamepad = xinput_state.Gamepad;
     if (!bd->HasGamepad || bd->XInputGetState == nullptr || bd->XInputGetState(0, &xinput_state) != ERROR_SUCCESS)
@@ -456,12 +505,15 @@ static void ImGui_ImplWin32_UpdateGamepads(ImGuiIO& io)
 #endif
 }
 
+// info.cbSizeを更新する。imgui_monitor.MainPosを更新する。
 static BOOL CALLBACK ImGui_ImplWin32_UpdateMonitors_EnumFunc(HMONITOR monitor, HDC, LPRECT, LPARAM)
 {
+    // info は infoを保持し、条件を満たすか判定するために使う。
     MONITORINFO info = {};
     info.cbSize = sizeof(MONITORINFO);
     if (!::GetMonitorInfo(monitor, &info))
         return TRUE;
+    // imgui_monitor は imgui_monitorを保持し、条件を満たすか判定するために使う。
     ImGuiPlatformMonitor imgui_monitor;
     imgui_monitor.MainPos = ImVec2((float)info.rcMonitor.left, (float)info.rcMonitor.top);
     imgui_monitor.MainSize = ImVec2((float)(info.rcMonitor.right - info.rcMonitor.left), (float)(info.rcMonitor.bottom - info.rcMonitor.top));
@@ -479,16 +531,20 @@ static BOOL CALLBACK ImGui_ImplWin32_UpdateMonitors_EnumFunc(HMONITOR monitor, H
     return TRUE;
 }
 
+// resizeを処理する。EnumDisplayMonitorsを処理する。
 static void ImGui_ImplWin32_UpdateMonitors()
 {
+    // bd は ImGui_ImplWin32_GetBackendData から取得した bd。処理に合わせて更新する。
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData();
     ImGui::GetPlatformIO().Monitors.resize(0);
     ::EnumDisplayMonitors(nullptr, nullptr, ImGui_ImplWin32_UpdateMonitors_EnumFunc, 0);
     bd->WantUpdateMonitors = false;
 }
 
+// IM_ASSERTを処理する。Client_Rectを取得する。
 void    ImGui_ImplWin32_NewFrame()
 {
+    // bd は ImGui_ImplWin32_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData();
     IM_ASSERT(bd != nullptr && "Context or backend not initialized? Did you call ImGui_ImplWin32_Init()?");
     ImGuiIO& io = ImGui::GetIO();
@@ -530,14 +586,17 @@ void    ImGui_ImplWin32_NewFrame()
 // Map VK_xxx to ImGuiKey_xxx.
 // Not static to allow third-party code to use that if they want to (but undocumented)
 ImGuiKey ImGui_ImplWin32_KeyEventToImGuiKey(WPARAM wParam, LPARAM lParam);
+// Im Gui Impl Win32 キー Event To Im Gui キーを処理する。
 ImGuiKey ImGui_ImplWin32_KeyEventToImGuiKey(WPARAM wParam, LPARAM lParam)
 {
     // There is no distinct VK_xxx for keypad enter, instead it is VK_RETURN + KF_EXTENDED.
     if ((wParam == VK_RETURN) && (HIWORD(lParam) & KF_EXTENDED))
         return ImGuiKey_KeypadEnter;
 
+    // scancodeを用意する。
     const int scancode = (int)LOBYTE(HIWORD(lParam));
     //IMGUI_DEBUG_LOG("scancode %3d, keycode = 0x%02X\n", scancode, wParam);
+    // (wParam) に応じて VK タブ と VK_LEFT と VK_RIGHT と VK_UP と VK_DOWN などの処理を振り分ける。
     switch (wParam)
     {
         case VK_TAB: return ImGuiKey_Tab;
@@ -662,6 +721,7 @@ ImGuiKey ImGui_ImplWin32_KeyEventToImGuiKey(WPARAM wParam, LPARAM lParam)
 
     // Fallback to scancode
     // https://handmade.network/forums/t/2011-keyboard_inputs_-_scancodes,_raw_input,_text_input,_key_names
+    // (scancode) に応じて 41 と 12 と 13 と 26 と 27 などの処理を振り分ける。
     switch (scancode)
     {
     case 41: return ImGuiKey_GraveAccent;  // VK_OEM_8 in EN-UK, VK_OEM_3 in EN-US, VK_OEM_7 in FR, VK_OEM_5 in DE, etc.
@@ -679,6 +739,7 @@ ImGuiKey ImGui_ImplWin32_KeyEventToImGuiKey(WPARAM wParam, LPARAM lParam)
     default: break;
     }
 
+    // Im Gui キー Noneを返す。
     return ImGuiKey_None;
 }
 
@@ -693,8 +754,10 @@ ImGuiKey ImGui_ImplWin32_KeyEventToImGuiKey(WPARAM wParam, LPARAM lParam)
 // Helper to obtain the source of mouse messages.
 // See https://learn.microsoft.com/en-us/windows/win32/tablet/system-events-and-mouse-messages
 // Prefer to call this at the top of the message handler to avoid the possibility of other Win32 calls interfering with this.
+// Im Gui Impl Win32 Get Mouse 元 From Message Extra 情報を処理する。
 static ImGuiMouseSource ImGui_ImplWin32_GetMouseSourceFromMessageExtraInfo()
 {
+    // extra_info は GetMessageExtraInfo から取得した extra_info。後続処理を続けられるか判定するために使う。
     LPARAM extra_info = ::GetMessageExtraInfo();
     if ((extra_info & 0xFFFFFF80) == 0xFF515700)
         return ImGuiMouseSource_Pen;
@@ -719,6 +782,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hWnd, UINT m
 #define WM_DPICHANGED 0x02E0 // From Windows SDK 8.1+ headers
 #endif
 
+// LRESULT ImGui_ImplWin32_WndProcHandlerを処理する。
 IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     // Most backends don't have silent checks like this one, but we need it because WndProc are called early in CreateWindow().
@@ -729,11 +793,14 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARA
 }
 
 // This version is in theory thread-safe in the sense that no path should access ImGui::GetCurrentContext().
+// bd->MouseHwndを更新する。TrackMouseEventを処理する。
 IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, ImGuiIO& io)
 {
+    // bd は ImGui_ImplWin32_GetBackendData から取得した bd。後続処理を続けられるか判定するために使う。
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData(io);
     if (bd == nullptr)
         return 0;
+    // (msg) に応じて WM_MOUSEMOVE と WM_NCMOUSEMOVE と WM_MOUSELEAVE と WM_NCMOUSELEAVE と WM_DESTROY などの処理を振り分ける。
     switch (msg)
     {
     case WM_MOUSEMOVE:
@@ -741,18 +808,23 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
     {
         // We need to call TrackMouseEvent in order to receive WM_MOUSELEAVE events
         ImGuiMouseSource mouse_source = ImGui_ImplWin32_GetMouseSourceFromMessageExtraInfo();
+        // area は エリアを保持し、条件を満たすか判定するために使う。
         const int area = (msg == WM_MOUSEMOVE) ? 1 : 2;
         bd->MouseHwnd = hwnd;
         if (bd->MouseTrackedArea != area)
         {
+            // tme_cancel は tme_cancelを保持し、TrackMouseEvent に渡すときに使う。
             TRACKMOUSEEVENT tme_cancel = { sizeof(tme_cancel), TME_CANCEL, hwnd, 0 };
+            // tme_track は tme_trackを保持し、TrackMouseEvent に渡すときに使う。
             TRACKMOUSEEVENT tme_track = { sizeof(tme_track), (DWORD)((area == 2) ? (TME_LEAVE | TME_NONCLIENT) : TME_LEAVE), hwnd, 0 };
             if (bd->MouseTrackedArea != 0)
                 ::TrackMouseEvent(&tme_cancel);
             ::TrackMouseEvent(&tme_track);
             bd->MouseTrackedArea = area;
         }
+        // mouse_pos は mouse 位置を保持し、ClientToScreen に渡すときに使う。
         POINT mouse_pos = { (LONG)GET_X_LPARAM(lParam), (LONG)GET_Y_LPARAM(lParam) };
+        // want_absolute_pos は want absolute 位置のフラグ。条件分岐の切り替えに使う。
         bool want_absolute_pos = (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) != 0;
         if (msg == WM_MOUSEMOVE && want_absolute_pos)    // WM_MOUSEMOVE are client-relative coordinates.
             ::ClientToScreen(hwnd, &mouse_pos);
@@ -765,6 +837,7 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
     case WM_MOUSELEAVE:
     case WM_NCMOUSELEAVE:
     {
+        // area は エリアを保持し、条件を満たすか判定するために使う。
         const int area = (msg == WM_MOUSELEAVE) ? 1 : 2;
         if (bd->MouseTrackedArea == area)
         {
@@ -778,6 +851,7 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
     case WM_DESTROY:
         if (bd->MouseHwnd == hwnd && bd->MouseTrackedArea != 0)
         {
+            // tme_cancel は tme_cancelを保持し、TrackMouseEvent に渡すときに使う。
             TRACKMOUSEEVENT tme_cancel = { sizeof(tme_cancel), TME_CANCEL, hwnd, 0 };
             ::TrackMouseEvent(&tme_cancel);
             bd->MouseHwnd = nullptr;
@@ -790,12 +864,15 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
     case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK:
     case WM_XBUTTONDOWN: case WM_XBUTTONDBLCLK:
     {
+        // mouse_source は ImGui_ImplWin32_GetMouseSourceFromMessageExtraInfo から取得した mouse 元。AddMouseSourceEvent に渡すときに使う。
         ImGuiMouseSource mouse_source = ImGui_ImplWin32_GetMouseSourceFromMessageExtraInfo();
+        // button は ボタンを保持し、AddMouseButtonEvent に渡すときに使う。
         int button = 0;
         if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) { button = 0; }
         if (msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK) { button = 1; }
         if (msg == WM_MBUTTONDOWN || msg == WM_MBUTTONDBLCLK) { button = 2; }
         if (msg == WM_XBUTTONDOWN || msg == WM_XBUTTONDBLCLK) { button = (GET_XBUTTON_WPARAM(wParam) == XBUTTON1) ? 3 : 4; }
+        // hwnd_with_capture は GetCapture から取得した hwnd_with_capture。後続処理を続けられるか判定するために使う。
         HWND hwnd_with_capture = ::GetCapture();
         if (bd->MouseButtonsDown != 0 && hwnd_with_capture != hwnd) // Did we externally lost capture?
             bd->MouseButtonsDown = 0;
@@ -811,7 +888,9 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
     case WM_MBUTTONUP:
     case WM_XBUTTONUP:
     {
+        // mouse_source は ImGui_ImplWin32_GetMouseSourceFromMessageExtraInfo から取得した mouse 元。AddMouseSourceEvent に渡すときに使う。
         ImGuiMouseSource mouse_source = ImGui_ImplWin32_GetMouseSourceFromMessageExtraInfo();
+        // button は ボタンを保持し、AddMouseButtonEvent に渡すときに使う。
         int button = 0;
         if (msg == WM_LBUTTONUP) { button = 0; }
         if (msg == WM_RBUTTONUP) { button = 1; }
@@ -835,6 +914,7 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
     case WM_SYSKEYDOWN:
     case WM_SYSKEYUP:
     {
+        // is_key_down は is キー downのフラグ。条件分岐の切り替えに使う。
         const bool is_key_down = (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN);
         if (wParam < 256)
         {
@@ -843,7 +923,9 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
 
             // Obtain virtual key code and convert to ImGuiKey
             const ImGuiKey key = ImGui_ImplWin32_KeyEventToImGuiKey(wParam, lParam);
+            // vk は vkを保持し、条件を満たすか判定するために使う。
             const int vk = (int)wParam;
+            // scancode は scancodeを保持し、ImGui_ImplWin32_AddKeyEvent に渡すときに使う。
             const int scancode = (int)LOBYTE(HIWORD(lParam));
 
             // Special behavior for VK_SNAPSHOT / ImGuiKey_PrintScreen as Windows doesn't emit the key down event.
@@ -890,6 +972,7 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
         }
         else
         {
+            // wch は wchを保持し、MultiByteToWideChar に渡すときに使う。
             wchar_t wch = 0;
             ::MultiByteToWideChar(bd->KeyboardCodePage, MB_PRECOMPOSED, (char*)&wParam, 1, &wch, 1);
             io.AddInputCharacter(wch);
@@ -915,6 +998,7 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
         return 0;
     case WM_DPICHANGED:
     {
+        // suggested_rect は suggested_rectを保持し、SetWindowPos に渡すときに使う。
         const RECT* suggested_rect = (RECT*)lParam;
         if (io.ConfigDpiScaleViewports)
             ::SetWindowPos(hwnd, nullptr, suggested_rect->left, suggested_rect->top, suggested_rect->right - suggested_rect->left, suggested_rect->bottom - suggested_rect->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -941,9 +1025,11 @@ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(HWND hwnd, UINT msg, WPA
 
 // Perform our own check with RtlVerifyVersionInfo() instead of using functions from <VersionHelpers.h> as they
 // require a manifest to be functional for checks above 8.1. See https://github.com/ocornut/imgui/issues/4200
+// Windows_Version_Or_Greaterに該当するか判定する。
 static BOOL _IsWindowsVersionOrGreater(WORD major, WORD minor, WORD)
 {
     typedef LONG(WINAPI* PFN_RtlVerifyVersionInfo)(OSVERSIONINFOEXW*, ULONG, ULONGLONG);
+    // RtlVerifyVersionInfoFn は RtlVerifyVersionInfoFnを保持し、処理結果として呼び出し元へ返す。
     static PFN_RtlVerifyVersionInfo RtlVerifyVersionInfoFn = nullptr;
     if (RtlVerifyVersionInfoFn == nullptr)
         if (HMODULE ntdllModule = ::GetModuleHandleA("ntdll.dll"))
@@ -951,7 +1037,9 @@ static BOOL _IsWindowsVersionOrGreater(WORD major, WORD minor, WORD)
     if (RtlVerifyVersionInfoFn == nullptr)
         return FALSE;
 
+    // version 情報を用意する。
     RTL_OSVERSIONINFOEXW versionInfo = { };
+    // conditionMask は conditionMaskを保持し、処理結果として呼び出し元へ返す。
     ULONGLONG conditionMask = 0;
     versionInfo.dwOSVersionInfoSize = sizeof(RTL_OSVERSIONINFOEXW);
     versionInfo.dwMajorVersion = major;
@@ -982,12 +1070,14 @@ typedef HRESULT(WINAPI* PFN_GetDpiForMonitor)(HMONITOR, MONITOR_DPI_TYPE, UINT*,
 typedef DPI_AWARENESS_CONTEXT(WINAPI* PFN_SetThreadDpiAwarenessContext)(DPI_AWARENESS_CONTEXT); // User32.lib + dll, Windows 10 v1607+ (Creators Update)
 
 // Helper function to enable DPI awareness without setting up a manifest
+// bd->WantUpdateMonitorsを更新する。Thread Dpi Awareness コンテキスト Fnを設定する。
 void ImGui_ImplWin32_EnableDpiAwareness()
 {
     // Make sure monitors will be updated with latest correct scaling
     if (ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData())
         bd->WantUpdateMonitors = true;
 
+    // 条件 (_IsWindows10OrGreater()) を確認する。
     if (_IsWindows10OrGreater())
     {
         static HINSTANCE user32_dll = ::LoadLibraryA("user32.dll"); // Reference counted per-process
@@ -1015,12 +1105,15 @@ void ImGui_ImplWin32_EnableDpiAwareness()
 #pragma comment(lib, "gdi32")   // Link with gdi32.lib for GetDeviceCaps(). MinGW will require linking with '-lgdi32'
 #endif
 
+// GetDpiForMonitorFnを更新する。Dpi_For_Monitor_Fnを取得する。
 float ImGui_ImplWin32_GetDpiScaleForMonitor(void* monitor)
 {
+    // xdpi は xdpiを保持し、処理結果として呼び出し元へ返す。 ydpi は ydpiを保持し、GetDpiForMonitorFn に渡すときに使う。
     UINT xdpi = 96, ydpi = 96;
     if (_IsWindows8Point1OrGreater())
     {
         static HINSTANCE shcore_dll = ::LoadLibraryA("shcore.dll"); // Reference counted per-process
+        // GetDpiForMonitorFn は GetDpiForMonitorFnを保持し、条件を満たすか判定するために使う。
         static PFN_GetDpiForMonitor GetDpiForMonitorFn = nullptr;
         if (GetDpiForMonitorFn == nullptr && shcore_dll != nullptr)
             GetDpiForMonitorFn = (PFN_GetDpiForMonitor)::GetProcAddress(shcore_dll, "GetDpiForMonitor");
@@ -1032,6 +1125,7 @@ float ImGui_ImplWin32_GetDpiScaleForMonitor(void* monitor)
         }
     }
 #ifndef NOGDI
+    // dc は GetDC から取得した dc。GetDeviceCaps に渡すときに使う。
     const HDC dc = ::GetDC(nullptr);
     xdpi = ::GetDeviceCaps(dc, LOGPIXELSX);
     ydpi = ::GetDeviceCaps(dc, LOGPIXELSY);
@@ -1041,8 +1135,10 @@ float ImGui_ImplWin32_GetDpiScaleForMonitor(void* monitor)
     return xdpi / 96.0f;
 }
 
+// ImGui_ImplWin32_GetDpiScaleForHwndを処理する。
 float ImGui_ImplWin32_GetDpiScaleForHwnd(void* hwnd)
 {
+    // monitor は MonitorFromWindow から取得した monitor。処理結果として呼び出し元に返す。
     HMONITOR monitor = ::MonitorFromWindow((HWND)hwnd, MONITOR_DEFAULTTONEAREST);
     return ImGui_ImplWin32_GetDpiScaleForMonitor(monitor);
 }
@@ -1058,20 +1154,26 @@ float ImGui_ImplWin32_GetDpiScaleForHwnd(void* hwnd)
 // [experimental]
 // Borrowed from GLFW's function updateFramebufferTransparency() in src/win32_window.c
 // (the Dwm* functions are Vista era functions but we are borrowing logic from GLFW)
+// bb.dwFlagsを更新する。bb.hRgnBlurを更新する。
 void ImGui_ImplWin32_EnableAlphaCompositing(void* hwnd)
 {
     if (!_IsWindowsVistaOrGreater())
         return;
 
+    // compositionを用意する。
     BOOL composition;
     if (FAILED(::DwmIsCompositionEnabled(&composition)) || !composition)
         return;
 
+    // opaqueを用意する。
     BOOL opaque;
+    // color は 色を保持し、DwmGetColorizationColor に渡すときに使う。
     DWORD color;
     if (_IsWindows8OrGreater() || (SUCCEEDED(::DwmGetColorizationColor(&color, &opaque)) && !opaque))
     {
+        // region は CreateRectRgn から取得した region。DeleteObject に渡すときに使う。
         HRGN region = ::CreateRectRgn(0, 0, -1, -1);
+        // bb は bbを保持し、DwmEnableBlurBehindWindow に渡すときに使う。
         DWM_BLURBEHIND bb = {};
         bb.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;
         bb.hRgnBlur = region;
@@ -1081,6 +1183,7 @@ void ImGui_ImplWin32_EnableAlphaCompositing(void* hwnd)
     }
     else
     {
+        // bb は bbを保持し、DwmEnableBlurBehindWindow に渡すときに使う。
         DWM_BLURBEHIND bb = {};
         bb.dwFlags = DWM_BB_ENABLE;
         ::DwmEnableBlurBehindWindow((HWND)hwnd, &bb);
@@ -1097,15 +1200,22 @@ void ImGui_ImplWin32_EnableAlphaCompositing(void* hwnd)
 struct ImGui_ImplWin32_ViewportData
 {
     HWND    Hwnd;               // Stored in ImGuiViewport::PlatformHandle + PlatformHandleRaw
+    /// HwndParent は HwndParentを保持し、条件を満たすか判定するために使う。
     HWND    HwndParent;
+    /// HwndOwned は HwndOwnedのフラグ。条件分岐の切り替えに使う。
     bool    HwndOwned;
+    /// DwStyle は DwStyleを保持し、条件を満たすか判定するために使う。
     DWORD   DwStyle;
+    /// DwExStyle は DwExStyleを保持し、条件を満たすか判定するために使う。
     DWORD   DwExStyle;
 
+    // Hwndを更新する。HwndOwnedを更新する。
     ImGui_ImplWin32_ViewportData() { Hwnd = HwndParent = nullptr; HwndOwned = false;  DwStyle = DwExStyle = 0; }
+    // ImGui_ImplWin32_ViewportData が破棄されるときに保持している状態を終了する。
     ~ImGui_ImplWin32_ViewportData() { IM_ASSERT(Hwnd == nullptr); }
 };
 
+// *out_styleを更新する。*out_ex_styleを更新する。
 static void ImGui_ImplWin32_GetWin32StyleFromViewportFlags(ImGuiViewportFlags flags, DWORD* out_style, DWORD* out_ex_style)
 {
     if (flags & ImGuiViewportFlags_NoDecoration)
@@ -1113,15 +1223,18 @@ static void ImGui_ImplWin32_GetWin32StyleFromViewportFlags(ImGuiViewportFlags fl
     else
         *out_style = WS_OVERLAPPEDWINDOW;
 
+    // 条件 (flags & ImGuiViewportFlags_NoTaskBarIcon) を確認する。
     if (flags & ImGuiViewportFlags_NoTaskBarIcon)
         *out_ex_style = WS_EX_TOOLWINDOW;
     else
         *out_ex_style = WS_EX_APPWINDOW;
 
+    // 条件 (flags & ImGuiViewportFlags_TopMost) を確認する。
     if (flags & ImGuiViewportFlags_TopMost)
         *out_ex_style |= WS_EX_TOPMOST;
 }
 
+// ImGui_ImplWin32_GetHwndFromViewportを処理する。
 static HWND ImGui_ImplWin32_GetHwndFromViewport(ImGuiViewport* viewport)
 {
     if (viewport != nullptr)
@@ -1129,8 +1242,10 @@ static HWND ImGui_ImplWin32_GetHwndFromViewport(ImGuiViewport* viewport)
     return nullptr;
 }
 
+// viewport->PlatformUserDataを更新する。Im Gui Impl Win32 Get Win32 Style From Viewport フラグを処理する。
 static void ImGui_ImplWin32_CreateWindow(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、ImGui_ImplWin32_GetWin32StyleFromViewportFlags に渡すときに使う。
     ImGui_ImplWin32_ViewportData* vd = IM_NEW(ImGui_ImplWin32_ViewportData)();
     viewport->PlatformUserData = vd;
 
@@ -1153,8 +1268,10 @@ static void ImGui_ImplWin32_CreateWindow(ImGuiViewport* viewport)
     ::SetPropA(vd->Hwnd, "IMGUI_CONTEXT", ImGui::GetCurrentContext());
 }
 
+// Captureのリソースを解放する。Captureを設定する。
 static void ImGui_ImplWin32_DestroyWindow(ImGuiViewport* viewport)
 {
+    // bd は ImGui_ImplWin32_GetBackendData から取得した bd。SetCapture に渡すときに使う。
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData();
     if (ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData)
     {
@@ -1172,8 +1289,10 @@ static void ImGui_ImplWin32_DestroyWindow(ImGuiViewport* viewport)
     viewport->PlatformUserData = viewport->PlatformHandle = nullptr;
 }
 
+// IM_ASSERTを処理する。ウィンドウ Long Ptrを設定する。
 static void ImGui_ImplWin32_ShowWindow(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、条件を満たすか判定するために使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
 
@@ -1182,6 +1301,7 @@ static void ImGui_ImplWin32_ShowWindow(ImGuiViewport* viewport)
     if (vd->HwndParent != NULL)
         ::SetWindowLongPtr(vd->Hwnd, GWLP_HWNDPARENT, (LONG_PTR)nullptr);
 
+    // 条件 (viewport->Flags & ImGuiViewportFlags_NoFocusOnAppearing) を確認する。
     if (viewport->Flags & ImGuiViewportFlags_NoFocusOnAppearing)
         ::ShowWindow(vd->Hwnd, SW_SHOWNA);
     else
@@ -1192,8 +1312,10 @@ static void ImGui_ImplWin32_ShowWindow(ImGuiViewport* viewport)
         ::SetWindowLongPtr(vd->Hwnd, GWLP_HWNDPARENT, (LONG_PTR)vd->HwndParent);
 }
 
+// IM_ASSERTを処理する。vd->HwndParentを更新する。
 static void ImGui_ImplWin32_UpdateWindow(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、条件を満たすか判定するために使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
 
@@ -1215,6 +1337,7 @@ static void ImGui_ImplWin32_UpdateWindow(ImGuiViewport* viewport)
     // (Optional) Update Win32 style if it changed _after_ creation.
     // Generally they won't change unless configuration flags are changed, but advanced uses (such as manually rewriting viewport flags) make this useful.
     DWORD new_style;
+    // new_ex_style は new_ex_styleを保持し、条件を満たすか判定するために使う。
     DWORD new_ex_style;
     ImGui_ImplWin32_GetWin32StyleFromViewportFlags(viewport->Flags, &new_style, &new_ex_style);
 
@@ -1223,7 +1346,9 @@ static void ImGui_ImplWin32_UpdateWindow(ImGuiViewport* viewport)
     {
         // (Optional) Update TopMost state if it changed _after_ creation
         bool top_most_changed = (vd->DwExStyle & WS_EX_TOPMOST) != (new_ex_style & WS_EX_TOPMOST);
+        // insert_after は insert 変更後を保持し、SetWindowPos に渡すときに使う。
         HWND insert_after = top_most_changed ? ((viewport->Flags & ImGuiViewportFlags_TopMost) ? HWND_TOPMOST : HWND_NOTOPMOST) : 0;
+        // swp_flag は swp_flagを保持し、SetWindowPos に渡すときに使う。
         UINT swp_flag = top_most_changed ? 0 : SWP_NOZORDER;
 
         // Apply flags and position (since it is affected by flags)
@@ -1231,6 +1356,7 @@ static void ImGui_ImplWin32_UpdateWindow(ImGuiViewport* viewport)
         vd->DwExStyle = new_ex_style;
         ::SetWindowLong(vd->Hwnd, GWL_STYLE, vd->DwStyle);
         ::SetWindowLong(vd->Hwnd, GWL_EXSTYLE, vd->DwExStyle);
+        // rect は rectを保持し、AdjustWindowRectEx に渡すときに使う。
         RECT rect = { (LONG)viewport->Pos.x, (LONG)viewport->Pos.y, (LONG)(viewport->Pos.x + viewport->Size.x), (LONG)(viewport->Pos.y + viewport->Size.y) };
         ::AdjustWindowRectEx(&rect, vd->DwStyle, FALSE, vd->DwExStyle); // Client to Screen
         ::SetWindowPos(vd->Hwnd, insert_after, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, swp_flag | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -1239,26 +1365,34 @@ static void ImGui_ImplWin32_UpdateWindow(ImGuiViewport* viewport)
     }
 }
 
+// IM_ASSERTを処理する。ClientToScreenを処理する。
 static ImVec2 ImGui_ImplWin32_GetWindowPos(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、IM_ASSERT に渡すときに使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
+    // pos は 位置を保持し、処理結果として呼び出し元へ返す。
     POINT pos = { 0, 0 };
     ::ClientToScreen(vd->Hwnd, &pos);
     return ImVec2((float)pos.x, (float)pos.y);
 }
 
+// vd->DwStyleを更新する。vd->DwExStyleを更新する。
 static void ImGui_ImplWin32_UpdateWin32StyleFromWindow(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、GetWindowLongW に渡すときに使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     vd->DwStyle = ::GetWindowLongW(vd->Hwnd, GWL_STYLE);
     vd->DwExStyle = ::GetWindowLongW(vd->Hwnd, GWL_EXSTYLE);
 }
 
+// IM_ASSERTを処理する。Im Gui Impl Win32 Update Win32 Style From ウィンドウを処理する。
 static void ImGui_ImplWin32_SetWindowPos(ImGuiViewport* viewport, ImVec2 pos)
 {
+    // vd は vdを保持し、IM_ASSERT に渡すときに使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
+    // rect は rectを保持し、AdjustWindowRectEx に渡すときに使う。
     RECT rect = { (LONG)pos.x, (LONG)pos.y, (LONG)pos.x, (LONG)pos.y };
     if (viewport->Flags & ImGuiViewportFlags_OwnedByApp)
         ImGui_ImplWin32_UpdateWin32StyleFromWindow(viewport); // Not our window, poll style before using
@@ -1266,19 +1400,25 @@ static void ImGui_ImplWin32_SetWindowPos(ImGuiViewport* viewport, ImVec2 pos)
     ::SetWindowPos(vd->Hwnd, nullptr, rect.left, rect.top, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
+// IM_ASSERTを処理する。Client_Rectを取得する。
 static ImVec2 ImGui_ImplWin32_GetWindowSize(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、IM_ASSERT に渡すときに使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
+    // rect は rectを保持し、GetClientRect に渡すときに使う。
     RECT rect;
     ::GetClientRect(vd->Hwnd, &rect);
     return ImVec2(float(rect.right - rect.left), float(rect.bottom - rect.top));
 }
 
+// IM_ASSERTを処理する。Im Gui Impl Win32 Update Win32 Style From ウィンドウを処理する。
 static void ImGui_ImplWin32_SetWindowSize(ImGuiViewport* viewport, ImVec2 size)
 {
+    // vd は vdを保持し、IM_ASSERT に渡すときに使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
+    // rect は rectを保持し、AdjustWindowRectEx に渡すときに使う。
     RECT rect = { 0, 0, (LONG)size.x, (LONG)size.y };
     if (viewport->Flags & ImGuiViewportFlags_OwnedByApp)
         ImGui_ImplWin32_UpdateWin32StyleFromWindow(viewport); // Not our window, poll style before using
@@ -1286,8 +1426,10 @@ static void ImGui_ImplWin32_SetWindowSize(ImGuiViewport* viewport, ImVec2 size)
     ::SetWindowPos(vd->Hwnd, nullptr, 0, 0, rect.right - rect.left, rect.bottom - rect.top, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
 }
 
+// IM_ASSERTを処理する。Bring ウィンドウ To Topを処理する。
 static void ImGui_ImplWin32_SetWindowFocus(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、IM_ASSERT に渡すときに使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
     ::BringWindowToTop(vd->Hwnd);
@@ -1295,26 +1437,33 @@ static void ImGui_ImplWin32_SetWindowFocus(ImGuiViewport* viewport)
     ::SetFocus(vd->Hwnd);
 }
 
+// ImGui_ImplWin32_GetWindowFocus の条件を判定して結果を返す。
 static bool ImGui_ImplWin32_GetWindowFocus(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、処理結果として呼び出し元へ返す。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
     return ::GetForegroundWindow() == vd->Hwnd;
 }
 
+// ImGui_ImplWin32_GetWindowMinimized の条件を判定して結果を返す。
 static bool ImGui_ImplWin32_GetWindowMinimized(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、処理結果として呼び出し元へ返す。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
     return ::IsIconic(vd->Hwnd) != 0;
 }
 
+// IM_ASSERTを処理する。resizeを処理する。
 static void ImGui_ImplWin32_SetWindowTitle(ImGuiViewport* viewport, const char* title)
 {
     // ::SetWindowTextA() doesn't properly handle UTF-8 so we explicitely convert our string.
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
+    // n は MultiByteToWideChar から取得した n。resize に渡すときに使う。
     int n = ::MultiByteToWideChar(CP_UTF8, 0, title, -1, nullptr, 0);
+    // title_w は title_wを保持し、MultiByteToWideChar に渡すときに使う。
     ImVector<wchar_t> title_w;
     title_w.resize(n);
     ::MultiByteToWideChar(CP_UTF8, 0, title, -1, title_w.Data, n);
@@ -1326,36 +1475,44 @@ static void ImGui_ImplWin32_SetWindowTitle(ImGuiViewport* viewport, const char* 
     ::DefWindowProcW(vd->Hwnd, WM_SETTEXT, 0, (LPARAM)title_w.Data);
 }
 
+// IM_ASSERTを処理する。ウィンドウ Long Wを設定する。
 static void ImGui_ImplWin32_SetWindowAlpha(ImGuiViewport* viewport, float alpha)
 {
+    // vd は vdを保持し、IM_ASSERT に渡すときに使う。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
     IM_ASSERT(alpha >= 0.0f && alpha <= 1.0f);
     if (alpha < 1.0f)
     {
+        // ex_style は ex_styleを保持し、SetWindowLongW に渡すときに使う。
         DWORD ex_style = ::GetWindowLongW(vd->Hwnd, GWL_EXSTYLE) | WS_EX_LAYERED;
         ::SetWindowLongW(vd->Hwnd, GWL_EXSTYLE, ex_style);
         ::SetLayeredWindowAttributes(vd->Hwnd, 0, (BYTE)(255 * alpha), LWA_ALPHA);
     }
     else
     {
+        // ex_style は ex_styleを保持し、SetWindowLongW に渡すときに使う。
         DWORD ex_style = ::GetWindowLongW(vd->Hwnd, GWL_EXSTYLE) & ~WS_EX_LAYERED;
         ::SetWindowLongW(vd->Hwnd, GWL_EXSTYLE, ex_style);
     }
 }
 
+// IM_ASSERTを処理する。
 static float ImGui_ImplWin32_GetWindowDpiScale(ImGuiViewport* viewport)
 {
+    // vd は vdを保持し、処理結果として呼び出し元へ返す。
     ImGui_ImplWin32_ViewportData* vd = (ImGui_ImplWin32_ViewportData*)viewport->PlatformUserData;
     IM_ASSERT(vd->Hwnd != 0);
     return ImGui_ImplWin32_GetDpiScaleForHwnd(vd->Hwnd);
 }
 
 // FIXME-DPI: Testing DPI related ideas
+// ScaleAllSizesを処理する。styleを更新する。
 static void ImGui_ImplWin32_OnChangedViewport(ImGuiViewport* viewport)
 {
     (void)viewport;
 #if 0
+    // default_style は 既定 styleを保持し、関連する処理で状態や値を参照するために使う。
     ImGuiStyle default_style;
     //default_style.WindowPadding = ImVec2(0, 0);
     //default_style.WindowBorderSize = 0.0f;
@@ -1369,6 +1526,7 @@ static void ImGui_ImplWin32_OnChangedViewport(ImGuiViewport* viewport)
 
 namespace ImGui { extern ImGuiIO& GetIO(ImGuiContext*); extern ImGuiPlatformIO& GetPlatformIO(ImGuiContext*); }
 
+// 結果を更新する。viewport->PlatformRequestCloseを更新する。
 static LRESULT CALLBACK ImGui_ImplWin32_WndProcHandler_PlatformWindow(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     // Allow secondary viewport WndProc to be called regardless of current context
@@ -1378,11 +1536,13 @@ static LRESULT CALLBACK ImGui_ImplWin32_WndProcHandler_PlatformWindow(HWND hWnd,
 
     ImGuiIO& io = ImGui::GetIO(ctx);
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO(ctx);
+    // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
     LRESULT result = 0;
     if (ImGui_ImplWin32_WndProcHandlerEx(hWnd, msg, wParam, lParam, io))
         result = 1;
     else if (ImGuiViewport* viewport = ImGui_ImplWin32_FindViewportByPlatformHandle(platform_io, hWnd))
     {
+        // (msg) に応じて WM_CLOSE と WM_MOVE と WM サイズ と WM_MOUSEACTIVATE と WM_NCHITTEST などの処理を振り分ける。
         switch (msg)
         {
         case WM_CLOSE:
@@ -1413,8 +1573,10 @@ static LRESULT CALLBACK ImGui_ImplWin32_WndProcHandler_PlatformWindow(HWND hWnd,
     return result;
 }
 
+// wcex.cbSizeを更新する。wcex.styleを更新する。
 static void ImGui_ImplWin32_InitMultiViewportSupport(bool platform_has_own_dc)
 {
+    // wcex は wcexを保持し、RegisterClassExW に渡すときに使う。
     WNDCLASSEXW wcex;
     wcex.cbSize = sizeof(WNDCLASSEXW);
     wcex.style = CS_HREDRAW | CS_VREDRAW | (platform_has_own_dc ? CS_OWNDC : 0);
@@ -1430,6 +1592,7 @@ static void ImGui_ImplWin32_InitMultiViewportSupport(bool platform_has_own_dc)
     wcex.hIconSm = nullptr;
     ::RegisterClassExW(&wcex);
 
+    // ImGui_ImplWin32_UpdateMonitorsを処理する。
     ImGui_ImplWin32_UpdateMonitors();
 
     // Register platform interface (will be coupled with a renderer interface)
@@ -1453,13 +1616,16 @@ static void ImGui_ImplWin32_InitMultiViewportSupport(bool platform_has_own_dc)
     // Register main window handle (which is owned by the main application, not by us)
     // This is mostly for simplicity and consistency, so that our code (e.g. mouse handling etc.) can use same logic for main and secondary viewports.
     ImGuiViewport* main_viewport = ImGui::GetMainViewport();
+    // bd は ImGui_ImplWin32_GetBackendData から取得した bd。後続の計算や参照に使う。
     ImGui_ImplWin32_Data* bd = ImGui_ImplWin32_GetBackendData();
+    // vd は vdを作業値として保持し、処理中に更新する。
     ImGui_ImplWin32_ViewportData* vd = IM_NEW(ImGui_ImplWin32_ViewportData)();
     vd->Hwnd = bd->hWnd;
     vd->HwndOwned = false;
     main_viewport->PlatformUserData = vd;
 }
 
+// UnregisterClassWを処理する。DestroyPlatformWindowsを処理する。
 static void ImGui_ImplWin32_ShutdownMultiViewportSupport()
 {
     ::UnregisterClassW(L"ImGui Platform", ::GetModuleHandle(nullptr));
