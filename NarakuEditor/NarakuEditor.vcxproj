@@ -17,15 +17,98 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'"><ClCompile><WarningLevel>Level3</WarningLevel><SDLCheck>false</SDLCheck><PreprocessorDefinitions>_DEBUG;NARAKU_EDITOR_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions><ConformanceMode>true</ConformanceMode><RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions></ClCompile><Link><SubSystem>Windows</SubSystem><GenerateDebugInformation>true</GenerateDebugInformation></Link></ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'"><ClCompile><WarningLevel>Level3</WarningLevel><FunctionLevelLinking>true</FunctionLevelLinking><IntrinsicFunctions>true</IntrinsicFunctions><SDLCheck>false</SDLCheck><PreprocessorDefinitions>NDEBUG;NARAKU_EDITOR_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions><ConformanceMode>true</ConformanceMode><RuntimeLibrary>MultiThreaded</RuntimeLibrary><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions></ClCompile><Link><SubSystem>Windows</SubSystem><EnableCOMDATFolding>true</EnableCOMDATFolding><OptimizeReferences>true</OptimizeReferences><GenerateDebugInformation>true</GenerateDebugInformation></Link></ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="Source\*.cpp" Exclude="Source\NarakuMapData.cpp;Source\NarakuPieceData.cpp;Source\NarakuStageGenerator.cpp" />
-    <ClCompile Include="$(RepositoryRoot)NarakuGame\Source\NarakuMapData.cpp" />
-    <ClCompile Include="$(RepositoryRoot)NarakuGame\Source\NarakuPieceData.cpp" />
-    <ClCompile Include="$(RepositoryRoot)NarakuGame\Source\NarakuStageGenerator.cpp" />
-    <ClCompile Include="$(RepositoryRoot)NarakuGame\Source\NarakuCombatData.cpp" />
-    <ClCompile Include="$(RepositoryRoot)Build\CommonAppMain.cpp" />
+    <ClCompile Include="Source\DirectX.cpp" />
+    <ClCompile Include="Source\EditorPerformanceProfiler.cpp" />
+    <ClCompile Include="Source\Geometory.cpp" />
+    <ClCompile Include="Source\Input.cpp" />
+    <ClCompile Include="Source\InputConfig.cpp" />
+    <ClCompile Include="Source\MeshBuffer.cpp" />
+    <ClCompile Include="Source\Model.cpp" />
+    <ClCompile Include="Source\NarakuPieceEditorHistory.cpp" />
+    <ClCompile Include="Source\NarakuUiNavigation.cpp" />
+    <ClCompile Include="Source\Scene.cpp" />
+    <ClCompile Include="Source\SceneAttackEditor.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Combat.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Exploration.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Persistence.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Quests.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Rendering.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Rules.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Town.cpp" />
+    <ClCompile Include="Source\SceneNaraku.World.cpp" />
+    <ClCompile Include="Source\SceneNaraku.cpp" />
+    <ClCompile Include="Source\SceneNarakuEditor.cpp" />
+    <ClCompile Include="Source\SceneNarakuInputSettings.cpp" />
+    <ClCompile Include="Source\SceneNarakuPieceEditor.cpp" />
+    <ClCompile Include="Source\SceneNarakuPieceEditorDocument.cpp" />
+    <ClCompile Include="Source\SceneNarakuPieceEditorEditing.cpp" />
+    <ClCompile Include="Source\SceneNarakuPieceEditorEnvironment.cpp" />
+    <ClCompile Include="Source\SceneNarakuPieceEditorPreview.cpp" />
+    <ClCompile Include="Source\SceneNarakuPieceEditorWindows.cpp" />
+    <ClCompile Include="Source\SceneNarakuResultView.cpp" />
+    <ClCompile Include="Source\Shader.cpp" />
+    <ClCompile Include="Source\ShaderList.cpp" />
+    <ClCompile Include="Source\Sprite.cpp" />
+    <ClCompile Include="Source\Startup.cpp" />
+    <ClCompile Include="Source\Texture.cpp" />
+    <ClCompile Include="Source\Transfer.cpp" />
+    <ClCompile Include="Source\_geometory.cpp" />
+    <ClCompile Include="Source\_model.cpp" />
+    <ClCompile Include="Source\imgui.cpp" />
+    <ClCompile Include="Source\imgui_draw.cpp" />
+    <ClCompile Include="Source\imgui_impl_dx11.cpp" />
+    <ClCompile Include="Source\imgui_impl_win32.cpp" />
+    <ClCompile Include="Source\imgui_tables.cpp" />
+    <ClCompile Include="Source\imgui_widgets.cpp" />
+    <ClCompile Include="Source\SceneWebTerrainEditor.cpp"><LanguageStandard>stdcpp17</LanguageStandard></ClCompile>
+    <ClCompile Include="..\NarakuGame\Source\NarakuMapData.cpp" />
+    <ClCompile Include="..\NarakuGame\Source\NarakuPieceData.cpp" />
+    <ClCompile Include="..\NarakuGame\Source\NarakuStageGenerator.cpp" />
+    <ClCompile Include="..\NarakuGame\Source\NarakuCombatData.cpp" />
+    <ClCompile Include="..\NarakuGame\Source\NarakuTerrainCollision.cpp" />
+    <ClCompile Include="..\Build\CommonAppMain.cpp" />
     <ClCompile Include="SceneManager.cpp" />
   </ItemGroup>
-  <ItemGroup><ClInclude Include="Source\*.h" /><ClInclude Include="$(RepositoryRoot)Build\Main.h" /><ClInclude Include="SceneManager.h" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Source\DebugUtil.h" />
+    <ClInclude Include="Source\Defines.h" />
+    <ClInclude Include="Source\DirectX.h" />
+    <ClInclude Include="Source\Easing.h" />
+    <ClInclude Include="Source\EditorPerformanceProfiler.h" />
+    <ClInclude Include="Source\Geometory.h" />
+    <ClInclude Include="Source\Input.h" />
+    <ClInclude Include="Source\InputConfig.h" />
+    <ClInclude Include="Source\MeshBuffer.h" />
+    <ClInclude Include="Source\Model.h" />
+    <ClInclude Include="Source\NarakuPieceEditorHistory.h" />
+    <ClInclude Include="Source\NarakuPieceEditorInternal.h" />
+    <ClInclude Include="Source\NarakuUiNavigation.h" />
+    <ClInclude Include="Source\Scene.h" />
+    <ClInclude Include="Source\SceneAttackEditor.h" />
+    <ClInclude Include="Source\SceneNaraku.h" />
+    <ClInclude Include="Source\SceneNarakuEditor.h" />
+    <ClInclude Include="Source\SceneNarakuImplementation.h" />
+    <ClInclude Include="Source\SceneNarakuInputSettings.h" />
+    <ClInclude Include="Source\SceneNarakuPieceEditor.h" />
+    <ClInclude Include="Source\SceneWebTerrainEditor.h" />
+    <ClInclude Include="Source\Shader.h" />
+    <ClInclude Include="Source\ShaderList.h" />
+    <ClInclude Include="Source\Sprite.h" />
+    <ClInclude Include="Source\Texture.h" />
+    <ClInclude Include="Source\Transfer.h" />
+    <ClInclude Include="Source\imconfig.h" />
+    <ClInclude Include="Source\imgui.h" />
+    <ClInclude Include="Source\imgui_impl_dx11.h" />
+    <ClInclude Include="Source\imgui_impl_win32.h" />
+    <ClInclude Include="Source\imgui_internal.h" />
+    <ClInclude Include="Source\imstb_rectpack.h" />
+    <ClInclude Include="Source\imstb_textedit.h" />
+    <ClInclude Include="Source\imstb_truetype.h" /><ClInclude Include="..\Build\Main.h" /><ClInclude Include="SceneManager.h" /></ItemGroup>
   <Target Name="StageRuntimeAssets" AfterTargets="Build"><Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)Tools\Stage-RuntimeAssets.ps1&quot; -Role Editor -Configuration $(Configuration) -ProjectDirectory &quot;$(ProjectDir).&quot; -OutputDirectory &quot;$(OutDir).&quot;" /></Target>
+  <Target Name="StageWebTerrainTools" AfterTargets="Build">
+    <ItemGroup>
+      <WebTerrainTool Include="$(RepositoryRoot)Tools\WebTerrainEditor\native.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\abyss-terrain.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\terrain-edits.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\preview.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\export-terrain.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\stream-mesh.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\object-catalog.mjs" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WebTerrainTool)" DestinationFolder="$(OutDir)WebTerrainTools" SkipUnchangedFiles="true" />
+  </Target>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

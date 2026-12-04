@@ -12,6 +12,7 @@
 #include "SceneNarakuPieceEditor.h"
 #include "SceneNaraku.h"
 #include "SceneAttackEditor.h"
+#include "SceneWebTerrainEditor.h"
 #include <cstring>
 #include <fstream>
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
@@ -25,29 +26,52 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
 namespace
 {
+	// MenuShowNarakuOverview は MenuShowNarakuOverviewを保持し、条件を満たすか判定するために使う。
 	constexpr UINT MenuShowNarakuOverview = 49001;
+	// MenuShowNarakuPieceEditor は Menu Show Naraku 小ステージ Editorを保持し、条件を満たすか判定するために使う。
 	constexpr UINT MenuShowNarakuPieceEditor = 49002;
+	// MenuRestartNarakuPreview は MenuRestartNarakuPreviewを保持し、条件を満たすか判定するために使う。
 	constexpr UINT MenuRestartNarakuPreview = 49003;
+	// MenuShowGeneratedPreviewFromPieceEditor は Menu Show Generated Preview From 小ステージ Editorを保持し、条件を満たすか判定するために使う。
 	constexpr UINT MenuShowGeneratedPreviewFromPieceEditor = 49004;
+	// MenuShowAttackEditor は Menu Show 攻撃 Editorを保持し、条件を満たすか判定するために使う。
 	constexpr UINT MenuShowAttackEditor = 49005;
+	// MenuShowWebTerrainEditor は Menu Show Web 地形 Editorを保持し、条件を満たすか判定するために使う。
+	constexpr UINT MenuShowWebTerrainEditor = 49006;
+	// g_isFullscreen は g_isFullscreenのフラグ。条件分岐の切り替えに使う。
 	bool g_isFullscreen = false;
+	// g_mainWindow は main ウィンドウを保持し、SetWindowFullscreen に渡すときに使う。
 	HWND g_mainWindow = nullptr;
+	// g_editorMenuBar は g_editorMenuBarを保持し、条件を満たすか判定するために使う。
 	HMENU g_editorMenuBar = nullptr;
+	// g_pieceEditorMenuBar は 小ステージ Editor Menu Barを保持し、条件を満たすか判定するために使う。
 	HMENU g_pieceEditorMenuBar = nullptr;
+	// g_attackEditorMenuBar は 攻撃 Editor Menu Barを保持し、条件を満たすか判定するために使う。
 	HMENU g_attackEditorMenuBar = nullptr;
+	// g_windowPlacement は ウィンドウ Placementを保持し、GetWindowPlacement に渡すときに使う。
 	WINDOWPLACEMENT g_windowPlacement = { sizeof(WINDOWPLACEMENT) };
+	// g_windowStyle は ウィンドウ Styleを保持し、SetWindowLongPtr に渡すときに使う。
 	DWORD g_windowStyle = 0;
+	// g_windowExStyle は ウィンドウ Ex Styleを保持し、SetWindowLongPtr に渡すときに使う。
 	DWORD g_windowExStyle = 0;
 
+	// Naraku エディタ Native メニューを作成する。
 	HMENU CreateNarakuEditorNativeMenu()
 	{
+		// menuBar は CreateMenu から取得した menuBar。処理結果として呼び出し元に返す。
 		HMENU menuBar = CreateMenu();
+		// fileMenu は CreatePopupMenu から取得した ファイル Menu。AppendMenuW に渡すときに使う。
 		HMENU fileMenu = CreatePopupMenu();
+		// settingsMenu は CreatePopupMenu から取得した settingsMenu。AppendMenuW に渡すときに使う。
 		HMENU settingsMenu = CreatePopupMenu();
+		// alphaMenu は CreatePopupMenu から取得した alphaMenu。AppendMenuW に渡すときに使う。
 		HMENU alphaMenu = CreatePopupMenu();
+		// detailedLimitMenu は CreatePopupMenu から取得した detailed 上限 Menu。AppendMenuW に渡すときに使う。
 		HMENU detailedLimitMenu = CreatePopupMenu();
+		// viewMenu は CreatePopupMenu から取得した ビュー Menu。AppendMenuW に渡すときに使う。
 		HMENU viewMenu = CreatePopupMenu();
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(fileMenu, MF_STRING, SceneNarakuEditor::MenuSaveMap, L"\x4FDD\x5B58");
 		AppendMenuW(fileMenu, MF_STRING, SceneNarakuEditor::MenuSaveMapAs, L"\x5225\x540D\x4FDD\x5B58...");
 		AppendMenuW(fileMenu, MF_SEPARATOR, 0, nullptr);
@@ -57,12 +81,14 @@ namespace
 		AppendMenuW(fileMenu, MF_STRING, SceneNarakuEditor::MenuPublishMaps, L"Publish Maps to Game");
 		AppendMenuW(fileMenu, MF_STRING, SceneNarakuEditor::MenuRestorePublishedMaps, L"Restore Last Published Maps");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(alphaMenu, MF_STRING, SceneNarakuEditor::MenuFrontAlpha015, L"0.15");
 		AppendMenuW(alphaMenu, MF_STRING, SceneNarakuEditor::MenuFrontAlpha030, L"0.30");
 		AppendMenuW(alphaMenu, MF_STRING, SceneNarakuEditor::MenuFrontAlpha050, L"0.50");
 		AppendMenuW(alphaMenu, MF_STRING, SceneNarakuEditor::MenuFrontAlpha075, L"0.75");
 		AppendMenuW(alphaMenu, MF_STRING, SceneNarakuEditor::MenuFrontAlpha100, L"1.00");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(detailedLimitMenu, MF_STRING, SceneNarakuEditor::MenuDetailedLimit128, L"128");
 		AppendMenuW(detailedLimitMenu, MF_STRING, SceneNarakuEditor::MenuDetailedLimit256, L"256");
 		AppendMenuW(detailedLimitMenu, MF_STRING, SceneNarakuEditor::MenuDetailedLimit512, L"512");
@@ -70,6 +96,7 @@ namespace
 		AppendMenuW(detailedLimitMenu, MF_STRING, SceneNarakuEditor::MenuDetailedLimit2048, L"2048");
 		AppendMenuW(detailedLimitMenu, MF_STRING, SceneNarakuEditor::MenuDetailedLimit4096, L"4096");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(settingsMenu, MF_STRING, SceneNarakuEditor::MenuToggleAutoFocus, L"\x81EA\x52D5\x30D5\x30A9\x30FC\x30AB\x30B9\x540C\x671F");
 		AppendMenuW(settingsMenu, MF_STRING, SceneNarakuEditor::MenuToggleDisplaySettingsWindow, L"\x8868\x793A\x8A2D\x5B9A\x30A6\x30A3\x30F3\x30C9\x30A6");
 		AppendMenuW(settingsMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(alphaMenu), L"\x524D\x666F\x5730\x5F62\x30A2\x30EB\x30D5\x30A1");
@@ -89,6 +116,7 @@ namespace
 		AppendMenuW(settingsMenu, MF_STRING, SceneNarakuEditor::MenuToggleCellCenterSnap, L"\x30BB\x30EB\x4E2D\x5FC3\x30B9\x30CA\x30C3\x30D7");
 		AppendMenuW(settingsMenu, MF_STRING, SceneNarakuEditor::MenuToggleInvertOrbitY, L"Alt+\x5DE6\x30C9\x30E9\x30C3\x30B0Y\x53CD\x8EE2");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuEditor::MenuToggleMapWindow, L"\x5730\x5F62\x30A8\x30C7\x30A3\x30BF\x672C\x4F53");
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuEditor::MenuToggleLayerWindow, L"\x30EC\x30A4\x30E4\x30FC");
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuEditor::MenuToggleRopeWindow, L"\x30ED\x30FC\x30D7");
@@ -106,23 +134,31 @@ namespace
 		AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
 		AppendMenuW(viewMenu, MF_STRING, MenuShowNarakuPieceEditor, L"Piece Editor");
 		AppendMenuW(viewMenu, MF_STRING, MenuShowAttackEditor, L"Attack Editor");
+		AppendMenuW(viewMenu, MF_STRING, MenuShowWebTerrainEditor, L"Web地形編集");
 		AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuEditor::MenuSnapTopView, L"\x771F\x4E0A\x30D3\x30E5\x30FC");
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuEditor::MenuFocusSelection, L"\x9078\x629E\x5BFE\x8C61\x3078\x30D5\x30A9\x30FC\x30AB\x30B9");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(fileMenu), L"File");
 		AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(settingsMenu), L"Settings");
 		AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(viewMenu), L"View");
 		return menuBar;
 	}
 
+	// Naraku 小ステージ エディタ Native メニューを作成する。
 	HMENU CreateNarakuPieceEditorNativeMenu()
 	{
+		// menuBar は CreateMenu から取得した menuBar。処理結果として呼び出し元に返す。
 		HMENU menuBar = CreateMenu();
+		// fileMenu は CreatePopupMenu から取得した ファイル Menu。AppendMenuW に渡すときに使う。
 		HMENU fileMenu = CreatePopupMenu();
+		// viewMenu は CreatePopupMenu から取得した ビュー Menu。AppendMenuW に渡すときに使う。
 		HMENU viewMenu = CreatePopupMenu();
+		// modelsMenu は CreatePopupMenu から取得した modelsMenu。AppendMenuW に渡すときに使う。
 		HMENU modelsMenu = CreatePopupMenu();
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(fileMenu, MF_STRING, SceneNarakuPieceEditor::MenuNewPiece, L"New File...");
 		AppendMenuW(fileMenu, MF_STRING, SceneNarakuPieceEditor::MenuDeletePiece, L"Delete...");
 		AppendMenuW(fileMenu, MF_SEPARATOR, 0, nullptr);
@@ -134,6 +170,7 @@ namespace
 		AppendMenuW(fileMenu, MF_STRING, SceneNarakuPieceEditor::MenuPublishPieces, L"Publish Pieces to Game");
 		AppendMenuW(fileMenu, MF_STRING, SceneNarakuPieceEditor::MenuRestorePublishedPieces, L"Restore Published Pieces");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuPieceEditor::MenuTogglePieceBasicWindow, L"\x57FA\x672C\x60C5\x5831");
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuPieceEditor::MenuTogglePieceConnectionWindow, L"\x63A5\x7D9A\x8A2D\x5B9A");
 		AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
@@ -154,12 +191,15 @@ namespace
 		AppendMenuW(viewMenu, MF_STRING, MenuShowNarakuOverview, L"Stage Editor");
 		AppendMenuW(viewMenu, MF_STRING, MenuShowGeneratedPreviewFromPieceEditor, L"Generated Preview");
 		AppendMenuW(viewMenu, MF_STRING, MenuShowAttackEditor, L"Attack Editor");
+		AppendMenuW(viewMenu, MF_STRING, MenuShowWebTerrainEditor, L"Web地形編集");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(modelsMenu, MF_STRING, SceneNarakuPieceEditor::MenuNewEnvironmentModel, L"New Model...");
 		AppendMenuW(modelsMenu, MF_STRING, SceneNarakuPieceEditor::MenuDeleteEnvironmentModel, L"Delete...");
 		AppendMenuW(modelsMenu, MF_SEPARATOR, 0, nullptr);
 		AppendMenuW(modelsMenu, MF_STRING, SceneNarakuPieceEditor::MenuEnvironmentModelSetting, L"Model Setting...");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(fileMenu), L"File");
 		AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(modelsMenu), L"Models");
 		AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(viewMenu), L"View");
@@ -167,18 +207,24 @@ namespace
 		return menuBar;
 	}
 
+	// 攻撃 エディタ Native メニューを作成する。
 	HMENU CreateAttackEditorNativeMenu()
 	{
+		// menuBar は CreateMenu から取得した menuBar。処理結果として呼び出し元に返す。
 		HMENU menuBar = CreateMenu();
+		// fileMenu は CreatePopupMenu から取得した ファイル Menu。AppendMenuW に渡すときに使う。
 		HMENU fileMenu = CreatePopupMenu();
+		// viewMenu は CreatePopupMenu から取得した ビュー Menu。AppendMenuW に渡すときに使う。
 		HMENU viewMenu = CreatePopupMenu();
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(fileMenu, MF_STRING, SceneAttackEditor::MenuNewAttack, L"\x65B0\x898F\x4F5C\x6210");
 		AppendMenuW(fileMenu, MF_STRING, SceneAttackEditor::MenuReload, L"\x518D\x8AAD\x307F\x8FBC\x307F");
 		AppendMenuW(fileMenu, MF_SEPARATOR, 0, nullptr);
 		AppendMenuW(fileMenu, MF_STRING, SceneAttackEditor::MenuSave, L"\x9078\x629E\x4E2D\x3092\x4FDD\x5B58");
 		AppendMenuW(fileMenu, MF_STRING, SceneAttackEditor::MenuPublish, L"\x3059\x3079\x3066\x30B2\x30FC\x30E0\x3078\x767A\x884C");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuToggleDataWindow, L"設定");
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuToggleTimelineWindow, L"フレームメータ");
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuToggleHitboxWindow, L"フレーム設定");
@@ -187,11 +233,13 @@ namespace
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuShowStageEditor, L"\x30B9\x30C6\x30FC\x30B8\x30A8\x30C7\x30A3\x30BF");
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuShowPieceEditor, L"\x5C0F\x30B9\x30C6\x30FC\x30B8\x30A8\x30C7\x30A3\x30BF");
 
+		// メニュー Wを末尾に追加する。
 		AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(fileMenu), L"\x30D5\x30A1\x30A4\x30EB");
 		AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(viewMenu), L"表示");
 		return menuBar;
 	}
 
+	// Naraku エディタ シーンを取得する。
 	SceneNarakuEditor* GetNarakuEditorScene()
 	{
 		if (SceneManager::GetCurrent() != SceneManager::SCENE_NARAKU_EDITOR)
@@ -199,9 +247,11 @@ namespace
 			return nullptr;
 		}
 
+		// dynamic_cast<SceneNarakuEditor*>(SceneManager::GetScene())を返す。
 		return dynamic_cast<SceneNarakuEditor*>(SceneManager::GetScene());
 	}
 
+	// Naraku 小ステージ エディタ シーンを取得する。
 	SceneNarakuPieceEditor* GetNarakuPieceEditorScene()
 	{
 		if (SceneManager::GetCurrent() != SceneManager::SCENE_NARAKU_PIECE_EDITOR)
@@ -209,9 +259,11 @@ namespace
 			return nullptr;
 		}
 
+		// dynamic_cast<SceneNarakuPieceEditor*>(SceneManager::GetScene())を返す。
 		return dynamic_cast<SceneNarakuPieceEditor*>(SceneManager::GetScene());
 	}
 
+	// 攻撃 エディタ シーンを取得する。
 	SceneAttackEditor* GetAttackEditorScene()
 	{
 		if (SceneManager::GetCurrent() != SceneManager::SCENE_ATTACK_EDITOR)
@@ -219,9 +271,11 @@ namespace
 			return nullptr;
 		}
 
+		// dynamic_cast<SceneAttackEditor*>(SceneManager::GetScene())を返す。
 		return dynamic_cast<SceneAttackEditor*>(SceneManager::GetScene());
 	}
 
+	// Native エディタ メニューの状態を進める。
 	void UpdateNativeEditorMenu(HWND hWnd)
 	{
 		if (hWnd == nullptr)
@@ -229,9 +283,14 @@ namespace
 			return;
 		}
 
+		// * editorを用意する。
+		// editor は GetNarakuEditorScene から取得した editor。後続処理を続けられるか判定するために使う。
 		SceneNarakuEditor* editor = GetNarakuEditorScene();
+		// pieceEditor は GetNarakuPieceEditorScene から取得した 小ステージ Editor。後続処理を続けられるか判定するために使う。
 		SceneNarakuPieceEditor* pieceEditor = GetNarakuPieceEditorScene();
+		// attackEditor は GetAttackEditorScene から取得した 攻撃 Editor。後続処理を続けられるか判定するために使う。
 		SceneAttackEditor* attackEditor = GetAttackEditorScene();
+		// targetMenu は 対象 Menuを保持し、条件を満たすか判定するために使う。
 		HMENU targetMenu = nullptr;
 		if (editor != nullptr)
 		{
@@ -251,12 +310,14 @@ namespace
 			targetMenu = g_editorMenuBar;
 		}
 
+		// 条件 (GetMenu(hWnd) != targetMenu) を確認する。
 		if (GetMenu(hWnd) != targetMenu)
 		{
 			SetMenu(hWnd, targetMenu);
 			DrawMenuBar(hWnd);
 		}
 
+		// 条件 (editor != nullptr && g_editorMenuBar != nullptr) を確認する。
 		if (editor != nullptr && g_editorMenuBar != nullptr)
 		{
 			editor->SyncNativeMenuState(g_editorMenuBar);
@@ -271,8 +332,14 @@ namespace
 		}
 	}
 
+	// DispatchNativeEditorMenu の条件を判定して結果を返す。
 	bool DispatchNativeEditorMenu(HWND hWnd, UINT commandId)
 	{
+		if (commandId == MenuShowWebTerrainEditor)
+		{
+			SceneManager::ChangeScene(SceneManager::SCENE_WEB_TERRAIN_EDITOR);
+			return true;
+		}
 		if (commandId == MenuShowAttackEditor)
 		{
 			SceneManager::ChangeScene(SceneManager::SCENE_ATTACK_EDITOR);
@@ -289,6 +356,7 @@ namespace
 		}
 		if (commandId == MenuShowGeneratedPreviewFromPieceEditor)
 		{
+			// pieceEditor は GetNarakuPieceEditorScene から取得した 小ステージ Editor。後続処理を続けられるか判定するために使う。
 			SceneNarakuPieceEditor* pieceEditor = GetNarakuPieceEditorScene();
 			if (pieceEditor == nullptr)
 			{
@@ -337,6 +405,7 @@ namespace
 			}
 			return true;
 		}
+		// editor は GetNarakuEditorScene から取得した editor。後続処理を続けられるか判定するために使う。
 		SceneNarakuEditor* editor = GetNarakuEditorScene();
 		if (editor != nullptr)
 		{
@@ -345,30 +414,37 @@ namespace
 				return false;
 			}
 
+			// Native エディタ メニューの状態を進める。
 			UpdateNativeEditorMenu(hWnd);
 			return true;
 		}
 
+		// * pieceEditorを用意する。
+		// pieceEditor は GetNarakuPieceEditorScene から取得した 小ステージ Editor。後続処理を続けられるか判定するために使う。
 		SceneNarakuPieceEditor* pieceEditor = GetNarakuPieceEditorScene();
 		if (pieceEditor == nullptr)
 		{
 			return false;
 		}
 
+		// 条件 (!pieceEditor->HandleNativeMenuCommand(commandId)) を確認する。
 		if (!pieceEditor->HandleNativeMenuCommand(commandId))
 		{
 			return false;
 		}
 
+		// Native エディタ メニューの状態を進める。
 		UpdateNativeEditorMenu(hWnd);
 		return true;
 	}
 
+	// ウィンドウ Fullscreenを設定する。
 	void SetWindowFullscreen(HWND hWnd, bool fullscreen)
 	{
 		if (!hWnd || (g_isFullscreen == fullscreen))
 			return;
 
+		// 条件 (fullscreen) を確認する。
 		if (fullscreen)
 		{
 			g_windowStyle = static_cast<DWORD>(GetWindowLongPtr(hWnd, GWL_STYLE));
@@ -376,11 +452,15 @@ namespace
 			g_windowPlacement.length = sizeof(WINDOWPLACEMENT);
 			GetWindowPlacement(hWnd, &g_windowPlacement);
 
+			// monitorを用意する。
+			// monitor は MonitorFromWindow から取得した monitor。GetMonitorInfo に渡すときに使う。
 			HMONITOR monitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+			// monitorInfo は monitorInfoを保持し、GetMonitorInfo に渡すときに使う。
 			MONITORINFO monitorInfo = {};
 			monitorInfo.cbSize = sizeof(MONITORINFO);
 			GetMonitorInfo(monitor, &monitorInfo);
 
+			// ウィンドウ Long Ptrを設定する。
 			SetWindowLongPtr(hWnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
 			SetWindowLongPtr(hWnd, GWL_EXSTYLE, WS_EX_APPWINDOW);
 			SetWindowPos(
@@ -404,20 +484,24 @@ namespace
 				SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 		}
 
+		// g_isFullscreenを更新する。
 		g_isFullscreen = fullscreen;
 	}
 }
 
+// App_Fullscreenを設定する。
 void SetAppFullscreen(bool fullscreen)
 {
 	SetWindowFullscreen(g_mainWindow, fullscreen);
 }
 
+// App_Fullscreenを切り替える。
 void ToggleAppFullscreen()
 {
 	SetWindowFullscreen(g_mainWindow, !g_isFullscreen);
 }
 
+// App_Fullscreenに該当するか判定する。
 bool IsAppFullscreen()
 {
 	return g_isFullscreen;
@@ -427,13 +511,17 @@ bool IsAppFullscreen()
 // エントリーポイント。
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
+	// verifyTerrainEditor は verify 地形 Editorのフラグ。条件分岐の切り替えに使う。
+	const bool verifyTerrainEditor = lpCmdLine && std::strstr(lpCmdLine, "--verify-web-terrain-editor");
 #ifdef _DEBUG
 	_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
 #endif
 
 	// ウィンドウ生成に使用する変数。
 	WNDCLASSEX wcex;
+	// hWnd は hWndを保持し、条件を満たすか判定するために使う。
 	HWND hWnd;
+	// message は messageを保持し、条件を満たすか判定するために使う。
 	MSG message;
 
 	// ウィンドウクラスを設定する。
@@ -457,7 +545,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 	// ウィンドウを生成する。
 	RECT rect = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+	// style は styleを保持し、AdjustWindowRectEx に渡すときに使う。
 	DWORD style = WS_CAPTION | WS_SYSMENU;
+	// exStyle は exStyleを保持し、AdjustWindowRectEx に渡すときに使う。
 	DWORD exStyle = WS_EX_OVERLAPPEDWINDOW;
 	AdjustWindowRectEx(&rect, style, false, exStyle);
 	hWnd = CreateWindowEx(
@@ -471,12 +561,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	g_mainWindow = hWnd;
 
 	// ウィンドウを表示する。
-	ShowWindow(hWnd, nCmdShow);
+	if (!verifyTerrainEditor) ShowWindow(hWnd, nCmdShow);
 	UpdateWindow(hWnd);
 
+	// clientRectを用意する。
+	// clientRect は clientRectを保持し、GetClientRect に渡すときに使う。
 	RECT clientRect = {};
 	GetClientRect(hWnd, &clientRect);
+	// clientWidth は client 幅を保持し、条件を満たすか判定するために使う。
 	UINT clientWidth = static_cast<UINT>(clientRect.right - clientRect.left);
+	// clientHeight は client 高さを保持し、条件を満たすか判定するために使う。
 	UINT clientHeight = static_cast<UINT>(clientRect.bottom - clientRect.top);
 	if (clientWidth == 0) clientWidth = SCREEN_WIDTH;
 	if (clientHeight == 0) clientHeight = SCREEN_HEIGHT;
@@ -486,18 +580,30 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	{
 		Uninit();
 		UnregisterClass(wcex.lpszClassName, hInstance);
-		return 0;
+		return verifyTerrainEditor ? 2 : 0;
 	}
 
+	// 条件 (verifyTerrainEditor) を確認する。
+	if (verifyTerrainEditor)
+	{
+		// verified は verifiedのフラグ。条件分岐の切り替えに使う。
+		const bool verified = SceneWebTerrainEditor::Verify();
+		Uninit();
+		UnregisterClass(wcex.lpszClassName, hInstance);
+		return verified ? 0 : 2;
+	}
 	if (lpCmdLine != nullptr && std::strstr(lpCmdLine, "--verify-generation") != nullptr)
 	{
+		// verifyError は verify エラーを保持し、VerifyPreviewGenerationDeterminism に渡すときに使う。
 		std::string verifyError;
+		// verified は verifiedのフラグ。条件分岐の切り替えに使う。
 		const bool verified = SceneNaraku::VerifyPreviewGenerationDeterminism(verifyError);
 		if (!verified)
 		{
 			OutputDebugStringA(verifyError.c_str());
 		}
 		CreateDirectoryW(L"Assets/Temp", nullptr);
+		// resultFile は 結果 ファイルを保持し、関連する処理で状態や値を参照するために使う。
 		std::ofstream resultFile("Assets/Temp/generation_parity_result.txt", std::ios::trunc);
 		resultFile << (verified ? "OK" : "ERROR\n" + verifyError);
 		resultFile.close();
@@ -507,6 +613,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		return verified ? 0 : 2;
 	}
 
+	// エディタ メニュー Barを更新する。
 	g_editorMenuBar = CreateNarakuEditorNativeMenu();
 	g_pieceEditorMenuBar = CreateNarakuPieceEditorNativeMenu();
 	g_attackEditorMenuBar = CreateAttackEditorNativeMenu();
@@ -514,7 +621,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 	// フレームレートを制御する。
 	timeBeginPeriod(1);
+	// countStartTime は timeGetTime から取得した 件数 開始 時間。後続の計算や参照に使う。
 	DWORD countStartTime = timeGetTime();
+	// preExecTime は pre Exec 時間を作業値として保持し、処理中に更新する。
 	DWORD preExecTime = countStartTime;
 
 	// メッセージ処理と更新・描画を繰り返す。
@@ -534,7 +643,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		}
 		else
 		{
+			// nowTime は timeGetTime から取得した now 時間。後続の計算や参照に使う。
 			DWORD nowTime = timeGetTime();
+			// diff は diffを保持し、条件を満たすか判定するために使う。
 			float diff = static_cast<float>(nowTime - preExecTime);
 			if (diff >= 1000.0f / fFPS)
 			{
@@ -569,13 +680,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	DeleteFileW(L"Assets/Config/naraku_editor_preview.cfg");
 	UnregisterClass(wcex.lpszClassName, hInstance);
 
+	// 0を返す。
 	return 0;
 }
 
 // ウィンドウプロシージャ。
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
+	// isRepeatKey は is Repeat キーのフラグ。条件分岐の切り替えに使う。
 	const bool isRepeatKey = (lParam & 0x40000000) != 0;
+	// isF11 は isF11のフラグ。条件分岐の切り替えに使う。
 	const bool isF11 = (message == WM_KEYDOWN) && (wParam == VK_F11);
 	if (!isRepeatKey && isF11)
 	{
@@ -583,14 +697,17 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		return 0;
 	}
 
+	// 条件 (message == WM_MOUSEWHEEL) を確認する。
 	if (message == WM_MOUSEWHEEL)
 	{
 		PushMouseWheelDelta(static_cast<float>(GET_WHEEL_DELTA_WPARAM(wParam)) /
 			static_cast<float>(WHEEL_DELTA));
 	}
 
+	// 条件 (ImGui_ImplWin32_WndProcHandler(hWnd, message, wParam, lParam)) を確認する。
 	if (ImGui_ImplWin32_WndProcHandler(hWnd, message, wParam, lParam))
 		return true;
+	// (message) に応じて WM コマンド と WM サイズ と WM_DESTROY などの処理を振り分ける。
 	switch (message)
 	{
 	case WM_COMMAND:
@@ -603,7 +720,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		// 最小化中は描画領域を更新しない。
 		if (wParam != SIZE_MINIMIZED)
 		{
+			// width は LOWORD から取得した 幅。OnResizeDirectX に渡すときに使う。
 			UINT width = LOWORD(lParam);
+			// height は HIWORD から取得した 高さ。OnResizeDirectX に渡すときに使う。
 			UINT height = HIWORD(lParam);
 			OnResizeDirectX(width, height);
 		}
