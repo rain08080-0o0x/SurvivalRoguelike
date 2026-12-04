@@ -1,5 +1,5 @@
 $root = Split-Path -Parent $PSScriptRoot
-$cppPath = Join-Path $root "NarakuGame\Source\SceneNarakuProto.cpp"
+$cppPath = Join-Path $root "NarakuGame\Source\SceneNaraku.cpp"
 $lines = [System.IO.File]::ReadAllLines($cppPath, [System.Text.Encoding]::UTF8)
 
 # 行ベースで置換
@@ -62,7 +62,7 @@ for ($i = 0; $i -lt $lines.Length; $i++) {
     }
 
     # Shift
-    if ($line.Trim() -eq "bool SceneNarakuProto::IsShiftPress() const") {
+    if ($line.Trim() -eq "bool SceneNaraku::IsShiftPress() const") {
         $lines[$i+2] = "    if (IsActionDashStepPress()) return true;"
         Write-Host "Updated IsShiftPress at line $i"
     }
@@ -86,7 +86,7 @@ $newContent = [string]::Join("`r`n", $lines)
 if (!$newContent.Contains("GetMouseAimGroundPosition")) {
     $mouseAim = '
 
-SceneNarakuProto::Vec2 SceneNarakuProto::GetMouseAimGroundPosition()
+SceneNaraku::Vec2 SceneNaraku::GetMouseAimGroundPosition()
 {
     const POINT mousePos = GetMousePosition();
     HWND hWnd = GetActiveWindow();
@@ -103,7 +103,7 @@ SceneNarakuProto::Vec2 SceneNarakuProto::GetMouseAimGroundPosition()
     return Add(m_player.pos, Add(Mul(camRight, ndcX * aimRange), Mul(camForward, ndcY * aimRange)));
 }
 
-void SceneNarakuProto::UpdateAimDirectionFromMouse()
+void SceneNaraku::UpdateAimDirectionFromMouse()
 {
     const Vec2 targetGround = GetMouseAimGroundPosition();
     const Vec2 toTarget = Sub(targetGround, m_player.pos);
