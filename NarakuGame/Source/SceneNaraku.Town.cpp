@@ -11,6 +11,7 @@ using namespace SceneNarakuImplementation;
 
 namespace
 {
+    // kGroundMeals は kGroundMealsの固定値。対応する処理の既定値や計算の基準にする。
     constexpr SceneNaraku::MealDefinition kGroundMeals[] =
     {
         { SceneNaraku::MealId::FillingMeal, u8"まんぷく飯", 100, 0, 1.00f, 0, 0, 0, 0, 0, 0 },
@@ -19,18 +20,21 @@ namespace
         { SceneNaraku::MealId::MountainSalad, u8"山菜サラダ", 400, 2, .25f, 0, 0, .20f, .20f, 0, 4 },
         { SceneNaraku::MealId::ChefChoice, u8"おまかせセット", 500, 3, .20f, .08f, .08f, 0, 0, 0, 3 },
     };
+    // kSecondMeals は kSecondMealsの固定値。対応する処理の既定値や計算の基準にする。
     constexpr SceneNaraku::MealDefinition kSecondMeals[] =
     {
         { SceneNaraku::MealId::FreshFish, u8"フレッシュフィッシュ", 100, 1, .30f, .10f, .10f, 0, 0, 0, 4 },
         { SceneNaraku::MealId::BaseSalad, u8"サラダ", 200, 2, .30f, 0, 0, .30f, 0, 0, 4 },
         { SceneNaraku::MealId::HeartySet, u8"がっつり定食", 300, 3, .30f, .25f, .25f, .25f, 0, 0, 3 },
     };
+    // kForwardMeals は kForwardMealsの固定値。対応する処理の既定値や計算の基準にする。
     constexpr SceneNaraku::MealDefinition kForwardMeals[] =
     {
         { SceneNaraku::MealId::FieldPaste, u8"行動食とペースト食", 100, 3, .50f, .50f, .50f, .50f, 0, .50f, 3 },
     };
 }
 
+// Use_Mealの条件を満たす場合に処理する。
 bool SceneNaraku::TryUseMeal(const MealDefinition& meal)
 {
     if (m_money < meal.price)
@@ -50,6 +54,7 @@ bool SceneNaraku::TryUseMeal(const MealDefinition& meal)
     return true;
 }
 
+// Meal_Buffの状態を進める。
 void SceneNaraku::UpdateMealBuff(float realSeconds)
 {
     if (m_activeMeal == MealId::None || m_mealBuffRemainingSeconds <= 0.0f) return;
@@ -57,6 +62,7 @@ void SceneNaraku::UpdateMealBuff(float realSeconds)
     if (m_mealBuffRemainingSeconds <= 0.0f) m_activeMeal = MealId::None;
 }
 
+// 所持品を描画する。
 void SceneNaraku::DrawInventory()
 {
     // 所持品ウィンドウの初期位置を指定します。
@@ -68,6 +74,7 @@ void SceneNaraku::DrawInventory()
     // 所持品ウィンドウを開始します。
     NarakuUi::Begin(u8"所持品", nullptr, ImGuiWindowFlags_NoCollapse);
 
+    // 条件 (ImGui::Button(u8"← [LB] 地図", ImVec2(140.0f, 28.0f))) を確認する。
     if (ImGui::Button(u8"← [LB] 地図", ImVec2(140.0f, 28.0f))) { m_activeMenuTab = MenuTab::Map; m_inventoryMapShowingMap = true; }
     ImGui::SameLine();
     ImGui::TextColored(ImVec4(0.3f, 0.9f, 1.0f, 1.0f), u8"【 所持品 】");
@@ -76,7 +83,10 @@ void SceneNaraku::DrawInventory()
     ImGui::SameLine();
     ImGui::TextDisabled(u8" (LB/RB 切替, [B/Esc] 閉じる)");
 
+    // 現在 Weightを用意する。
+    // currentWeight は GetCurrentWeight から取得した 現在 Weight。Text に渡すときに使う。
     const float currentWeight = GetCurrentWeight();
+    // maxWeight は GetMaxWeight から取得した 最大 Weight。Text に渡すときに使う。
     const float maxWeight = GetMaxWeight();
     ImGui::Text(u8"重量: %.0f / %.0f  %.0f%%", currentWeight, maxWeight, currentWeight / maxWeight * 100.0f);
     ImGui::Separator();
@@ -94,6 +104,7 @@ void SceneNaraku::DrawInventory()
 
         // 未鑑定中は重量だけを見せ、売値は帰還鑑定まで伏せます。
         const std::size_t typeIndex = static_cast<std::size_t>(item.type);
+        // identified は identifiedのフラグ。条件分岐の切り替えに使う。
         const bool identified = typeIndex < m_identifiedRelics.size() && m_identifiedRelics[typeIndex];
         if (identified)
         {
@@ -110,6 +121,7 @@ void SceneNaraku::DrawInventory()
         // クリックされた旧器を選択状態にします。
         if (ImGui::Selectable(label, m_selectedInventory == i)) m_selectedInventory = i;
 
+        // IDを取り出す。
         ImGui::PopID();
     }
 
@@ -141,6 +153,7 @@ void SceneNaraku::DrawInventory()
         }
     }
 
+    // Separatorを処理する。
     ImGui::Separator();
     ImGui::Text(u8"食料: %d（重量 %d）", m_foodCount, m_foodCount);
     if (m_overlayReturnMode != Mode::Surface && m_foodCount > 0 &&
@@ -164,6 +177,7 @@ void SceneNaraku::DrawInventory()
         return;
     }
 
+    // Separatorを処理する。
     ImGui::Separator();
     ImGui::Text(u8"行動食1号: %d（重量 %.0f）", m_rationOneCount, m_rationOneCount * kRationOneWeight);
     if (m_overlayReturnMode != Mode::Surface && m_rationOneCount > 0 &&
@@ -176,6 +190,7 @@ void SceneNaraku::DrawInventory()
     if (m_rationHydrationPenaltyTimer > 0.0f)
         ImGui::TextDisabled(u8"水分消費1.25倍: %.1f秒", m_rationHydrationPenaltyTimer);
 
+    // Textを処理する。
     ImGui::Text(u8"見たことない魚: 生 %d / 調理済み %d（重量 各%.0f）",
         m_rawFishCount, m_cookedFishCount, kUnknownFishWeight);
     if (m_overlayReturnMode != Mode::Surface && m_rawFishCount > 0 &&
@@ -189,7 +204,9 @@ void SceneNaraku::DrawInventory()
         ImGui::End();
         return;
     }
+    // fishNames は fishNamesを保持し、Text に渡すときに使う。
     static const char* fishNames[] = { u8"魚（小）", u8"魚（中）", u8"魚（大）" };
+    // sizeが3未満の範囲を順に処理する。各回で IDを積む。Textを処理する。
     for (int size = 0; size < 3; ++size)
     {
         ImGui::PushID(3000 + size);
@@ -212,8 +229,10 @@ void SceneNaraku::DrawInventory()
     ImGui::Text(u8"カートリッジ: %d（重量 %.0f）", m_cartridgeCount,
         m_cartridgeCount * kCartridgeWeight);
 
+    // Separatorを処理する。
     ImGui::Separator();
     ImGui::Text(u8"水分: %.1f / 100", m_hydration);
+    // iがstatic_cast<int>(m_waterBottles.size())未満の範囲を順に処理する。各回で IDを積む。Textを処理する。
     for (int i = 0; i < static_cast<int>(m_waterBottles.size()); ++i)
     {
         WaterBottle& bottle = m_waterBottles[static_cast<std::size_t>(i)];
@@ -240,16 +259,22 @@ void SceneNaraku::DrawInventory()
         ImGui::PopID();
     }
     ImGui::Text(u8"料理セット: %d個", static_cast<int>(m_cookingKits.size()));
+    // iがstatic_cast<int>(m_cookingKits.size())未満の範囲を順に処理する。各回で TextDisabledを処理する。
     for (int i = 0; i < static_cast<int>(m_cookingKits.size()); ++i)
         ImGui::TextDisabled(u8"  %d: 残り%d/5回", i + 1, m_cookingKits[static_cast<std::size_t>(i)].remainingUses);
 
+    // Separatorを処理する。
     ImGui::Separator();
     auto& accessibleLights = GetAccessibleLights();
-    ImGui::Text(u8"ライト: %d個 / %s", static_cast<int>(accessibleLights.size()),
-        m_portableLightOn ? u8"点灯中" : u8"消灯中");
+    if (m_webTerrainTrial)
+        ImGui::Text(u8"試作用ライト: 使用時間無制限 / %s", m_portableLightOn ? u8"点灯中" : u8"消灯中");
+    else
+        ImGui::Text(u8"ライト: %d個 / %s", static_cast<int>(accessibleLights.size()),
+            m_portableLightOn ? u8"点灯中" : u8"消灯中");
     ImGui::BeginDisabled(!m_portableLightOn && !IsPortableLightAvailable());
     if (ImGui::Button(m_portableLightOn ? u8"ライトを消灯" : u8"ライトを点灯")) TogglePortableLight();
     ImGui::EndDisabled();
+    // iがstatic_cast<int>(accessibleLights.size())未満の範囲を順に処理する。各回で IDを積む。Textを処理する。
     for (int i = 0; i < static_cast<int>(accessibleLights.size()); ++i)
     {
         PortableLight& light = accessibleLights[static_cast<std::size_t>(i)];
@@ -275,10 +300,12 @@ void SceneNaraku::DrawInventory()
     // 所持品ウィンドウを閉じます。
     ImGui::End();
 }
+// Relic_Promptを描画する。
 void SceneNaraku::DrawRelicPrompt()
 {
     // メインウィンドウの作業領域中央へ、確認ウィンドウ自身の中央を合わせます。
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    // center は 中心を保持し、SetNextWindowPos に渡すときに使う。
     const ImVec2 center(
         viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
         viewport->WorkPos.y + viewport->WorkSize.y * 0.5f);
@@ -354,6 +381,7 @@ void SceneNaraku::DrawRelicPrompt()
     ImGui::End();
 }
 
+// 帰還 Confirmを描画する。
 void SceneNaraku::DrawReturnConfirm()
 {
     ImGui::SetNextWindowPos(ImVec2(460.0f, 230.0f), ImGuiCond_Always);
@@ -366,27 +394,34 @@ void SceneNaraku::DrawReturnConfirm()
     ImGui::End();
 }
 
+// 水場 Promptを描画する。
 void SceneNaraku::DrawWaterPrompt()
 {
+    // viewport は GetMainViewport から取得した viewport。後続の計算や参照に使う。
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    // center は 中心を保持し、SetNextWindowPos に渡すときに使う。
     const ImVec2 center(
         viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
         viewport->WorkPos.y + viewport->WorkSize.y * 0.5f);
     ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(430.0f, 190.0f), ImGuiCond_Always);
     NarakuUi::Begin(u8"水場", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
+    // waterType は waterTypeを保持し、Text に渡すときに使う。
     const char* waterType = (m_pendingWaterFlags & NarakuMap::CellAttributeWaterLake) != 0u
         ? u8"湖" : ((m_pendingWaterFlags & NarakuMap::CellAttributeWaterPond) != 0u ? u8"池" : u8"溜り");
     ImGui::Text(u8"水場区分: %s", waterType);
     ImGui::Text(u8"現在の水分: %.1f / 100", m_hydration);
     ImGui::TextDisabled(u8"奈落の水は未煮沸です。直接飲むと食中毒の可能性があります。");
 
+    // 条件 (m_hydration < kHydrationMaximum && ImGui::Button(u8"直接飲む（水分+25）", ImVec2(190.0f,  など を確認する。
     if (m_hydration < kHydrationMaximum && ImGui::Button(u8"直接飲む（水分+25）", ImVec2(190.0f, 0.0f)))
     {
         DrinkWater(kWaterDrinkAmount, WaterQuality::Unboiled, GetWaterFoodPoisoningChance());
         m_mode = Mode::Explore;
     }
 
+    // emptyBottleを用意する。
+    // emptyBottle は find_if から取得した emptyBottle。後続処理を続けられるか判定するために使う。
     const auto emptyBottle = std::find_if(m_waterBottles.begin(), m_waterBottles.end(),
         [](const WaterBottle& bottle) { return bottle.amount <= 0.0f; });
     if (emptyBottle != m_waterBottles.end() && ImGui::Button(u8"空の水筒へ汲む（100）", ImVec2(190.0f, 0.0f)))
@@ -399,26 +434,32 @@ void SceneNaraku::DrawWaterPrompt()
     }
     if (emptyBottle == m_waterBottles.end()) ImGui::TextDisabled(u8"空の水筒がありません。");
 
+    // 条件 (NarakuUi::BackButton(u8"戻る")) を確認する。
     if (NarakuUi::BackButton(u8"戻る")) m_mode = Mode::Explore;
     ImGui::End();
 }
 
+// Abandon_Confirmを描画する。
 void SceneNaraku::DrawAbandonConfirm()
 {
     ImGui::SetNextWindowPos(ImVec2(440.0f, 220.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(440.0f, 190.0f), ImGuiCond_Always);
     NarakuUi::Begin(u8"探窟放棄の確認", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
-    ImGui::TextWrapped(u8"今回持ち込んだ物と取得物、帰還報酬を失い、レベル進行が0.5戻ります。満腹度と水分は維持されます。");
+    ImGui::TextWrapped(m_webTerrainTrial ? u8"Web地形試作を終了してタイトルへ戻ります。" :
+        u8"今回持ち込んだ物と取得物、帰還報酬を失い、レベル進行が0.5戻ります。満腹度と水分は維持されます。");
     if (ImGui::Button(u8"放棄する", ImVec2(130.0f, 0.0f))) AbandonDive();
     ImGui::SameLine();
     if (NarakuUi::BackButton(u8"戻る", ImVec2(130.0f, 0.0f))) m_mode = Mode::Inventory;
     ImGui::End();
 }
 
+// 現在 状態を描画する。
 void SceneNaraku::DrawCurrentStatus()
 {
     if (!ImGui::CollapsingHeader(u8"現在のステータス", ImGuiTreeNodeFlags_DefaultOpen)) return;
 
+    // equipmentを用意する。
+    // equipment は GetEquipmentBonus から取得した equipment。Text に渡すときに使う。
     const EquipmentBonus equipment = GetEquipmentBonus();
     ImGui::Text(u8"装備  頭:%s / 胴:%s / 武器:%s", GetArmorName(m_equippedHeadArmor),
         GetArmorName(m_equippedBodyArmor), GetWeaponName(m_equippedWeapon));
@@ -434,12 +475,15 @@ void SceneNaraku::DrawCurrentStatus()
     ImGui::Text(u8"装備HP回復 %.2f/s", equipment.hpRecoveryPerSecond);
 }
 
+// 地上施設 Navigationを描画する。
 void SceneNaraku::DrawTownNavigation()
 {
     ImGui::Separator();
     ImGui::TextUnformatted(u8"地上施設");
+    // drawDestination は draw 移動先を保持し、関連する処理で状態や値を参照するために使う。
     const auto drawDestination = [this](const char* label, Mode destination)
     {
+        // locked は lockedのフラグ。条件分岐の切り替えに使う。
         const bool locked = destination == Mode::QuestDesk && !IsQuestDeskUnlocked();
         ImGui::BeginDisabled(m_mode == destination || locked);
         if (ImGui::Button(label, ImVec2(120.0f, 0.0f))) m_mode = destination;
@@ -458,6 +502,7 @@ void SceneNaraku::DrawTownNavigation()
     drawDestination(u8"依頼受付", Mode::QuestDesk);
 }
 
+// 地上施設 フレームを描画する。
 void SceneNaraku::DrawTownFrame(
     const char* title,
     const std::function<void()>& drawCenterContent,
@@ -470,6 +515,7 @@ void SceneNaraku::DrawTownFrame(
     std::snprintf(windowTitleWithId, sizeof(windowTitleWithId), "%s###TownMainWindow",
         (title != nullptr && title[0] != '\0') ? title : u8"拠点");
 
+    // Next ウィンドウ Posを設定する。
     ImGui::SetNextWindowPos(ImVec2(100.0f, 40.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(1180.0f, 760.0f), ImGuiCond_FirstUseEver);
     if (!NarakuUi::Begin(windowTitleWithId, nullptr, ImGuiWindowFlags_NoCollapse))
@@ -478,8 +524,16 @@ void SceneNaraku::DrawTownFrame(
         return;
     }
 
-    if (NarakuUi::BackButton(returnLabel, ImVec2(140.0f, 0.0f))) m_mode = returnMode;
-    if (m_mode == Mode::Restaurant || m_mode == Mode::QuestDesk)
+    // web 地表 商店を用意する。
+    // webSurfaceShop は webSurfaceShopのフラグ。条件分岐の切り替えに使う。
+    const bool webSurfaceShop = m_webTerrainTrial && returnMode == Mode::Surface;
+    if (NarakuUi::BackButton(webSurfaceShop ? u8"街へ戻る" : returnLabel, ImVec2(140.0f, 0.0f)))
+    {
+        m_mode = webSurfaceShop ? Mode::Explore : returnMode;
+        ImGui::End();
+        return;
+    }
+    if (!webSurfaceShop && (m_mode == Mode::Restaurant || m_mode == Mode::QuestDesk))
     {
         ImGui::SameLine();
         ImGui::BeginDisabled(m_mode == Mode::Restaurant && !IsQuestDeskUnlocked());
@@ -492,12 +546,14 @@ void SceneNaraku::DrawTownFrame(
     }
     ImGui::Spacing();
 
+    // 条件 (ImGui::BeginTable("Town3PaneTable", 3, ImGuiTableFlags_BordersInnerV | ImGuiTable など を確認する。
     if (ImGui::BeginTable("Town3PaneTable", 3, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_Resizable))
     {
         ImGui::TableSetupColumn("LeftPane", ImGuiTableColumnFlags_WidthStretch, 0.30f);
         ImGui::TableSetupColumn("CenterPane", ImGuiTableColumnFlags_WidthStretch, 0.40f);
         ImGui::TableSetupColumn("RightPane", ImGuiTableColumnFlags_WidthStretch, 0.30f);
 
+        // TableNextRowを処理する。
         ImGui::TableNextRow();
 
         // 左ペイン (30%): 装備情報・次回持ち込み品
@@ -515,15 +571,19 @@ void SceneNaraku::DrawTownFrame(
         ImGui::TableSetColumnIndex(2);
         DrawTownRightPane();
 
+        // Tableを終える。
         ImGui::EndTable();
     }
 
+    // Endを処理する。
     ImGui::End();
 
+    // 商店 Transaction Modalを描画する。
     DrawShopTransactionModal();
     DrawArmoryPurchaseModal();
 }
 
+// 地上施設 Left Paneを描画する。
 void SceneNaraku::DrawTownLeftPane()
 {
     ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), u8"【装備情報】");
@@ -540,14 +600,18 @@ void SceneNaraku::DrawTownLeftPane()
         ImGui::TextColored(ImVec4(0.35f, 1.0f, 0.65f, 1.0f), u8"※未知の装備セット発動中");
     }
 
+    // Spacingを処理する。
     ImGui::Spacing();
     ImGui::Spacing();
 
+    // TextColoredを処理する。
     ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), u8"【次回持ち込みアイテム】");
     ImGui::Separator();
 
+    // 条件 (ImGui::BeginChild("TownLoadoutItemsList", ImVec2(0.0f, 320.0f), true)) を確認する。
     if (ImGui::BeginChild("TownLoadoutItemsList", ImVec2(0.0f, 320.0f), true))
     {
+        // hasItem は has アイテムのフラグ。条件分岐の切り替えに使う。
         bool hasItem = false;
         if (m_loadoutFoodCount > 0)
         {
@@ -563,7 +627,8 @@ void SceneNaraku::DrawTownLeftPane()
         if (m_loadoutRawFishCount > 0) { ImGui::BulletText(u8"見たことない魚 x %d", m_loadoutRawFishCount); hasItem = true; }
         if (m_loadoutCookedFishCount > 0) { ImGui::BulletText(u8"調理済みの魚 x %d", m_loadoutCookedFishCount); hasItem = true; }
         if (m_loadoutCartridgeCount > 0) { ImGui::BulletText(u8"カートリッジ x %d", m_loadoutCartridgeCount); hasItem = true; }
-        for (std::size_t i = 0; i < m_storedWaterBottles.size(); ++i)
+        // m_storedWaterBottlesの要素数分を順に処理する。各回で BulletTextを処理する。has アイテムを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_storedWaterBottles.size(); ++i)
         {
             const auto& bottle = m_storedWaterBottles[i];
             if (bottle.selectedForLoadout)
@@ -572,7 +637,8 @@ void SceneNaraku::DrawTownLeftPane()
                 hasItem = true;
             }
         }
-        for (std::size_t i = 0; i < m_storedCookingKits.size(); ++i)
+        // m_storedCookingKitsの要素数分を順に処理する。各回で BulletTextを処理する。has アイテムを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_storedCookingKits.size(); ++i)
         {
             const auto& kit = m_storedCookingKits[i];
             if (kit.selectedForLoadout)
@@ -581,7 +647,8 @@ void SceneNaraku::DrawTownLeftPane()
                 hasItem = true;
             }
         }
-        for (std::size_t i = 0; i < m_storedPortableLights.size(); ++i)
+        // m_storedPortableLightsの要素数分を順に処理する。各回で BulletTextを処理する。has アイテムを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_storedPortableLights.size(); ++i)
         {
             const auto& light = m_storedPortableLights[i];
             if (light.selectedForLoadout)
@@ -591,7 +658,8 @@ void SceneNaraku::DrawTownLeftPane()
                 hasItem = true;
             }
         }
-        for (std::size_t i = 0; i < static_cast<std::size_t>(RelicType::Count); ++i)
+        // iがstatic_cast<std::size_t>(RelicType::Count)未満の範囲を順に処理する。各回で BulletTextを処理する。has アイテムを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < static_cast<std::size_t>(RelicType::Count); ++i)
         {
             if (m_loadoutRelics[i] > 0)
             {
@@ -606,10 +674,13 @@ void SceneNaraku::DrawTownLeftPane()
     }
     ImGui::EndChild();
 
+    // loadoutWeightを用意する。
+    // loadoutWeight は loadoutWeightを保持し、条件を満たすか判定するために使う。
     float loadoutWeight = 10.0f + static_cast<float>(m_loadoutFoodCount + m_loadoutHeatedFoodCount);
     loadoutWeight += static_cast<float>(m_loadoutRationOneCount) * kRationOneWeight;
     loadoutWeight += static_cast<float>(m_loadoutRawFishCount + m_loadoutCookedFishCount) * kUnknownFishWeight;
-    for (size_t i = 0; i < m_loadoutRawSizedFish.size(); ++i)
+    // m_loadoutRawSizedFishの要素数分を順に処理する。各回で loadoutWeightを更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t i = 0; i < m_loadoutRawSizedFish.size(); ++i)
         loadoutWeight += static_cast<float>(m_loadoutRawSizedFish[i] + m_loadoutCookedSizedFish[i]) * kSizedFishWeights[i];
     loadoutWeight += static_cast<float>(m_loadoutCartridgeCount) * kCartridgeWeight;
     loadoutWeight += static_cast<float>(std::count_if(m_storedWaterBottles.begin(), m_storedWaterBottles.end(),
@@ -618,10 +689,12 @@ void SceneNaraku::DrawTownLeftPane()
         [](const CookingKit& k) { return k.selectedForLoadout; })) * kCookingKitWeight;
     loadoutWeight += static_cast<float>(std::count_if(m_storedPortableLights.begin(), m_storedPortableLights.end(),
         [](const PortableLight& light) { return light.selectedForLoadout; })) * kPortableLightWeight;
-    for (std::size_t i = 0; i < static_cast<std::size_t>(RelicType::Count); ++i)
+    // iがstatic_cast<std::size_t>(RelicType::Count)未満の範囲を順に処理する。各回で loadoutWeightを更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < static_cast<std::size_t>(RelicType::Count); ++i)
     {
         loadoutWeight += GetRelicWeight(static_cast<RelicType>(i)) * static_cast<float>(m_loadoutRelics[i]);
     }
+    // maxWeight は GetMaxWeight から取得した 最大 Weight。後続処理を続けられるか判定するために使う。
     const float maxWeight = GetMaxWeight();
     ImGui::Spacing();
     ImGui::Text(u8"開始重量: %.0f / %.0f", loadoutWeight, maxWeight);
@@ -631,17 +704,21 @@ void SceneNaraku::DrawTownLeftPane()
     }
 }
 
+// 地上施設 Right Paneを描画する。
 void SceneNaraku::DrawTownRightPane()
 {
     ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), u8"【プレイヤー情報】");
     ImGui::Separator();
 
+    // 条件 (ImGui::BeginTable("PlayerStatusTable", 2, ImGuiTableFlags_Borders | ImGuiTableFla など を確認する。
     if (ImGui::BeginTable("PlayerStatusTable", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
     {
         ImGui::TableSetupColumn(u8"項目", ImGuiTableColumnFlags_WidthFixed, 140.0f);
         ImGui::TableSetupColumn(u8"内容", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableHeadersRow();
 
+        // addRowを用意する。
+        // addRow は add 行を保持し、関連する処理で状態や値を参照するために使う。
         auto addRow = [](const char* label, const char* value) {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
@@ -650,60 +727,83 @@ void SceneNaraku::DrawTownRightPane()
             ImGui::TextUnformatted(value);
         };
 
+        // bufを用意する。
+        // buf は bufを保持し、snprintf に渡すときに使う。
         char buf[128];
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%d", m_level);
         addRow(u8"Lv", buf);
 
+        // addRowを処理する。
         addRow(u8"階級", GetRankName(m_adventurerRank));
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%d G", m_money);
         addRow(u8"所持金", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.0f (%.0f)", GetMaxHp(), m_player.hp);
         addRow(u8"最大HP(現在HP)", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.0f", GetMaxStamina());
         addRow(u8"最大スタミナ", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.0f (%.0f)", GetMaxMental(), m_player.mental);
         addRow(u8"最大精神力(現在精神力)", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.0f", GetMaxWeight());
         addRow(u8"最大重量", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.0f", m_fullness);
         addRow(u8"満腹度", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.0f", m_hydration);
         addRow(u8"水分", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.1f", GetAttackPower());
         addRow(u8"攻撃力", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.0f%%", GetDefenseMultiplier() * 100.0f);
         addRow(u8"防御力", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.1f /s", m_debugPlayerParams.staminaRecoverPerSecond * GetStaminaRecoveryMultiplier());
         addRow(u8"スタミナ回復速度", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.0f%%", GetMiningSpeedMultiplier() * 100.0f);
         addRow(u8"採掘速度", buf);
 
+        // snprintfを処理する。
         std::snprintf(buf, sizeof(buf), "%.2fm/s : %.2fm/s", GetRopeSpeed(true), GetRopeSpeed(false));
         addRow(u8"ロープ昇降速度", buf);
 
+        // Tableを終える。
         ImGui::EndTable();
     }
 
+    // Spacingを処理する。
     ImGui::Spacing();
+    // kWeekdayNames は kWeekdayNamesを保持し、Text に渡すときに使う。
     static const char* kWeekdayNames[] = { u8"月", u8"火", u8"水", u8"木", u8"金", u8"土", u8"日" };
     const int weekSecond = static_cast<int>(std::fmod(std::max(0.0, m_gameWeekSeconds), kGameWeekSeconds));
+    // day は dayを保持し、配列や一覧の参照位置を指定する。
     const int day = weekSecond / static_cast<int>(kGameDaySeconds);
     const int daySecond = weekSecond % static_cast<int>(kGameDaySeconds);
+    // hour は hourを保持し、Text に渡すときに使う。
     const int hour = daySecond / 3600;
+    // minute は minuteを保持し、Text に渡すときに使う。
     const int minute = (daySecond % 3600) / 60;
 
+    // TextColoredを処理する。
     ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), u8"【日時】");
     ImGui::SameLine();
     ImGui::Text(u8"%d日目 %s曜日 %02d:%02d", m_totalGameDay, kWeekdayNames[day], hour, minute);
@@ -717,6 +817,7 @@ void SceneNaraku::DrawTownRightPane()
     }
 }
 
+// Homeを描画する。
 void SceneNaraku::DrawHome()
 {
     DrawTownFrame(u8"自宅 - 潜行準備", [this]()
@@ -726,11 +827,14 @@ void SceneNaraku::DrawHome()
             ImGui::TextWrapped(u8"欲望の揺籃: 図鑑登録・実績解除済み / 物語の進行条件を達成");
         ImGui::Separator();
 
+        // TextColoredを処理する。
         ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.3f, 1.0f), u8"【装備選択】");
         ImGui::Text(u8"頭装備:");
-        for (std::size_t i = 0; i < m_ownedHeadArmor.size(); ++i)
+        // m_ownedHeadArmorの要素数分を順に処理する。各回で IDを積む。m_equippedHeadArmorを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_ownedHeadArmor.size(); ++i)
         {
             if (!m_ownedHeadArmor[i]) continue;
+            // tier は tierを保持し、条件を満たすか判定するために使う。
             const ArmorTier tier = static_cast<ArmorTier>(i);
             ImGui::PushID(static_cast<int>(i));
             if (ImGui::RadioButton(GetArmorName(tier), m_equippedHeadArmor == tier)) { m_equippedHeadArmor = tier; SaveProgress(); }
@@ -739,10 +843,13 @@ void SceneNaraku::DrawHome()
             ImGui::PopID();
         }
 
+        // Textを処理する。
         ImGui::Text(u8"胴装備:");
-        for (std::size_t i = 0; i < m_ownedBodyArmor.size(); ++i)
+        // m_ownedBodyArmorの要素数分を順に処理する。各回で IDを積む。m_equippedBodyArmorを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_ownedBodyArmor.size(); ++i)
         {
             if (!m_ownedBodyArmor[i]) continue;
+            // tier は tierを保持し、条件を満たすか判定するために使う。
             const ArmorTier tier = static_cast<ArmorTier>(i);
             ImGui::PushID(100 + static_cast<int>(i));
             if (ImGui::RadioButton(GetArmorName(tier), m_equippedBodyArmor == tier)) { m_equippedBodyArmor = tier; SaveProgress(); }
@@ -751,10 +858,13 @@ void SceneNaraku::DrawHome()
             ImGui::PopID();
         }
 
+        // Textを処理する。
         ImGui::Text(u8"武器:");
-        for (std::size_t i = 0; i < m_ownedWeapons.size(); ++i)
+        // m_ownedWeaponsの要素数分を順に処理する。各回で IDを積む。m_equippedWeaponを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_ownedWeapons.size(); ++i)
         {
             if (!m_ownedWeapons[i]) continue;
+            // tier は tierを保持し、条件を満たすか判定するために使う。
             const WeaponTier tier = static_cast<WeaponTier>(i);
             ImGui::PushID(200 + static_cast<int>(i));
             if (ImGui::RadioButton(GetWeaponName(tier), m_equippedWeapon == tier)) { m_equippedWeapon = tier; SaveProgress(); }
@@ -763,6 +873,7 @@ void SceneNaraku::DrawHome()
             ImGui::PopID();
         }
 
+        // Separatorを処理する。
         ImGui::Separator();
         ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.3f, 1.0f), u8"【持ち込み品調整】");
         ImGui::Text(u8"食料  保管:%d  持込:%d", m_storedFoodCount, m_loadoutFoodCount);
@@ -771,29 +882,38 @@ void SceneNaraku::DrawHome()
         ImGui::SameLine();
         if (ImGui::SmallButton(u8"+##food")) { m_loadoutFoodCount = std::min(m_storedFoodCount, m_loadoutFoodCount + 1); SaveProgress(); }
 
+        // Textを処理する。
         ImGui::Text(u8"加熱食料  保管:%d  持込:%d", m_storedHeatedFoodCount, m_loadoutHeatedFoodCount);
         ImGui::SameLine();
         if (ImGui::SmallButton(u8"-##heatedFood")) { m_loadoutHeatedFoodCount = std::max(0, m_loadoutHeatedFoodCount - 1); SaveProgress(); }
         ImGui::SameLine();
         if (ImGui::SmallButton(u8"+##heatedFood")) { m_loadoutHeatedFoodCount = std::min(m_storedHeatedFoodCount, m_loadoutHeatedFoodCount + 1); SaveProgress(); }
 
+        // 描画 件数 Loadoutを用意する。
+        // drawCountLoadout は draw 件数 Loadoutを保持し、処理対象の数や範囲を決めるために使う。
         auto drawCountLoadout = [this](const char* label, const char* id, int stored, int& loadout)
         {
             ImGui::Text(u8"%s  保管:%d  持込:%d", label, stored, loadout);
             ImGui::SameLine();
+            // minus は minusを保持し、条件を満たすか判定するために使う。
             std::string minus = std::string("-##") + id;
             if (ImGui::SmallButton(minus.c_str())) { loadout = std::max(0, loadout - 1); SaveProgress(); }
             ImGui::SameLine();
+            // plus は plusを保持し、条件を満たすか判定するために使う。
             std::string plus = std::string("+##") + id;
             if (ImGui::SmallButton(plus.c_str())) { loadout = std::min(stored, loadout + 1); SaveProgress(); }
         };
         drawCountLoadout(u8"行動食1号", "rationOne", m_storedRationOneCount, m_loadoutRationOneCount);
         drawCountLoadout(u8"見たことない魚", "rawFish", m_storedRawFishCount, m_loadoutRawFishCount);
         drawCountLoadout(u8"調理済みの魚", "cookedFish", m_storedCookedFishCount, m_loadoutCookedFishCount);
+        // sizedFishNames は sizedFishNamesを保持し、string に渡すときに使う。
         static const char* sizedFishNames[] = { u8"魚（小）", u8"魚（中）", u8"魚（大）" };
+        // sizeが3未満の範囲を順に処理する。各回で 描画 件数 Loadoutを処理する。
         for (int size = 0; size < 3; ++size)
         {
+            // rawId は raw IDを保持し、drawCountLoadout に渡すときに使う。
             const std::string rawId = "rawSizedFish" + std::to_string(size);
+            // cookedId は cooked IDを保持し、drawCountLoadout に渡すときに使う。
             const std::string cookedId = "cookedSizedFish" + std::to_string(size);
             drawCountLoadout((std::string(sizedFishNames[size]) + u8" 生").c_str(), rawId.c_str(),
                 m_storedRawSizedFish[static_cast<size_t>(size)], m_loadoutRawSizedFish[static_cast<size_t>(size)]);
@@ -802,6 +922,7 @@ void SceneNaraku::DrawHome()
         }
         drawCountLoadout(u8"カートリッジ", "cartridge", m_storedCartridgeCount, m_loadoutCartridgeCount);
 
+        // iがstatic_cast<int>(m_storedWaterBottles.size())未満の範囲を順に処理する。各回で IDを積む。進行状況を保存する。
         for (int i = 0; i < static_cast<int>(m_storedWaterBottles.size()); ++i)
         {
             WaterBottle& bottle = m_storedWaterBottles[static_cast<std::size_t>(i)];
@@ -811,6 +932,7 @@ void SceneNaraku::DrawHome()
             ImGui::Text(u8"水筒%d %.0f/100（%s） 重量15", i + 1, bottle.amount, GetWaterQualityName(bottle.quality));
             ImGui::PopID();
         }
+        // iがstatic_cast<int>(m_storedCookingKits.size())未満の範囲を順に処理する。各回で IDを積む。進行状況を保存する。
         for (int i = 0; i < static_cast<int>(m_storedCookingKits.size()); ++i)
         {
             CookingKit& kit = m_storedCookingKits[static_cast<std::size_t>(i)];
@@ -820,6 +942,7 @@ void SceneNaraku::DrawHome()
             ImGui::Text(u8"料理セット%d 残り%d/5回 重量5", i + 1, kit.remainingUses);
             ImGui::PopID();
         }
+        // iがstatic_cast<int>(m_storedPortableLights.size())未満の範囲を順に処理する。各回で IDを積む。進行状況を保存する。
         for (int i = 0; i < static_cast<int>(m_storedPortableLights.size()); ++i)
         {
             PortableLight& light = m_storedPortableLights[static_cast<std::size_t>(i)];
@@ -831,10 +954,13 @@ void SceneNaraku::DrawHome()
             ImGui::PopID();
         }
 
+        // iがstatic_cast<std::size_t>(RelicType::Count)未満の範囲を順に処理する。各回で IDを積む。Textを処理する。
         for (std::size_t i = 0; i < static_cast<std::size_t>(RelicType::Count); ++i)
         {
+            // type は typeを保持し、CountStoredRelics に渡すときに使う。
             const RelicType type = static_cast<RelicType>(i);
             ImGui::PushID(300 + static_cast<int>(i));
+            // storedCount は CountStoredRelics から取得した stored 件数。Text に渡すときに使う。
             const int storedCount = CountStoredRelics(type);
             ImGui::Text(u8"%s  保管:%d  持込:%d", GetRelicTypeName(type), storedCount, m_loadoutRelics[i]);
             ImGui::SameLine();
@@ -844,10 +970,13 @@ void SceneNaraku::DrawHome()
             ImGui::PopID();
         }
 
+        // loadoutWeightを用意する。
+        // loadoutWeight は loadoutWeightを作業値として保持し、処理中に更新する。
         float loadoutWeight = 10.0f + static_cast<float>(m_loadoutFoodCount + m_loadoutHeatedFoodCount);
         loadoutWeight += static_cast<float>(m_loadoutRationOneCount) * kRationOneWeight;
         loadoutWeight += static_cast<float>(m_loadoutRawFishCount + m_loadoutCookedFishCount) * kUnknownFishWeight;
-        for (size_t i = 0; i < m_loadoutRawSizedFish.size(); ++i)
+        // m_loadoutRawSizedFishの要素数分を順に処理する。各回で loadoutWeightを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t i = 0; i < m_loadoutRawSizedFish.size(); ++i)
             loadoutWeight += static_cast<float>(m_loadoutRawSizedFish[i] + m_loadoutCookedSizedFish[i]) * kSizedFishWeights[i];
         loadoutWeight += static_cast<float>(m_loadoutCartridgeCount) * kCartridgeWeight;
         loadoutWeight += static_cast<float>(std::count_if(m_storedWaterBottles.begin(), m_storedWaterBottles.end(),
@@ -856,19 +985,24 @@ void SceneNaraku::DrawHome()
             [](const CookingKit& kit) { return kit.selectedForLoadout; })) * kCookingKitWeight;
         loadoutWeight += static_cast<float>(std::count_if(m_storedPortableLights.begin(), m_storedPortableLights.end(),
             [](const PortableLight& light) { return light.selectedForLoadout; })) * kPortableLightWeight;
-        for (std::size_t i = 0; i < static_cast<std::size_t>(RelicType::Count); ++i)
+        // iがstatic_cast<std::size_t>(RelicType::Count)未満の範囲を順に処理する。各回で loadoutWeightを更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < static_cast<std::size_t>(RelicType::Count); ++i)
         {
+            // type は typeを保持し、CountStoredRelics に渡すときに使う。
             const RelicType type = static_cast<RelicType>(i);
             loadoutWeight += GetRelicWeight(type) * static_cast<float>(m_loadoutRelics[i]);
         }
+        // maxWeight は GetMaxWeight から取得した 最大 Weight。後続の計算や参照に使う。
         const float maxWeight = GetMaxWeight();
 
+        // Separatorを処理する。
         ImGui::Separator();
         if (ImGui::Button(u8"任意保存", ImVec2(120.0f, 0.0f)))
             ShowCenterNotification(SaveProgress() ? u8"保存しました。" : u8"保存に失敗しました。");
     });
 }
 
+// General 商店を描画する。
 void SceneNaraku::DrawGeneralShop()
 {
     DrawTownFrame(u8"商店", [this]()
@@ -876,11 +1010,13 @@ void SceneNaraku::DrawGeneralShop()
         ImGui::Text(u8"所持金: %d G", m_money);
         ImGui::Separator();
 
+        // 条件 (NarakuUi::BeginTabBar("ShopTabs")) を確認する。
         if (NarakuUi::BeginTabBar("ShopTabs"))
         {
             if (ImGui::BeginTabItem(u8"購入"))
             {
                 ImGui::Spacing();
+                // drawBuyRow は draw Buy 行を保持し、関連する処理で状態や値を参照するために使う。
                 auto drawBuyRow = [this](const char* name, int price, const char* desc, ShopTransactionMode mode, RelicType rType = RelicType::CashLow)
                 {
                     ImGui::Text(u8"%s  %d G", name, price);
@@ -889,8 +1025,10 @@ void SceneNaraku::DrawGeneralShop()
                         ImGui::TextDisabled(u8"  %s", desc);
                     }
                     ImGui::SameLine();
+                    // btnLabel は btnLabelを保持し、条件を満たすか判定するために使う。
                     char btnLabel[64];
                     std::snprintf(btnLabel, sizeof(btnLabel), u8"購入##%s", name);
+                    // maxAffordable は 最大 Affordableを保持し、BeginDisabled に渡すときに使う。
                     const int maxAffordable = price > 0 ? (m_money / price) : 0;
                     ImGui::BeginDisabled(maxAffordable <= 0);
                     if (ImGui::SmallButton(btnLabel))
@@ -907,39 +1045,77 @@ void SceneNaraku::DrawGeneralShop()
                     ImGui::Separator();
                 };
 
+                // 描画 Buy Rowを処理する。
                 drawBuyRow(u8"食料", kFoodPrice, u8"重量1 / HP+20 / 満腹度+10 / 水分+75", ShopTransactionMode::BuyFood);
                 drawBuyRow(u8"水筒", kWaterBottlePrice, u8"重量15 / 容量100", ShopTransactionMode::BuyWaterBottle);
                 drawBuyRow(u8"料理セット", kCookingKitPrice, u8"重量5 / 5回使用", ShopTransactionMode::BuyCookingKit);
                 drawBuyRow(u8"ライト", kPortableLightPrice, u8"重量5 / 点灯可能時間15分", ShopTransactionMode::BuyPortableLight);
 
+                // shopTypes[]を用意する。
+                // shopTypes は shopTypesを保持し、GetRelicTypeName に渡すときに使う。
                 const RelicType shopTypes[] = { RelicType::ArmamentUpgrade, RelicType::WeaponUpgrade, RelicType::ArmorUpgrade };
+                // shopPrices は shopPricesを保持し、drawBuyRow に渡すときに使う。
                 const int shopPrices[] = { 600, 700, 700 };
+                // iが3未満の範囲を順に処理する。各回で 描画 Buy Rowを処理する。
                 for (int i = 0; i < 3; ++i)
                 {
                     drawBuyRow(GetRelicTypeName(shopTypes[i]), shopPrices[i], u8"強化用遺物素材", ShopTransactionMode::BuyRelic, shopTypes[i]);
                 }
 
+                // タブ アイテムを終える。
                 ImGui::EndTabItem();
             }
 
+            // 条件 (ImGui::BeginTabItem(u8"売却")) を確認する。
             if (ImGui::BeginTabItem(u8"売却"))
             {
                 ImGui::Spacing();
+                // hasSellable は hasSellableのフラグ。条件分岐の切り替えに使う。
                 bool hasSellable = false;
+                if (m_webTerrainTrial)
+                {
+                    // 継続条件 it != m_inventory.end() を満たす間繰り返す。各回で hasSellableを更新する。IDを積む。
+                    for (auto it = m_inventory.begin(); it != m_inventory.end(); ++it)
+                    {
+                        if (!IsRelicSellable(*it)) continue;
+                        hasSellable = true;
+                        ImGui::PushID(static_cast<int>(it - m_inventory.begin()));
+                        ImGui::Text(u8"%s  %d G", GetRelicDisplayName(*it), it->value);
+                        ImGui::SameLine();
+                        // sold は soldのフラグ。条件分岐の切り替えに使う。
+                        const bool sold = ImGui::SmallButton(u8"売却");
+                        ImGui::PopID();
+                        if (sold)
+                        {
+                            m_money += it->value;
+                            m_inventory.erase(it);
+                            m_selectedInventory = -1;
+                            break;
+                        }
+                    }
+                }
+                // iがstatic_cast<std::size_t>(RelicType::Count)未満の範囲を順に処理する。各回で hasSellableを更新する。Textを処理する。
                 for (std::size_t i = 0; i < static_cast<std::size_t>(RelicType::Count); ++i)
                 {
+                    // type は typeを保持し、処理結果として呼び出し元へ返す。
                     const RelicType type = static_cast<RelicType>(i);
+                    // count は 件数を保持し、条件を満たすか判定するために使う。
                     const int count = static_cast<int>(std::count_if(m_storedInventory.begin(), m_storedInventory.end(),
                         [type, this](const RelicItem& item) { return item.type == type && IsRelicSellable(item); }));
                     if (count <= 0) continue;
                     hasSellable = true;
 
+                    // sellItを用意する。
+                    // sellIt は find_if から取得した sellIt。後続の計算や参照に使う。
                     auto sellIt = std::find_if(m_storedInventory.begin(), m_storedInventory.end(),
                         [type, this](const RelicItem& item) { return item.type == type && IsRelicSellable(item); });
+                    // saleValue は sale 値を保持し、Text に渡すときに使う。
                     const int saleValue = sellIt != m_storedInventory.end() ? sellIt->value : 0;
 
+                    // Textを処理する。
                     ImGui::Text(u8"%s (所持: %d個)  1個 %d G", GetRelicTypeName(type), count, saleValue);
                     ImGui::SameLine();
+                    // btnLabel は btnLabelを保持し、条件を満たすか判定するために使う。
                     char btnLabel[64];
                     std::snprintf(btnLabel, sizeof(btnLabel), u8"売却##relic%d", static_cast<int>(i));
                     if (ImGui::SmallButton(btnLabel))
@@ -955,11 +1131,15 @@ void SceneNaraku::DrawGeneralShop()
                     ImGui::Separator();
                 }
 
+                // usable 照明 件数を用意する。
+                // usableLightCount は usable 光 件数を保持し、条件を満たすか判定するために使う。
                 const int usableLightCount = static_cast<int>(std::count_if(
                     m_storedPortableLights.begin(), m_storedPortableLights.end(),
                     [](const PortableLight& light) { return !light.broken; }));
+                // brokenLightCount は broken 光 件数を保持し、条件を満たすか判定するために使う。
                 const int brokenLightCount = static_cast<int>(m_storedPortableLights.size()) - usableLightCount;
                 if (usableLightCount > 0 || brokenLightCount > 0) hasSellable = true;
+                // openLightSale は 開く 光 Saleを保持し、関連する処理で状態や値を参照するために使う。
                 auto openLightSale = [this](const char* name, int count, int price, ShopTransactionMode mode)
                 {
                     if (count <= 0) return;
@@ -983,6 +1163,7 @@ void SceneNaraku::DrawGeneralShop()
                 openLightSale(u8"ライト（破損）", brokenLightCount, kBrokenPortableLightSellPrice,
                     ShopTransactionMode::SellBrokenPortableLight);
 
+                // 条件 (!hasSellable) を確認する。
                 if (!hasSellable)
                 {
                     ImGui::TextDisabled(u8"売却できる遺物はありません。");
@@ -990,14 +1171,17 @@ void SceneNaraku::DrawGeneralShop()
                 ImGui::Spacing();
                 ImGui::TextDisabled(u8"※食料は売却できません。");
 
+                // タブ アイテムを終える。
                 ImGui::EndTabItem();
             }
 
+            // タブ Barを終える。
             ImGui::EndTabBar();
         }
     });
 }
 
+// 商店 Transaction Modalを描画する。
 void SceneNaraku::DrawShopTransactionModal()
 {
     if (m_shopTransaction.openModal)
@@ -1006,9 +1190,11 @@ void SceneNaraku::DrawShopTransactionModal()
         m_shopTransaction.openModal = false;
     }
 
+    // Next ウィンドウ サイズを設定する。
     ImGui::SetNextWindowSize(ImVec2(460.0f, 320.0f), ImGuiCond_Always);
     if (NarakuUi::BeginPopupModal(u8"取引個数選択##ShopModal", nullptr, ImGuiWindowFlags_NoResize))
     {
+        // isBuy は isBuyのフラグ。条件分岐の切り替えに使う。
         const bool isBuy = m_shopTransaction.mode != ShopTransactionMode::SellRelic &&
             m_shopTransaction.mode != ShopTransactionMode::SellPortableLight &&
             m_shopTransaction.mode != ShopTransactionMode::SellBrokenPortableLight;
@@ -1017,11 +1203,14 @@ void SceneNaraku::DrawShopTransactionModal()
             m_shopTransaction.unitPrice, isBuy ? u8"購入" : u8"売却", m_shopTransaction.maxCount);
         ImGui::Separator();
 
+        // clampQuantityを用意する。
         auto clampQuantity = [this](int value) -> int {
+            // upper は upperを保持し、処理結果として呼び出し元へ返す。
             const int upper = std::max(1, m_shopTransaction.maxCount);
             return std::max(1, std::min(value, upper));
         };
 
+        // Textを処理する。
         ImGui::Text(u8"数量:");
         ImGui::SameLine();
         ImGui::SetNextItemWidth(120.0f);
@@ -1030,10 +1219,14 @@ void SceneNaraku::DrawShopTransactionModal()
             m_shopTransaction.count = clampQuantity(m_shopTransaction.count);
         }
 
+        // deltas[]を用意する。
+        // deltas は deltasを保持し、snprintf に渡すときに使う。
         const int deltas[] = { -100, -10, -1, 1, 10, 100 };
+        // iが6未満の範囲を順に処理する。各回で Same 線を処理する。snprintfを処理する。
         for (int i = 0; i < 6; ++i)
         {
             if (i > 0) ImGui::SameLine();
+            // btnText は btn テキストを保持し、条件を満たすか判定するために使う。
             char btnText[16];
             std::snprintf(btnText, sizeof(btnText), "%+d", deltas[i]);
             if (ImGui::Button(btnText, ImVec2(58.0f, 0.0f)))
@@ -1042,23 +1235,31 @@ void SceneNaraku::DrawShopTransactionModal()
             }
         }
 
+        // Spacingを処理する。
         ImGui::Spacing();
         ImGui::Separator();
 
+        // totalCostを用意する。
+        // totalCost は totalCostを保持し、Text に渡すときに使う。
         const int totalCost = m_shopTransaction.count * m_shopTransaction.unitPrice;
+        // expectedMoney は 期待 所持金を保持し、Text に渡すときに使う。
         const int expectedMoney = isBuy ? (m_money - totalCost) : (m_money + totalCost);
         ImGui::Text(u8"合計金額: %d G", totalCost);
         ImGui::Text(u8"所持金  : %d G  →  %d G (%s%d G)",
             m_money, expectedMoney, isBuy ? "-" : "+", totalCost);
 
+        // Spacingを処理する。
         ImGui::Spacing();
         ImGui::Separator();
 
+        // canExecuteを用意する。
+        // canExecute は canExecuteのフラグ。BeginDisabled に渡す判定値として使う。
         const bool canExecute = (m_shopTransaction.maxCount > 0) &&
                                 (m_shopTransaction.count >= 1) &&
                                 (m_shopTransaction.count <= m_shopTransaction.maxCount) &&
                                 (!isBuy || m_money >= totalCost);
 
+        // Disabledを開始する。
         ImGui::BeginDisabled(!canExecute);
         if (ImGui::Button(isBuy ? u8"購入する" : u8"売却する", ImVec2(150.0f, 0.0f)))
         {
@@ -1067,30 +1268,37 @@ void SceneNaraku::DrawShopTransactionModal()
         }
         ImGui::EndDisabled();
 
+        // Same 線を処理する。
         ImGui::SameLine();
         if (NarakuUi::BackButton(u8"キャンセル", ImVec2(100.0f, 0.0f)))
         {
             ImGui::CloseCurrentPopup();
         }
 
+        // Popupを終える。
         ImGui::EndPopup();
     }
 }
 
+// m_moneyを更新する。(m_webTerrainTrial ? m_foodCount : m_storedFoodCount)を更新する。
 void SceneNaraku::ExecuteShopTransaction()
 {
+    // count は 件数を保持し、条件を満たすか判定するために使う。
     const int count = m_shopTransaction.count;
     if (count <= 0) return;
 
+    // totalCostを用意する。
+    // totalCost は totalCostを保持し、条件を満たすか判定するために使う。
     const int totalCost = count * m_shopTransaction.unitPrice;
 
+    // (m_shopTransaction.mode) に応じて ShopTransactionMode::BuyFood と ShopTransactionMode::BuyWaterBottle と ShopTransactionMode::BuyCookingKit と ShopTransactionMode::BuyPortableLight と ShopTransactionMode::BuyRelic などの処理を振り分ける。
     switch (m_shopTransaction.mode)
     {
     case ShopTransactionMode::BuyFood:
         if (m_money >= totalCost)
         {
             m_money -= totalCost;
-            m_storedFoodCount += count;
+            (m_webTerrainTrial ? m_foodCount : m_storedFoodCount) += count;
             SaveProgress();
             ShowCenterNotification(u8"食料を購入しました。");
         }
@@ -1100,9 +1308,10 @@ void SceneNaraku::ExecuteShopTransaction()
         if (m_money >= totalCost)
         {
             m_money -= totalCost;
+            // iがcount未満の範囲を順に処理する。各回で push_backを処理する。
             for (int i = 0; i < count; ++i)
             {
-                m_storedWaterBottles.push_back(WaterBottle());
+                (m_webTerrainTrial ? m_waterBottles : m_storedWaterBottles).push_back(WaterBottle());
             }
             SaveProgress();
             ShowCenterNotification(u8"水筒を購入しました。");
@@ -1113,9 +1322,10 @@ void SceneNaraku::ExecuteShopTransaction()
         if (m_money >= totalCost)
         {
             m_money -= totalCost;
+            // iがcount未満の範囲を順に処理する。各回で push_backを処理する。
             for (int i = 0; i < count; ++i)
             {
-                m_storedCookingKits.push_back(CookingKit());
+                (m_webTerrainTrial ? m_cookingKits : m_storedCookingKits).push_back(CookingKit());
             }
             SaveProgress();
             ShowCenterNotification(u8"料理セットを購入しました。");
@@ -1126,7 +1336,9 @@ void SceneNaraku::ExecuteShopTransaction()
         if (m_money >= totalCost)
         {
             m_money -= totalCost;
-            for (int i = 0; i < count; ++i) m_storedPortableLights.push_back(PortableLight());
+            auto& lights = m_webTerrainTrial ? m_portableLights : m_storedPortableLights;
+            // iがcount未満の範囲を順に処理する。各回で push_backを処理する。
+            for (int i = 0; i < count; ++i) lights.push_back(PortableLight());
             SaveProgress();
             ShowCenterNotification(u8"ライトを購入しました。");
         }
@@ -1136,9 +1348,12 @@ void SceneNaraku::ExecuteShopTransaction()
         if (m_money >= totalCost)
         {
             m_money -= totalCost;
+            // typeIndex は type インデックスを保持し、配列や一覧の参照位置を指定する。
             const std::size_t typeIndex = static_cast<std::size_t>(m_shopTransaction.relicType);
+            // iがcount未満の範囲を順に処理する。各回で item.stabilizedを更新する。push_backを処理する。
             for (int i = 0; i < count; ++i)
             {
+                // item は CreateRelic から取得した アイテム。処理に合わせて更新する。
                 RelicItem item = CreateRelic(m_shopTransaction.relicType, GetRelicTypeName(m_shopTransaction.relicType));
                 item.stabilized = true;
                 m_storedInventory.push_back(item);
@@ -1152,9 +1367,12 @@ void SceneNaraku::ExecuteShopTransaction()
     case ShopTransactionMode::SellRelic:
     {
         m_money += totalCost;
+        // remainingToSell は remainingToSellを作業値として保持し、処理中に更新する。
         int remainingToSell = count;
+        // rType は rTypeを保持し、条件を満たすか判定するために使う。
         const RelicType rType = m_shopTransaction.relicType;
-        for (auto it = m_storedInventory.begin(); it != m_storedInventory.end() && remainingToSell > 0;)
+        // 継続条件 it != m_storedInventory.end() && remainingToSell > 0 を満たす間繰り返す。各回で itを更新する。
+        for (/* it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto it = m_storedInventory.begin(); it != m_storedInventory.end() && remainingToSell > 0;)
         {
             if (it->type == rType && IsRelicSellable(*it))
             {
@@ -1166,6 +1384,7 @@ void SceneNaraku::ExecuteShopTransaction()
                 ++it;
             }
         }
+        // typeIndex は type インデックスを保持し、配列や一覧の参照位置を指定する。
         const std::size_t typeIndex = static_cast<std::size_t>(rType);
         m_loadoutRelics[typeIndex] = std::min(m_loadoutRelics[typeIndex], CountStoredRelics(rType));
         SaveProgress();
@@ -1176,9 +1395,12 @@ void SceneNaraku::ExecuteShopTransaction()
     case ShopTransactionMode::SellPortableLight:
     case ShopTransactionMode::SellBrokenPortableLight:
     {
+        // sellBroken は sellBrokenのフラグ。条件分岐の切り替えに使う。
         const bool sellBroken = m_shopTransaction.mode == ShopTransactionMode::SellBrokenPortableLight;
+        // remaining は remainingを作業値として保持し、処理中に更新する。
         int remaining = count;
-        for (auto it = m_storedPortableLights.begin(); it != m_storedPortableLights.end() && remaining > 0;)
+        // 継続条件 it != m_storedPortableLights.end() && remaining > 0 を満たす間繰り返す。各回で itを更新する。
+        for (/* it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto it = m_storedPortableLights.begin(); it != m_storedPortableLights.end() && remaining > 0;)
         {
             if (it->broken == sellBroken) { it = m_storedPortableLights.erase(it); --remaining; }
             else ++it;
@@ -1194,17 +1416,27 @@ void SceneNaraku::ExecuteShopTransaction()
     }
 }
 
+// Armoryを描画する。
 void SceneNaraku::DrawArmory()
 {
+    // armorDiscountPrices は armorDiscountPricesを保持し、Text に渡すときに使う。
     static const int armorDiscountPrices[][2] = { { 10, 15 }, { 150, 200 }, { 200, 300 }, { 250, 350 }, { 350, 400 }, { 5000, 6000 } };
+    // armorMoneyPrices は armor 所持金 Pricesを保持し、Text に渡すときに使う。
     static const int armorMoneyPrices[][2] = { { 10, 15 }, { 150, 200 }, { 1000, 1500 }, { 1250, 1750 }, { 1750, 2000 }, { 25000, 30000 } };
+    // armorArmamentCosts は armorArmamentCostsを保持し、Text に渡すときに使う。
     static const int armorArmamentCosts[][2] = { { 0, 0 }, { 0, 0 }, { 3, 4 }, { 4, 6 }, { 7, 10 }, { 17, 19 } };
+    // armorMaterialCosts は armor マテリアル Costsを保持し、Text に渡すときに使う。
     static const int armorMaterialCosts[][2] = { { 0, 0 }, { 0, 0 }, { 5, 7 }, { 7, 9 }, { 5, 7 }, { 15, 19 } };
+    // weaponDiscountPrices は weaponDiscountPricesを保持し、Text に渡すときに使う。
     static const int weaponDiscountPrices[] = { 5, 500, 1250, 1500, 5000 };
+    // weaponMoneyPrices は weapon 所持金 Pricesを保持し、BulletText に渡すときに使う。
     static const int weaponMoneyPrices[] = { 5, 500, 1250, 1500, 25000 };
+    // weaponArmamentCosts は weaponArmamentCostsを保持し、Text に渡すときに使う。
     static const int weaponArmamentCosts[] = { 0, 0, 0, 0, 11 };
+    // weaponMaterialCosts は weapon マテリアル Costsを保持し、Text に渡すときに使う。
     static const int weaponMaterialCosts[] = { 0, 0, 0, 0, 21 };
 
+    // 地上施設 フレームを描画する。
     DrawTownFrame(u8"武具屋", [this]()
     {
         ImGui::Text(u8"所持金: %d G", m_money);
@@ -1214,6 +1446,7 @@ void SceneNaraku::DrawArmory()
             CountStoredRelics(RelicType::ArmorUpgrade));
         ImGui::Separator();
 
+        // 条件 (NarakuUi::BeginTabBar("ArmoryCategoryTabs")) を確認する。
         if (NarakuUi::BeginTabBar("ArmoryCategoryTabs"))
         {
             // === 防具タブ ===
@@ -1230,28 +1463,40 @@ void SceneNaraku::DrawArmory()
                     ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.3f, 1.0f), u8"【防具一覧】");
                     ImGui::Separator();
 
+                    // 条件 (ImGui::BeginChild("ArmorListChild", ImVec2(0.0f, 480.0f), false)) を確認する。
                     if (ImGui::BeginChild("ArmorListChild", ImVec2(0.0f, 480.0f), false))
                     {
+                        // iがstatic_cast<std::size_t>(ArmorTier::Unknown)未満の範囲を順に処理する。各回で IDを積む。snprintfを処理する。
                         for (std::size_t i = 0; i < static_cast<std::size_t>(ArmorTier::Unknown); ++i)
                         {
+                            // tier は tierを保持し、GetArmorName に渡すときに使う。
                             const ArmorTier tier = static_cast<ArmorTier>(i);
+                            // headOwned は headOwnedのフラグ。対象の状態を表すために使う。
                             const bool headOwned = m_ownedHeadArmor[i];
+                            // bodyOwned は bodyOwnedのフラグ。対象の状態を表すために使う。
                             const bool bodyOwned = m_ownedBodyArmor[i];
+                            // isSelected は is 選択のフラグ。条件分岐の切り替えに使う。
                             const bool isSelected = (m_armoryUI.selectedArmorIndex == static_cast<int>(i));
 
+                            // IDを積む。
                             ImGui::PushID(static_cast<int>(i));
 
+                            // * statusTextを用意する。
+                            // statusText は status テキストを保持し、snprintf に渡すときに使う。
                             const char* statusText = (headOwned && bodyOwned) ? u8" [一式所有]" :
                                                      (headOwned ? u8" [頭所有]" :
                                                      (bodyOwned ? u8" [胴所有]" : ""));
+                            // itemHeader は アイテム Headerを保持し、条件を満たすか判定するために使う。
                             char itemHeader[128];
                             std::snprintf(itemHeader, sizeof(itemHeader), "%s%s", GetArmorName(tier), statusText);
 
+                            // 条件 (ImGui::Selectable(itemHeader, isSelected)) を確認する。
                             if (ImGui::Selectable(itemHeader, isSelected))
                             {
                                 m_armoryUI.selectedArmorIndex = static_cast<int>(i);
                             }
 
+                            // 条件 (ImGui::SmallButton(u8"購入")) を確認する。
                             if (ImGui::SmallButton(u8"購入"))
                             {
                                 m_armoryUI.selectedArmorIndex = static_cast<int>(i);
@@ -1273,12 +1518,16 @@ void SceneNaraku::DrawArmory()
 
                     // --- 右側: 選択商品の効果・ステータス上昇量・購入条件 ---
                     ImGui::TableSetColumnIndex(1);
+                    // selIndex は sel インデックスを保持し、配列や一覧の参照位置を指定する。
                     const std::size_t selIndex = static_cast<std::size_t>(std::max(0, std::min(m_armoryUI.selectedArmorIndex, static_cast<int>(ArmorTier::Unknown) - 1)));
+                    // selTier は selTierを保持し、条件を満たすか判定するために使う。
                     const ArmorTier selTier = static_cast<ArmorTier>(selIndex);
 
+                    // TextColoredを処理する。
                     ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), u8"【%s の詳細情報】", GetArmorName(selTier));
                     ImGui::Separator();
 
+                    // 条件 (ImGui::BeginChild("ArmorDetailChild", ImVec2(0.0f, 480.0f), false)) を確認する。
                     if (ImGui::BeginChild("ArmorDetailChild", ImVec2(0.0f, 480.0f), false))
                     {
                         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"■ 部位効果");
@@ -1286,7 +1535,9 @@ void SceneNaraku::DrawArmory()
                         ImGui::BulletText(u8"胴: %s", GetArmorEffectText(selTier, false));
                         ImGui::Spacing();
 
+                        // TextColoredを処理する。
                         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"■ 装備時のステータス上昇・性能");
+                        // (selTier) に応じて ArmorTier::Leather と ArmorTier::Iron と ArmorTier::RelicCovered と ArmorTier::RelicHardened と ArmorTier::RelicEnhanced などの処理を振り分ける。
                         switch (selTier)
                         {
                         case ArmorTier::Leather:
@@ -1325,7 +1576,9 @@ void SceneNaraku::DrawArmory()
                         }
                         ImGui::Spacing();
 
+                        // TextColoredを処理する。
                         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"■ 購入に必要なコスト");
+                        // hasMaterialPlan は has マテリアル Planのフラグ。条件分岐の切り替えに使う。
                         const bool hasMaterialPlan = (armorArmamentCosts[selIndex][0] > 0 || armorMaterialCosts[selIndex][0] > 0 ||
                                                       armorArmamentCosts[selIndex][1] > 0 || armorMaterialCosts[selIndex][1] > 0);
                         if (hasMaterialPlan)
@@ -1343,6 +1596,7 @@ void SceneNaraku::DrawArmory()
                         ImGui::BulletText(u8"金のみで購入:");
                         ImGui::Text(u8"  頭: %d G / 胴: %d G", armorMoneyPrices[selIndex][0], armorMoneyPrices[selIndex][1]);
 
+                        // Spacingを処理する。
                         ImGui::Spacing();
                         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"■ 現在の所有状況");
                         ImGui::BulletText(u8"頭: %s", m_ownedHeadArmor[selIndex] ? u8"所有済み" : u8"未所有");
@@ -1350,6 +1604,7 @@ void SceneNaraku::DrawArmory()
                     }
                     ImGui::EndChild();
 
+                    // Tableを終える。
                     ImGui::EndTable();
                 }
                 ImGui::EndTabItem();
@@ -1369,24 +1624,34 @@ void SceneNaraku::DrawArmory()
                     ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.3f, 1.0f), u8"【武器一覧】");
                     ImGui::Separator();
 
+                    // 条件 (ImGui::BeginChild("WeaponListChild", ImVec2(0.0f, 480.0f), false)) を確認する。
                     if (ImGui::BeginChild("WeaponListChild", ImVec2(0.0f, 480.0f), false))
                     {
+                        // iがstatic_cast<std::size_t>(WeaponTier::Unknown)未満の範囲を順に処理する。各回で IDを積む。snprintfを処理する。
                         for (std::size_t i = 0; i < static_cast<std::size_t>(WeaponTier::Unknown); ++i)
                         {
+                            // tier は tierを保持し、GetArmorName に渡すときに使う。
                             const WeaponTier tier = static_cast<WeaponTier>(i);
+                            // owned は ownedのフラグ。snprintf に渡す判定値として使う。
                             const bool owned = m_ownedWeapons[i];
+                            // isSelected は is 選択のフラグ。条件分岐の切り替えに使う。
                             const bool isSelected = (m_armoryUI.selectedWeaponIndex == static_cast<int>(i));
 
+                            // IDを積む。
                             ImGui::PushID(100 + static_cast<int>(i));
 
+                            // アイテム Headerを用意する。
+                            // itemHeader は アイテム Headerを保持し、条件を満たすか判定するために使う。
                             char itemHeader[128];
                             std::snprintf(itemHeader, sizeof(itemHeader), "%s%s", GetWeaponName(tier), owned ? u8" [所有済み]" : "");
 
+                            // 条件 (ImGui::Selectable(itemHeader, isSelected)) を確認する。
                             if (ImGui::Selectable(itemHeader, isSelected))
                             {
                                 m_armoryUI.selectedWeaponIndex = static_cast<int>(i);
                             }
 
+                            // 条件 (ImGui::SmallButton(u8"購入")) を確認する。
                             if (ImGui::SmallButton(u8"購入"))
                             {
                                 m_armoryUI.selectedWeaponIndex = static_cast<int>(i);
@@ -1407,19 +1672,25 @@ void SceneNaraku::DrawArmory()
 
                     // --- 右側: 選択商品の効果・ステータス上昇量・購入条件 ---
                     ImGui::TableSetColumnIndex(1);
+                    // selIndex は sel インデックスを保持し、配列や一覧の参照位置を指定する。
                     const std::size_t selIndex = static_cast<std::size_t>(std::max(0, std::min(m_armoryUI.selectedWeaponIndex, static_cast<int>(WeaponTier::Unknown) - 1)));
+                    // selTier は selTierを保持し、条件を満たすか判定するために使う。
                     const WeaponTier selTier = static_cast<WeaponTier>(selIndex);
 
+                    // TextColoredを処理する。
                     ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), u8"【%s の詳細情報】", GetWeaponName(selTier));
                     ImGui::Separator();
 
+                    // 条件 (ImGui::BeginChild("WeaponDetailChild", ImVec2(0.0f, 480.0f), false)) を確認する。
                     if (ImGui::BeginChild("WeaponDetailChild", ImVec2(0.0f, 480.0f), false))
                     {
                         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"■ 武器効果");
                         ImGui::BulletText(u8"%s", GetWeaponEffectText(selTier));
                         ImGui::Spacing();
 
+                        // TextColoredを処理する。
                         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"■ 装備時のステータス上昇・性能");
+                        // (selTier) に応じて WeaponTier::RustyPickaxe と WeaponTier::NormalPickaxe と WeaponTier::SturdyPickaxe と WeaponTier::SharpPickaxe と WeaponTier::RelicPickaxe などの処理を振り分ける。
                         switch (selTier)
                         {
                         case WeaponTier::RustyPickaxe:
@@ -1448,7 +1719,9 @@ void SceneNaraku::DrawArmory()
                         }
                         ImGui::Spacing();
 
+                        // TextColoredを処理する。
                         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"■ 購入に必要なコスト");
+                        // hasMaterialPlan は has マテリアル Planのフラグ。条件分岐の切り替えに使う。
                         const bool hasMaterialPlan = (weaponArmamentCosts[selIndex] > 0 || weaponMaterialCosts[selIndex] > 0);
                         if (hasMaterialPlan)
                         {
@@ -1462,39 +1735,51 @@ void SceneNaraku::DrawArmory()
                         }
                         ImGui::BulletText(u8"金のみで購入: %d G", weaponMoneyPrices[selIndex]);
 
+                        // Spacingを処理する。
                         ImGui::Spacing();
                         ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"■ 現在の所有状況");
                         ImGui::BulletText(u8"%s", m_ownedWeapons[selIndex] ? u8"所有済み" : u8"未所有");
                     }
                     ImGui::EndChild();
 
+                    // Tableを終える。
                     ImGui::EndTable();
                 }
                 ImGui::EndTabItem();
             }
 
+            // タブ Barを終える。
             ImGui::EndTabBar();
         }
     });
 }
 
+// Armory_Purchase_Modalを描画する。
 void SceneNaraku::DrawArmoryPurchaseModal()
 {
+    // armorDiscountPrices は armorDiscountPricesを保持し、処理対象の数や範囲を決めるために使う。
     static const int armorDiscountPrices[][2] = { { 10, 15 }, { 150, 200 }, { 200, 300 }, { 250, 350 }, { 350, 400 }, { 5000, 6000 } };
+    // armorMoneyPrices は armor 所持金 Pricesを保持し、関連する処理で状態や値を参照するために使う。
     static const int armorMoneyPrices[][2] = { { 10, 15 }, { 150, 200 }, { 1000, 1500 }, { 1250, 1750 }, { 1750, 2000 }, { 25000, 30000 } };
     static const int armorArmamentCosts[][2] = { { 0, 0 }, { 0, 0 }, { 3, 4 }, { 4, 6 }, { 7, 10 }, { 17, 19 } };
+    // armorMaterialCosts は armor マテリアル Costsを保持し、関連する処理で状態や値を参照するために使う。
     static const int armorMaterialCosts[][2] = { { 0, 0 }, { 0, 0 }, { 5, 7 }, { 7, 9 }, { 5, 7 }, { 15, 19 } };
+    // weaponDiscountPrices は weaponDiscountPricesを保持し、処理対象の数や範囲を決めるために使う。
     static const int weaponDiscountPrices[] = { 5, 500, 1250, 1500, 5000 };
+    // weaponMoneyPrices は weapon 所持金 Pricesを保持し、関連する処理で状態や値を参照するために使う。
     static const int weaponMoneyPrices[] = { 5, 500, 1250, 1500, 25000 };
     static const int weaponArmamentCosts[] = { 0, 0, 0, 0, 11 };
+    // weaponMaterialCosts は weapon マテリアル Costsを保持し、関連する処理で状態や値を参照するために使う。
     static const int weaponMaterialCosts[] = { 0, 0, 0, 0, 21 };
 
+    // 条件 (m_armoryUI.openPurchaseModal) を確認する。
     if (m_armoryUI.openPurchaseModal)
     {
         ImGui::OpenPopup(u8"武具購入##ArmoryPurchasePopupModal");
         m_armoryUI.openPurchaseModal = false;
     }
 
+    // Next ウィンドウ サイズを設定する。
     ImGui::SetNextWindowSize(ImVec2(480.0f, 380.0f), ImGuiCond_Always);
     if (NarakuUi::BeginPopupModal(u8"武具購入##ArmoryPurchasePopupModal", nullptr, ImGuiWindowFlags_NoResize))
     {
@@ -1502,26 +1787,44 @@ void SceneNaraku::DrawArmoryPurchaseModal()
         {
             // === 武器の購入 ===
             const std::size_t tierIndex = static_cast<std::size_t>(std::max(0, std::min(m_armoryUI.modalWeaponTier, static_cast<int>(WeaponTier::Unknown) - 1)));
+            // tier は tierを保持し、条件を満たすか判定するために使う。
             const WeaponTier tier = static_cast<WeaponTier>(tierIndex);
+            // owned は ownedのフラグ。条件分岐の切り替えに使う。
             const bool owned = m_ownedWeapons[tierIndex];
 
+            // TextColoredを処理する。
             ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), u8"【武器購入】 %s", GetWeaponName(tier));
             ImGui::Separator();
 
+            // 条件 (owned) を確認する。
             if (owned)
             {
                 ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), u8"※この武器はすでに所有しています。");
+                if (m_webTerrainTrial && m_equippedWeapon != tier && ImGui::Button(u8"装備する"))
+                {
+                    m_equippedWeapon = tier;
+                    ImGui::CloseCurrentPopup();
+                }
             }
             else
             {
+                // discountPrice は discountPriceを保持し、Text に渡すときに使う。
                 const int discountPrice = weaponDiscountPrices[tierIndex];
+                // moneyPrice は 所持金 Priceを保持し、Text に渡すときに使う。
                 const int moneyPrice = weaponMoneyPrices[tierIndex];
+                // reqArmament は reqArmamentを保持し、条件を満たすか判定するために使う。
                 const int reqArmament = weaponArmamentCosts[tierIndex];
+                // reqWeapon は reqWeaponを保持し、条件を満たすか判定するために使う。
                 const int reqWeapon = weaponMaterialCosts[tierIndex];
+                // curArmament は CountStoredRelics から取得した curArmament。Text に渡すときに使う。
                 const int curArmament = CountStoredRelics(RelicType::ArmamentUpgrade);
+                // curWeapon は CountStoredRelics から取得した curWeapon。Text に渡すときに使う。
                 const int curWeapon = CountStoredRelics(RelicType::WeaponUpgrade);
 
+                // can Buy マテリアルを用意する。
+                // canBuyMaterial は can Buy マテリアルのフラグ。BeginDisabled に渡す判定値として使う。
                 const bool canBuyMaterial = (m_money >= discountPrice) && (curArmament >= reqArmament) && (curWeapon >= reqWeapon);
+                // canBuyMoney は can Buy 所持金のフラグ。BeginDisabled に渡す判定値として使う。
                 const bool canBuyMoney = (m_money >= moneyPrice);
 
                 // --- 遺物を消費して買う ---
@@ -1537,6 +1840,7 @@ void SceneNaraku::DrawArmoryPurchaseModal()
                     ImGui::Text(u8"必要金: %d G (所持: %d G) ※素材不要", discountPrice, m_money);
                 }
 
+                // Disabledを開始する。
                 ImGui::BeginDisabled(!canBuyMaterial);
                 if (ImGui::Button(u8"遺物を消費して買う##BuyWeaponMat", ImVec2(220.0f, 0.0f)))
                 {
@@ -1545,6 +1849,7 @@ void SceneNaraku::DrawArmoryPurchaseModal()
                 }
                 ImGui::EndDisabled();
 
+                // Spacingを処理する。
                 ImGui::Spacing();
                 ImGui::Separator();
 
@@ -1552,6 +1857,7 @@ void SceneNaraku::DrawArmoryPurchaseModal()
                 ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"▼ 金のみを消費して購入");
                 ImGui::Text(u8"必要金: %d G (所持: %d G)", moneyPrice, m_money);
 
+                // Disabledを開始する。
                 ImGui::BeginDisabled(!canBuyMoney);
                 if (ImGui::Button(u8"金のみを消費して買う##BuyWeaponMoney", ImVec2(220.0f, 0.0f)))
                 {
@@ -1565,8 +1871,10 @@ void SceneNaraku::DrawArmoryPurchaseModal()
         {
             // === 防具の購入 ===
             const std::size_t tierIndex = static_cast<std::size_t>(std::max(0, std::min(m_armoryUI.modalArmorTier, static_cast<int>(ArmorTier::Unknown) - 1)));
+            // tier は tierを保持し、条件を満たすか判定するために使う。
             const ArmorTier tier = static_cast<ArmorTier>(tierIndex);
 
+            // TextColoredを処理する。
             ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), u8"【防具購入】 %s", GetArmorName(tier));
             ImGui::TextUnformatted(u8"購入する部位を選択してください:");
             ImGui::RadioButton(u8"頭防具", &m_armoryUI.modalArmorSlot, 0);
@@ -1574,23 +1882,41 @@ void SceneNaraku::DrawArmoryPurchaseModal()
             ImGui::RadioButton(u8"胴防具", &m_armoryUI.modalArmorSlot, 1);
             ImGui::Separator();
 
+            // 枠を用意する。
             const int slot = m_armoryUI.modalArmorSlot; // 0: 頭, 1: 胴
+            // owned は ownedのフラグ。条件分岐の切り替えに使う。
             const bool owned = (slot == 0) ? m_ownedHeadArmor[tierIndex] : m_ownedBodyArmor[tierIndex];
 
+            // 条件 (owned) を確認する。
             if (owned)
             {
                 ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), u8"※選択中の部位（%s）はすでに所有しています。", slot == 0 ? u8"頭" : u8"胴");
+                auto& equipped = slot == 0 ? m_equippedHeadArmor : m_equippedBodyArmor;
+                if (m_webTerrainTrial && equipped != tier && ImGui::Button(u8"装備する"))
+                {
+                    equipped = tier;
+                    ImGui::CloseCurrentPopup();
+                }
             }
             else
             {
+                // discountPrice は discountPriceを保持し、Text に渡すときに使う。
                 const int discountPrice = armorDiscountPrices[tierIndex][slot];
+                // moneyPrice は 所持金 Priceを保持し、Text に渡すときに使う。
                 const int moneyPrice = armorMoneyPrices[tierIndex][slot];
+                // reqArmament は reqArmamentを保持し、条件を満たすか判定するために使う。
                 const int reqArmament = armorArmamentCosts[tierIndex][slot];
+                // reqArmor は reqArmorを保持し、条件を満たすか判定するために使う。
                 const int reqArmor = armorMaterialCosts[tierIndex][slot];
+                // curArmament は CountStoredRelics から取得した curArmament。Text に渡すときに使う。
                 const int curArmament = CountStoredRelics(RelicType::ArmamentUpgrade);
+                // curArmor は CountStoredRelics から取得した curArmor。Text に渡すときに使う。
                 const int curArmor = CountStoredRelics(RelicType::ArmorUpgrade);
 
+                // can Buy マテリアルを用意する。
+                // canBuyMaterial は can Buy マテリアルのフラグ。BeginDisabled に渡す判定値として使う。
                 const bool canBuyMaterial = (m_money >= discountPrice) && (curArmament >= reqArmament) && (curArmor >= reqArmor);
+                // canBuyMoney は can Buy 所持金のフラグ。BeginDisabled に渡す判定値として使う。
                 const bool canBuyMoney = (m_money >= moneyPrice);
 
                 // --- 遺物を消費して買う ---
@@ -1606,6 +1932,7 @@ void SceneNaraku::DrawArmoryPurchaseModal()
                     ImGui::Text(u8"必要金: %d G (所持: %d G) ※素材不要", discountPrice, m_money);
                 }
 
+                // Disabledを開始する。
                 ImGui::BeginDisabled(!canBuyMaterial);
                 if (ImGui::Button(u8"遺物を消費して買う##BuyArmorMat", ImVec2(220.0f, 0.0f)))
                 {
@@ -1614,6 +1941,7 @@ void SceneNaraku::DrawArmoryPurchaseModal()
                 }
                 ImGui::EndDisabled();
 
+                // Spacingを処理する。
                 ImGui::Spacing();
                 ImGui::Separator();
 
@@ -1621,6 +1949,7 @@ void SceneNaraku::DrawArmoryPurchaseModal()
                 ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), u8"▼ 金のみを消費して購入");
                 ImGui::Text(u8"必要金: %d G (所持: %d G)", moneyPrice, m_money);
 
+                // Disabledを開始する。
                 ImGui::BeginDisabled(!canBuyMoney);
                 if (ImGui::Button(u8"金のみを消費して買う##BuyArmorMoney", ImVec2(220.0f, 0.0f)))
                 {
@@ -1631,6 +1960,7 @@ void SceneNaraku::DrawArmoryPurchaseModal()
             }
         }
 
+        // Spacingを処理する。
         ImGui::Spacing();
         ImGui::Separator();
         if (NarakuUi::BackButton(u8"閉じる", ImVec2(100.0f, 0.0f)))
@@ -1638,18 +1968,22 @@ void SceneNaraku::DrawArmoryPurchaseModal()
             ImGui::CloseCurrentPopup();
         }
 
+        // Popupを終える。
         ImGui::EndPopup();
     }
 }
 
+// Restaurantを描画する。
 void SceneNaraku::DrawRestaurant()
 {
     DrawTownFrame(u8"地上レストラン", [this]()
     {
         ImGui::Text(u8"所持金: %d G", m_money);
         ImGui::Separator();
+        // development は GetTownDevelopmentStage から取得した development。後続処理を続けられるか判定するために使う。
         const int development = GetTownDevelopmentStage();
         ImGui::Text(u8"町発展段階: %d", development);
+        // kGroundMealsの要素数分を順に処理する。各回で IDを積む。Textを処理する。
         for (const MealDefinition& meal : kGroundMeals)
         {
             if (meal.requiredDevelopment > development) continue;
@@ -1672,9 +2006,11 @@ void SceneNaraku::DrawRestaurant()
             SaveProgress();
             ShowCenterNotification(u8"安全な水を飲みました。");
         }
-        const auto emptyBottle = std::find_if(m_storedWaterBottles.begin(), m_storedWaterBottles.end(),
+        auto& bottles = m_webTerrainTrial ? m_waterBottles : m_storedWaterBottles;
+        // emptyBottle は find_if から取得した emptyBottle。後続処理を続けられるか判定するために使う。
+        const auto emptyBottle = std::find_if(bottles.begin(), bottles.end(),
             [](const WaterBottle& bottle) { return bottle.amount <= 0.0f; });
-        if (emptyBottle != m_storedWaterBottles.end() && ImGui::Button(u8"空の水筒1本を安全な水で満たす"))
+        if (emptyBottle != bottles.end() && ImGui::Button(u8"空の水筒1本を安全な水で満たす"))
         {
             emptyBottle->amount = kWaterBottleCapacity;
             emptyBottle->quality = WaterQuality::Safe;
@@ -1685,18 +2021,24 @@ void SceneNaraku::DrawRestaurant()
     });
 }
 
+// Base_Interaction_Markerを描画する。
 void SceneNaraku::DrawBaseInteractionMarker() const
 {
+    // nearest は nearestを保持し、条件を満たすか判定するために使う。
     const NarakuMap::BasePoint* nearest = nullptr;
+    // nearestDistance は nearest 距離を保持し、条件を満たすか判定するために使う。
     float nearestDistance = std::numeric_limits<float>::max();
+    // m_runtimeMap.basesの要素数分を順に処理する。各回で nearest 距離を更新する。nearestを更新する。
     for (const NarakuMap::BasePoint& base : m_runtimeMap.bases)
     {
+        // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, base.layerId);
         if (layerIndex < 0 ||
             std::fabs(m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)].layerDepth - m_player.depth) > 0.35f)
         {
             continue;
         }
+        // distance は Distance から取得した 距離。後続処理を続けられるか判定するために使う。
         const float distance = Distance(m_player.pos, { base.xz.x, base.xz.z });
         if (distance < nearestDistance)
         {
@@ -1706,6 +2048,8 @@ void SceneNaraku::DrawBaseInteractionMarker() const
     }
     if (nearest == nullptr || nearestDistance > 3.5f) return;
 
+    // * viewportを用意する。
+    // viewport は GetMainViewport から取得した viewport。ImVec2 に渡すときに使う。
     ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
         viewport->WorkPos.y + viewport->WorkSize.y - 80.0f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -1717,9 +2061,11 @@ void SceneNaraku::DrawBaseInteractionMarker() const
     ImGui::End();
 }
 
+// Show 中心 Notificationを処理する。empty->amountを更新する。
 void SceneNaraku::FillSafeWater(bool useStoredBottles)
 {
     std::vector<WaterBottle>& bottles = useStoredBottles ? m_storedWaterBottles : m_waterBottles;
+    // empty は find_if から取得した empty。後続処理を続けられるか判定するために使う。
     const auto empty = std::find_if(bottles.begin(), bottles.end(),
         [](const WaterBottle& bottle) { return bottle.amount <= 0.0f; });
     if (empty == bottles.end())
@@ -1734,6 +2080,7 @@ void SceneNaraku::FillSafeWater(bool useStoredBottles)
     ShowCenterNotification(u8"水筒を安全な水で満たしました。");
 }
 
+// Use_Second_Base_Mealの条件を満たす場合に処理する。
 bool SceneNaraku::TryUseSecondBaseMeal()
 {
     if (m_money < kSecondBaseMealPrice)
@@ -1757,6 +2104,7 @@ bool SceneNaraku::TryUseSecondBaseMeal()
     return true;
 }
 
+// Use_Forward_Base_Mealの条件を満たす場合に処理する。
 bool SceneNaraku::TryUseForwardBaseMeal()
 {
     if (m_money < kForwardBaseMealPrice)
@@ -1778,6 +2126,7 @@ bool SceneNaraku::TryUseForwardBaseMeal()
     return true;
 }
 
+// gameSecondsを更新する。realSecondsを更新する。
 void SceneNaraku::AdvanceWorldTime(double gameSeconds, double realSeconds)
 {
     gameSeconds = std::max(0.0, gameSeconds);
@@ -1787,6 +2136,7 @@ void SceneNaraku::AdvanceWorldTime(double gameSeconds, double realSeconds)
     UpdateFishingPointRecharge(gameSeconds);
     UpdateMealBuff(static_cast<float>(realSeconds));
 
+    // m_questsの要素数分を順に処理する。各回で quest.cooldownSecondsを更新する。依頼 For 枠を生成する。
     for (std::size_t index = 0; index < m_quests.size(); ++index)
     {
         QuestRecord& quest = m_quests[index];
@@ -1807,6 +2157,8 @@ void SceneNaraku::AdvanceWorldTime(double gameSeconds, double realSeconds)
         }
     }
 
+    // previousWeekSecondsを用意する。
+    // previousWeekSeconds は 直前 Week Secondsを保持し、floor に渡すときに使う。
     const double previousWeekSeconds = m_gameWeekSeconds;
     const std::uint64_t crossedDays = static_cast<std::uint64_t>(
         std::floor((previousWeekSeconds + gameSeconds) / kGameDaySeconds) -
@@ -1814,6 +2166,7 @@ void SceneNaraku::AdvanceWorldTime(double gameSeconds, double realSeconds)
     m_elapsedGameDays += crossedDays;
     m_totalGameDay = static_cast<int>(std::min<std::uint64_t>(9999, m_elapsedGameDays + 1));
     m_gameWeekSeconds += gameSeconds;
+    // 条件 (m_gameWeekSeconds >= kGameWeekSeconds) を満たす間繰り返す。各回で m_gameWeekSecondsを更新する。New_Game_Weekを開始する。
     while (m_gameWeekSeconds >= kGameWeekSeconds)
     {
         m_gameWeekSeconds -= kGameWeekSeconds;
@@ -1821,6 +2174,7 @@ void SceneNaraku::AdvanceWorldTime(double gameSeconds, double realSeconds)
     }
 }
 
+// Show 中心 Notificationを処理する。m_moneyを更新する。
 void SceneNaraku::StayAtSecondBase()
 {
     if (m_money < kSecondBaseLodgingPrice)
@@ -1828,11 +2182,16 @@ void SceneNaraku::StayAtSecondBase()
         ShowCenterNotification(u8"宿泊料金が足りません。");
         return;
     }
+    // current は fmod から取得した 現在。floor に渡すときに使う。
     const double current = std::fmod(std::max(0.0, m_gameWeekSeconds), kGameWeekSeconds);
+    // dayStart は day 開始を保持し、関連する処理で状態や値を参照するために使う。
     const double dayStart = std::floor(current / kGameDaySeconds) * kGameDaySeconds;
     const double seven = dayStart + 7.0 * 60.0 * 60.0;
+    // target は 対象を保持し、関連する処理で状態や値を参照するために使う。
     const double target = current < seven ? seven : seven + kGameDaySeconds;
+    // elapsedGameSeconds は 経過 ゲーム Secondsを保持し、AdvanceWorldTime に渡すときに使う。
     const double elapsedGameSeconds = target - current;
+    // elapsedRealSeconds は 経過 Real Secondsを保持し、AdvanceWorldTime に渡すときに使う。
     const double elapsedRealSeconds = elapsedGameSeconds / kGameTimeScale;
     m_money -= kSecondBaseLodgingPrice;
     m_player.mental = std::min(GetMaxMental(), m_player.mental + GetMaxMental() * 0.40f);
@@ -1841,19 +2200,25 @@ void SceneNaraku::StayAtSecondBase()
     ShowCenterNotification(u8"第二拠点に宿泊し、午前7時に起床しました。");
 }
 
+// Second_Base_Sale_Multiplierを取得する。
 float SceneNaraku::GetSecondBaseSaleMultiplier(const RelicItem& item) const
 {
+    // day は dayを保持し、配列や一覧の参照位置を指定する。
     const int day = static_cast<int>(std::fmod(std::max(0.0, m_gameWeekSeconds), kGameWeekSeconds) /
         kGameDaySeconds);
     enum class Category { Cash, Upgrade, Special, Broken };
+    // category は categoryを保持し、条件を満たすか判定するために使う。
     Category category = Category::Special;
     if (item.broken) category = Category::Broken;
     else if (item.type == RelicType::CashLow || item.type == RelicType::CashHigh) category = Category::Cash;
     else if (item.type == RelicType::ArmamentUpgrade || item.type == RelicType::WeaponUpgrade ||
         item.type == RelicType::ArmorUpgrade) category = Category::Upgrade;
 
+    // high[]を用意する。
+    // high は highを保持し、条件を満たすか判定するために使う。
     static constexpr Category high[] = { Category::Upgrade, Category::Special, Category::Upgrade,
         Category::Cash, Category::Cash, Category::Broken, Category::Special };
+    // low は lowを保持し、条件を満たすか判定するために使う。
     static constexpr Category low[] = { Category::Broken, Category::Upgrade, Category::Special,
         Category::Upgrade, Category::Broken, Category::Special, Category::Cash };
     if (category == high[day]) return 1.50f;
@@ -1861,6 +2226,7 @@ float SceneNaraku::GetSecondBaseSaleMultiplier(const RelicItem& item) const
     return 1.0f;
 }
 
+// Second_Base_Sellableに該当するか判定する。
 bool SceneNaraku::IsSecondBaseSellable(const RelicItem& item) const
 {
     if (!IsRelicSellable(item)) return false;
@@ -1871,11 +2237,13 @@ bool SceneNaraku::IsSecondBaseSellable(const RelicItem& item) const
         item.type == RelicType::Survival || item.type == RelicType::MentalRecovery;
 }
 
+// Second Base Sale 値を取得する。
 int SceneNaraku::GetSecondBaseSaleValue(const RelicItem& item) const
 {
     return static_cast<int>(std::lround(static_cast<double>(item.value) * GetSecondBaseSaleMultiplier(item)));
 }
 
+// Second_Baseを描画する。
 void SceneNaraku::DrawSecondBase()
 {
     DrawTownFrame(u8"第二拠点", [this]()
@@ -1886,7 +2254,9 @@ void SceneNaraku::DrawSecondBase()
         {
         if (ImGui::BeginTabItem(u8"食事"))
         {
+            // development は GetTownDevelopmentStage から取得した development。後続処理を続けられるか判定するために使う。
             const int development = GetTownDevelopmentStage();
+            // kSecondMealsの要素数分を順に処理する。各回で IDを積む。Textを処理する。
             for (const MealDefinition& meal : kSecondMeals)
             {
                 if (meal.requiredDevelopment > development) continue;
@@ -1924,10 +2294,14 @@ void SceneNaraku::DrawSecondBase()
         }
         if (ImGui::BeginTabItem(u8"売却"))
         {
+            // weekdays は weekdaysを保持し、Text に渡すときに使う。
             static const char* weekdays[] = { u8"月", u8"火", u8"水", u8"木", u8"金", u8"土", u8"日" };
+            // day は dayを保持し、配列や一覧の参照位置を指定する。
             const int day = static_cast<int>(std::fmod(std::max(0.0, m_gameWeekSeconds), kGameWeekSeconds) / kGameDaySeconds);
             ImGui::Text(u8"%s曜日の相場", weekdays[day]);
+            // found は foundのフラグ。条件分岐の切り替えに使う。
             bool found = false;
+            // indexがstatic_cast<int>(m_inventory.size())未満の範囲を順に処理する。各回で foundを更新する。IDを積む。
             for (int index = 0; index < static_cast<int>(m_inventory.size()); ++index)
             {
                 const RelicItem& item = m_inventory[static_cast<std::size_t>(index)];
@@ -1947,12 +2321,15 @@ void SceneNaraku::DrawSecondBase()
                 }
                 ImGui::PopID();
             }
+            // indexがstatic_cast<int>(m_portableLights.size())未満の範囲を順に処理する。各回で foundを更新する。IDを積む。
             for (int index = 0; index < static_cast<int>(m_portableLights.size()); ++index)
             {
                 PortableLight& light = m_portableLights[static_cast<std::size_t>(index)];
                 if (!light.broken) continue;
                 found = true;
+                // multiplier は multiplierを保持し、lround に渡すときに使う。
                 const float multiplier = day == 5 ? 1.50f : (day == 0 || day == 4 ? 0.75f : 1.0f);
+                // price は priceを保持し、Text に渡すときに使う。
                 const int price = static_cast<int>(std::lround(kBrokenPortableLightSellPrice * multiplier));
                 ImGui::PushID(10000 + index);
                 ImGui::Text(u8"ライト（破損）  %dG（%.2g倍）", price, multiplier);
@@ -1975,12 +2352,14 @@ void SceneNaraku::DrawSecondBase()
     }, Mode::Explore, u8"拠点を出る");
 }
 
+// Forward_Baseを描画する。
 void SceneNaraku::DrawForwardBase()
 {
     DrawTownFrame(u8"前衛拠点", [this]()
     {
         ImGui::Text(u8"所持金: %d G", m_money);
         ImGui::Separator();
+        // buyCurrent は buy 現在を保持し、関連する処理で状態や値を参照するために使う。
         auto buyCurrent = [this](const char* name, int price, int& count)
         {
         ImGui::Text(u8"%s  %dG", name, price);
@@ -1997,6 +2376,7 @@ void SceneNaraku::DrawForwardBase()
         ImGui::EndDisabled();
         ImGui::PopID();
         };
+        // countCarriedRelics は 件数 Carried Relicsを保持し、関連する処理で状態や値を参照するために使う。
         auto countCarriedRelics = [this](RelicType type)
         {
         return static_cast<int>(std::count_if(m_inventory.begin(), m_inventory.end(),
@@ -2004,7 +2384,8 @@ void SceneNaraku::DrawForwardBase()
         };
         auto consumeCarriedRelics = [this](RelicType type, int count)
         {
-        for (auto it = m_inventory.begin(); it != m_inventory.end() && count > 0;)
+        // 継続条件 it != m_inventory.end() && count > 0 を満たす間繰り返す。各回で itを更新する。
+        for (/* it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto it = m_inventory.begin(); it != m_inventory.end() && count > 0;)
         {
             if (it->type == type)
             {
@@ -2020,6 +2401,7 @@ void SceneNaraku::DrawForwardBase()
         {
             auto buyRelic = [this](RelicType type, int price)
             {
+                // name は GetRelicTypeName から取得した 名前。Text に渡すときに使う。
                 const char* name = GetRelicTypeName(type);
                 ImGui::Text(u8"%s  %dG", name, price);
                 ImGui::SameLine();
@@ -2028,6 +2410,7 @@ void SceneNaraku::DrawForwardBase()
                 if (ImGui::SmallButton(u8"購入"))
                 {
                     m_money -= price;
+                    // item は CreateRelic から取得した アイテム。処理に合わせて更新する。
                     RelicItem item = CreateRelic(type, name);
                     item.stabilized = true;
                     m_inventory.push_back(item);
@@ -2057,7 +2440,9 @@ void SceneNaraku::DrawForwardBase()
             { --m_rawFishCount; m_money += 500; SaveProgress(); }
             if (m_cookedFishCount > 0 && ImGui::SmallButton(u8"調理済みの魚を売却（400G）"))
             { --m_cookedFishCount; m_money += 400; SaveProgress(); }
+            // sizeNames は サイズ Namesを保持し、Text に渡すときに使う。
             static const char* sizeNames[] = { u8"小", u8"中", u8"大" };
+            // sizeが3未満の範囲を順に処理する。各回で IDを積む。Textを処理する。
             for (int size = 0; size < 3; ++size)
             {
                 ImGui::PushID(4200 + size);
@@ -2071,7 +2456,9 @@ void SceneNaraku::DrawForwardBase()
                 ImGui::PopID();
             }
             ImGui::SeparatorText(u8"遺物売却");
+            // hasSellableRelic は hasSellableRelicのフラグ。条件分岐の切り替えに使う。
             bool hasSellableRelic = false;
+            // indexがstatic_cast<int>(m_inventory.size())未満の範囲を順に処理する。各回で hasSellableRelicを更新する。IDを積む。
             for (int index = 0; index < static_cast<int>(m_inventory.size()); ++index)
             {
                 const RelicItem& item = m_inventory[static_cast<std::size_t>(index)];
@@ -2095,12 +2482,18 @@ void SceneNaraku::DrawForwardBase()
         }
         if (ImGui::BeginTabItem(u8"武具屋"))
         {
+            // armorDiscountPrices は armorDiscountPricesを保持し、TextDisabled に渡すときに使う。
             static const int armorDiscountPrices[][2] = { {10,15}, {150,200}, {200,300}, {250,350}, {350,400}, {5000,6000} };
+            // armorMoneyPrices は armor 所持金 Pricesを保持し、TextDisabled に渡すときに使う。
             static const int armorMoneyPrices[][2] = { {10,15}, {150,200}, {1000,1500}, {1250,1750}, {1750,2000}, {25000,30000} };
+            // armorArmamentCosts は armorArmamentCostsを保持し、条件を満たすか判定するために使う。
             static const int armorArmamentCosts[][2] = { {0,0}, {0,0}, {3,4}, {4,6}, {7,10}, {17,19} };
+            // armorMaterialCosts は armor マテリアル Costsを保持し、条件を満たすか判定するために使う。
             static const int armorMaterialCosts[][2] = { {0,0}, {0,0}, {5,7}, {7,9}, {5,7}, {15,19} };
+            // tierValueがstatic_cast<int>(ArmorTier::Unknown)未満の範囲を順に処理する。各回で IDを積む。Textを処理する。
             for (int tierValue = 0; tierValue < static_cast<int>(ArmorTier::Unknown); ++tierValue)
             {
+                // tier は tierを保持し、配列や一覧の参照位置を指定する。
                 const ArmorTier tier = static_cast<ArmorTier>(tierValue);
                 ImGui::PushID(1000 + tierValue);
                 if (!m_ownedHeadArmor[static_cast<std::size_t>(tier)])
@@ -2110,6 +2503,7 @@ void SceneNaraku::DrawForwardBase()
                     if (armorArmamentCosts[tierValue][0] > 0 || armorMaterialCosts[tierValue][0] > 0)
                     {
                         ImGui::SameLine();
+                        // canBuy は canBuyのフラグ。BeginDisabled に渡す判定値として使う。
                         const bool canBuy = m_money >= armorDiscountPrices[tierValue][0] &&
                             countCarriedRelics(RelicType::ArmamentUpgrade) >= armorArmamentCosts[tierValue][0] &&
                             countCarriedRelics(RelicType::ArmorUpgrade) >= armorMaterialCosts[tierValue][0];
@@ -2135,6 +2529,7 @@ void SceneNaraku::DrawForwardBase()
                     if (armorArmamentCosts[tierValue][1] > 0 || armorMaterialCosts[tierValue][1] > 0)
                     {
                         ImGui::SameLine();
+                        // canBuy は canBuyのフラグ。BeginDisabled に渡す判定値として使う。
                         const bool canBuy = m_money >= armorDiscountPrices[tierValue][1] &&
                             countCarriedRelics(RelicType::ArmamentUpgrade) >= armorArmamentCosts[tierValue][1] &&
                             countCarriedRelics(RelicType::ArmorUpgrade) >= armorMaterialCosts[tierValue][1];
@@ -2155,12 +2550,18 @@ void SceneNaraku::DrawForwardBase()
                 }
                 ImGui::PopID();
             }
+            // weaponDiscountPrices は weaponDiscountPricesを保持し、TextDisabled に渡すときに使う。
             static const int weaponDiscountPrices[] = { 5,500,1250,1500,5000 };
+            // weaponMoneyPrices は weapon 所持金 Pricesを保持し、TextDisabled に渡すときに使う。
             static const int weaponMoneyPrices[] = { 5,500,1250,1500,25000 };
+            // weaponArmamentCosts は weaponArmamentCostsを保持し、条件を満たすか判定するために使う。
             static const int weaponArmamentCosts[] = { 0,0,0,0,11 };
+            // weaponMaterialCosts は weapon マテリアル Costsを保持し、条件を満たすか判定するために使う。
             static const int weaponMaterialCosts[] = { 0,0,0,0,21 };
+            // tierValueがstatic_cast<int>(WeaponTier::Unknown)未満の範囲を順に処理する。各回で IDを積む。Textを処理する。
             for (int tierValue = 0; tierValue < static_cast<int>(WeaponTier::Unknown); ++tierValue)
             {
+                // tier は tierを保持し、配列や一覧の参照位置を指定する。
                 const WeaponTier tier = static_cast<WeaponTier>(tierValue);
                 if (m_ownedWeapons[static_cast<std::size_t>(tier)]) continue;
                 ImGui::PushID(2000 + tierValue);
@@ -2169,6 +2570,7 @@ void SceneNaraku::DrawForwardBase()
                 if (weaponArmamentCosts[tierValue] > 0 || weaponMaterialCosts[tierValue] > 0)
                 {
                     ImGui::SameLine();
+                    // canBuy は canBuyのフラグ。BeginDisabled に渡す判定値として使う。
                     const bool canBuy = m_money >= weaponDiscountPrices[tierValue] &&
                         countCarriedRelics(RelicType::ArmamentUpgrade) >= weaponArmamentCosts[tierValue] &&
                         countCarriedRelics(RelicType::WeaponUpgrade) >= weaponMaterialCosts[tierValue];
@@ -2200,7 +2602,9 @@ void SceneNaraku::DrawForwardBase()
         }
         if (ImGui::BeginTabItem(u8"レストラン"))
         {
+            // development は GetTownDevelopmentStage から取得した development。後続処理を続けられるか判定するために使う。
             const int development = GetTownDevelopmentStage();
+            // kForwardMealsの要素数分を順に処理する。各回で IDを積む。Textを処理する。
             for (const MealDefinition& meal : kForwardMeals)
             {
                 if (meal.requiredDevelopment > development) continue;
@@ -2221,6 +2625,7 @@ void SceneNaraku::DrawForwardBase()
     }, Mode::Explore, u8"拠点を出る");
 }
 
+// Abyss_Entranceを描画する。
 void SceneNaraku::DrawAbyssEntrance()
 {
     ImGui::SetNextWindowPos(ImVec2(400.0f, 170.0f), ImGuiCond_Always);
@@ -2232,6 +2637,8 @@ void SceneNaraku::DrawAbyssEntrance()
     ImGui::TextWrapped(u8"潜行準備は自宅でのみ変更できます。通常潜行、または解放済みの直通門を選択してください。");
     if (ImGui::Button(u8"通常潜行：第一層 上層", ImVec2(260.0f, 0.0f))) StartDive(1);
 
+    // secondFeeを用意する。
+    // secondFee は secondFeeを保持し、Text に渡すときに使う。
     const int secondFee = 500 + 250 * m_directGateWeeklyUses[0];
     ImGui::BeginDisabled(static_cast<int>(m_adventurerRank) < static_cast<int>(AdventurerRank::Purple));
     if (ImGui::Button(u8"第二層 上層へ直通", ImVec2(260.0f, 0.0f))) StartDive(2);
@@ -2240,6 +2647,8 @@ void SceneNaraku::DrawAbyssEntrance()
     if (static_cast<int>(m_adventurerRank) < static_cast<int>(AdventurerRank::Purple))
         ImGui::TextDisabled(u8"紫印以上で解放");
 
+    // thirdFeeを用意する。
+    // thirdFee は thirdFeeを保持し、Text に渡すときに使う。
     const int thirdFee = 2000 + 250 * m_directGateWeeklyUses[1];
     ImGui::BeginDisabled(static_cast<int>(m_adventurerRank) < static_cast<int>(AdventurerRank::Black));
     if (ImGui::Button(u8"第三層 上層へ直通", ImVec2(260.0f, 0.0f))) StartDive(3);
@@ -2248,17 +2657,21 @@ void SceneNaraku::DrawAbyssEntrance()
     if (static_cast<int>(m_adventurerRank) < static_cast<int>(AdventurerRank::Black))
         ImGui::TextDisabled(u8"黒印以上で解放");
 
+    // Separatorを処理する。
     ImGui::Separator();
     if (NarakuUi::BackButton(u8"地上へ戻る", ImVec2(140.0f, 0.0f))) m_mode = Mode::Surface;
     ImGui::End();
 }
 
+// 地表 Facility Markersを描画する。
 void SceneNaraku::DrawSurfaceFacilityMarkers()
 {
+    // facility は min_element から取得した facility。後続処理を続けられるか判定するために使う。
     const auto facility = std::min_element(m_surfaceFacilities.begin(), m_surfaceFacilities.end(),
         [this](const SurfaceFacilityState& lhs, const SurfaceFacilityState& rhs)
         { return Distance(lhs.interactionPoint, m_player.pos) < Distance(rhs.interactionPoint, m_player.pos); });
     if (facility == m_surfaceFacilities.end() || Distance(facility->interactionPoint, m_player.pos) > 3.5f) return;
+    // name は 名前を保持し、Text に渡すときに使う。
     const char* name = u8"施設";
     if (facility->type == NarakuPiece::SurfaceFacilityType::Home) name = u8"自宅";
     else if (facility->type == NarakuPiece::SurfaceFacilityType::Shop) name = u8"商店";

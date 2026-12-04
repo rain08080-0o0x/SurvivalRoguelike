@@ -9,33 +9,44 @@
 
 using namespace SceneNarakuImplementation;
 
+// Saved 進行状況が存在するか判定する。
 bool SceneNaraku::HasSavedProgress()
 {
+    // attributes は GetFileAttributesW から取得した attributes。処理結果として呼び出し元に返す。
     const DWORD attributes = GetFileAttributesW(kProgressPath);
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
+// New 進行状況を作成する。
 bool SceneNaraku::CreateNewProgress()
 {
     _wmkdir(kProgressDirectory);
+    // staging は stagingを保持し、条件を満たすか判定するために使う。
     const std::wstring staging = std::wstring(kProgressDirectory) + L"/.title-reset-" +
         std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64());
     if (!CreateDirectoryW(staging.c_str(), nullptr)) return false;
 
+    // oldPathsを用意する。
+    // oldPaths は oldPathsを保持し、条件を満たすか判定するために使う。
     const std::array<const wchar_t*, 2> oldPaths = {
         kWeeklyWorldDirectory, L"Assets/Save/naraku_proto_save.dat" };
+    // backups は backupsを保持し、条件を満たすか判定するために使う。
     const std::array<std::wstring, 2> backups = {
         staging + L"/WeeklyWorld", staging + L"/naraku_proto_save.dat" };
+    // moved は movedを保持し、条件を満たすか判定するために使う。
     std::array<bool, 2> moved = {};
 
+    // restoreを用意する。
     const auto restore = [&]()
     {
+        // oldPathsの要素数分を順に処理する。各回で ファイル Wを移動する。
         for (std::size_t i = 0; i < oldPaths.size(); ++i)
         {
             if (moved[i]) MoveFileW(backups[i].c_str(), oldPaths[i]);
         }
         RemoveDirectoryW(staging.c_str());
     };
+    // oldPathsの要素数分を順に処理する。各回で moved[i]を更新する。restoreを処理する。
     for (std::size_t i = 0; i < oldPaths.size(); ++i)
     {
         if (MoveFileW(oldPaths[i], backups[i].c_str()))
@@ -57,14 +68,19 @@ bool SceneNaraku::CreateNewProgress()
         return false;
     }
     DeleteFileW(backups[1].c_str());
+    // attributes は GetFileAttributesW から取得した attributes。後続処理を続けられるか判定するために使う。
     const DWORD attributes = GetFileAttributesW(backups[0].c_str());
     if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0)
     {
+        // pattern は patternを保持し、FindFirstFileW に渡すときに使う。
         const std::wstring pattern = backups[0] + L"/area_*.json";
+        // file は ファイルを保持し、条件を満たすか判定するために使う。
         WIN32_FIND_DATAW file = {};
+        // search は FindFirstFileW から取得した search。後続処理を続けられるか判定するために使う。
         HANDLE search = FindFirstFileW(pattern.c_str(), &file);
         if (search != INVALID_HANDLE_VALUE)
         {
+            // 条件 (FindNextFileW(search, &file)) を満たす間繰り返す。各回で ファイル Wを削除する。
             do
             {
                 if ((file.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
@@ -81,6 +97,7 @@ bool SceneNaraku::CreateNewProgress()
     return true;
 }
 
+// デバッグ プレイヤー Paramsを初期状態に戻す。
 void SceneNaraku::ResetDebugPlayerParams()
 {
     // 既存実装で使っていた固定値を、そのまま初期値として再設定します。
@@ -111,6 +128,7 @@ void SceneNaraku::ResetDebugPlayerParams()
     m_cameraMaxPitchDegrees = kCameraDefaultMaxPitchDegrees;
     NormalizeCameraSettings();
 }
+// デバッグ プレイヤー Paramsを読み込む。
 bool SceneNaraku::LoadDebugPlayerParams()
 {
     std::ifstream stream(kPlaytestConfigPath, std::ios::binary);
@@ -118,10 +136,13 @@ bool SceneNaraku::LoadDebugPlayerParams()
     {
         return false;
     }
+    // buffer は バッファを保持し、関連する処理で状態や値を参照するために使う。
     std::ostringstream buffer;
     buffer << stream.rdbuf();
+    // json は str から取得した json。TryReadJsonFloat に渡すときに使う。
     const std::string json = buffer.str();
 
+    // Read_Json_Floatの条件を満たす場合に処理する。
     TryReadJsonFloat(json, "walkSpeed", m_debugPlayerParams.walkSpeed);
     TryReadJsonFloat(json, "runSpeed", m_debugPlayerParams.runSpeed);
     TryReadJsonFloat(json, "ropeSpeed", m_debugPlayerParams.ropeSpeed);
@@ -162,8 +183,10 @@ bool SceneNaraku::LoadDebugPlayerParams()
     return true;
 }
 
+// デバッグ プレイヤー Paramsを保存する。
 bool SceneNaraku::SaveDebugPlayerParams() const
 {
+    // stream は streamを保持し、処理結果として呼び出し元へ返す。
     std::ofstream stream(kPlaytestConfigPath, std::ios::binary | std::ios::trunc);
     if (!stream)
     {
@@ -209,6 +232,7 @@ bool SceneNaraku::SaveDebugPlayerParams() const
     return stream.good();
 }
 
+// New 進行状況を初期化する。
 void SceneNaraku::InitializeNewProgress()
 {
     m_money = 0;
@@ -270,6 +294,7 @@ void SceneNaraku::InitializeNewProgress()
     m_equippedWeaponId = "weapon.pickaxe.rusty";
     m_nextRelicAcquisitionOrder = 1;
     m_uniqueRelicReturned = false;
+    m_firstReturnComplete = false;
     m_uniqueRelicCodexUnlocked = false;
     m_uniqueRelicAchievementUnlocked = false;
     m_uniqueRelicStoryUnlocked = false;
@@ -313,22 +338,30 @@ void SceneNaraku::InitializeNewProgress()
     m_loadedMapVersion = ReadCurrentMapVersion();
 }
 
+// 進行状況を保存する。
 bool SceneNaraku::SaveProgress()
 {
+    if (m_hookTrial || m_webTerrainTrial) return true;
 #if defined(NARAKU_EDITOR_BUILD)
     return true;
 #endif
     CaptureWeeklyWorld();
+    // directory は directoryを保持し、_wmkdir に渡すときに使う。
     const std::wstring directory = kProgressDirectory;
+    // temporaryPath は temporary パスを保持し、処理結果として呼び出し元へ返す。
     const std::wstring temporaryPath = kProgressTempPath;
+    // finalPath は final パスを保持し、処理結果として呼び出し元へ返す。
     const std::wstring finalPath = kProgressPath;
     _wmkdir(directory.c_str());
+    // stream は streamを保持し、条件を満たすか判定するために使う。
     std::ofstream stream(temporaryPath, std::ios::binary | std::ios::trunc);
     if (!stream) return false;
 
+    // writeBoolArrayを用意する。
     auto writeBoolArray = [&stream](const char* key, const auto& values)
     {
         stream << key << '=';
+        // valuesの要素数分を順に処理する。
         for (std::size_t i = 0; i < values.size(); ++i)
         {
             if (i > 0) stream << ',';
@@ -339,6 +372,7 @@ bool SceneNaraku::SaveProgress()
     auto writeIntArray = [&stream](const char* key, const auto& values)
     {
         stream << key << '=';
+        // valuesの要素数分を順に処理する。
         for (std::size_t i = 0; i < values.size(); ++i)
         {
             if (i > 0) stream << ',';
@@ -383,12 +417,15 @@ bool SceneNaraku::SaveProgress()
     stream << "equippedHead=" << static_cast<int>(m_equippedHeadArmor) << '\n';
     stream << "equippedBody=" << static_cast<int>(m_equippedBodyArmor) << '\n';
     stream << "equippedWeapon=" << static_cast<int>(m_equippedWeapon) << '\n';
+    // kHeadIds は kHeadIdsの固定値。対応する処理の既定値や計算の基準にする。
     static constexpr std::array<const char*, static_cast<std::size_t>(ArmorTier::Count)> kHeadIds = {
         "armor.leather.head", "armor.iron.head", "armor.relic_covered.head", "armor.relic_hardened.head",
         "armor.relic_enhanced.head", "armor.relic.head", "armor.unknown.head", "none"};
+    // kBodyIds は kBodyIdsの固定値。対応する処理の既定値や計算の基準にする。
     static constexpr std::array<const char*, static_cast<std::size_t>(ArmorTier::Count)> kBodyIds = {
         "armor.leather.body", "armor.iron.body", "armor.relic_covered.body", "armor.relic_hardened.body",
         "armor.relic_enhanced.body", "armor.relic.body", "armor.unknown.body", "none"};
+    // kWeaponIds は kWeaponIdsの固定値。対応する処理の既定値や計算の基準にする。
     static constexpr std::array<const char*, static_cast<std::size_t>(WeaponTier::Count)> kWeaponIds = {
         "weapon.pickaxe.rusty", "weapon.pickaxe.normal", "weapon.pickaxe.sturdy", "weapon.pickaxe.sharp",
         "weapon.pickaxe.relic", "weapon.unknown", "none"};
@@ -396,12 +433,16 @@ bool SceneNaraku::SaveProgress()
     stream << "equippedBodyId=" << kBodyIds[static_cast<std::size_t>(m_equippedBodyArmor)] << '\n';
     stream << "equippedWeaponId=" << kWeaponIds[static_cast<std::size_t>(m_equippedWeapon)] << '\n';
     stream << "ownedEquipmentIds=";
+    // wroteEquipmentId は wrote Equipment IDのフラグ。条件分岐の切り替えに使う。
     bool wroteEquipmentId = false;
-    for (std::size_t i = 0; i < m_ownedHeadArmor.size(); ++i) if (m_ownedHeadArmor[i])
+    // m_ownedHeadArmorの要素数分を順に処理する。各回で wrote Equipment IDを更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_ownedHeadArmor.size(); ++i) if (m_ownedHeadArmor[i])
     { if (wroteEquipmentId) stream << ','; stream << kHeadIds[i]; wroteEquipmentId = true; }
-    for (std::size_t i = 0; i < m_ownedBodyArmor.size(); ++i) if (m_ownedBodyArmor[i])
+    // m_ownedBodyArmorの要素数分を順に処理する。各回で wrote Equipment IDを更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_ownedBodyArmor.size(); ++i) if (m_ownedBodyArmor[i])
     { if (wroteEquipmentId) stream << ','; stream << kBodyIds[i]; wroteEquipmentId = true; }
-    for (std::size_t i = 0; i < m_ownedWeapons.size(); ++i) if (m_ownedWeapons[i])
+    // m_ownedWeaponsの要素数分を順に処理する。各回で wrote Equipment IDを更新する。
+    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_ownedWeapons.size(); ++i) if (m_ownedWeapons[i])
     { if (wroteEquipmentId) stream << ','; stream << kWeaponIds[i]; wroteEquipmentId = true; }
     stream << '\n';
     stream << "itemCounts="
@@ -411,13 +452,16 @@ bool SceneNaraku::SaveProgress()
         << "item.fish.unknown.raw=" << m_storedRawFishCount << ','
         << "item.fish.unknown.cooked=" << m_storedCookedFishCount << ','
         << "item.cartridge=" << m_storedCartridgeCount;
+    // m_storedRawSizedFishの要素数分を順に処理する。
     for (std::size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
         stream << ",item.fish." << i << ".raw=" << m_storedRawSizedFish[i];
+    // m_storedCookedSizedFishの要素数分を順に処理する。
     for (std::size_t i = 0; i < m_storedCookedSizedFish.size(); ++i)
         stream << ",item.fish." << i << ".cooked=" << m_storedCookedSizedFish[i];
     stream << '\n';
     stream << "nextOrder=" << m_nextRelicAcquisitionOrder << '\n';
     stream << "uniqueReturned=" << (m_uniqueRelicReturned ? 1 : 0) << '\n';
+    stream << "firstReturnComplete=" << (m_firstReturnComplete ? 1 : 0) << '\n';
     stream << "uniqueCodex=" << (m_uniqueRelicCodexUnlocked ? 1 : 0) << '\n';
     stream << "uniqueAchievement=" << (m_uniqueRelicAchievementUnlocked ? 1 : 0) << '\n';
     stream << "uniqueStory=" << (m_uniqueRelicStoryUnlocked ? 1 : 0) << '\n';
@@ -449,6 +493,7 @@ bool SceneNaraku::SaveProgress()
     stream << "directGateTargetPositions=" << m_directGateTargetPositions[0].x << ',' << m_directGateTargetPositions[0].y
         << ',' << m_directGateTargetPositions[1].x << ',' << m_directGateTargetPositions[1].y << '\n';
     stream << "surfacePinCount=" << m_surfacePins.size() << '\n';
+    // 地表 Pinsの要素数分を順に処理する。
     for (const Vec2& pin : m_surfacePins) stream << "surfacePin=" << pin.x << '|' << pin.y << '\n';
     writeBoolArray("identified", m_identifiedRelics);
     writeBoolArray("ownedHead", m_ownedHeadArmor);
@@ -456,8 +501,10 @@ bool SceneNaraku::SaveProgress()
     writeBoolArray("ownedWeapon", m_ownedWeapons);
     writeIntArray("loadoutRelics", m_loadoutRelics);
     stream << "relicCount=" << m_storedInventory.size() << '\n';
+    // stored 所持品の要素数分を順に処理する。各回で replaceを処理する。
     for (const RelicItem& item : m_storedInventory)
     {
+        // safeName は safe 名前を保持し、replace に渡すときに使う。
         std::string safeName = item.name;
         std::replace(safeName.begin(), safeName.end(), '|', '/');
         stream << "relic=" << static_cast<int>(item.type) << '|' << item.maxUses << '|' << item.remainingUses << '|'
@@ -465,8 +512,10 @@ bool SceneNaraku::SaveProgress()
             << (item.autoTrigger ? 1 : 0) << '|' << safeName << '\n';
     }
     stream << "deathRecoveryRelicCount=" << m_pendingDeathRecoveryRelics.size() << '\n';
+    // m_pendingDeathRecoveryRelicsの要素数分を順に処理する。各回で replaceを処理する。
     for (const RelicItem& item : m_pendingDeathRecoveryRelics)
     {
+        // safeName は safe 名前を保持し、replace に渡すときに使う。
         std::string safeName = item.name;
         std::replace(safeName.begin(), safeName.end(), '|', '/');
         stream << "deathRecoveryRelic=" << static_cast<int>(item.type) << '|' << item.maxUses << '|'
@@ -474,35 +523,41 @@ bool SceneNaraku::SaveProgress()
             << (item.stabilized ? 1 : 0) << '|' << (item.autoTrigger ? 1 : 0) << '|' << safeName << '\n';
     }
     stream << "bottleCount=" << m_storedWaterBottles.size() << '\n';
+    // stored 水場 Bottlesの要素数分を順に処理する。
     for (const WaterBottle& bottle : m_storedWaterBottles)
     {
         stream << "bottle=" << bottle.amount << '|' << bottle.foodPoisoningChance << '|'
             << static_cast<int>(bottle.quality) << '|' << (bottle.selectedForLoadout ? 1 : 0) << '\n';
     }
     stream << "deathRecoveryBottleCount=" << m_pendingDeathRecoveryBottles.size() << '\n';
+    // m_pendingDeathRecoveryBottlesの要素数分を順に処理する。
     for (const WaterBottle& bottle : m_pendingDeathRecoveryBottles)
     {
         stream << "deathRecoveryBottle=" << bottle.amount << '|' << bottle.foodPoisoningChance << '|'
             << static_cast<int>(bottle.quality) << '|' << (bottle.selectedForLoadout ? 1 : 0) << '\n';
     }
     stream << "cookingKitCount=" << m_storedCookingKits.size() << '\n';
+    // m_storedCookingKitsの要素数分を順に処理する。
     for (const CookingKit& kit : m_storedCookingKits)
     {
         stream << "cookingKit=" << kit.remainingUses << '|' << (kit.selectedForLoadout ? 1 : 0) << '\n';
     }
     stream << "portableLightCount=" << m_storedPortableLights.size() << '\n';
+    // m_storedPortableLightsの要素数分を順に処理する。
     for (const PortableLight& light : m_storedPortableLights)
     {
         stream << "portableLight=" << light.remainingSeconds << '|' << (light.broken ? 1 : 0) << '|'
             << (light.selectedForLoadout ? 1 : 0) << '\n';
     }
     stream << "deathRecoveryCookingKitCount=" << m_pendingDeathRecoveryCookingKits.size() << '\n';
+    // m_pendingDeathRecoveryCookingKitsの要素数分を順に処理する。
     for (const CookingKit& kit : m_pendingDeathRecoveryCookingKits)
     {
         stream << "deathRecoveryCookingKit=" << kit.remainingUses << '|'
             << (kit.selectedForLoadout ? 1 : 0) << '\n';
     }
     stream << "questCount=" << m_quests.size() << '\n';
+    // m_questsの要素数分を順に処理する。
     for (const QuestRecord& quest : m_quests)
     {
         stream << "quest=" << quest.id << '|' << static_cast<int>(quest.type) << '|' << static_cast<int>(quest.status) << '|'
@@ -515,10 +570,12 @@ bool SceneNaraku::SaveProgress()
             << (quest.specialReward ? 1 : 0) << '\n';
     }
     stream << "importantQuestCount=" << m_importantQuests.size() << '\n';
+    // m_importantQuestsの要素数分を順に処理する。
     for (std::size_t index = 0; index < m_importantQuests.size(); ++index)
         stream << "importantQuest=" << index << '|' << static_cast<int>(m_importantQuests[index].status)
             << '|' << m_importantQuests[index].progress << '\n';
     stream << "promotionQuestCount=" << m_promotionQuests.size() << '\n';
+    // m_promotionQuestsの要素数分を順に処理する。
     for (std::size_t index = 0; index < m_promotionQuests.size(); ++index)
     {
         const PromotionQuestRecord& quest = m_promotionQuests[index];
@@ -530,9 +587,12 @@ bool SceneNaraku::SaveProgress()
     if (!stream.good()) return false;
     if (!SaveWeeklyWorld()) return false;
 
+    // verifyを用意する。
     std::ifstream verify(temporaryPath, std::ios::binary);
+    // verifyBuffer は verify バッファを保持し、関連する処理で状態や値を参照するために使う。
     std::ostringstream verifyBuffer;
     verifyBuffer << verify.rdbuf();
+    // saved は str から取得した saved。後続処理を続けられるか判定するために使う。
     const std::string saved = verifyBuffer.str();
     if (!verify.good() && !verify.eof()) return false;
     if (saved.find("NARAKU_SAVE\nversion=" + std::to_string(kSaveVersion) + "\n") != 0 ||
@@ -558,6 +618,7 @@ bool SceneNaraku::SaveProgress()
     return MoveFileExW(temporaryPath.c_str(), finalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
 }
 
+// CommitModeAfterSave の条件を判定して結果を返す。
 bool SceneNaraku::CommitModeAfterSave(Mode targetMode, PresentationScene sourceScene)
 {
     if (SaveProgress())
@@ -571,21 +632,30 @@ bool SceneNaraku::CommitModeAfterSave(Mode targetMode, PresentationScene sourceS
     return false;
 }
 
+// 進行状況 Load データを読み取る。
 bool SceneNaraku::ReadProgressLoadData(ProgressLoadData& outData) const
 {
     std::ifstream stream(kProgressPath, std::ios::binary);
     if (!stream) return false;
 
+    // magicを用意する。
+    // magic は magicを保持し、条件を満たすか判定するために使う。
     std::string magic;
     std::getline(stream, magic);
     if (magic != "NARAKU_SAVE" && magic != "NARAKU_PROTO_SAVE") return false;
 
+    // 線を用意する。
+    // line は lineを保持し、条件を満たすか判定するために使う。
     std::string line;
+    // 条件 (std::getline(stream, line)) を満たす間繰り返す。各回で push_backを処理する。outData.values[key]を更新する。
     while (std::getline(stream, line))
     {
+        // separator は find から取得した separator。後続処理を続けられるか判定するために使う。
         const std::size_t separator = line.find('=');
         if (separator == std::string::npos) continue;
+        // key は キーを保持し、配列や一覧の参照位置を指定する。
         const std::string key = line.substr(0, separator);
+        // value は substr から取得した 値。後続の計算や参照に使う。
         const std::string value = line.substr(separator + 1);
         if (key == "relic") outData.relicLines.push_back(value);
         else if (key == "deathRecoveryRelic") outData.deathRecoveryRelicLines.push_back(value);
@@ -602,11 +672,13 @@ bool SceneNaraku::ReadProgressLoadData(ProgressLoadData& outData) const
     }
     return true;
 }
+// 進行状況 Load データの整合性を検証する。
 bool SceneNaraku::ValidateProgressLoadData(ProgressLoadData& data, int& outVersion) const
 {
     auto& values = data.values;
     if (!values.count("version") || !values.count("money") || !values.count("level"))
         return false;
+    // version は stoi から取得した version。後続処理を続けられるか判定するために使う。
     const int version = std::stoi(values["version"]);
     outVersion = version;
     if (version != kSaveVersion && version != kPreviousSaveVersion)
@@ -641,6 +713,7 @@ bool SceneNaraku::ValidateProgressLoadData(ProgressLoadData& data, int& outVersi
     return true;
 }
 
+// 進行状況 Scalar Valuesを反映する。
 void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
 {
     auto& values = data.values;
@@ -689,6 +762,7 @@ void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
         static_cast<int>(std::min<std::uint64_t>(9999, m_elapsedGameDays + 1));
     if (values.count("activeMeal"))
     {
+        // meal は stoi から取得した meal。後続の計算や参照に使う。
         const int meal = std::stoi(values["activeMeal"]);
         m_activeMeal = meal >= 0 && meal < static_cast<int>(MealId::Count) ? static_cast<MealId>(meal) : MealId::None;
     }
@@ -698,6 +772,7 @@ void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
     if (m_mealBuffRemainingSeconds <= 0.0f) m_activeMeal = MealId::None;
     if (values.count("equippedHead"))
     {
+        // equipped は stoi から取得した equipped。後続処理を続けられるか判定するために使う。
         int equipped = std::stoi(values["equippedHead"]);
         if (version == 8 && equipped == 6)
             equipped = static_cast<int>(ArmorTier::None);
@@ -705,6 +780,7 @@ void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
     }
     if (values.count("equippedBody"))
     {
+        // equipped は stoi から取得した equipped。後続処理を続けられるか判定するために使う。
         int equipped = std::stoi(values["equippedBody"]);
         if (version == 8 && equipped == 6)
             equipped = static_cast<int>(ArmorTier::None);
@@ -712,6 +788,7 @@ void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
     }
     if (values.count("equippedWeapon"))
     {
+        // equipped は stoi から取得した equipped。後続処理を続けられるか判定するために使う。
         int equipped = std::stoi(values["equippedWeapon"]);
         if (version == 8 && equipped == 5)
             equipped = static_cast<int>(WeaponTier::None);
@@ -728,6 +805,7 @@ void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
     if (values.count("uniqueStory"))
         m_uniqueRelicStoryUnlocked = std::stoi(values["uniqueStory"]) != 0;
     {
+        // savedRank は stoi から取得した savedRank。後続処理を続けられるか判定するために使う。
         int savedRank = std::stoi(values["rank"]);
         if (version == kPreviousSaveVersion)
         {
@@ -765,7 +843,10 @@ void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
         m_pendingDeathProtectionConsumed = values.count("deathRecoveryProtection") ? std::max(0, std::stoi(values["deathRecoveryProtection"])) : 0;
     }
 
+    // 現在 マップ Versionを用意する。
+    // currentMapVersion は ReadCurrentMapVersion から取得した 現在 マップ Version。後続処理を続けられるか判定するために使う。
     const std::string currentMapVersion = ReadCurrentMapVersion();
+    // savedMapVersion は saved マップ Versionを保持し、条件を満たすか判定するために使う。
     const std::string savedMapVersion = values.count("mapVersion") ? values["mapVersion"] : std::string();
     if (savedMapVersion != currentMapVersion)
     {
@@ -778,6 +859,7 @@ void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
     m_loadedMapVersion = currentMapVersion;
 }
 
+// 進行状況 Collectionsを反映する。
 void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
 {
     auto& values = data.values;
@@ -793,29 +875,42 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
         if (!values.count(key))
             return;
         std::istringstream input(values[key]);
+        // token は tokenを保持し、条件を満たすか判定するために使う。
         std::string token;
+        // index は インデックスを保持し、配列や一覧の参照位置を指定する。
         std::size_t index = 0;
+        // 条件 (std::getline(input, token, ',') && index < target.size()) を満たす間繰り返す。各回で target[index++]を更新する。
         while (std::getline(input, token, ',') && index < target.size())
         {
             target[index++] = std::stoi(token);
         }
     };
     readArray("identified", m_identifiedRelics);
+    if (values.count("firstReturnComplete"))
+        m_firstReturnComplete = values["firstReturnComplete"] == "1";
+    else
+        m_firstReturnComplete = m_uniqueRelicReturned ||
+            std::any_of(m_identifiedRelics.begin(), m_identifiedRelics.end(), [](bool identified) { return identified; });
     readArray("ownedHead", m_ownedHeadArmor);
     readArray("ownedBody", m_ownedBodyArmor);
     readArray("ownedWeapon", m_ownedWeapons);
     readArray("loadoutRelics", m_loadoutRelics);
+    // kHeadIds は kHeadIdsの固定値。findId に渡すときの基準にする。
     static constexpr std::array<const char*, static_cast<std::size_t>(ArmorTier::Count)> kHeadIds = {
         "armor.leather.head", "armor.iron.head", "armor.relic_covered.head", "armor.relic_hardened.head",
         "armor.relic_enhanced.head", "armor.relic.head", "armor.unknown.head", "none"};
+    // kBodyIds は kBodyIdsの固定値。findId に渡すときの基準にする。
     static constexpr std::array<const char*, static_cast<std::size_t>(ArmorTier::Count)> kBodyIds = {
         "armor.leather.body", "armor.iron.body", "armor.relic_covered.body", "armor.relic_hardened.body",
         "armor.relic_enhanced.body", "armor.relic.body", "armor.unknown.body", "none"};
+    // kWeaponIds は kWeaponIdsの固定値。findId に渡すときの基準にする。
     static constexpr std::array<const char*, static_cast<std::size_t>(WeaponTier::Count)> kWeaponIds = {
         "weapon.pickaxe.rusty", "weapon.pickaxe.normal", "weapon.pickaxe.sturdy", "weapon.pickaxe.sharp",
         "weapon.pickaxe.relic", "weapon.unknown", "none"};
+    // findId は find IDを保持し、関連する処理で状態や値を参照するために使う。
     auto findId = [](const auto& ids, const std::string& value) -> int
     {
+        // idsの要素数分を順に処理する。
         for (std::size_t i = 0; i < ids.size(); ++i) if (value == ids[i]) return static_cast<int>(i);
         return -1;
     };
@@ -824,37 +919,48 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     if (version >= 13)
     {
         std::istringstream itemInput(values["itemCounts"]);
+        // entry は entryを保持し、配列や一覧の参照位置を指定する。
         std::string entry;
+        // 条件 (std::getline(itemInput, entry, ',')) を満たす間繰り返す。各回で m_itemCountsById[entry.substr(0, separator)]を更新する。
         while (std::getline(itemInput, entry, ','))
         {
+            // separator は separatorを保持し、配列や一覧の参照位置を指定する。
             const std::size_t separator = entry.rfind('=');
             if (separator == std::string::npos) throw std::runtime_error("invalid item id record");
             m_itemCountsById[entry.substr(0, separator)] = std::max(0, std::stoi(entry.substr(separator + 1)));
         }
+        // itemCount は アイテム 件数を保持し、処理対象の数や範囲を決めるために使う。
         auto itemCount = [this](const std::string& id)
-        { const auto found = m_itemCountsById.find(id); return found == m_itemCountsById.end() ? 0 : found->second; };
+        { /* found は find から取得した found。処理結果として呼び出し元に返す。 */ const auto found = m_itemCountsById.find(id); return found == m_itemCountsById.end() ? 0 : found->second; };
         m_storedFoodCount = itemCount("item.food");
         m_storedHeatedFoodCount = itemCount("item.food.heated");
         m_storedRationOneCount = itemCount("item.ration.one");
         m_storedRawFishCount = itemCount("item.fish.unknown.raw");
         m_storedCookedFishCount = itemCount("item.fish.unknown.cooked");
         m_storedCartridgeCount = itemCount("item.cartridge");
-        for (std::size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
+        // m_storedRawSizedFishの要素数分を順に処理する。各回で m_storedRawSizedFish[i]を更新する。m_storedCookedSizedFish[i]を更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
         {
             m_storedRawSizedFish[i] = itemCount("item.fish." + std::to_string(i) + ".raw");
             m_storedCookedSizedFish[i] = itemCount("item.fish." + std::to_string(i) + ".cooked");
         }
         std::istringstream equipmentInput(values["ownedEquipmentIds"]);
+        // 条件 (std::getline(equipmentInput, entry, ',')) を満たす間繰り返す。各回で insertを処理する。
         while (std::getline(equipmentInput, entry, ',')) if (!entry.empty()) m_ownedEquipmentIds.insert(entry);
         m_ownedHeadArmor.fill(false); m_ownedBodyArmor.fill(false); m_ownedWeapons.fill(false);
+        // m_ownedEquipmentIdsの要素数分を順に処理する。各回で m_ownedHeadArmor[static_cast<std::size_t>(index)]を更新する。インデックスを更新する。
         for (const std::string& id : m_ownedEquipmentIds)
         {
+            // index は インデックスを保持し、配列や一覧の参照位置を指定する。
             int index = findId(kHeadIds, id); if (index >= 0) m_ownedHeadArmor[static_cast<std::size_t>(index)] = true;
             index = findId(kBodyIds, id); if (index >= 0) m_ownedBodyArmor[static_cast<std::size_t>(index)] = true;
             index = findId(kWeaponIds, id); if (index >= 0) m_ownedWeapons[static_cast<std::size_t>(index)] = true;
         }
+        // head は findId から取得した head。後続処理を続けられるか判定するために使う。
         const int head = findId(kHeadIds, values["equippedHeadId"]);
+        // body は findId から取得した body。後続処理を続けられるか判定するために使う。
         const int body = findId(kBodyIds, values["equippedBodyId"]);
+        // weapon は findId から取得した weapon。後続処理を続けられるか判定するために使う。
         const int weapon = findId(kWeaponIds, values["equippedWeaponId"]);
         if (head < 0 || body < 0 || weapon < 0) throw std::runtime_error("unknown equipped item id");
         m_equippedHeadArmor = static_cast<ArmorTier>(head);
@@ -866,8 +972,11 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     }
     else
     {
+        // m_ownedHeadArmorの要素数分を順に処理する。各回で insertを処理する。
         for (std::size_t i = 0; i < m_ownedHeadArmor.size(); ++i) if (m_ownedHeadArmor[i]) m_ownedEquipmentIds.insert(kHeadIds[i]);
+        // m_ownedBodyArmorの要素数分を順に処理する。各回で insertを処理する。
         for (std::size_t i = 0; i < m_ownedBodyArmor.size(); ++i) if (m_ownedBodyArmor[i]) m_ownedEquipmentIds.insert(kBodyIds[i]);
+        // m_ownedWeaponsの要素数分を順に処理する。各回で insertを処理する。
         for (std::size_t i = 0; i < m_ownedWeapons.size(); ++i) if (m_ownedWeapons[i]) m_ownedEquipmentIds.insert(kWeaponIds[i]);
         m_equippedHeadId = kHeadIds[static_cast<std::size_t>(m_equippedHeadArmor)];
         m_equippedBodyId = kBodyIds[static_cast<std::size_t>(m_equippedBodyArmor)];
@@ -876,7 +985,8 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
             {"item.food", m_storedFoodCount}, {"item.food.heated", m_storedHeatedFoodCount},
             {"item.ration.one", m_storedRationOneCount}, {"item.fish.unknown.raw", m_storedRawFishCount},
             {"item.fish.unknown.cooked", m_storedCookedFishCount}, {"item.cartridge", m_storedCartridgeCount}};
-        for (std::size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
+        // m_storedRawSizedFishの要素数分を順に処理する。各回で m_itemCountsById["item.fish." + std::to_string(i) + ".raw"]を更新する。m_itemCountsById["item.fish." + std::to_string(i) + ".cooked"]を更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
         {
             m_itemCountsById["item.fish." + std::to_string(i) + ".raw"] = m_storedRawSizedFish[i];
             m_itemCountsById["item.fish." + std::to_string(i) + ".cooked"] = m_storedCookedSizedFish[i];
@@ -893,7 +1003,8 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     }
     if (version == kPreviousSaveVersion)
     {
-        for (std::size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
+        // m_storedRawSizedFishの要素数分を順に処理する。各回で m_itemCountsById["item.fish." + std::to_string(i) + ".raw"]を更新する。m_itemCountsById["item.fish." + std::to_string(i) + ".cooked"]を更新する。
+        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_storedRawSizedFish.size(); ++i)
         {
             m_itemCountsById["item.fish." + std::to_string(i) + ".raw"] = m_storedRawSizedFish[i];
             m_itemCountsById["item.fish." + std::to_string(i) + ".cooked"] = m_storedCookedSizedFish[i];
@@ -904,9 +1015,13 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     if (values.count("directGateTargetPositions"))
     {
         std::istringstream positions(values["directGateTargetPositions"]);
+        // token は tokenを保持し、条件を満たすか判定するために使う。
         std::string token;
+        // parsed は parsedを作業値として保持し、処理中に更新する。
         float parsed[4] = {};
+        // index は インデックスを保持し、配列や一覧の参照位置を指定する。
         int index = 0;
+        // 条件 (std::getline(positions, token, ',') && index < 4) を満たす間繰り返す。各回で parsed[index++]を更新する。
         while (std::getline(positions, token, ',') && index < 4)
             parsed[index++] = std::stof(token);
         if (index == 4)
@@ -916,8 +1031,10 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
         }
     }
     m_surfacePins.clear();
+    // 地表 Pin Linesの要素数分を順に処理する。各回で push_backを処理する。
     for (const std::string& pinLine : surfacePinLines)
     {
+        // separator は separatorを保持し、配列や一覧の参照位置を指定する。
         const std::size_t separator = pinLine.find('|');
         if (separator == std::string::npos)
             throw std::runtime_error("invalid surface pin");
@@ -926,19 +1043,26 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     if (values.count("surfacePinCount") && std::stoull(values["surfacePinCount"]) != m_surfacePins.size())
         throw std::runtime_error("surface pin count mismatch");
 
+    // clearを処理する。
     m_storedInventory.clear();
+    // relicLinesの要素数分を順に処理する。各回で push_backを処理する。item.maxUsesを更新する。
     for (const std::string& relicLine : relicLines)
     {
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
         std::istringstream input(relicLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() < 8)
             throw std::runtime_error("invalid relic record");
+        // typeValue は stoi から取得した type 値。後続処理を続けられるか判定するために使う。
         const int typeValue = std::stoi(parts[0]);
         if (typeValue < 0 || typeValue >= static_cast<int>(RelicType::Count))
             throw std::runtime_error("invalid relic type");
+        // item は CreateRelic から取得した アイテム。後続処理を続けられるか判定するために使う。
         RelicItem item = CreateRelic(static_cast<RelicType>(typeValue), parts[7]);
         item.maxUses = std::max(0, std::stoi(parts[1]));
         item.remainingUses = std::max(0, std::stoi(parts[2]));
@@ -953,19 +1077,26 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     if (values.count("relicCount") && static_cast<std::size_t>(std::stoull(values["relicCount"])) != m_storedInventory.size())
         throw std::runtime_error("relic count mismatch");
 
+    // clearを処理する。
     m_pendingDeathRecoveryRelics.clear();
+    // deathRecoveryRelicLinesの要素数分を順に処理する。各回で push_backを処理する。item.maxUsesを更新する。
     for (const std::string& relicLine : deathRecoveryRelicLines)
     {
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
         std::istringstream input(relicLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() < 8)
             throw std::runtime_error("invalid death recovery relic record");
+        // typeValue は stoi から取得した type 値。後続処理を続けられるか判定するために使う。
         const int typeValue = std::stoi(parts[0]);
         if (typeValue < 0 || typeValue >= static_cast<int>(RelicType::Count))
             throw std::runtime_error("invalid death recovery relic type");
+        // item は CreateRelic から取得した アイテム。後続処理を続けられるか判定するために使う。
         RelicItem item = CreateRelic(static_cast<RelicType>(typeValue), parts[7]);
         item.maxUses = std::max(0, std::stoi(parts[1]));
         item.remainingUses = std::max(0, std::stoi(parts[2]));
@@ -982,19 +1113,26 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
         throw std::runtime_error("death recovery relic count mismatch");
     }
 
+    // clearを処理する。
     m_storedWaterBottles.clear();
+    // bottleLinesの要素数分を順に処理する。各回で push_backを処理する。bottle.amountを更新する。
     for (const std::string& bottleLine : bottleLines)
     {
         std::istringstream input(bottleLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() != 4)
             throw std::runtime_error("invalid bottle record");
+        // bottle は bottleを保持し、条件を満たすか判定するために使う。
         WaterBottle bottle;
         bottle.amount = std::max(0.0f, std::min(kWaterBottleCapacity, std::stof(parts[0])));
         bottle.foodPoisoningChance = std::max(0.0f, std::min(1.0f, std::stof(parts[1])));
+        // quality は stoi から取得した quality。後続処理を続けられるか判定するために使う。
         const int quality = std::stoi(parts[2]);
         if (quality < static_cast<int>(WaterQuality::None) || quality > static_cast<int>(WaterQuality::Boiled))
             throw std::runtime_error("invalid water quality");
@@ -1010,19 +1148,26 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     if (values.count("bottleCount") && static_cast<std::size_t>(std::stoull(values["bottleCount"])) != m_storedWaterBottles.size())
         throw std::runtime_error("bottle count mismatch");
 
+    // clearを処理する。
     m_pendingDeathRecoveryBottles.clear();
+    // deathRecoveryBottleLinesの要素数分を順に処理する。各回で push_backを処理する。bottle.amountを更新する。
     for (const std::string& bottleLine : deathRecoveryBottleLines)
     {
         std::istringstream input(bottleLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() != 4)
             throw std::runtime_error("invalid death recovery bottle record");
+        // bottle は bottleを保持し、条件を満たすか判定するために使う。
         WaterBottle bottle;
         bottle.amount = std::max(0.0f, std::min(kWaterBottleCapacity, std::stof(parts[0])));
         bottle.foodPoisoningChance = std::max(0.0f, std::min(1.0f, std::stof(parts[1])));
+        // quality は stoi から取得した quality。後続処理を続けられるか判定するために使う。
         const int quality = std::stoi(parts[2]);
         if (quality < static_cast<int>(WaterQuality::None) || quality > static_cast<int>(WaterQuality::Boiled))
             throw std::runtime_error("invalid death recovery water quality");
@@ -1040,16 +1185,22 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
         throw std::runtime_error("death recovery bottle count mismatch");
     }
 
+    // clearを処理する。
     m_storedCookingKits.clear();
+    // cookingKitLinesの要素数分を順に処理する。各回で push_backを処理する。kit.remainingUsesを更新する。
     for (const std::string& kitLine : cookingKitLines)
     {
         std::istringstream input(kitLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() != 2)
             throw std::runtime_error("invalid cooking kit record");
+        // kit は kitを作業値として保持し、処理中に更新する。
         CookingKit kit;
         kit.remainingUses = std::max(1, std::min(kCookingKitMaxUses, std::stoi(parts[0])));
         kit.selectedForLoadout = std::stoi(parts[1]) != 0;
@@ -1058,16 +1209,22 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     if (values.count("cookingKitCount") && static_cast<std::size_t>(std::stoull(values["cookingKitCount"])) != m_storedCookingKits.size())
         throw std::runtime_error("cooking kit count mismatch");
 
+    // clearを処理する。
     m_storedPortableLights.clear();
+    // portable 照明 Linesの要素数分を順に処理する。各回で push_backを処理する。light.remainingSecondsを更新する。
     for (const std::string& lightLine : portableLightLines)
     {
         std::istringstream input(lightLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() != 3)
             throw std::runtime_error("invalid portable light record");
+        // light は 光を作業値として保持し、処理中に更新する。
         PortableLight light;
         light.remainingSeconds = std::max(0.0f, std::min(kPortableLightDuration, std::stof(parts[0])));
         light.broken = std::stoi(parts[1]) != 0 || light.remainingSeconds <= 0.0f;
@@ -1079,16 +1236,22 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     m_portableLights.clear();
     m_portableLightOn = false;
 
+    // clearを処理する。
     m_pendingDeathRecoveryCookingKits.clear();
+    // deathRecoveryCookingKitLinesの要素数分を順に処理する。各回で push_backを処理する。kit.remainingUsesを更新する。
     for (const std::string& kitLine : deathRecoveryCookingKitLines)
     {
         std::istringstream input(kitLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() != 2)
             throw std::runtime_error("invalid death recovery cooking kit record");
+        // kit は kitを作業値として保持し、処理中に更新する。
         CookingKit kit;
         kit.remainingUses = std::max(1, std::min(kCookingKitMaxUses, std::stoi(parts[0])));
         kit.selectedForLoadout = false;
@@ -1104,6 +1267,7 @@ void SceneNaraku::ApplyProgressCollections(ProgressLoadData& data, int version)
     }
 }
 
+// 進行状況 Questsを反映する。
 void SceneNaraku::ApplyProgressQuests(ProgressLoadData& data, int version)
 {
     auto& values = data.values;
@@ -1111,18 +1275,25 @@ void SceneNaraku::ApplyProgressQuests(ProgressLoadData& data, int version)
     const auto& importantQuestLines = data.importantQuestLines;
     const auto& promotionQuestLines = data.promotionQuestLines;
     m_quests.clear();
+    // 依頼 Linesの要素数分を順に処理する。各回で push_backを処理する。quest.idを更新する。
     for (const std::string& questLine : questLines)
     {
         std::istringstream input(questLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() != (version >= 13 ? 21u : 20u))
             throw std::runtime_error("invalid quest record");
+        // quest は 依頼を作業値として保持し、処理中に更新する。
         QuestRecord quest;
         quest.id = std::stoull(parts[0]);
+        // type は stoi から取得した type。後続処理を続けられるか判定するために使う。
         const int type = std::stoi(parts[1]);
+        // status は stoi から取得した status。後続処理を続けられるか判定するために使う。
         const int status = std::stoi(parts[2]);
         if (type < 0 || type >= static_cast<int>(QuestType::Count) || status < 0 || status > static_cast<int>(QuestStatus::Cooldown))
             throw std::runtime_error("invalid quest enum");
@@ -1150,16 +1321,22 @@ void SceneNaraku::ApplyProgressQuests(ProgressLoadData& data, int version)
     }
     if (static_cast<std::size_t>(std::stoull(values["questCount"])) != m_quests.size())
         throw std::runtime_error("quest count mismatch");
+    // important 依頼 Linesの要素数分を順に処理する。各回で push_backを処理する。m_importantQuests[index].statusを更新する。
     for (const std::string& questLine : importantQuestLines)
     {
         std::istringstream input(questLine);
+        // part は partを保持し、条件を満たすか判定するために使う。
         std::string part;
+        // parts は partsを保持し、条件を満たすか判定するために使う。
         std::vector<std::string> parts;
+        // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
         while (std::getline(input, part, '|'))
             parts.push_back(part);
         if (parts.size() != 3)
             throw std::runtime_error("invalid important quest record");
+        // index は インデックスを保持し、配列や一覧の参照位置を指定する。
         const std::size_t index = static_cast<std::size_t>(std::stoull(parts[0]));
+        // status は stoi から取得した status。後続処理を続けられるか判定するために使う。
         const int status = std::stoi(parts[1]);
         if (index >= m_importantQuests.size() || status < 0 || status > static_cast<int>(ImportantQuestStatus::Claimed))
             throw std::runtime_error("invalid important quest enum");
@@ -1172,16 +1349,22 @@ void SceneNaraku::ApplyProgressQuests(ProgressLoadData& data, int version)
     if (version >= 6)
     {
         m_promotionQuests.fill({});
+        // promotion 依頼 Linesの要素数分を順に処理する。各回で push_backを処理する。quest.statusを更新する。
         for (const std::string& questLine : promotionQuestLines)
         {
             std::istringstream input(questLine);
+            // part は partを保持し、条件を満たすか判定するために使う。
             std::string part;
+            // parts は partsを保持し、条件を満たすか判定するために使う。
             std::vector<std::string> parts;
+            // 条件 (std::getline(input, part, '|')) を満たす間繰り返す。各回で push_backを処理する。
             while (std::getline(input, part, '|'))
                 parts.push_back(part);
             if (parts.size() != 5)
                 throw std::runtime_error("invalid promotion quest record");
+            // index は インデックスを保持し、配列や一覧の参照位置を指定する。
             const std::size_t index = static_cast<std::size_t>(std::stoull(parts[0]));
+            // status は stoi から取得した status。後続処理を続けられるか判定するために使う。
             const int status = std::stoi(parts[1]);
             if (index >= m_promotionQuests.size() || status < 0 || status > static_cast<int>(PromotionQuestStatus::Claimed))
             {
@@ -1206,16 +1389,19 @@ void SceneNaraku::ApplyProgressQuests(ProgressLoadData& data, int version)
     }
 }
 
+// 進行状況を読み込む。
 bool SceneNaraku::LoadProgress()
 {
 #if defined(NARAKU_EDITOR_BUILD)
     return false;
 #endif
+    // data は データを保持し、条件を満たすか判定するために使う。
     ProgressLoadData data;
     if (!ReadProgressLoadData(data)) return false;
 
     try
     {
+        // version は versionを保持し、条件を満たすか判定するために使う。
         int version = 0;
         if (!ValidateProgressLoadData(data, version)) return false;
         ApplyProgressScalarValues(data, version);
@@ -1231,6 +1417,7 @@ bool SceneNaraku::LoadProgress()
     }
     return true;
 }
+// デバッグ プレイヤー Paramsを許容範囲へ収める。
 void SceneNaraku::ClampDebugPlayerParams()
 {
     // 速度、攻撃力、各種消費量、回復量は負値にしないよう安全側へ丸めます。
@@ -1249,6 +1436,7 @@ void SceneNaraku::ClampDebugPlayerParams()
     m_debugPlayerParams.attackSwingAngleDegrees = std::max(0.0f, std::min(180.0f, m_debugPlayerParams.attackSwingAngleDegrees));
     m_debugPlayerParams.showCharacterCollision = m_debugPlayerParams.showCharacterCollision >= 0.5f ? 1.0f : 0.0f;
     m_debugPlayerParams.showAttackCollision = m_debugPlayerParams.showAttackCollision >= 0.5f ? 1.0f : 0.0f;
+    // clampColor は clamp 色を保持し、関連する処理で状態や値を参照するために使う。
     const auto clampColor = [](DirectX::XMFLOAT4& color)
     {
         color.x = std::max(0.0f, std::min(1.0f, color.x));

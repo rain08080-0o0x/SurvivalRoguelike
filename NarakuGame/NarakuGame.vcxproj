@@ -38,16 +38,117 @@
     <Link><SubSystem>Windows</SubSystem><EnableCOMDATFolding>true</EnableCOMDATFolding><OptimizeReferences>true</OptimizeReferences><GenerateDebugInformation>true</GenerateDebugInformation></Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="Source\*.cpp" />
-    <ClCompile Include="$(RepositoryRoot)Build\CommonAppMain.cpp" />
+    <ClCompile Include="Source\DirectX.cpp" />
+    <ClCompile Include="Source\Geometory.cpp" />
+    <ClCompile Include="Source\Input.cpp" />
+    <ClCompile Include="Source\InputConfig.cpp" />
+    <ClCompile Include="Source\MeshBuffer.cpp" />
+    <ClCompile Include="Source\Model.cpp" />
+    <ClCompile Include="Source\NarakuCombatData.cpp" />
+    <ClCompile Include="Source\NarakuMapData.cpp" />
+    <ClCompile Include="Source\NarakuPieceData.cpp" />
+    <ClCompile Include="Source\NarakuStageGenerator.cpp" />
+    <ClCompile Include="Source\NarakuTerrainCollision.cpp" />
+    <ClCompile Include="Source\NarakuTitlePresentation.cpp" />
+    <ClCompile Include="Source\NarakuUiNavigation.cpp" />
+    <ClCompile Include="Source\Scene.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Combat.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Exploration.cpp" />
+    <ClCompile Include="Source\SceneNaraku.HookTrial.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Persistence.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Quests.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Rendering.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Rules.cpp" />
+    <ClCompile Include="Source\SceneNaraku.Town.cpp" />
+    <ClCompile Include="Source\SceneNaraku.WebTerrain.cpp" />
+    <ClCompile Include="Source\SceneNaraku.World.cpp" />
+    <ClCompile Include="Source\SceneNaraku.cpp" />
+    <ClCompile Include="Source\SceneNarakuInputSettings.cpp" />
+    <ClCompile Include="Source\SceneNarakuResultView.cpp" />
+    <ClCompile Include="Source\Shader.cpp" />
+    <ClCompile Include="Source\ShaderList.cpp" />
+    <ClCompile Include="Source\Sprite.cpp" />
+    <ClCompile Include="Source\Texture.cpp" />
+    <ClCompile Include="Source\Transfer.cpp" />
+    <ClCompile Include="Source\_geometory.cpp" />
+    <ClCompile Include="Source\_model.cpp" />
+    <ClCompile Include="Source\imgui.cpp" />
+    <ClCompile Include="Source\imgui_draw.cpp" />
+    <ClCompile Include="Source\imgui_impl_dx11.cpp" />
+    <ClCompile Include="Source\imgui_impl_win32.cpp" />
+    <ClCompile Include="Source\imgui_tables.cpp" />
+    <ClCompile Include="Source\imgui_widgets.cpp" />
+    <ClCompile Include="..\Build\CommonAppMain.cpp" />
     <ClCompile Include="GameStartup.cpp" />
     <ClCompile Include="NarakuGameSession.cpp" />
     <ClCompile Include="NarakuPresentationScenes.cpp" />
     <ClCompile Include="SceneManager.cpp" />
   </ItemGroup>
-  <ItemGroup><ClInclude Include="Source\*.h" /><ClInclude Include="$(RepositoryRoot)Build\Main.h" /><ClInclude Include="NarakuGameSession.h" /><ClInclude Include="NarakuPresentationScenes.h" /><ClInclude Include="SceneManager.h" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Source\DebugUtil.h" />
+    <ClInclude Include="Source\Defines.h" />
+    <ClInclude Include="Source\DirectX.h" />
+    <ClInclude Include="Source\Easing.h" />
+    <ClInclude Include="Source\GameShaderBytecode.h" />
+    <ClInclude Include="Source\Geometory.h" />
+    <ClInclude Include="Source\Input.h" />
+    <ClInclude Include="Source\InputConfig.h" />
+    <ClInclude Include="Source\MeshBuffer.h" />
+    <ClInclude Include="Source\Model.h" />
+    <ClInclude Include="Source\NarakuCombatData.h" />
+    <ClInclude Include="Source\NarakuMapData.h" />
+    <ClInclude Include="Source\NarakuPieceData.h" />
+    <ClInclude Include="Source\NarakuStageGenerator.h" />
+    <ClInclude Include="Source\NarakuTerrainCollision.h" />
+    <ClInclude Include="Source\NarakuTitlePresentation.h" />
+    <ClInclude Include="Source\NarakuUiNavigation.h" />
+    <ClInclude Include="Source\Scene.h" />
+    <ClInclude Include="Source\SceneNaraku.h" />
+    <ClInclude Include="Source\SceneNarakuImplementation.h" />
+    <ClInclude Include="Source\SceneNarakuInputSettings.h" />
+    <ClInclude Include="Source\Shader.h" />
+    <ClInclude Include="Source\ShaderList.h" />
+    <ClInclude Include="Source\Sprite.h" />
+    <ClInclude Include="Source\Texture.h" />
+    <ClInclude Include="Source\Transfer.h" />
+    <ClInclude Include="Source\imconfig.h" />
+    <ClInclude Include="Source\imgui.h" />
+    <ClInclude Include="Source\imgui_impl_dx11.h" />
+    <ClInclude Include="Source\imgui_impl_win32.h" />
+    <ClInclude Include="Source\imgui_internal.h" />
+    <ClInclude Include="Source\imstb_rectpack.h" />
+    <ClInclude Include="Source\imstb_textedit.h" />
+    <ClInclude Include="Source\imstb_truetype.h" /><ClInclude Include="..\Build\Main.h" /><ClInclude Include="NarakuGameSession.h" /><ClInclude Include="NarakuPresentationScenes.h" /><ClInclude Include="SceneManager.h" /></ItemGroup>
+  <ItemGroup>
+    <None Include="Source\NarakuTitleEffects.inl" />
+    <None Include="..\Assets\Title\terrain.hlsl" />
+    <None Include="Shaders\Animated.vs.hlsl" />
+    <None Include="Shaders\EnemyBillboard.ps.hlsl" />
+    <None Include="Shaders\EnemyBillboard.vs.hlsl" />
+    <None Include="Shaders\Fog.ps.hlsl" />
+    <None Include="Shaders\Geometry.ps.hlsl" />
+    <None Include="Shaders\Geometry.vs.hlsl" />
+    <None Include="Shaders\GeometryDebug.ps.hlsl" />
+    <None Include="Shaders\Lambert.ps.hlsl" />
+    <None Include="Shaders\Line.ps.hlsl" />
+    <None Include="Shaders\Line.vs.hlsl" />
+    <None Include="Shaders\Model.ps.hlsl" />
+    <None Include="Shaders\Model.vs.hlsl" />
+    <None Include="Shaders\Specular.ps.hlsl" />
+    <None Include="Shaders\Sprite.ps.hlsl" />
+    <None Include="Shaders\Sprite.vs.hlsl" />
+    <None Include="Shaders\TerrainFloor.ps.hlsl" />
+    <None Include="Shaders\TerrainFloor.vs.hlsl" />
+    <None Include="Shaders\Toon.ps.hlsl" />
+    <None Include="Shaders\World.vs.hlsl" />
+  </ItemGroup>
+  <Target Name="CompileGameShaders" BeforeTargets="StageRuntimeAssets">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)Tools\Build-GameShaders.ps1&quot; -SdkBin &quot;$(WindowsSdkDir)bin\$(WindowsTargetPlatformVersion).&quot; -OutputDirectory &quot;$(OutDir)Assets\Shaders&quot;" />
+  </Target>
   <Target Name="StageRuntimeAssets" AfterTargets="Build">
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)Tools\Stage-RuntimeAssets.ps1&quot; -Role Game -Configuration $(Configuration) -ProjectDirectory &quot;$(ProjectDir).&quot; -OutputDirectory &quot;$(OutDir).&quot;" />
+  </Target>
+  <Target Name="PackWebTerrain" AfterTargets="StageRuntimeAssets">
+    <Exec Command="node &quot;$(RepositoryRoot)Tools\Pack-WebTerrain.mjs&quot; &quot;$(OutDir)Assets\Models\WebTerrain&quot;" />
   </Target>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

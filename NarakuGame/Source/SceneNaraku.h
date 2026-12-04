@@ -3,20 +3,25 @@
 #include "Scene.h"
 #include "NarakuCombatData.h"
 #include "NarakuMapData.h"
+#include "NarakuTerrainCollision.h"
 #include "NarakuPieceData.h"
 #include "SceneNarakuInputSettings.h"
 #include "ShaderList.h"
 
 #include <DirectXMath.h>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <iosfwd>
+#include <limits>
 #include <map>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <memory>
+#include <future>
 #include <vector>
 
 class Texture;
@@ -46,6 +51,8 @@ public:
 
     /** @brief Scene 基底クラス経由で破棄されるため virtual destructor にしています。 */
     ~SceneNaraku() override;
+    /// @brief Web地形試作を初期化し描画色とUIと床判定とセーブ隔離を検証する。
+    static bool VerifyWebTerrainTrial(std::string& error);
 
 #if defined(NARAKU_EDITOR_BUILD)
     /**
@@ -82,8 +89,24 @@ public:
 
 private:
     friend class NarakuGameSession;
+    enum class Initialization { Deferred };
+    /// @brief SceneNaraku のインスタンスを初期化する。
+    explicit SceneNaraku(Initialization);
+    /// @brief Initial_Visualsを読み込む。
+    void LoadInitialVisuals();
+    /// @brief Initial_Modelsを読み込む。
+    void LoadInitialModels();
+    /// @brief 進行状況 And ワールドを初期化する。
+    void InitializeProgressAndWorld(bool loadExisting, bool webTerrainTrial = false);
+    /// kHorizontalTransitionInset は kHorizontalTransitionInsetの固定値。対応する処理の既定値や計算の基準にする。
+    static constexpr float kHorizontalTransitionInset = 1.25f;
+    /// @brief Horizontal_Boundaryを取得する。
+    float GetHorizontalBoundary(int direction) const;
+    /// @brief Saved 進行状況が存在するか判定する。
     static bool HasSavedProgress();
+    /// @brief New 進行状況を作成する。
     bool CreateNewProgress();
+    /// m_progressReady は 進捗 Readyのフラグ。対象の状態を表すために使う。
     bool m_progressReady = false;
     /**
      * @brief 2Dデバッグ表示と平面移動に使う簡易ベクトルです。
@@ -157,12 +180,18 @@ private:
         /** @brief 予約した次段で使用する攻撃方向です。 */
         Vec2 bufferedAttackFacing = { 0.0f, 1.0f };
 
+        /// activeAttackId は 有効 攻撃 IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string activeAttackId;
+        /// attackFrame は 攻撃 フレームを保持し、関連する処理で状態や値を参照するために使う。
         float attackFrame = 0.0f;
+        /// attackConnected は 攻撃 Connectedのフラグ。対象の状態を表すために使う。
         bool attackConnected = false;
         NarakuCombat::HitboxKey retainedHurtbox;
+        /// hasRetainedHurtbox は hasRetainedHurtboxのフラグ。対象の状態を表すために使う。
         bool hasRetainedHurtbox = false;
+        /// visualAttackId は visual 攻撃 IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string visualAttackId;
+        /// visualAttackFrame は visual 攻撃 フレームを保持し、関連する処理で状態や値を参照するために使う。
         float visualAttackFrame = 0.0f;
 
         /** @brief ステップ行動の残り時間です。無敵時間と後硬直の合計を入れています。 */
@@ -263,19 +292,23 @@ private:
         float amount = 0.0f;
         float foodPoisoningChance = 0.0f;
         WaterQuality quality = WaterQuality::None;
+        /// selectedForLoadout は 選択 For Loadoutのフラグ。対象の状態を表すために使う。
         bool selectedForLoadout = false;
     };
 
     struct CookingKit
     {
         int remainingUses = 5;
+        /// selectedForLoadout は 選択 For Loadoutのフラグ。対象の状態を表すために使う。
         bool selectedForLoadout = false;
     };
 
     struct PortableLight
     {
         float remainingSeconds = 900.0f;
+        /// broken は brokenのフラグ。対象の状態を表すために使う。
         bool broken = false;
+        /// selectedForLoadout は 選択 For Loadoutのフラグ。対象の状態を表すために使う。
         bool selectedForLoadout = true;
     };
 
@@ -308,16 +341,22 @@ public:
 
     struct MealDefinition
     {
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
         MealId id = MealId::None;
+        /// name は 名前を保持し、関連する処理で状態や値を参照するために使う。
         const char* name = "";
         int price = 0;
         int requiredDevelopment = 0;
+        /// recoveryRatio は recovery 比率を保持し、関連する処理で状態や値を参照するために使う。
         float recoveryRatio = 0.0f;
+        /// attack は 攻撃を保持し、関連する処理で状態や値を参照するために使う。
         float attack = 0.0f;
         float defense = 0.0f;
         float movement = 0.0f;
         float mining = 0.0f;
+        /// staminaCostReduction は スタミナ Cost Reductionを保持し、関連する処理で状態や値を参照するために使う。
         float staminaCostReduction = 0.0f;
+        /// durationDays は durationDaysを保持し、更新時の経過や発動の可否を判定するために使う。
         int durationDays = 0;
     };
 
@@ -414,6 +453,7 @@ private:
     struct ImportantQuestRecord
     {
         ImportantQuestStatus status = ImportantQuestStatus::Locked;
+        /// progress は 進捗を保持し、関連する処理で状態や値を参照するために使う。
         int progress = 0;
     };
 
@@ -431,32 +471,51 @@ private:
     {
         PromotionQuestStatus status = PromotionQuestStatus::Locked;
         std::uint64_t acceptedAcquisitionOrder = 0;
+        /// cashRelicProgress は cash Relic 進捗を保持し、関連する処理で状態や値を参照するために使う。
         int cashRelicProgress = 0;
+        /// upgradeRelicProgress は upgrade Relic 進捗を保持し、関連する処理で状態や値を参照するために使う。
         int upgradeRelicProgress = 0;
     };
 
     struct QuestRecord
     {
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
         std::uint64_t id = 0;
         QuestType type = QuestType::LostProperty;
         QuestStatus status = QuestStatus::Available;
+        /// targetDepth は 対象 深度を保持し、関連する処理で状態や値を参照するために使う。
         int targetDepth = 1;
+        /// targetCount は 対象 件数を保持し、処理対象の数や範囲を決めるために使う。
         int targetCount = 1;
+        /// progress は 進捗を保持し、関連する処理で状態や値を参照するために使う。
         int progress = 0;
+        /// reward は 報酬を保持し、関連する処理で状態や値を参照するために使う。
         int reward = 0;
+        /// rewardItemType は 報酬 アイテム Typeを保持し、関連する処理で状態や値を参照するために使う。
         int rewardItemType = -1;
+        /// rewardItemCount は 報酬 アイテム 件数を保持し、処理対象の数や範囲を決めるために使う。
         int rewardItemCount = 0;
+        /// targetRelicType は 対象 Relic Typeを保持し、関連する処理で状態や値を参照するために使う。
         int targetRelicType = -1;
+        /// targetEnemyType は 対象 敵 Typeを保持し、関連する処理で状態や値を参照するために使う。
         int targetEnemyType = -1;
+        /// targetAreaIndex は 対象 エリア インデックスを保持し、一覧から対象を特定するために使う。
         int targetAreaIndex = -1;
+        /// targetX は 対象 X座標を保持し、関連する処理で状態や値を参照するために使う。
         float targetX = 0.0f;
+        /// targetZ は 対象 Z座標を保持し、関連する処理で状態や値を参照するために使う。
         float targetZ = 0.0f;
+        /// targetLayerDepth は 対象 レイヤー 深度を保持し、関連する処理で状態や値を参照するために使う。
         float targetLayerDepth = 0.0f;
         double remainingSeconds = 0.0;
+        /// cooldownSeconds は cooldownSecondsを保持し、更新時の経過や発動の可否を判定するために使う。
         double cooldownSeconds = 0.0;
         std::uint64_t acceptedAcquisitionOrder = 0;
+        /// targetPositionReady は 対象 位置 Readyのフラグ。対象の状態を表すために使う。
         bool targetPositionReady = false;
+        /// targetInteracted は 対象 Interactedのフラグ。対象の状態を表すために使う。
         bool targetInteracted = false;
+        /// specialReward は special 報酬のフラグ。対象の状態を表すために使う。
         bool specialReward = false;
     };
 
@@ -475,11 +534,15 @@ private:
         /** @brief 遺物種類に応じた売却価格です。 */
         int value = 30;
 
+        /// maxUses は 最大 Usesを保持し、関連する処理で状態や値を参照するために使う。
         int maxUses = 0;
         int remainingUses = 0;
         std::uint64_t acquisitionOrder = 0;
+        /// broken は brokenのフラグ。対象の状態を表すために使う。
         bool broken = false;
+        /// stabilized は stabilizedのフラグ。対象の状態を表すために使う。
         bool stabilized = false;
+        /// autoTrigger は autoTriggerのフラグ。対象の状態を表すために使う。
         bool autoTrigger = true;
     };
 
@@ -509,36 +572,52 @@ private:
     /** @brief 敵が落とし、フィールド上で拾える食料です。 */
     struct GroundFood
     {
+        /// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 pos;
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         float depth = 0.0f;
+        /// active は 有効のフラグ。対象の状態を表すために使う。
         bool active = true;
     };
 
     /** @brief プレイヤー攻撃が命中した位置で再生するビルボードエフェクトです。 */
     struct AttackHitEffect
     {
+        /// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 pos;
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         float depth = 0.0f;
+        /// remainingTime は remaining 時間を保持し、関連する処理で状態や値を参照するために使う。
         float remainingTime = 0.0f;
     };
 
     /** @brief ワールド位置から浮き上がるダメージ数値です。 */
     struct DamageNumber
     {
+        /// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 pos;
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         float depth = 0.0f;
+        /// heightOffset は 高さ オフセットを保持し、関連する処理で状態や値を参照するために使う。
         float heightOffset = 0.0f;
+        /// remainingTime は remaining 時間を保持し、関連する処理で状態や値を参照するために使う。
         float remainingTime = 0.0f;
+        /// horizontalOffset は horizontal オフセットを保持し、関連する処理で状態や値を参照するために使う。
         float horizontalOffset = 0.0f;
+        /// value は 値を保持し、関連する処理で状態や値を参照するために使う。
         int value = 0;
+        /// playerDamage は プレイヤー ダメージのフラグ。対象の状態を表すために使う。
         bool playerDamage = false;
     };
 
     /** @brief ジャンプ開始地点で再生するエフェクトです。 */
     struct JumpEffect
     {
+        /// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 pos;
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         float depth = 0.0f;
+        /// remainingTime は remaining 時間を保持し、関連する処理で状態や値を参照するために使う。
         float remainingTime = 0.0f;
     };
 
@@ -551,6 +630,8 @@ private:
     {
         /** @brief 採掘ポイントのフィールド座標です。 */
         Vec2 pos;
+        /// webFloorY は web 床 Y座標を保持し、関連する処理で状態や値を参照するために使う。
+        float webFloorY = 0.0f;
 
         /** @brief 採掘ポイントが存在する深度です。別レイヤーのポイントを誤判定しないために使います。 */
         float depth = 0.0f;
@@ -573,6 +654,7 @@ private:
         /** @brief この地点から出た遺物が未回収で、復活を待機しているかどうかです。 */
         bool outputPending = false;
 
+        /// sensed は sensedのフラグ。対象の状態を表すために使う。
         bool sensed = false;
 
         /** @brief 採掘完了時に発見される旧器名です。 */
@@ -581,12 +663,18 @@ private:
 
     struct FishingPoint
     {
+        /// pos は 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 pos;
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         float depth = 0.0f;
+        /// lake は lakeのフラグ。対象の状態を表すために使う。
         bool lake = false;
+        /// discovered は discoveredのフラグ。対象の状態を表すために使う。
         bool discovered = false;
         int remainingUses = 5;
+        /// rechargeGameSeconds は recharge ゲーム Secondsを保持し、関連する処理で状態や値を参照するために使う。
         double rechargeGameSeconds = 0.0;
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string id;
     };
 
@@ -611,9 +699,13 @@ private:
 
         EnemyType type = EnemyType::Charger;
         TerritoryRank territoryRank = TerritoryRank::Low;
+        /// spawnPos は spawn 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 spawnPos;
+        /// territoryCenter は territory 中心を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 territoryCenter;
+        /// patrolPoints は patrol 地点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::array<Vec2, 3> patrolPoints = {};
+        /// patrolIndex は patrol インデックスを保持し、一覧から対象を特定するために使う。
         int patrolIndex = 0;
 
         /** @brief 敵が存在している深度です。別レイヤーのプレイヤーを追わない判定に使います。 */
@@ -621,13 +713,21 @@ private:
 
         /** @brief 敵の体力です。つるはし3回程度で倒せるため3にしています。 */
         float hp = 3.0f;
+        /// maxHp は 最大 HPを保持し、関連する処理で状態や値を参照するために使う。
         float maxHp = 3.0f;
+        /// attackDamage は 攻撃 ダメージを保持し、関連する処理で状態や値を参照するために使う。
         float attackDamage = 10.0f;
+        /// searchRange は search 範囲を保持し、関連する処理で状態や値を参照するために使う。
         float searchRange = 8.0f;
+        /// territoryRadius は territory 半径を保持し、関連する処理で状態や値を参照するために使う。
         float territoryRadius = 0.0f;
+        /// moveSpeed は 移動 速度を保持し、関連する処理で状態や値を参照するために使う。
         float moveSpeed = 0.75f;
+        /// attackInterval は 攻撃 Intervalを保持し、関連する処理で状態や値を参照するために使う。
         float attackInterval = 5.0f;
+        /// telegraphDuration は telegraphDurationを保持し、更新時の経過や発動の可否を判定するために使う。
         float telegraphDuration = 0.55f;
+        /// respawnTimer は respawn タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
         float respawnTimer = 0.0f;
 
         /** @brief 落下中の縦速度です。大きい段差から落ちた時の空中更新に使います。 */
@@ -653,6 +753,7 @@ private:
 
         /** @brief 生存しているかどうかです。false なら更新と描画を止めます。 */
         bool alive = true;
+        /// discovered は discoveredのフラグ。対象の状態を表すために使う。
         bool discovered = false;
 
         /** @brief 地面にいるかどうかです。false の間は落下中として扱います。 */
@@ -663,13 +764,20 @@ private:
 
         /** @brief プレイヤーの現在の1攻撃で既に命中したかどうかです。 */
         bool hitByPlayerAttack = false;
+        /// hitByRelicAttack は 命中 By Relic 攻撃のフラグ。対象の状態を表すために使う。
         bool hitByRelicAttack = false;
+        /// activeAttackId は 有効 攻撃 IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string activeAttackId;
+        /// attackFrame は 攻撃 フレームを保持し、関連する処理で状態や値を参照するために使う。
         float attackFrame = 0.0f;
+        /// attackRunning は 攻撃 Runningのフラグ。対象の状態を表すために使う。
         bool attackRunning = false;
         NarakuCombat::HitboxKey retainedHurtbox;
+        /// hasRetainedHurtbox は hasRetainedHurtboxのフラグ。対象の状態を表すために使う。
         bool hasRetainedHurtbox = false;
+        /// visualAttackId は visual 攻撃 IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string visualAttackId;
+        /// visualAttackFrame は visual 攻撃 フレームを保持し、関連する処理で状態や値を参照するために使う。
         float visualAttackFrame = 0.0f;
 
         /** @brief 着地直後の硬直残り時間です。0より大きい間は通常追跡と体当たり開始を止めます。 */
@@ -719,87 +827,143 @@ private:
         /** @brief ロープ下端の深度です。 */
         float bottomDepth = 4.0f;
 
+        /// topLayerId は top レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int topLayerId = -1;
+        /// bottomLayerId は bottom レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
         int bottomLayerId = -1;
     };
 
     struct RopeTraversalEndpoints
     {
+        /// supportPosition は 支持 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 supportPosition;
+        /// supportGroundWorldY は 支持 Ground World Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float supportGroundWorldY = 0.0f;
+        /// topPosition は top 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 topPosition;
+        /// topWorldY は top World Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float topWorldY = 0.0f;
+        /// bottomPosition は bottom 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 bottomPosition;
+        /// bottomWorldY は bottom World Y座標を保持し、関連する処理で状態や値を参照するために使う。
         float bottomWorldY = 0.0f;
     };
 
     struct LayerGateState
     {
+        /// isEntry は isEntryのフラグ。対象の状態を表すために使う。
         bool isEntry = false;
+        /// ropePos は ロープ 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 ropePos;
+        /// loadPos は load 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 loadPos;
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         float depth = 0.0f;
+        /// destinationAreaIndex は 移動先 エリア インデックスを保持し、一覧から対象を特定するために使う。
         int destinationAreaIndex = -1;
+        /// connectionId は connection IDを保持し、関連する処理で状態や値を参照するために使う。
         int connectionId = -1;
         int generationFailures = 0;
+        /// disabled は 無効のフラグ。対象の状態を表すために使う。
         bool disabled = false;
+        /// routeDiscovered は 経路 Discoveredのフラグ。対象の状態を表すために使う。
         bool routeDiscovered = false;
+        /// previewReady は previewReadyのフラグ。対象の状態を表すために使う。
         bool previewReady = false;
     };
 
     struct PlannedLayerGate
     {
+        /// isEntry は isEntryのフラグ。対象の状態を表すために使う。
         bool isEntry = false;
+        /// destinationAreaIndex は 移動先 エリア インデックスを保持し、一覧から対象を特定するために使う。
         int destinationAreaIndex = -1;
+        /// connectionId は connection IDを保持し、関連する処理で状態や値を参照するために使う。
         int connectionId = -1;
     };
 
     struct AreaState
     {
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         int depth = 1;
         int sublayer = 0;
+        /// areaNumber は エリア Numberを保持し、処理対象の数や範囲を決めるために使う。
         int areaNumber = 1;
+        /// horizontalGridX は horizontal Grid X座標を保持し、関連する処理で状態や値を参照するために使う。
         int horizontalGridX = 0;
+        /// horizontalGridZ は horizontal Grid Z座標を保持し、関連する処理で状態や値を参照するために使う。
         int horizontalGridZ = 0;
         /** @brief 北・東・南・西の順に同一段階内の接続先を保持します。 */
         std::array<int, 4> horizontalNeighbors = { -1, -1, -1, -1 };
+        /// generated は generatedのフラグ。対象の状態を表すために使う。
         bool generated = false;
+        /// canReturn は canReturnのフラグ。対象の状態を表すために使う。
         bool canReturn = false;
+        /// plannedGates は plannedGatesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<PlannedLayerGate> plannedGates;
+        /// map は マップを保持し、関連する処理で状態や値を参照するために使う。
         NarakuMap::MapData map;
+        /// groundRelics は groundRelicsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<GroundRelic> groundRelics;
+        /// groundFoods は groundFoodsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<GroundFood> groundFoods;
+        /// miningPoints は mining 地点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<MiningPoint> miningPoints;
+        /// fishingPoints は fishing 地点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<FishingPoint> fishingPoints;
+        /// enemies は 敵一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<EnemyState> enemies;
+        /// floorRegions は 床 Regionsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<FloorRegion> floorRegions;
+        /// ropePoints は ロープ 地点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<RopePoint> ropePoints;
+        /// layerGates は レイヤー Gatesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<LayerGateState> layerGates;
+        /// pins は pinsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<Vec2> pins;
+        /// startPoint は 開始 地点を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 startPoint;
+        /// startDepth は 開始 深度を保持し、関連する処理で状態や値を参照するために使う。
         float startDepth = 0.0f;
+        /// returnPoint は return 地点を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 returnPoint;
+        /// returnDepth は return 深度を保持し、関連する処理で状態や値を参照するために使う。
         float returnDepth = 0.0f;
+        /// worldHalfSize は world Half サイズを保持し、処理対象の数や範囲を決めるために使う。
         float worldHalfSize = 1.0f;
+        /// sensingTimer は sensing タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
         float sensingTimer = 0.0f;
         float respawnClock = 0.0f;
+        /// discoveredEnemyCount は discovered 敵 件数を保持し、処理対象の数や範囲を決めるために使う。
         int discoveredEnemyCount = 0;
+        /// discoveredMiningCount は discovered Mining 件数を保持し、処理対象の数や範囲を決めるために使う。
         int discoveredMiningCount = 0;
+        /// discoveredCliffCount は discovered Cliff 件数を保持し、処理対象の数や範囲を決めるために使う。
         int discoveredCliffCount = 0;
+        /// totalCliffCount は total Cliff 件数を保持し、処理対象の数や範囲を決めるために使う。
         int totalCliffCount = 0;
+        /// firstAreaExpAwarded は 先頭 エリア Exp Awardedのフラグ。対象の状態を表すために使う。
         bool firstAreaExpAwarded = false;
+        /// firstAreaRewardAwarded は 先頭 エリア 報酬 Awardedのフラグ。対象の状態を表すために使う。
         bool firstAreaRewardAwarded = false;
+        /// discoveredCells は discoveredCellsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::uint8_t> discoveredCells;
+        /// discoveredCliffs は discoveredCliffsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::uint8_t> discoveredCliffs;
+        /// cellExpThresholds は セル Exp Thresholdsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::array<bool, 4> cellExpThresholds = {};
     };
 
     struct SurfaceFacilityState
     {
         NarakuPiece::SurfaceFacilityType type = NarakuPiece::SurfaceFacilityType::None;
+        /// center は 中心を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 center;
+        /// interactionPoint は interaction 地点を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 interactionPoint;
+        /// depth は 深度を保持し、関連する処理で状態や値を参照するために使う。
         float depth = 0.0f;
+        /// modelPath は モデル パスを保持し、関連する処理で状態や値を参照するために使う。
         std::string modelPath;
     };
 
@@ -831,35 +995,59 @@ private:
         /** @brief 今回の帰還で初めて鑑定した遺物種類数です。 */
         int identifiedRelics = 0;
 
+        /// explorationReward は exploration 報酬を保持し、関連する処理で状態や値を参照するために使う。
         int explorationReward = 0;
+        /// uniqueReward は unique 報酬を保持し、関連する処理で状態や値を参照するために使う。
         int uniqueReward = 0;
+        /// minedByDepth は mined By 深度の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::array<int, 5> minedByDepth = {};
+        /// chargerKillsByDepth は charger Kills By 深度の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::array<int, 5> chargerKillsByDepth = {};
+        /// territoryKillsByDepth は territory Kills By 深度の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::array<int, 5> territoryKillsByDepth = {};
+        /// staySecondsByDepth は stay Seconds By 深度の一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::array<float, 5> staySecondsByDepth = {};
+        /// firstAreaCount は 先頭 エリア 件数を保持し、処理対象の数や範囲を決めるために使う。
         int firstAreaCount = 0;
+        /// newRelicTypeCount は new Relic Type 件数を保持し、処理対象の数や範囲を決めるために使う。
         int newRelicTypeCount = 0;
+        /// levelBeforeDeath は level 変更前 Deathを保持し、関連する処理で状態や値を参照するために使う。
         int levelBeforeDeath = 1;
+        /// levelAfterDeath は level 変更後 Deathを保持し、関連する処理で状態や値を参照するために使う。
         int levelAfterDeath = 1;
         int protectionConsumed = 0;
     };
 
     struct EquipmentBonus
     {
+        /// maxHp は 最大 HPを保持し、関連する処理で状態や値を参照するために使う。
         float maxHp = 0.0f;
+        /// maxStamina は 最大 スタミナを保持し、関連する処理で状態や値を参照するために使う。
         float maxStamina = 0.0f;
+        /// maxMental は 最大 精神力を保持し、関連する処理で状態や値を参照するために使う。
         float maxMental = 0.0f;
+        /// maxWeight は 最大 Weightを保持し、関連する処理で状態や値を参照するために使う。
         float maxWeight = 0.0f;
+        /// staminaRecovery は スタミナ Recoveryを保持し、関連する処理で状態や値を参照するために使う。
         float staminaRecovery = 0.0f;
+        /// mentalRecovery は 精神力 Recoveryを保持し、関連する処理で状態や値を参照するために使う。
         float mentalRecovery = 0.0f;
+        /// attack は 攻撃を保持し、関連する処理で状態や値を参照するために使う。
         float attack = 0.0f;
         float defense = 0.0f;
+        /// walkSpeed は walk 速度を保持し、関連する処理で状態や値を参照するために使う。
         float walkSpeed = 0.0f;
+        /// runSpeed は run 速度を保持し、関連する処理で状態や値を参照するために使う。
         float runSpeed = 0.0f;
+        /// miningSpeed は mining 速度を保持し、関連する処理で状態や値を参照するために使う。
         float miningSpeed = 0.0f;
+        /// ropeAscentSpeed は ロープ Ascent 速度を保持し、関連する処理で状態や値を参照するために使う。
         float ropeAscentSpeed = 0.0f;
+        /// ropeDescentSpeed は ロープ Descent 速度を保持し、関連する処理で状態や値を参照するために使う。
         float ropeDescentSpeed = 0.0f;
+        /// hpRecoveryPerSecond は HP Recovery Per Secondを保持し、関連する処理で状態や値を参照するために使う。
         float hpRecoveryPerSecond = 0.0f;
+        /// hpRecoveryMaxRatioPerSecond は HP Recovery 最大 比率 Per Secondを保持し、関連する処理で状態や値を参照するために使う。
         float hpRecoveryMaxRatioPerSecond = 0.0f;
     };
 
@@ -1128,6 +1316,178 @@ private:
      * @param dt 今フレームの経過秒数です。
      */
     void UpdateMovement(float dt);
+    /// @brief フック Trialを開始する。
+    void StartHookTrial();
+    /// @brief 描画と衝突の地形データを開き本編セーブと分けた試作の開始地点を設定する。
+    bool StartWebTerrainTrial();
+    /// @brief Web 地形 Ropesを読み込む。
+    bool LoadWebTerrainRopes();
+    /// @brief Web 地形 Meshesを加える。
+    enum class WebTerrainLoadStatus { Pending, Ready, Failed };
+    void BeginWebTerrainTrial();
+    WebTerrainLoadStatus AdvanceWebTerrainTrial();
+    WebTerrainLoadStatus UpdateWebTerrainStreaming();
+    struct WebTerrainFacility
+    {
+        NarakuTerrain::Point entrance;
+        /// mode は モードを保持し、関連する処理で状態や値を参照するために使う。
+        Mode mode;
+        const char* Label() const;
+    };
+    /// @brief Web 地形 地表に該当するか判定する。
+    bool IsWebTerrainSurface(float worldY) const;
+    const WebTerrainFacility* FindNearbyWebTerrainFacility() const;
+    /// @brief Web 地形 Facilitiesを描画する。
+    void DrawWebTerrainFacilities(const DirectX::XMFLOAT4X4& view, const DirectX::XMFLOAT4X4& projection) const;
+    /// @brief Web 地形 Objectsを読み取る。
+    bool ReadWebTerrainObjects(const std::string& folder, const NarakuTerrain::Collision& collision,
+        int depth, std::vector<EnemyState>& enemies, std::vector<MiningPoint>& mining,
+        std::vector<NarakuMap::EnvironmentObject>& models, std::vector<WebTerrainFacility>& facilities) const;
+    /// @brief 敵 On 地形を移動する。
+    Vec2 MoveEnemyOnTerrain(EnemyState& enemy, const Vec2& target, float dt);
+    /// @brief Web 地形 ロープ Landingを検索する。
+    int FindWebTerrainRopeLanding() const;
+    /// @brief Use Web 地形 ロープの条件を満たす場合に処理する。
+    bool TryUseWebTerrainRope();
+    /// @brief On Web 地形 ロープを移動する。
+    void MoveOnWebTerrainRope(float direction, float dt);
+    /// @brief In Web 地形 範囲に該当するか判定する。
+    bool IsInWebTerrainRange(float x, float y, float z) const;
+    /// @brief Web 地形 Meshesを描画する。
+    void DrawWebTerrainMeshes(const DirectX::XMFLOAT4X4& view, const DirectX::XMFLOAT4X4& projection);
+    /// @brief Web 地形 Ropesを描画する。
+    void DrawWebTerrainRopes() const;
+    /// @brief 操作から移動量を求めWeb地形の衝突処理で位置と着地を更新する。
+    void UpdateWebTerrainMovement(float dt);
+    struct WebTerrainVertex
+    {
+        /// position は 位置を保持し、関連する処理で状態や値を参照するために使う。
+        DirectX::XMFLOAT3 position;
+        /// normal は 法線を保持し、関連する処理で状態や値を参照するために使う。
+        DirectX::XMFLOAT3 normal;
+        DirectX::XMFLOAT2 uv;
+        /// color は 色を保持し、関連する処理で状態や値を参照するために使う。
+        DirectX::XMFLOAT4 color;
+    };
+    static_assert(sizeof(WebTerrainVertex) == 48, "Web terrain vertex layout");
+    struct WebTerrainChunkSource
+    {
+        /// path は パスを保持し、関連する処理で状態や値を参照するために使う。
+        std::string path;
+        /// offset は オフセットを保持し、関連する処理で状態や値を参照するために使う。
+        std::uint32_t offset = 0;
+        /// count は 件数を保持し、関連する処理で状態や値を参照するために使う。
+        std::uint32_t count = 0;
+    };
+    struct WebTerrainMesh
+    {
+        /// min は 最小を保持し、関連する処理で状態や値を参照するために使う。 max は 最大を保持し、関連する処理で状態や値を参照するために使う。
+        NarakuTerrain::Point min, max;
+        /// source は 元を保持し、関連する処理で状態や値を参照するために使う。
+        WebTerrainChunkSource source;
+        /// buffer は バッファを保持し、関連する処理で状態や値を参照するために使う。
+        std::unique_ptr<MeshBuffer> buffer;
+    };
+    struct WebTerrainStartup
+    {
+        /// regionalCollision は regional 衝突判定の一覧。対応する要素を取り出すときや順番に処理するときに使う。
+        std::array<NarakuTerrain::Collision, 4> regionalCollision;
+        /// collision は 衝突判定を保持し、関連する処理で状態や値を参照するために使う。
+        NarakuTerrain::Collision collision;
+        /// meshes は meshesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+        std::vector<WebTerrainMesh> meshes;
+        /// minimumY は 最小 Y座標を保持し、関連する処理で状態や値を参照するために使う。
+        float minimumY = std::numeric_limits<float>::max();
+        /// worldHalfSize は world Half サイズを保持し、処理対象の数や範囲を決めるために使う。
+        float worldHalfSize = 0.0f;
+    };
+    struct WebTerrainUpload
+    {
+        /// index は インデックスを保持し、関連する処理で状態や値を参照するために使う。
+        std::size_t index = 0;
+        /// vertices は 頂点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
+        std::vector<WebTerrainVertex> vertices;
+    };
+    bool InitializeWebTerrainTrial(WebTerrainStartup data);
+    static std::unique_ptr<WebTerrainStartup> LoadWebTerrainStartup();
+    static bool ReadWebTerrainChunkIndex(const std::string& base, std::vector<WebTerrainMesh>& meshes);
+    static std::vector<WebTerrainUpload> ReadWebTerrainChunks(
+        std::vector<std::pair<std::size_t, WebTerrainChunkSource>> pending);
+    struct WebTerrainRope
+    {
+        /// points は 地点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
+        std::vector<NarakuTerrain::Point> points;
+        /// distances は distancesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+        std::vector<float> distances;
+    };
+    /// m_webTerrainTrial は Web地形試作を実行中かどうか。移動、描画、保存の試作用処理を選ぶために使う。
+    bool m_webTerrainTrial = false;
+    /// m_webTerrainRange は web 地形 範囲を保持し、関連する処理で状態や値を参照するために使う。
+    float m_webTerrainRange = 95.0f;
+    /// m_webTerrainMeshes は web 地形 Meshesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+    std::vector<WebTerrainMesh> m_webTerrainMeshes;
+    /// m_webTerrainStartup は web 地形 Startupを保持し、関連する処理で状態や値を参照するために使う。
+    std::future<std::unique_ptr<WebTerrainStartup>> m_webTerrainStartup;
+    /// m_webTerrainLoadStarted は web 地形 Load Startedを保持し、関連する処理で状態や値を参照するために使う。
+    std::chrono::steady_clock::time_point m_webTerrainLoadStarted;
+    /// m_webTerrainReads は web 地形 Readsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+    std::future<std::vector<WebTerrainUpload>> m_webTerrainReads;
+    /// m_webTerrainUploads は web 地形 Uploadsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+    std::vector<WebTerrainUpload> m_webTerrainUploads;
+    /// m_webTerrainWaiting は web 地形 Waitingのフラグ。対象の状態を表すために使う。
+    bool m_webTerrainWaiting = false;
+    /// m_webTerrainStreamFailed は web 地形 Stream Failedのフラグ。対象の状態を表すために使う。
+    bool m_webTerrainStreamFailed = false;
+    /// m_webTerrainRopes は web 地形 Ropesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+    std::vector<WebTerrainRope> m_webTerrainRopes;
+    /// m_webTerrainLandings は web 地形 Landingsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+    std::vector<NarakuTerrain::Point> m_webTerrainLandings;
+    /// m_webTerrainFacilities は web 地形 Facilitiesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+    std::vector<WebTerrainFacility> m_webTerrainFacilities;
+    /// m_webRopeLanding は web ロープ Landingを保持し、関連する処理で状態や値を参照するために使う。 m_webRopeSpan は web ロープ Spanを保持し、関連する処理で状態や値を参照するために使う。
+    int m_webRopeLanding = -1, m_webRopeSpan = -1;
+    /// m_webRopeDistance は web ロープ 距離を保持し、関連する処理で状態や値を参照するために使う。
+    float m_webRopeDistance = 0.0f;
+    /// m_webTerrainLoadMs は web 地形 Load Msを保持し、関連する処理で状態や値を参照するために使う。 m_webTerrainUpdateMs は web 地形 Update Msを保持し、関連する処理で状態や値を参照するために使う。 m_webTerrainCollisionMs は web 地形 衝突判定 Msを保持し、関連する処理で状態や値を参照するために使う。
+    float m_webTerrainLoadMs=0, m_webTerrainUpdateMs=0, m_webTerrainCollisionMs=0;
+    /// m_webTerrainEnemyMs は web 地形 敵 Msを保持し、関連する処理で状態や値を参照するために使う。 m_webTerrainDrawMs は web 地形 Draw Msを保持し、関連する処理で状態や値を参照するために使う。 m_webTerrainFrameMs は web 地形 フレーム Msを保持し、関連する処理で状態や値を参照するために使う。
+    float m_webTerrainEnemyMs=0, m_webTerrainDrawMs=0, m_webTerrainFrameMs=0;
+    /// m_showWebTerrainTiming は show Web 地形 Timingのフラグ。対象の状態を表すために使う。
+    bool m_showWebTerrainTiming=false;
+    /// m_webTerrainReturnY は web 地形 Return Y座標を保持し、関連する処理で状態や値を参照するために使う。
+    float m_webTerrainReturnY = 0.0f;
+    /// m_webTerrainBoundaryY は web 地形 Boundary Y座標を保持し、関連する処理で状態や値を参照するために使う。
+    float m_webTerrainBoundaryY = 0.0f;
+    /// m_webTerrainMinimumY は web 地形 最小 Y座標を保持し、関連する処理で状態や値を参照するために使う。
+    float m_webTerrainMinimumY = -30.0f;
+    /// m_webTerrainCollision は Web地形から生成した衝突面の検索データ。移動、着地、カメラ遮蔽に使う。
+    NarakuTerrain::Collision m_webTerrainCollision;
+    /// @brief フック Trial 移動の状態を進める。
+    bool UpdateHookTrialMovement(float dt);
+    /// @brief フック Trial Segment Clearに該当するか判定する。
+    bool IsHookTrialSegmentClear(const DirectX::XMFLOAT3& from, const DirectX::XMFLOAT3& to) const;
+    /// @brief フック Trial Aimを描画する。
+    void DrawHookTrialAim(const DirectX::XMFLOAT4X4& view, const DirectX::XMFLOAT4X4& projection) const;
+
+    struct HookTrialAnchor
+    {
+        DirectX::XMFLOAT3 landing;
+        /// layerId は レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
+        int layerId;
+    };
+    /// m_hookTrialAnchors は m_hookTrialAnchorsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+    std::array<HookTrialAnchor, 2> m_hookTrialAnchors{};
+    /// m_hookPath は hook パスの一覧。対応する要素を取り出すときや順番に処理するときに使う。
+    std::array<DirectX::XMFLOAT3, 3> m_hookPath{};
+    /// m_hookTrial は m_hookTrialのフラグ。対象の状態を表すために使う。
+    bool m_hookTrial = false;
+    /// m_hookPulling は m_hookPullingのフラグ。対象の状態を表すために使う。
+    bool m_hookPulling = false;
+    int m_hookAim = -1;
+    /// m_hookDestination は hook 移動先を保持し、関連する処理で状態や値を参照するために使う。
+    int m_hookDestination = -1;
+    /// m_hookPathIndex は hook パス インデックスを保持し、一覧から対象を特定するために使う。
+    int m_hookPathIndex = 0;
 
     /** @brief 1フレームのShift入力判定結果です。 */
     struct RunInputState
@@ -1267,18 +1627,25 @@ private:
      * @param dt 今フレームの経過秒数です。
      */
     void UpdateEnemies(float dt);
+    /// @brief プレイヤー 戦闘 状態を処理する。
     NarakuCombat::FrameState PlayerCombatState() const;
+    /// @brief 敵 戦闘 状態を処理する。
     NarakuCombat::FrameState EnemyCombatState(const EnemyState& enemy) const;
+    /// @brief 敵 攻撃の状態を進める。
     void UpdateEnemyAttack(EnemyState& enemy, float dt);
     struct CombatVisual
     {
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string id;
+        /// model は モデルを保持し、関連する処理で状態や値を参照するために使う。
         Model* model = nullptr;
         int animation = -1;
         float seconds = 0.0f;
     };
     CombatVisual* GetCombatVisual(const NarakuCombat::AttackDefinition& attack);
+    /// @brief 戦闘 Visualが存在するか判定する。
     bool HasCombatVisual(const std::string& id, float frame);
+    /// @brief 戦闘 Visualを描画する。
     void DrawCombatVisual(const std::string& id, float frame, const Vec2& facing,
         const DirectX::XMFLOAT3& position, const DirectX::XMFLOAT4X4& view,
         const DirectX::XMFLOAT4X4& projection);
@@ -2210,6 +2577,10 @@ private:
 
     /** @brief 所持品表示中に使う簡易地図とピン操作を描画します。 */
     void DrawMapControls();
+    /// @brief フィールド Guideを描画する。
+    void DrawFieldGuide();
+    /// @brief Exploration_Helpを描画する。
+    void DrawExplorationHelp();
 
     /** @brief runtime map と同期した常時表示ミニマップを描画します。 */
     void DrawMiniMap();
@@ -2527,14 +2898,22 @@ private:
      * @return 処理を成立させた場合はtrueです。
      */
     bool TryUseRestaurant();
+    /// @brief Use_Mealの条件を満たす場合に処理する。
     bool TryUseMeal(const MealDefinition& meal);
+    /// @brief 地上施設 Development ステージを取得する。
     int GetTownDevelopmentStage() const;
     const char* GetMealName(MealId id) const;
+    /// @brief Meal 攻撃 Multiplierを取得する。
     float GetMealAttackMultiplier() const;
+    /// @brief Meal_Defense_Multiplierを取得する。
     float GetMealDefenseMultiplier() const;
+    /// @brief Meal 移動 Multiplierを取得する。
     float GetMealMovementMultiplier() const;
+    /// @brief Meal 採掘 Multiplierを取得する。
     float GetMealMiningMultiplier() const;
+    /// @brief Meal_Stamina_Cost_Multiplierを取得する。
     float GetMealStaminaCostMultiplier() const;
+    /// @brief Meal_Buffの状態を進める。
     void UpdateMealBuff(float realSeconds);
     /**
      * @brief TryUseSecondBaseMeal の成立条件を確認し、成立した処理だけを反映します。
@@ -3073,17 +3452,29 @@ private:
     /** @brief セーブファイルから読み取った単一値と複数行レコードを分類して保持します。 */
     struct ProgressLoadData
     {
+        /// values は valuesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::map<std::string, std::string> values;
+        /// relicLines は relicLinesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> relicLines;
+        /// deathRecoveryRelicLines は deathRecoveryRelicLinesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> deathRecoveryRelicLines;
+        /// bottleLines は bottleLinesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> bottleLines;
+        /// deathRecoveryBottleLines は deathRecoveryBottleLinesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> deathRecoveryBottleLines;
+        /// cookingKitLines は cookingKitLinesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> cookingKitLines;
+        /// portableLightLines は portable 光 Linesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> portableLightLines;
+        /// deathRecoveryCookingKitLines は deathRecoveryCookingKitLinesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> deathRecoveryCookingKitLines;
+        /// questLines は 依頼 Linesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> questLines;
+        /// importantQuestLines は important 依頼 Linesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> importantQuestLines;
+        /// promotionQuestLines は promotion 依頼 Linesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> promotionQuestLines;
+        /// surfacePinLines は surfacePinLinesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::string> surfacePinLines;
     };
 
@@ -3214,10 +3605,15 @@ private:
      */
     struct MapCanvasTransform
     {
+        /// worldMin は world 最小を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 worldMin;
+        /// worldMax は world 最大を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 worldMax;
+        /// drawPos は draw 位置を保持し、関連する処理で状態や値を参照するために使う。
         Vec2 drawPos;
+        /// drawSize は draw サイズを保持し、処理対象の数や範囲を決めるために使う。
         Vec2 drawSize;
+        /// valid は 有効のフラグ。対象の状態を表すために使う。
         bool valid = false;
     };
 
@@ -3563,11 +3959,13 @@ private:
     /** @brief 現在のプレイヤー状態です。 */
     PlayerState m_player;
     NarakuCombat::Catalog m_combatCatalog;
+    /// m_combatDataError は combat データ エラーを保持し、関連する処理で状態や値を参照するために使う。
     std::string m_combatDataError;
 
     /** @brief 現在所持している旧器一覧です。 */
     std::vector<RelicItem> m_inventory;
 
+    /// m_storedInventory は stored 所持品の一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<RelicItem> m_storedInventory;
 
     /** @brief 死亡結果で回収または破棄を選ぶまで退避する遺物です。 */
@@ -3581,6 +3979,7 @@ private:
 
     /** @brief 第一層プロトタイプ用の採掘ポイント一覧です。 */
     std::vector<MiningPoint> m_miningPoints;
+    /// m_fishingPoints は fishing 地点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<FishingPoint> m_fishingPoints;
 
     /** @brief 第一層プロトタイプ用の敵一覧です。 */
@@ -3609,6 +4008,7 @@ private:
 
     /** @brief プレイヤー開始地点の深度です。 */
     float m_startDepth = 0.0f;
+    /// m_startLayerId は 開始 レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
     int m_startLayerId = -1;
 
     /** @brief 帰還地点の平面座標です。 */
@@ -3616,6 +4016,7 @@ private:
 
     /** @brief 帰還地点の深度です。 */
     float m_returnDepth = 0.0f;
+    /// m_returnLayerId は return レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
     int m_returnLayerId = -1;
 
     /** @brief プレイヤーが立てる地形一覧です。 */
@@ -3650,7 +4051,9 @@ private:
 
     /** @brief プレイヤーが置いた地図ピン一覧です。 */
     std::vector<Vec2> m_pins;
+    /// m_surfacePins は m_surfacePinsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<Vec2> m_surfacePins;
+    /// m_surfaceFacilities は m_surfaceFacilitiesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<SurfaceFacilityState> m_surfaceFacilities;
 
     /** @brief HUDに表示する短いログ一覧です。 */
@@ -3664,9 +4067,13 @@ private:
 
     /** @brief 初回接続先生成を要求した層間口番号です。 */
     int m_loadingSourceGateIndex = -1;
+    /// m_loadingHorizontalDestinationAreaIndex は loading Horizontal 移動先 エリア インデックスを保持し、一覧から対象を特定するために使う。
     int m_loadingHorizontalDestinationAreaIndex = -1;
+    /// m_loadingHorizontalDirection は loading Horizontal 方向を保持し、関連する処理で状態や値を参照するために使う。
     int m_loadingHorizontalDirection = -1;
+    /// m_loadingHorizontalLateralPosition は loading Horizontal Lateral 位置を保持し、関連する処理で状態や値を参照するために使う。
     float m_loadingHorizontalLateralPosition = 0.0f;
+    /// m_horizontalTransitionLocked は m_horizontalTransitionLockedのフラグ。対象の状態を表すために使う。
     bool m_horizontalTransitionLocked = false;
 
     /** @brief ロード画面を最低1フレーム表示するための処理段階です。 */
@@ -3681,6 +4088,7 @@ private:
     /** @brief 直近の生成失敗の概要と生成器から返された詳細です。 */
     std::string m_generationFailureSummary;
     std::string m_generationFailureDetail;
+    /// m_openGenerationFailurePopup は 開く Generation Failure Popupのフラグ。対象の状態を表すために使う。
     bool m_openGenerationFailurePopup = false;
 
     /** @brief 遷移元の層間口番号です。 */
@@ -3702,6 +4110,7 @@ private:
     bool m_layerTransitionAscending = false;
 
     ScreenFadePhase m_screenFadePhase = ScreenFadePhase::None;
+    /// m_screenFadeAction は screen Fade 操作を保持し、関連する処理で状態や値を参照するために使う。
     ScreenFadeAction m_screenFadeAction = ScreenFadeAction::None;
     float m_screenFadeAlpha = 0.0f;
 
@@ -3716,13 +4125,38 @@ private:
     {
         Map,
         Inventory,
-        Settings
+        Settings,
+        Guide,
+        Count
     };
+    /// m_activeMenuTab は 有効 Menu Tabを保持し、関連する処理で状態や値を参照するために使う。
     MenuTab m_activeMenuTab = MenuTab::Map;
+    /// m_firstReturnComplete は 先頭 Return Completeのフラグ。対象の状態を表すために使う。
+    bool m_firstReturnComplete = false;
+    /// m_lastGuideStep は 末尾 Guide ステップを保持し、関連する処理で状態や値を参照するために使う。
+    int m_lastGuideStep = -1;
+    /// m_lastActivityTier は 末尾 Activity Tierを保持し、関連する処理で状態や値を参照するために使う。
+    int m_lastActivityTier = -1;
+    /// m_lastUpperLoad は 末尾 Upper Loadを保持し、関連する処理で状態や値を参照するために使う。
+    float m_lastUpperLoad = 0.0f;
+    double m_guideChangedAt = 0.0;
+    double m_activityChangedAt = -10.0;
+    double m_upperLoadChangedAt = -10.0;
+    /// m_mapOpenedAt は マップ Opened Atを保持し、関連する処理で状態や値を参照するために使う。
+    double m_mapOpenedAt = 0.0;
+    /// m_discoveredGateArea は discovered Gate エリアを保持し、関連する処理で状態や値を参照するために使う。
+    int m_discoveredGateArea = -1;
+    /// m_discoveredGateIndex は discovered Gate インデックスを保持し、一覧から対象を特定するために使う。
+    int m_discoveredGateIndex = -1;
+    double m_discoveredGatePulseAt = -1.0;
+    double m_guideOpenedAt = 0.0;
+    double m_returnShownAt = 0.0;
+    /// m_inputSettings は 入力 Settingsを保持し、関連する処理で状態や値を参照するために使う。
     SceneNarakuInputSettings m_inputSettings;
 
     /** @brief E/Iキー画面で地図タブを表示しているかどうかです（旧コード互換用）。 */
     bool m_inventoryMapShowingMap = false;
+    /// m_overlayReturnMode は overlay Return モードを保持し、関連する処理で状態や値を参照するために使う。
     Mode m_overlayReturnMode = Mode::Explore;
 
     /** @brief 現在の潜行結果です。帰還/死亡リザルトで表示します。 */
@@ -3775,10 +4209,15 @@ private:
     /** @brief 地上で持っている所持金です。 */
     int m_money = 0;
     AdventurerRank m_adventurerRank = AdventurerRank::Red;
+    /// m_maxReachedDepth は 最大 Reached 深度を保持し、関連する処理で状態や値を参照するために使う。
     int m_maxReachedDepth = 1;
+    /// m_questDebt は 依頼 Debtを保持し、関連する処理で状態や値を参照するために使う。
     int m_questDebt = 0;
+    /// m_deathRecoveryPending は m_deathRecoveryPendingのフラグ。対象の状態を表すために使う。
     bool m_deathRecoveryPending = false;
+    /// m_deathRecoveryDiscardConfirm は m_deathRecoveryDiscardConfirmのフラグ。対象の状態を表すために使う。
     bool m_deathRecoveryDiscardConfirm = false;
+    /// m_deathRecoveryDepth は death Recovery 深度を保持し、関連する処理で状態や値を参照するために使う。
     int m_deathRecoveryDepth = 0;
     int m_deathRecoveryFee = 0;
     int m_pendingDeathRecoveryFood = 0;
@@ -3786,73 +4225,125 @@ private:
     int m_pendingDeathRecoveryRationOne = 0;
     int m_pendingDeathRecoveryRawFish = 0;
     int m_pendingDeathRecoveryCookedFish = 0;
+    /// m_pendingDeathRecoveryRawSizedFish は m_pendingDeathRecoveryRawSizedFishの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, static_cast<std::size_t>(FishSize::Count)> m_pendingDeathRecoveryRawSizedFish = {};
+    /// m_pendingDeathRecoveryCookedSizedFish は m_pendingDeathRecoveryCookedSizedFishの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, static_cast<std::size_t>(FishSize::Count)> m_pendingDeathRecoveryCookedSizedFish = {};
     int m_pendingDeathRecoveryCartridges = 0;
+    /// m_pendingDeathRecoveryBottles は m_pendingDeathRecoveryBottlesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<WaterBottle> m_pendingDeathRecoveryBottles;
+    /// m_pendingDeathRecoveryCookingKits は m_pendingDeathRecoveryCookingKitsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<CookingKit> m_pendingDeathRecoveryCookingKits;
     std::string m_pendingDeathReason;
+    /// m_pendingDeathLevelBefore は pending Death Level 変更前を保持し、関連する処理で状態や値を参照するために使う。
     int m_pendingDeathLevelBefore = 1;
+    /// m_pendingDeathLevelAfter は pending Death Level 変更後を保持し、関連する処理で状態や値を参照するために使う。
     int m_pendingDeathLevelAfter = 1;
     int m_pendingDeathProtectionConsumed = 0;
+    /// m_gameWeekSeconds は ゲーム Week Secondsを保持し、関連する処理で状態や値を参照するために使う。
     double m_gameWeekSeconds = 0.0;
+    /// m_totalGameDay は total ゲーム Dayを保持し、関連する処理で状態や値を参照するために使う。
     int m_totalGameDay = 1;
+    /// m_elapsedGameDays は 経過 ゲーム Daysを保持し、関連する処理で状態や値を参照するために使う。
     std::uint64_t m_elapsedGameDays = 0;
     std::uint64_t m_weekSeed = 1;
+    /// m_nextQuestId は 次 依頼 IDを保持し、関連する処理で状態や値を参照するために使う。
     std::uint64_t m_nextQuestId = 1;
+    /// m_quests は m_questsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<QuestRecord> m_quests;
+    /// m_selectedQuest は 選択 依頼を保持し、関連する処理で状態や値を参照するために使う。
     int m_selectedQuest = 0;
+    /// m_importantQuests は m_importantQuestsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<ImportantQuestRecord, static_cast<std::size_t>(ImportantQuestType::Count)> m_importantQuests = {};
+    /// m_selectedImportantQuest は 選択 Important 依頼を保持し、関連する処理で状態や値を参照するために使う。
     int m_selectedImportantQuest = 0;
+    /// m_promotionQuests は m_promotionQuestsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<PromotionQuestRecord, 3> m_promotionQuests = {};
+    /// m_selectedPromotionQuest は 選択 Promotion 依頼を保持し、関連する処理で状態や値を参照するために使う。
     int m_selectedPromotionQuest = 0;
+    /// m_directGateWeeklyUses は m_directGateWeeklyUsesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, 2> m_directGateWeeklyUses = {};
+    /// m_directGateTargetAreas は direct Gate 対象 Areasの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, 2> m_directGateTargetAreas = { -1, -1 };
+    /// m_directGateTargetPositions は direct Gate 対象 Positionsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<Vec2, 2> m_directGateTargetPositions = {};
+    /// m_pendingDiveDepth は pending Dive 深度を保持し、関連する処理で状態や値を参照するために使う。
     int m_pendingDiveDepth = 1;
+    /// m_surfaceWasMoving は m_surfaceWasMovingのフラグ。対象の状態を表すために使う。
     bool m_surfaceWasMoving = false;
 
     /** @brief 今回の潜行で新規取得した遺物の取得親深度です。 */
     std::unordered_map<std::uint64_t, int> m_runRelicAcquisitionDepths;
+    /// m_uninsuredDescentAcceptedThisDive は m_uninsuredDescentAcceptedThisDiveのフラグ。対象の状態を表すために使う。
     bool m_uninsuredDescentAcceptedThisDive = false;
+    /// m_pendingUninsuredGateIndex は pending Uninsured Gate インデックスを保持し、一覧から対象を特定するために使う。
     int m_pendingUninsuredGateIndex = -1;
 
+    /// m_level は プレイヤーの現在レベル。能力値、経験値判定、解放条件の計算に使う。
     int m_level = 1;
+    /// m_currentExp は 現在 Expを保持し、関連する処理で状態や値を参照するために使う。
     int m_currentExp = 0;
     int m_levelProtection = 0;
     std::int64_t m_level100OverflowExp = 0;
     float m_fullness = 75.0f;
     float m_hydration = 70.0f;
+    /// m_dehydrationZeroTimer は dehydration Zero タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_dehydrationZeroTimer = 0.0f;
     float m_dehydrationVisionStrength = 0.0f;
+    /// m_hydrationWasZero は m_hydrationWasZeroのフラグ。対象の状態を表すために使う。
     bool m_hydrationWasZero = false;
+    /// m_movementExpByDepth は movement Exp By 深度の一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<float, 5> m_movementExpByDepth = {};
+    /// m_nextRelicAcquisitionOrder は 次 Relic Acquisition Orderを保持し、関連する処理で状態や値を参照するために使う。
     std::uint64_t m_nextRelicAcquisitionOrder = 1;
+    /// m_uniqueRelicReturned は m_uniqueRelicReturnedのフラグ。対象の状態を表すために使う。
     bool m_uniqueRelicReturned = false;
+    /// m_uniqueRelicCodexUnlocked は m_uniqueRelicCodexUnlockedのフラグ。対象の状態を表すために使う。
     bool m_uniqueRelicCodexUnlocked = false;
+    /// m_uniqueRelicAchievementUnlocked は m_uniqueRelicAchievementUnlockedのフラグ。対象の状態を表すために使う。
     bool m_uniqueRelicAchievementUnlocked = false;
+    /// m_uniqueRelicStoryUnlocked は m_uniqueRelicStoryUnlockedのフラグ。対象の状態を表すために使う。
     bool m_uniqueRelicStoryUnlocked = false;
+    /// m_qHoldTime は q Hold 時間を保持し、関連する処理で状態や値を参照するために使う。
     float m_qHoldTime = 0.0f;
+    /// m_qWasPressed は m_qWasPressedのフラグ。対象の状態を表すために使う。
     bool m_qWasPressed = false;
+    /// m_qLongTriggered は m_qLongTriggeredのフラグ。対象の状態を表すために使う。
     bool m_qLongTriggered = false;
+    /// m_upperLoadWardTimer は upper Load Ward タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_upperLoadWardTimer = 0.0f;
+    /// m_upperLoadVisionTimer は upper Load Vision タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_upperLoadVisionTimer = 0.0f;
     float m_upperLoadVisionOcclusion = 0.0f;
+    /// m_upperLoadFifthTimer は upper Load Fifth タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_upperLoadFifthTimer = 0.0f;
+    /// m_upperLoadFifthDamageRatio は upper Load Fifth ダメージ 比率を保持し、関連する処理で状態や値を参照するために使う。
     float m_upperLoadFifthDamageRatio = 0.0f;
+    /// m_upperLoadFifthDamageCooldown は upper Load Fifth ダメージ Cooldownを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_upperLoadFifthDamageCooldown = 0.0f;
     float m_upperLoadAscentRemainder = 0.0f;
+    /// m_upperLoadRecovering は m_upperLoadRecoveringのフラグ。対象の状態を表すために使う。
     bool m_upperLoadRecovering = true;
+    /// m_miningSenseTimer は mining Sense タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_miningSenseTimer = 0.0f;
     DeathCause m_pendingDeathCause = DeathCause::Other;
+    /// m_attackRelicTriggered は 攻撃 Relic Triggeredのフラグ。対象の状態を表すために使う。
     bool m_attackRelicTriggered = false;
+    /// m_foodUseTimer は food Use タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_foodUseTimer = 0.0f;
+    /// m_usingHeatedFood は m_usingHeatedFoodのフラグ。対象の状態を表すために使う。
     bool m_usingHeatedFood = false;
+    /// m_rationFullnessWardTimer は ration Fullness Ward タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_rationFullnessWardTimer = 0.0f;
+    /// m_rationHydrationPenaltyTimer は ration Hydration Penalty タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_rationHydrationPenaltyTimer = 0.0f;
+    /// m_unknownWeaponChargeTimer は unknown Weapon Charge タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_unknownWeaponChargeTimer = 0.0f;
+    /// m_unknownWeaponCooldownTimer は unknown Weapon Cooldown タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_unknownWeaponCooldownTimer = 0.0f;
+    /// m_unknownWeaponFiredThisHold は m_unknownWeaponFiredThisHoldのフラグ。対象の状態を表すために使う。
     bool m_unknownWeaponFiredThisHold = false;
+    /// m_activeMeal は 有効 Mealを保持し、関連する処理で状態や値を参照するために使う。
     MealId m_activeMeal = MealId::None;
     float m_mealBuffRemainingSeconds = 0.0f;
 
@@ -3861,23 +4352,39 @@ private:
 
     /** @brief IDを基準に保存する所有装備です。 */
     std::unordered_set<std::string> m_ownedEquipmentIds;
+    /// m_equippedHeadId は equipped Head IDを保持し、関連する処理で状態や値を参照するために使う。
     std::string m_equippedHeadId;
+    /// m_equippedBodyId は equipped Body IDを保持し、関連する処理で状態や値を参照するために使う。
     std::string m_equippedBodyId;
+    /// m_equippedWeaponId は equipped Weapon IDを保持し、関連する処理で状態や値を参照するために使う。
     std::string m_equippedWeaponId;
+    /// m_cookingTimer は cooking タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_cookingTimer = 0.0f;
+    /// m_cookingPreviousHp は cooking 直前 HPを保持し、関連する処理で状態や値を参照するために使う。
     float m_cookingPreviousHp = 0.0f;
+    /// m_cookingTarget は cooking 対象を保持し、関連する処理で状態や値を参照するために使う。
     CookingTarget m_cookingTarget = CookingTarget::None;
+    /// m_cookingBottleIndex は cooking Bottle インデックスを保持し、一覧から対象を特定するために使う。
     int m_cookingBottleIndex = -1;
+    /// m_cookingFishSize は cooking Fish サイズを保持し、処理対象の数や範囲を決めるために使う。
     int m_cookingFishSize = -1;
     enum class FishingPhase { None, Waiting, Bite, Landing };
     FishingPhase m_fishingPhase = FishingPhase::None;
+    /// m_fishingPointIndex は fishing 地点 インデックスを保持し、一覧から対象を特定するために使う。
     int m_fishingPointIndex = -1;
+    /// m_fishingTimer は fishing タイマーを保持し、更新時の経過や発動の可否を判定するために使う。
     float m_fishingTimer = 0.0f;
+    /// m_fishingPreviousHp は fishing 直前 HPを保持し、関連する処理で状態や値を参照するために使う。
     float m_fishingPreviousHp = 0.0f;
+    /// m_pendingWaterFlags は pending Water フラグを保持し、関連する処理で状態や値を参照するために使う。
     std::uint32_t m_pendingWaterFlags = NarakuMap::CellAttributeNone;
+    /// m_lastFrameMovementDistance は 末尾 フレーム Movement 距離を保持し、関連する処理で状態や値を参照するために使う。
     float m_lastFrameMovementDistance = 0.0f;
+    /// m_lastFrameRunning は 末尾 フレーム Runningのフラグ。対象の状態を表すために使う。
     bool m_lastFrameRunning = false;
+    /// m_lastFrameRopeMoving は 末尾 フレーム ロープ Movingのフラグ。対象の状態を表すために使う。
     bool m_lastFrameRopeMoving = false;
+    /// m_diedSinceLastDive は died Since 末尾 Diveのフラグ。対象の状態を表すために使う。
     bool m_diedSinceLastDive = false;
 
     /** @brief 潜行中に持っている食料数です。 */
@@ -3889,33 +4396,61 @@ private:
     /** @brief 次回潜行へ持ち込む食料数です。 */
     int m_loadoutFoodCount = 0;
 
+    /// m_heatedFoodCount は heated Food 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_heatedFoodCount = 0;
+    /// m_storedHeatedFoodCount は stored Heated Food 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_storedHeatedFoodCount = 0;
+    /// m_loadoutHeatedFoodCount は loadout Heated Food 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_loadoutHeatedFoodCount = 0;
+    /// m_rationOneCount は ration One 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_rationOneCount = 0;
+    /// m_storedRationOneCount は stored Ration One 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_storedRationOneCount = 0;
+    /// m_loadoutRationOneCount は loadout Ration One 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_loadoutRationOneCount = 0;
+    /// m_rawFishCount は raw Fish 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_rawFishCount = 0;
+    /// m_storedRawFishCount は stored Raw Fish 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_storedRawFishCount = 0;
+    /// m_loadoutRawFishCount は loadout Raw Fish 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_loadoutRawFishCount = 0;
+    /// m_cookedFishCount は cooked Fish 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_cookedFishCount = 0;
+    /// m_storedCookedFishCount は stored Cooked Fish 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_storedCookedFishCount = 0;
+    /// m_loadoutCookedFishCount は loadout Cooked Fish 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_loadoutCookedFishCount = 0;
+    /// m_rawSizedFish は m_rawSizedFishの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, static_cast<std::size_t>(FishSize::Count)> m_rawSizedFish = {};
+    /// m_storedRawSizedFish は m_storedRawSizedFishの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, static_cast<std::size_t>(FishSize::Count)> m_storedRawSizedFish = {};
+    /// m_loadoutRawSizedFish は m_loadoutRawSizedFishの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, static_cast<std::size_t>(FishSize::Count)> m_loadoutRawSizedFish = {};
+    /// m_cookedSizedFish は m_cookedSizedFishの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, static_cast<std::size_t>(FishSize::Count)> m_cookedSizedFish = {};
+    /// m_storedCookedSizedFish は m_storedCookedSizedFishの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, static_cast<std::size_t>(FishSize::Count)> m_storedCookedSizedFish = {};
+    /// m_loadoutCookedSizedFish は m_loadoutCookedSizedFishの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::array<int, static_cast<std::size_t>(FishSize::Count)> m_loadoutCookedSizedFish = {};
+    /// m_cartridgeCount は cartridge 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_cartridgeCount = 0;
+    /// m_storedCartridgeCount は stored Cartridge 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_storedCartridgeCount = 0;
+    /// m_loadoutCartridgeCount は loadout Cartridge 件数を保持し、処理対象の数や範囲を決めるために使う。
     int m_loadoutCartridgeCount = 0;
+    /// m_waterBottles は m_waterBottlesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<WaterBottle> m_waterBottles;
+    /// m_storedWaterBottles は m_storedWaterBottlesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<WaterBottle> m_storedWaterBottles;
+    /// m_cookingKits は m_cookingKitsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<CookingKit> m_cookingKits;
+    /// m_storedCookingKits は m_storedCookingKitsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<CookingKit> m_storedCookingKits;
+    /// m_portableLights は m_portableLightsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<PortableLight> m_portableLights;
+    /// m_storedPortableLights は m_storedPortableLightsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<PortableLight> m_storedPortableLights;
+    /// m_portableLightOn は portable 光 Onのフラグ。対象の状態を表すために使う。
     bool m_portableLightOn = false;
 
     /** @brief 自宅に保管している鑑定済み遺物数です。 */
@@ -3964,21 +4499,30 @@ private:
 
     struct ShopTransactionState
     {
+        /// openModal は 開く Modalのフラグ。対象の状態を表すために使う。
         bool openModal = false;
+        /// mode は モードを保持し、関連する処理で状態や値を参照するために使う。
         ShopTransactionMode mode = ShopTransactionMode::None;
         RelicType relicType = RelicType::CashLow;
+        /// itemName は アイテム 名前を保持し、関連する処理で状態や値を参照するために使う。
         std::string itemName;
         int unitPrice = 0;
+        /// count は 件数を保持し、関連する処理で状態や値を参照するために使う。
         int count = 1;
+        /// maxCount は 最大 件数を保持し、処理対象の数や範囲を決めるために使う。
         int maxCount = 1;
     };
     ShopTransactionState m_shopTransaction;
 
     struct ArmoryUIState
     {
+        /// selectedArmorIndex は 選択 Armor インデックスを保持し、一覧から対象を特定するために使う。
         int selectedArmorIndex = 0;
+        /// selectedWeaponIndex は 選択 Weapon インデックスを保持し、一覧から対象を特定するために使う。
         int selectedWeaponIndex = 0;
+        /// openPurchaseModal は 開く Purchase Modalのフラグ。対象の状態を表すために使う。
         bool openPurchaseModal = false;
+        /// modalIsWeapon は modalIsWeaponのフラグ。対象の状態を表すために使う。
         bool modalIsWeapon = false;
         int modalArmorTier = 0;
         int modalWeaponTier = 0;
@@ -3989,13 +4533,18 @@ private:
     /** @brief 半透明床バッチの1頂点です。現在の床色を維持するためRGBAを頂点へ持たせます。 */
     struct TerrainFloorVertex
     {
+        /// position は 位置を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 position = {};
+        /// normal は 法線を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 normal = { 0.0f, 1.0f, 0.0f };
         DirectX::XMFLOAT2 uv = {};
+        /// color は 色を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT4 color = {};
     };
 
+    /// TerrainTextureCount は 地形 テクスチャ 件数を保持し、処理対象の数や範囲を決めるために使う。
     static constexpr std::size_t TerrainTextureCount = 4;
+    /// TerrainBatchCount は 地形 Batch 件数を保持し、処理対象の数や範囲を決めるために使う。
     static constexpr std::size_t TerrainBatchCount = TerrainTextureCount + 1;
     /** @brief 地形4種と補助表示をテクスチャ別にまとめて送る動的頂点バッファです。 */
     std::array<MeshBuffer*, TerrainBatchCount> m_terrainFloorMeshes = {};
@@ -4013,8 +4562,10 @@ private:
     /** @brief 敵ビルボードバッチの1頂点です。 */
     struct EnemyBillboardVertex
     {
+        /// position は 位置を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 position = {};
         DirectX::XMFLOAT2 uv = {};
+        /// color は 色を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT4 color = { 1, 1, 1, 1 };
     };
 
@@ -4061,24 +4612,37 @@ private:
     /** @brief 環境モデル登録簿から読み込んだモデル資源です。 */
     struct EnvironmentModelResource
     {
+        /// id は IDを保持し、関連する処理で状態や値を参照するために使う。
         std::string id;
+        /// isTree は isTreeのフラグ。対象の状態を表すために使う。
         bool isTree = false;
-        Model* model = nullptr;
+        /// model は モデルを保持し、関連する処理で状態や値を参照するために使う。
+        std::shared_ptr<Model> model;
+        /// defaultScale は 既定 倍率を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 defaultScale = { 1.0f, 1.0f, 1.0f };
+        /// footprintX は footprint X座標を保持し、関連する処理で状態や値を参照するために使う。
         int footprintX = 1;
+        /// footprintZ は footprint Z座標を保持し、関連する処理で状態や値を参照するために使う。
         int footprintZ = 1;
+        /// colliderEnabled は collider 有効のフラグ。対象の状態を表すために使う。
         bool colliderEnabled = false;
+        /// colliderCenter は collider 中心を保持し、関連する処理で状態や値を参照するために使う。
         DirectX::XMFLOAT3 colliderCenter = {};
+        /// colliderSize は collider サイズを保持し、処理対象の数や範囲を決めるために使う。
         DirectX::XMFLOAT3 colliderSize = { 1.0f, 1.0f, 1.0f };
         DirectX::XMFLOAT3 placementAnchor = {};
+        /// horizontalSize は horizontal サイズを保持し、処理対象の数や範囲を決めるために使う。
         float horizontalSize = 1.0f;
     };
+    /// m_environmentModels は 環境モデルのIDと描画リソースの一覧。配置物のIDから描画に使うモデルを引く。
     std::vector<EnvironmentModelResource> m_environmentModels;
 
     struct BaseModelResource
     {
+        /// model は モデルを保持し、関連する処理で状態や値を参照するために使う。
         Model* model = nullptr;
         DirectX::XMFLOAT3 placementAnchor = {};
+        /// horizontalSize は horizontal サイズを保持し、処理対象の数や範囲を決めるために使う。
         float horizontalSize = 1.0f;
     };
     /** @brief 第二拠点、前衛拠点の順に保持するモデル資源です。 */
@@ -4114,6 +4678,7 @@ private:
 
     /** @brief 通常攻撃中に振るつるはしモデルです。 */
     Model* m_pickaxeModel = nullptr;
+    /// m_combatVisuals は m_combatVisualsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<CombatVisual> m_combatVisuals;
     /** @brief つるはしモデル境界の中心です。 */
     DirectX::XMFLOAT3 m_pickaxeModelCenter = {};
@@ -4149,16 +4714,24 @@ private:
     float m_cameraMaxPitchDegrees = 60.0f;
 
 #if defined(NARAKU_EDITOR_BUILD)
+    /// m_editorOverviewMode は editor Overview モードのフラグ。対象の状態を表すために使う。
     bool m_editorOverviewMode = false;
+    /// m_editorWalkPlayerState は editor Walk プレイヤー Stateを保持し、関連する処理で状態や値を参照するために使う。
     PlayerState m_editorWalkPlayerState = {};
+    /// m_editorWalkCameraPitch は editor Walk カメラ 上下角を保持し、関連する処理で状態や値を参照するために使う。
     float m_editorWalkCameraPitch = 0.0f;
+    /// m_editorWalkCameraDistance は editor Walk カメラ 距離を保持し、関連する処理で状態や値を参照するために使う。
     float m_editorWalkCameraDistance = 0.0f;
+    /// m_editorWalkCameraMaxPitch は editor Walk カメラ 最大 上下角を保持し、関連する処理で状態や値を参照するために使う。
     float m_editorWalkCameraMaxPitch = 60.0f;
+    /// m_editorPreviewGenerationActive は editor Preview Generation 有効のフラグ。対象の状態を表すために使う。
     bool m_editorPreviewGenerationActive = false;
+    /// m_editorPreviewGenerationFailed は m_editorPreviewGenerationFailedのフラグ。対象の状態を表すために使う。
     bool m_editorPreviewGenerationFailed = false;
     int m_editorPreviewGenerationCursor = 0;
     int m_editorPreviewGenerationCompleted = 0;
     int m_editorPreviewGenerationTotal = 0;
+    /// m_editorPreviewStartArea は editor Preview 開始 エリアを保持し、関連する処理で状態や値を参照するために使う。
     int m_editorPreviewStartArea = -1;
     unsigned long long m_editorPreviewGenerationSeed = 1;
 #endif
