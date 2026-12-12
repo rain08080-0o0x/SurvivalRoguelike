@@ -39,8 +39,10 @@ void SceneNarakuTitle::Update()
         SceneManager::ChangeScene(SceneManager::SCENE_GAME);
         return;
     }
+
     // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
     const auto result = NarakuGameSession::Instance().AdvanceLoading();
+
     if (result == NarakuGameSession::LoadingResult::Ready) m_loadingReady = true;
     else if (result == NarakuGameSession::LoadingResult::Failed)
     {
@@ -74,12 +76,19 @@ void SceneNarakuTitle::Draw()
     // end は 終了を保持し、AddRectFilled に渡すときに使う。
     const ImVec2 end(origin.x + size.x, origin.y + size.y);
     // bounds は Draw から取得した 境界。後続の計算や参照に使う。
-    const ImVec4 bounds = m_presentation.Draw(draw, origin, size);
+    const ImVec4 bounds = m_presentation.Draw(draw, origin, size, !m_loading && !m_configOpen && !m_confirmReset);
+    const float reveal = m_presentation.OverlayProgress();
     const ImVec2 art(bounds.x, bounds.y);
     // width は 幅を保持し、関連する処理で状態や値を参照するために使う。
     const float width = bounds.z;
     // height は 高さを保持し、ImVec2 に渡すときに使う。
     const float height = bounds.w;
+    if (reveal <= 0.0f)
+    {
+        ImGui::End();
+        ImGui::PopStyleVar(2);
+        return;
+    }
 
     // 条件 (m_loading) を確認する。
     if (m_loading)
@@ -91,6 +100,7 @@ void SceneNarakuTitle::Draw()
             ImGui::PopStyleVar(2);
             return;
         }
+
         draw->AddRectFilled(origin, end, IM_COL32(9, 8, 12, 185));
         // left は leftを保持し、ImVec2 に渡すときに使う。
         const float left = origin.x + size.x * 0.045f;
@@ -127,25 +137,28 @@ void SceneNarakuTitle::Draw()
     if(m_configOpen){
         draw->AddRectFilled(origin,end,IM_COL32(7,6,9,180));
         ImGui::End();ImGui::PopStyleVar(2);
+
         if(m_presentation.DrawConfig())m_configOpen=false;
         return;
     }
 
     // upを用意する。
     // up は upのフラグ。条件分岐の切り替えに使う。
-    const bool up = ImGui::IsKeyPressed(ImGuiKey_W) || ImGui::IsKeyPressed(ImGuiKey_UpArrow) ||
-        ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp) || ImGui::IsKeyPressed(ImGuiKey_GamepadLStickUp);
+    const bool menuInput = reveal >= 1.0f;
+    const bool up = menuInput && (ImGui::IsKeyPressed(ImGuiKey_W) || ImGui::IsKeyPressed(ImGuiKey_UpArrow) ||
+        ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp) || ImGui::IsKeyPressed(ImGuiKey_GamepadLStickUp));
     // down は downのフラグ。条件分岐の切り替えに使う。
-    const bool down = ImGui::IsKeyPressed(ImGuiKey_S) || ImGui::IsKeyPressed(ImGuiKey_DownArrow) ||
-        ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown) || ImGui::IsKeyPressed(ImGuiKey_GamepadLStickDown);
+    const bool down = menuInput && (ImGui::IsKeyPressed(ImGuiKey_S) || ImGui::IsKeyPressed(ImGuiKey_DownArrow) ||
+        ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown) || ImGui::IsKeyPressed(ImGuiKey_GamepadLStickDown));
     // confirm は confirmのフラグ。条件分岐の切り替えに使う。
-    const bool confirm = IsActionUIConfirmTrigger() || ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
-        ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false);
+    const bool confirm = menuInput && (IsActionUIConfirmTrigger() || ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+        ImGui::IsKeyPressed(ImGuiKey_Space, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false));
     // back は backのフラグ。条件分岐の切り替えに使う。
     const bool back = IsActionUIBackTrigger() || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
     // count は 件数を保持し、ImVec2 に渡すときに使う。
     const int count = m_confirmReset ? 2 : 5;
+
     if (up != down)
     {
         // 条件 (!m_confirmReset && !m_saveExists && m_selection == 1) を満たす間繰り返す。各回で m_selectionを更新する。
@@ -170,6 +183,7 @@ void SceneNarakuTitle::Draw()
     const float menuX = art.x + width * 0.5f - buttonWidth * 0.5f;
     // menuY は menu Y座標を保持し、ImVec2 に渡すときに使う。
     const float menuY = art.y + height * (m_confirmReset ? 0.49f : 0.56f);
+
     if (m_confirmReset)
     {
         draw->AddRectFilled(origin, end, IM_COL32(7, 6, 9, 185));
@@ -184,38 +198,55 @@ void SceneNarakuTitle::Draw()
         draw->AddText(ImVec2(menuX, panelMin.y + height * 0.072f), IM_COL32(199, 177, 164, 255),
             u8"新しく始めると、現在の進行状況は失われます。");
     }
+
     const char* menuLabels[] = { "Start", "Continue", u8"Web地形試作", "Config", "Exit" };
     const char* confirmLabels[] = { u8"キャンセル", u8"削除して始める" };
+
     // iがcount未満の範囲を順に処理する。各回で Cursor_Screen_Posを設定する。chosenを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < count; ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int i = 0; i < count; ++i)
     {
+        const int appearanceOrder = count - 1 - i;
+        const float itemReveal = m_confirmReset || reveal >= 1.0f ? 1.0f :
+            (std::max)(0.0f, (std::min)(1.0f, (reveal - 0.10f - 0.11f * appearanceOrder) / 0.46f));
+        if (itemReveal <= 0.0f) continue;
+        const float remaining = 1.0f - itemReveal;
+        const float drop = height * 0.10f * remaining * remaining * remaining;
+        const auto fade = [itemReveal](ImU32 color) {
+            const auto alpha = static_cast<ImU32>((color >> IM_COL32_A_SHIFT) * itemReveal);
+            return (color & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+        };
         // label は labelを保持し、条件を満たすか判定するために使う。
         const char* label = m_confirmReset ? confirmLabels[i] : menuLabels[i];
         // enabled は 有効のフラグ。条件分岐の切り替えに使う。
         const bool enabled = m_confirmReset || i != 1 || m_saveExists;
         // min は 最小を保持し、SetCursorScreenPos に渡すときに使う。
-        const ImVec2 min(menuX, menuY + step * i);
+        const ImVec2 min(menuX, menuY + step * i - drop);
         // max は 最大を保持し、AddRectFilled に渡すときに使う。
         const ImVec2 max(min.x + buttonWidth, min.y + buttonHeight);
-        ImGui::SetCursorScreenPos(min);
-        if (enabled)
+        if (enabled && menuInput)
         {
+            ImGui::SetCursorScreenPos(min);
             if (ImGui::InvisibleButton(label, ImVec2(buttonWidth, buttonHeight))) chosen = i;
             if (ImGui::IsItemHovered() && (mouseDelta.x != 0.0f || mouseDelta.y != 0.0f)) m_selection = i;
         }
+
         // selected は 選択のフラグ。条件分岐の切り替えに使う。
         const bool selected = enabled && i == m_selection;
-        draw->AddRectFilled(min, max, selected ? IM_COL32(70, 35, 28, 240) : IM_COL32(17, 16, 22, 213), 4.0f);
-        draw->AddRect(min, max, selected ? IM_COL32(228, 142, 82, 255) : IM_COL32(103, 79, 67, 190), 4.0f);
+        draw->AddRectFilled(min, max, fade(selected ? IM_COL32(70, 35, 28, 240) : IM_COL32(17, 16, 22, 213)), 4.0f);
+        draw->AddRect(min, max, fade(selected ? IM_COL32(228, 142, 82, 255) : IM_COL32(103, 79, 67, 190)), 4.0f);
+
         if(selected){
             // angle は 角度を保持し、cos に渡すときに使う。 r は rを保持し、ImVec2 に渡すときに使う。
             const float angle=float(ImGui::GetTime())*1.2f,r=buttonHeight*0.13f;
             // c は cを保持し、ImVec2 に渡すときに使う。
             const ImVec2 c(min.x+buttonHeight*0.3f,min.y+buttonHeight*0.5f);
             // points は 地点一覧を保持し、AddQuadFilled に渡すときに使う。
-            ImVec2 points[4];for(/* j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int j=0;j<4;j++)points[j]=ImVec2(c.x+cosf(angle+j*1.5707963f)*r,c.y+sinf(angle+j*1.5707963f)*r);
-            draw->AddQuadFilled(points[0],points[1],points[2],points[3],IM_COL32(235,165,98,255));
+            // j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            ImVec2 points[4];for(int j=0;j<4;j++)points[j]=ImVec2(c.x+cosf(angle+j*1.5707963f)*r,c.y+sinf(angle+j*1.5707963f)*r);
+            draw->AddQuadFilled(points[0],points[1],points[2],points[3],fade(IM_COL32(235,165,98,255)));
         }
+
         // fontSize は font サイズを保持し、CalcTextSizeA に渡すときに使う。
         const float fontSize = std::max(13.0f, std::min(32.0f, buttonHeight * 0.46f));
         // font は GetFont から取得した font。AddText に渡すときに使う。
@@ -224,8 +255,9 @@ void SceneNarakuTitle::Draw()
         const ImVec2 labelSize = font->CalcTextSizeA(fontSize, buttonWidth, 0.0f, label);
         draw->AddText(font, fontSize, ImVec2(min.x + (buttonWidth - labelSize.x) * 0.5f,
             min.y + (buttonHeight - labelSize.y) * 0.5f),
-            enabled ? IM_COL32(245, 227, 203, 255) : IM_COL32(127, 124, 130, 255), label);
+            fade(enabled ? IM_COL32(245, 227, 203, 255) : IM_COL32(127, 124, 130, 255)), label);
     }
+
     if (!m_confirmReset && m_error != nullptr)
         draw->AddText(ImVec2(menuX, menuY + step * count), IM_COL32(255, 173, 134, 255), m_error);
     ImGui::End();
@@ -234,18 +266,22 @@ void SceneNarakuTitle::Draw()
     // 条件 (m_confirmReset && back) を確認する。
     if (m_confirmReset && back) chosen = 0;
     else if (chosen < 0 && confirm) chosen = m_selection;
+
     if (chosen < 0) return;
     m_presentation.PlayConfirm();
+
     if(!m_confirmReset && chosen==3){m_configOpen=true;return;}
 
     // & sessionを用意する。
     auto& session = NarakuGameSession::Instance();
     // loadExisting は loadExistingのフラグ。対象の状態を表すために使う。
     const bool loadExisting = !m_confirmReset && chosen == 1;
+
     if (m_confirmReset)
     {
         m_confirmReset = false;
         m_selection = 0;
+
         if (chosen == 0) return;
     }
     else if (chosen == 0 && session.HasSave())

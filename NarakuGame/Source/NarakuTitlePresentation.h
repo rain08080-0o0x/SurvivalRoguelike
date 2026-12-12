@@ -17,12 +17,13 @@ public:
 
     /// @brief Updateを処理する。
     void Update(float deltaSeconds);
+    float OverlayProgress() const;
     /// @brief PlayConfirmを処理する。
     void PlayConfirm();
     /// @brief 設定を描画する。
     bool DrawConfig();
     /// @brief 描画を処理する。
-    ImVec4 Draw(ImDrawList* draw, const ImVec2& origin, const ImVec2& size);
+    ImVec4 Draw(ImDrawList* draw, const ImVec2& origin, const ImVec2& size, bool flagInput = true);
 
 private:
     friend struct TitlePresentationTestAccess;

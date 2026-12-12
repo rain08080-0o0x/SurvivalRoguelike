@@ -26,6 +26,7 @@ namespace
     static_assert(sizeof(TitleVertex) == 40, "Title mesh vertex layout");
     struct TitleLighting { XMFLOAT4 impact, lantern; };
     constexpr double TitleLoopSeconds = 60.0;
+    constexpr float TitleRevealSeconds = 2.5f;
 
     // カメラ 地点を処理する。
     XMVECTOR CameraPoint(double seconds)
@@ -57,6 +58,7 @@ struct NarakuTitlePresentation::Impl
     bool shadowReady = false;
     /// entranceTime は entrance 時間を作業値として保持し、処理中に更新する。
     float entranceTime = 0;
+    bool introComplete = false;
     /// ready は readyのフラグ。条件分岐の切り替えに使う。
     bool ready = false;
     /// indexCount は インデックス 件数を保持し、DrawIndexed に渡すときに使う。 targetWidth は 対象 幅を保持し、条件を満たすか判定するために使う。 targetHeight は 対象 高さを保持し、条件を満たすか判定するために使う。
@@ -329,20 +331,33 @@ NarakuTitlePresentation::NarakuTitlePresentation(bool enableAudio) : m_impl(new 
 // NarakuTitlePresentation が破棄されるときに保持している状態を終了する。
 NarakuTitlePresentation::~NarakuTitlePresentation() = default;
 
-        // m_impl->timeを更新する。m_impl->effectsTimeを更新する。
+// m_impl->timeを更新する。m_impl->effectsTimeを更新する。
 void NarakuTitlePresentation::Update(float deltaSeconds)
 {
     const double next = m_impl->time + deltaSeconds * m_impl->cameraSpeed;
+    if (m_impl->introComplete)
+        m_impl->entranceTime = (std::min)(TitleRevealSeconds, m_impl->entranceTime + deltaSeconds);
+    else if (next >= TitleLoopSeconds)
+    {
+        m_impl->introComplete = true;
+        m_impl->entranceTime = (std::min)(TitleRevealSeconds,
+            static_cast<float>((next - TitleLoopSeconds) / m_impl->cameraSpeed));
+    }
     m_impl->time = std::fmod(next, TitleLoopSeconds);
     if (next >= TitleLoopSeconds) m_impl->ResetCampSequence();
     m_impl->UpdateCampSequence();
     m_impl->effectsTime += deltaSeconds;
-    if (m_impl->ready) m_impl->UpdatePhysics(deltaSeconds);
-    m_impl->entranceTime = (std::min)(2.0f, m_impl->entranceTime + deltaSeconds);
+
+    if(m_impl->ready)m_impl->UpdatePhysics(deltaSeconds);
+}
+
+float NarakuTitlePresentation::OverlayProgress() const
+{
+    return m_impl->entranceTime / TitleRevealSeconds;
 }
 
 // Rect_Filledを加える。m_impl->readyを更新する。
-ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, const ImVec2& size)
+ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, const ImVec2& size, bool flagInput)
 {
     // width は 幅を保持し、処理結果として呼び出し元へ返す。
     const float width = (std::min)(size.x, size.y * 16.0f / 9.0f);
@@ -353,6 +368,7 @@ ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, con
     // end は 終了を保持し、AddImage に渡すときに使う。
     const ImVec2 end(art.x + width, art.y + height);
     draw->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y), IM_COL32(10, 10, 14, 255));
+
     if (width < 1 || height < 1) return ImVec4(art.x, art.y, width, height);
     if (m_impl->ready) m_impl->ready = m_impl->Render(static_cast<UINT>(width), static_cast<UINT>(height));
     if (m_impl->ready)
@@ -360,6 +376,8 @@ ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, con
     else
         draw->AddText(ImVec2(art.x + 20, art.y + 20), IM_COL32(255, 173, 134, 255),
             u8"タイトルの3D描画を初期化できませんでした。Assets/Title の配置を確認してください。");
+    const float p = OverlayProgress();
+    if (p <= 0.0f) return ImVec4(art.x, art.y, width, height);
     draw->PushClipRect(art, end, true);
     draw->AddRectFilledMultiColor(art, end, IM_COL32(7,8,14,20), IM_COL32(7,8,14,20),
         IM_COL32(12,6,9,125), IM_COL32(12,6,9,125));
@@ -371,37 +389,33 @@ ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, con
             IM_COL32(255,255,255,static_cast<int>(alpha*255)));
     };
     // t は tを保持し、条件を満たすか判定するために使う。
-    const float t = m_impl->entranceTime;
-    // p は pを保持し、drawImage に渡すときに使う。
-    const float p = (std::min)(1.0f, t / 1.1f);
-    // scale は 倍率を保持し、drawImage に渡すときに使う。
-    const float scale = 1 + 0.06f * (1-p)*(1-p);
+    const float remaining = 1.0f - p;
+    const float drop = height * 0.14f * remaining * remaining * remaining;
     // floatY は float Y座標を保持し、drawImage に渡すときに使う。
-    const float floatY = height * 0.003f * std::sin(float(m_impl->time) * XM_2PI * 6 / 35);
+    const float floatY = height * 0.003f * std::sin(static_cast<float>(m_impl->time / TitleLoopSeconds) * XM_2PI * 10) - drop;
+
     if (p > 0.0f)
     {
-        const ImVec2 frameSize(width * 0.72f * scale, width * 0.24f * scale);
+        const ImVec2 frameSize(width * 0.72f, width * 0.24f);
         const ImVec2 frameOrigin(art.x + width * 0.5f - frameSize.x * 0.5f,
             art.y + height * 0.31f + floatY - frameSize.y * 0.5f);
-        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered())
+        if (flagInput && p >= 1.0f && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered())
             m_impl->ApplyLogoGust(ImGui::GetMousePos(), frameOrigin, frameSize);
         m_impl->DrawTitleFrame(draw, frameOrigin, frameSize,
             IM_COL32(255, 255, 255, static_cast<int>(p * 255)));
     }
+
     // iが3未満の範囲を順に処理する。各回で 描画 Imageを処理する。
     for (int i=0;i<3;++i)
     {
         // progress は 進捗を保持し、sin に渡すときに使う。
-        const float progress = (std::max)(0.0f,(std::min)(1.0f,(t-0.35f-i*0.24f)/0.7f));
-        const float remaining = 1-progress;
-        const float settle = std::sin(progress*XM_2PI)*remaining*remaining;
         // letterSize は letter サイズを保持し、drawImage に渡すときに使う。
-        const float letterSize = width*0.145f*(1+0.24f*remaining*remaining);
+        const float letterSize = width*0.145f;
         drawImage(m_impl->letters[i], art.x+width*(0.5f+(i-1)*0.153f),
-            art.y+height*(0.34f-0.09f*remaining*remaining+0.016f*settle)+floatY,
-            letterSize,letterSize,progress);
+            art.y+height*0.34f+floatY, letterSize,letterSize,p);
     }
-    if (t > 1.5f)
+
+    if (p > 0.0f)
     {
         // tagline は taglineを保持し、CalcTextSizeA に渡すときに使う。
         const char* tagline = u8"帰ってくるまでが遠足";
@@ -412,10 +426,11 @@ ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, con
         // textWidth は テキスト 幅を保持し、関連する処理で状態や値を参照するために使う。
         const float textWidth = font->CalcTextSizeA(fontSize, width, 0, tagline).x;
         // position は 位置を保持し、ImVec2 に渡すときに使う。
-        const ImVec2 position(art.x + (width - textWidth) * 0.5f, art.y + height * 0.528f);
-        draw->AddText(font, fontSize, ImVec2(position.x + 1, position.y + 1), IM_COL32(15, 11, 10, 245), tagline);
-        draw->AddText(font, fontSize, position, IM_COL32(245, 229, 201, 255), tagline);
+        const ImVec2 position(art.x + (width - textWidth) * 0.5f, art.y + height * 0.528f - drop);
+        draw->AddText(font, fontSize, ImVec2(position.x + 1, position.y + 1), IM_COL32(15, 11, 10, int(245 * p)), tagline);
+        draw->AddText(font, fontSize, position, IM_COL32(245, 229, 201, int(255 * p)), tagline);
     }
+
     draw->PopClipRect();
     return ImVec4(art.x,art.y,width,height);
 }
@@ -442,10 +457,12 @@ bool NarakuTitlePresentation::DrawConfig(){
     ImGui::SliderFloat(u8"波の強さ",&p.waveStrength,0,2,"%.2f");
     ImGui::SliderFloat(u8"粒子の量",&p.particleAmount,0,1,"%.2f");
     ImGui::Checkbox(u8"影を描画",&p.shadows);
+
     if(!p.audioAvailable)ImGui::TextUnformatted(u8"音声を開始できませんでした。音声デバイスと素材を確認してください。");
     if(ImGui::Button(u8"保存して戻る")||ImGui::IsKeyPressed(ImGuiKey_Escape,false)){
         closed=p.SaveSettings(); if(!closed)ImGui::OpenPopup("SaveError");else p.Confirm();
     }
+
     if(ImGui::BeginPopup("SaveError")){ImGui::TextUnformatted(u8"設定を保存できません。保存先の書き込み権限を確認してください。");ImGui::EndPopup();}
     ImGui::End();return closed;
 }
