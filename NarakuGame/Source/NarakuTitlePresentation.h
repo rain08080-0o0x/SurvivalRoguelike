@@ -17,6 +17,7 @@ public:
 
     /// @brief Updateを処理する。
     void Update(float deltaSeconds);
+    bool SkipIntro();
     float OverlayProgress() const;
     /// @brief PlayConfirmを処理する。
     void PlayConfirm();

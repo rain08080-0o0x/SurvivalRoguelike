@@ -56,6 +56,7 @@ void SceneNarakuTitle::Update()
 // Updateを処理する。Next ウィンドウ Posを設定する。
 void SceneNarakuTitle::Draw()
 {
+    const bool skippedIntro = ImGui::IsKeyPressed(ImGuiKey_Enter, false) && m_presentation.SkipIntro();
     m_presentation.Update(ImGui::GetIO().DeltaTime);
     // viewport は GetMainViewport から取得した viewport。SetNextWindowPos に渡すときに使う。
     ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -76,7 +77,7 @@ void SceneNarakuTitle::Draw()
     // end は 終了を保持し、AddRectFilled に渡すときに使う。
     const ImVec2 end(origin.x + size.x, origin.y + size.y);
     // bounds は Draw から取得した 境界。後続の計算や参照に使う。
-    const ImVec4 bounds = m_presentation.Draw(draw, origin, size, !m_loading && !m_configOpen && !m_confirmReset);
+    const ImVec4 bounds = m_presentation.Draw(draw, origin, size, !skippedIntro && !m_loading && !m_configOpen && !m_confirmReset);
     const float reveal = m_presentation.OverlayProgress();
     const ImVec2 art(bounds.x, bounds.y);
     // width は 幅を保持し、関連する処理で状態や値を参照するために使う。
@@ -144,7 +145,7 @@ void SceneNarakuTitle::Draw()
 
     // upを用意する。
     // up は upのフラグ。条件分岐の切り替えに使う。
-    const bool menuInput = reveal >= 1.0f;
+    const bool menuInput = reveal >= 1.0f && !skippedIntro;
     const bool up = menuInput && (ImGui::IsKeyPressed(ImGuiKey_W) || ImGui::IsKeyPressed(ImGuiKey_UpArrow) ||
         ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp) || ImGui::IsKeyPressed(ImGuiKey_GamepadLStickUp));
     // down は downのフラグ。条件分岐の切り替えに使う。

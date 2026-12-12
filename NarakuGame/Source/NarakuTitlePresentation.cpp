@@ -351,6 +351,19 @@ void NarakuTitlePresentation::Update(float deltaSeconds)
     if(m_impl->ready)m_impl->UpdatePhysics(deltaSeconds);
 }
 
+bool NarakuTitlePresentation::SkipIntro()
+{
+    if (m_impl->entranceTime >= TitleRevealSeconds) return false;
+    if (!m_impl->introComplete)
+    {
+        m_impl->time = 0;
+        m_impl->ResetCampSequence();
+    }
+    m_impl->introComplete = true;
+    m_impl->entranceTime = TitleRevealSeconds;
+    return true;
+}
+
 float NarakuTitlePresentation::OverlayProgress() const
 {
     return m_impl->entranceTime / TitleRevealSeconds;
