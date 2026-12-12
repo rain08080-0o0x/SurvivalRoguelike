@@ -10,11 +10,21 @@ cbuffer Frame : register(b0) {
  float4 effect; // time, mode, fog strength, shadows
  float4 viewport; // width, height, wave strength, unused
 };
+cbuffer CampLighting : register(b1) {
+ float4 impact; // x, z, time since impact, unused
+ float4 lantern; // position and intensity
+};
 Texture2D<float> shadowMap : register(t0);
 TextureCube environmentMap : register(t1);
 Texture2D<float> sceneDepth : register(t2);
 SamplerComparisonState shadowSampler : register(s0);
 SamplerState linearSampler : register(s1);
+float ImpactRipple(float radius) {
+ if (impact.z < 0 || impact.z >= 2.5) return 0;
+ float edge = radius - impact.z * 1.65;
+ float fade = saturate(impact.z * 20) * saturate((2.5 - impact.z) * 4) * exp(-0.85 * impact.z);
+ return fade * viewport.z * (exp(-170 * edge * edge) + 0.48 * exp(-170 * (edge + 0.23) * (edge + 0.23)));
+}
 struct Vertex { /* position は 位置を保持し、処理結果として呼び出し元へ返す。 */ float3 position:POSITION; /* normal は 法線を保持し、normalize に渡すときに使う。 */ float3 normal:NORMAL; /* color は 色を保持し、処理結果として呼び出し元へ返す。 */ float4 color:COLOR; };
 struct Pixel { /* position は 位置を保持し、処理結果として呼び出し元へ返す。 */ float4 position:SV_POSITION; /* world は worldを保持し、length に渡すときに使う。 */ float3 world:TEXCOORD0; /* normal は 法線を保持し、normalize に渡すときに使う。 */ float3 normal:NORMAL; /* color は 色を保持し、処理結果として呼び出し元へ返す。 */ float4 color:COLOR; /* shadow は shadowを保持し、Shadow に渡すときに使う。 */ float4 shadow:TEXCOORD1; };
 // 波の高さと傾きから水面の頂点と法線を更新する。
@@ -31,6 +41,16 @@ float3 Wave(float3 p, out float3 n) {
   float amplitude=0.045/(1+i)*viewport.z;
   displacement+=sin(phase)*amplitude;
   gradient+=cos(phase)*amplitude*frequency*direction;
+ }
+ if (impact.z >= 0 && impact.z < 2.5) {
+  float2 offset = p.xz - impact.xy;
+  float radius = length(offset);
+  float ring = radius - impact.z * 1.65;
+  float envelope = exp(-13 * ring * ring - 1.4 * impact.z) * saturate(impact.z * 20) *
+                   saturate((2.5 - impact.z) * 4) * viewport.z * 0.095;
+  float phase = ring * 19;
+  displacement += envelope * sin(phase);
+  gradient += offset / max(radius, 0.001) * envelope * (19 * cos(phase) - 26 * ring * sin(phase));
  }
  n=normalize(float3(-gradient.x,1,-gradient.y)); p.y+=displacement; return p;
 }
@@ -64,13 +84,18 @@ float Noise(float2 p){return 0.5+0.25*sin(p.x+sin(p.y*1.3))+0.25*sin(p.y*1.7+cos
 float4 PSMain(Pixel input,bool frontFace:SV_IsFrontFace):SV_TARGET {
  // mode は モードを保持し、条件を満たすか判定するために使う。
  int mode=(int)effect.y;
- if(mode>=2 && mode<=5 || mode==8) {
+ if (mode == 9) {
+  float3 offset = lantern.xyz - input.world;
+  float attenuation = saturate(1 - dot(offset, offset) / 32);
+  return float4(input.color.rgb, lantern.w * attenuation * attenuation * 0.72);
+ }
+ if(mode>=2 && mode<=5 || mode==8 || mode==10) {
   // alpha は alphaを保持し、処理結果として呼び出し元へ返す。
   float alpha=input.color.a; /* uv は uvを保持し、dot に渡すときに使う。 */ float2 uv=input.normal.xy;
   if(mode==2){/* p は pを保持し、Noise に渡すときに使う。 */ float2 p=input.world.xz*0.1; alpha*=Noise(p+effect.x*float2(0.07,0.03))*Noise(p*1.7+effect.x*float2(-0.02,0.04)); alpha*=saturate(1-length(input.world.xz)/22);}
   else alpha*=pow(saturate(1-dot(uv,uv)),mode==4?2:1);
   // fade は saturate から取得した fade。処理結果として呼び出し元に返す。
-  float fade=saturate((LinearDepth(sceneDepth.Load(int3(input.position.xy,0)))-LinearDepth(input.position.z))/1.5);
+  float fade=saturate((LinearDepth(sceneDepth.Load(int3(input.position.xy,0)))-LinearDepth(input.position.z))/(mode==10?0.12:1.5));
   return float4(input.color.rgb,alpha*fade);
  }
  // 地形は面の向きに応じて法線を揃え、日光と影を反映する。水面と反射素材は環境の映り込みも混ぜる。
@@ -87,7 +112,11 @@ float4 PSMain(Pixel input,bool frontFace:SV_IsFrontFace):SV_TARGET {
   // fresnel は fresnelを保持し、lerp に渡すときに使う。
   float fresnel=0.02+0.98*pow(1-saturate(dot(normal,v)),5);
   lit=lerp(lit,reflection,mode==7?0.75:fresnel);
-  if(input.color.a<0)lit+=pow(saturate(dot(reflect(-normalize(float3(-0.4,0.8,-0.3)),normal),v)),64)*0.7;
+  if(input.color.a<0) {
+   lit+=pow(saturate(dot(reflect(-normalize(float3(-0.4,0.8,-0.3)),normal),v)),64)*0.7;
+   const float ring = ImpactRipple(length(input.world.xz - impact.xy));
+   lit = lerp(lit, float3(0.72, 0.92, 0.97), saturate(ring * 0.64));
+  }
  }
  // カメラからの距離と谷の深さでフォグを計算し、地形色へ重ねる。
  float distanceFog=1-exp(-length(camera.xyz-input.world)*0.006*effect.z);

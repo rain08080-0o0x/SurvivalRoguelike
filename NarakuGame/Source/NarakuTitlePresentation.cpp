@@ -24,6 +24,7 @@ namespace
     struct TitleVertex { /* position は 位置を保持し、ImVec2 に渡すときに使う。 normal は 法線を保持し、条件を満たすか判定するために使う。 */ XMFLOAT3 position, normal; /* color は 色を保持し、条件を満たすか判定するために使う。 */ XMFLOAT4 color; };
     struct FrameConstants { /* viewProjection は ビュー Projectionを保持し、XMStoreFloat4x4 に渡すときに使う。 */ XMFLOAT4X4 viewProjection; /* camera は カメラを保持し、XMStoreFloat4 に渡すときに使う。 */ XMFLOAT4 camera; /* lightProjection は 光 Projectionを保持し、XMStoreFloat4x4 に渡すときに使う。 */ XMFLOAT4X4 lightProjection; /* effect は effectを作業値として保持し、処理中に更新する。 viewport は viewportを保持し、RSSetViewports に渡すときに使う。 */ XMFLOAT4 effect, viewport; };
     static_assert(sizeof(TitleVertex) == 40, "Title mesh vertex layout");
+    struct TitleLighting { XMFLOAT4 impact, lantern; };
 
     // カメラ 地点を処理する。
     XMVECTOR CameraPoint(double seconds)
@@ -83,6 +84,7 @@ struct NarakuTitlePresentation::Impl
     ComPtr<ID3D11DepthStencilView> depthView;
 
     #include "NarakuTitleEffects.inl"
+    #include "NarakuTitleCampSequence.inl"
 
     // Initialize の条件を判定して結果を返す。
     bool Initialize()
@@ -93,12 +95,14 @@ struct NarakuTitlePresentation::Impl
             FAILED(letters[2].Create("Assets/Texture/Title/title_tou_shadow.png"))) return false;
         // file は ファイルを保持し、条件を満たすか判定するために使う。
         std::ifstream file("Assets/Title/terrain.nmesh", std::ios::binary | std::ios::ate);
+
         if (!file) return false;
         // length は tellg から取得した 長さ。後続処理を続けられるか判定するために使う。
         const auto length = file.tellg();
         file.seekg(0);
         // header は headerを保持し、条件を満たすか判定するために使う。
         uint32_t header[4] = {};
+
         if (!file.read(reinterpret_cast<char*>(header), sizeof(header)) ||
             std::memcmp(header, "NTTL", 4) != 0 || header[1] != 1 ||
             header[2] == 0 || header[3] == 0 || header[3] % 3 != 0) return false;
@@ -106,10 +110,12 @@ struct NarakuTitlePresentation::Impl
         uint64_t vertexBytes = uint64_t(header[2]) * sizeof(TitleVertex);
         // indexBytes は インデックス Bytesを保持し、条件を満たすか判定するために使う。
         uint64_t indexBytes = uint64_t(header[3]) * sizeof(uint32_t);
+
         if (vertexBytes > UINT32_MAX || indexBytes > UINT32_MAX ||
             uint64_t(length) != sizeof(header) + vertexBytes + indexBytes) return false;
         std::vector<TitleVertex> mesh(header[2]);
         std::vector<uint32_t> meshIndices(header[3]);
+
         if (!file.read(reinterpret_cast<char*>(mesh.data()), vertexBytes) ||
             !file.read(reinterpret_cast<char*>(meshIndices.data()), indexBytes)) return false;
         // メッシュの要素数分を順に処理する。
@@ -121,10 +127,12 @@ struct NarakuTitlePresentation::Impl
             // valuesの要素数分を順に処理する。
             for (float value : values) if (!std::isfinite(value)) return false;
         }
+
         // メッシュ Indicesの要素数分を順に処理する。
         for (uint32_t index : meshIndices) if (index >= mesh.size()) return false;
         if (!AddProps(mesh, meshIndices)) return false;
         vertexBytes = mesh.size()*sizeof(TitleVertex); indexBytes = meshIndices.size()*sizeof(uint32_t);
+
         // メッシュの要素数分を順に処理する。各回で vertex.color.wを更新する。
         for (auto& vertex : mesh) {
             // r は int から取得した r。後続の計算や参照に使う。 g は int から取得した g。後続の計算や参照に使う。 b は int から取得した b。後続の計算や参照に使う。
@@ -132,11 +140,14 @@ struct NarakuTitlePresentation::Impl
             // color は 色を保持し、条件を満たすか判定するために使う。
             const int color=(r<<16)|(g<<8)|b;
             const int waterColors[]={0x79b3a2,0x408f88,0x337f80,0x66a99a,0x98cbc0,0x578c89,0x497f81,0x73b6bc,0x91cbd0,0x65a7b1,0x1f425e,0x346784,0x51878e};
+
             // 水場 Colorsの要素数分を順に処理する。各回で vertex.color.wを更新する。
             for(int water:waterColors) if(color==water && vertex.normal.y>0.5f)vertex.color.w=-1;
         }
+
         // device は GetDevice から取得した デバイス。処理結果として呼び出し元に返す。
         auto* device = GetDevice();
+
         if (FAILED(device->CreateDeferredContext(0, &context))) return false;
         // buffer は バッファを保持し、条件を満たすか判定するために使う。
         D3D11_BUFFER_DESC buffer = {};
@@ -146,20 +157,24 @@ struct NarakuTitlePresentation::Impl
         // data は データを保持し、条件を満たすか判定するために使う。
         D3D11_SUBRESOURCE_DATA data = {};
         data.pSysMem = mesh.data();
+
         if (FAILED(device->CreateBuffer(&buffer, &data, &vertices))) return false;
         buffer.ByteWidth = static_cast<UINT>(indexBytes);
         buffer.BindFlags = D3D11_BIND_INDEX_BUFFER;
         data.pSysMem = meshIndices.data();
+
         if (FAILED(device->CreateBuffer(&buffer, &data, &indices))) return false;
         buffer.Usage = D3D11_USAGE_DEFAULT;
         buffer.ByteWidth = sizeof(FrameConstants);
         buffer.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
         if (FAILED(device->CreateBuffer(&buffer, nullptr, &constants))) return false;
         indexCount = static_cast<UINT>(meshIndices.size());
 
         // vsを用意する。
         // vs は vsを保持し、ReadGameShaderBytecode に渡すときに使う。 ps は psを保持し、ReadGameShaderBytecode に渡すときに使う。
         ComPtr<ID3DBlob> vs, ps;
+
         if (FAILED(ReadGameShaderBytecode(L"Title.vs.cso", &vs)) ||
             FAILED(ReadGameShaderBytecode(L"Title.ps.cso", &ps))) return false;
         if (FAILED(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &vertexShader)) ||
@@ -170,12 +185,14 @@ struct NarakuTitlePresentation::Impl
             {"NORMAL",0,DXGI_FORMAT_R32G32B32_FLOAT,0,12,D3D11_INPUT_PER_VERTEX_DATA,0},
             {"COLOR",0,DXGI_FORMAT_R32G32B32A32_FLOAT,0,24,D3D11_INPUT_PER_VERTEX_DATA,0}
         };
+
         if (FAILED(device->CreateInputLayout(elements, 3, vs->GetBufferPointer(), vs->GetBufferSize(), &layout))) return false;
         // raster は rasterを保持し、条件を満たすか判定するために使う。
         D3D11_RASTERIZER_DESC raster = {};
         raster.FillMode = D3D11_FILL_SOLID;
         raster.CullMode = D3D11_CULL_NONE;
         raster.DepthClipEnable = TRUE;
+
         if (FAILED(device->CreateRasterizerState(&raster, &rasterizer))) return false;
         // depthDesc は 深度 Descを保持し、CreateDepthStencilState に渡すときに使う。
         D3D11_DEPTH_STENCIL_DESC depthDesc = {};
@@ -200,18 +217,21 @@ struct NarakuTitlePresentation::Impl
         desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
         // device は GetDevice から取得した デバイス。後続処理を続けられるか判定するために使う。
         auto* device = GetDevice();
+
         if (FAILED(device->CreateTexture2D(&desc, nullptr, &target)) ||
             FAILED(device->CreateRenderTargetView(target.Get(), nullptr, &targetView)) ||
             FAILED(device->CreateShaderResourceView(target.Get(), nullptr, &image))) return false;
-        desc.Format = DXGI_FORMAT_R32_TYPELESS;
+        desc.Format = DXGI_FORMAT_R24G8_TYPELESS;
         desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
         // depthDesc は 深度 Descを保持し、CreateDepthStencilView に渡すときに使う。
-        D3D11_DEPTH_STENCIL_VIEW_DESC depthDesc={}; depthDesc.Format=DXGI_FORMAT_D32_FLOAT;depthDesc.ViewDimension=D3D11_DSV_DIMENSION_TEXTURE2D;
+        D3D11_DEPTH_STENCIL_VIEW_DESC depthDesc={}; depthDesc.Format=DXGI_FORMAT_D24_UNORM_S8_UINT;depthDesc.ViewDimension=D3D11_DSV_DIMENSION_TEXTURE2D;
+
         if (FAILED(device->CreateTexture2D(&desc, nullptr, &depth)) ||
             FAILED(device->CreateDepthStencilView(depth.Get(), &depthDesc, &depthView))) return false;
         desc.BindFlags=D3D11_BIND_SHADER_RESOURCE;
         // viewDesc は ビュー Descを保持し、CreateShaderResourceView に渡すときに使う。
-        D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc={};viewDesc.Format=DXGI_FORMAT_R32_FLOAT;viewDesc.ViewDimension=D3D11_SRV_DIMENSION_TEXTURE2D;viewDesc.Texture2D.MipLevels=1;
+        D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc={};viewDesc.Format=DXGI_FORMAT_R24_UNORM_X8_TYPELESS;viewDesc.ViewDimension=D3D11_SRV_DIMENSION_TEXTURE2D;viewDesc.Texture2D.MipLevels=1;
+
         if(FAILED(device->CreateTexture2D(&desc,nullptr,&depthCopy))||FAILED(device->CreateShaderResourceView(depthCopy.Get(),&viewDesc,&depthImage)))return false;
         targetWidth = width; targetHeight = height;
         return true;
@@ -222,9 +242,10 @@ struct NarakuTitlePresentation::Impl
     {
         if (!Resize(width, height)) return false;
         // eye は CameraPoint から取得した eye。後続処理を続けられるか判定するために使う。
-        const XMVECTOR eye = CameraPoint(time);
-        // view は XMMatrixLookAtLH から取得した ビュー。XMStoreFloat4x4 に渡すときに使う。
-        const auto view = XMMatrixLookAtLH(eye, XMVectorSet(0, -5, 0, 1), XMVectorSet(0, 1, 0, 0));
+        const auto eye = CameraPoint(time);
+        const auto focus = XMVectorSet(0, -5, 0, 0);
+        const float close = 1.0f;
+        const auto view = XMMatrixLookAtLH(eye, focus, XMVectorSet(0, 1, 0, 0));
         // projection は XMMatrixPerspectiveFovLH から取得した projection。XMStoreFloat4x4 に渡すときに使う。
         const auto projection = XMMatrixPerspectiveFovLH(XMConvertToRadians(52), float(width) / height, 0.2f, 600.0f);
         // frameData は フレーム データを保持し、条件を満たすか判定するために使う。
@@ -236,10 +257,16 @@ struct NarakuTitlePresentation::Impl
         frameData.viewport={float(width),float(height),waveStrength,0};
         context->ClearState();
         context->UpdateSubresource(constants.Get(), 0, nullptr, &frameData, 0, 0);
+        const auto lantern = rope.back().position;
+        const TitleLighting lighting{{camp.x + 3.2f, camp.z + campSplashZ, CampSplashAge(), 0},
+            {lantern.x, lantern.y - 0.15f, lantern.z, close}};
+        context->UpdateSubresource(campLighting.Get(), 0, nullptr, &lighting, 0, 0);
+        context->VSSetConstantBuffers(1, 1, campLighting.GetAddressOf());
+        context->PSSetConstantBuffers(1, 1, campLighting.GetAddressOf());
         // clear は clearを保持し、ClearRenderTargetView に渡すときに使う。
         const float clear[] = {0.39f, 0.55f, 0.56f, 1};
         context->ClearRenderTargetView(targetView.Get(), clear);
-        context->ClearDepthStencilView(depthView.Get(), D3D11_CLEAR_DEPTH, 1, 0);
+        context->ClearDepthStencilView(depthView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1, 0);
         context->OMSetRenderTargets(1, targetView.GetAddressOf(), depthView.Get());
         context->OMSetDepthStencilState(depthState.Get(), 0);
         context->RSSetState(rasterizer.Get());
@@ -258,6 +285,7 @@ struct NarakuTitlePresentation::Impl
         context->PSSetConstantBuffers(0, 1, constants.GetAddressOf());
         // renderShadow は renderShadowのフラグ。条件分岐の切り替えに使う。
         const bool renderShadow = shadows && !shadowReady;
+
         if(renderShadow){
             context->OMSetRenderTargets(0,nullptr,shadowView.Get());
             context->ClearDepthStencilView(shadowView.Get(),D3D11_CLEAR_DEPTH,1,0);
@@ -269,16 +297,20 @@ struct NarakuTitlePresentation::Impl
             context->RSSetViewports(1,&viewport);context->RSSetState(rasterizer.Get());
             context->VSSetShader(vertexShader.Get(),nullptr,0);context->PSSetShader(pixelShader.Get(),nullptr,0);
         }
+
         context->PSSetShaderResources(0,1,shadowImage.GetAddressOf());
         context->PSSetShaderResources(1,1,environmentImage.GetAddressOf());
         context->PSSetSamplers(0,1,comparisonSampler.GetAddressOf());context->PSSetSamplers(1,1,environmentSampler.GetAddressOf());
         context->DrawIndexed(indexCount, 0, 0);
-        if(!DrawEffects(frameData,eye))return false;
+
+        if(!DrawEffects(frameData,eye,focus))return false;
         // commands は commandsを保持し、条件を満たすか判定するために使う。
         ComPtr<ID3D11CommandList> commands;
+
         if (FAILED(context->FinishCommandList(FALSE, &commands))) return false;
         // 専用コンテキストで記録し、本編側の描画状態を復元する。
         GetContext()->ExecuteCommandList(commands.Get(), TRUE);
+
         if (renderShadow) shadowReady = true;
         return true;
     }
@@ -289,17 +321,21 @@ NarakuTitlePresentation::NarakuTitlePresentation(bool enableAudio) : m_impl(new 
 {
     m_impl->LoadSettings();
     m_impl->ready = m_impl->Initialize();
+
     if(enableAudio)m_impl->InitializeAudio();
 }
 // NarakuTitlePresentation が破棄されるときに保持している状態を終了する。
 NarakuTitlePresentation::~NarakuTitlePresentation() = default;
 
-// m_impl->timeを更新する。m_impl->effectsTimeを更新する。
+        // m_impl->timeを更新する。m_impl->effectsTimeを更新する。
 void NarakuTitlePresentation::Update(float deltaSeconds)
 {
-    m_impl->time = std::fmod(m_impl->time + deltaSeconds*m_impl->cameraSpeed, 35.0);
+    const double next = m_impl->time + deltaSeconds * m_impl->cameraSpeed;
+    m_impl->time = std::fmod(next, 35.0);
+    if (next >= 35.0) m_impl->ResetCampSequence();
+    m_impl->UpdateCampSequence();
     m_impl->effectsTime += deltaSeconds;
-    if(m_impl->ready)m_impl->UpdatePhysics(deltaSeconds);
+    if (m_impl->ready) m_impl->UpdatePhysics(deltaSeconds);
     m_impl->entranceTime = (std::min)(2.0f, m_impl->entranceTime + deltaSeconds);
 }
 
