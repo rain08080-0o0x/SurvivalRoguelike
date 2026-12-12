@@ -347,6 +347,7 @@
             const float dt = static_cast<float>(FlagStep);
             StepFlag(cloth, flagWindState, phase, dt);
             const float logoPhase = static_cast<float>(flagTime) * 3.5f;
+            ApplyLogoPull(dt);
             StepFlag(logoFlags[0], logoFlagWindStates[0], logoPhase, dt);
             StepFlag(logoFlags[1], logoFlagWindStates[1], logoPhase + XM_PIDIV2, dt);
             flagRemainder -= FlagStep;
@@ -357,16 +358,26 @@
     static constexpr float TitleFrameHeight = 724.0f;
     static constexpr float LogoFlagTop = 480.0f, LogoFlagBottom = 710.0f;
 
-    void ApplyLogoGust(ImVec2 mouse, ImVec2 topLeft, ImVec2 size)
+    struct LogoFlagHit { int flag = -1; float x = 0, y = 0; };
+    struct LogoFlagGrab
+    {
+        LogoFlagHit hit;
+        int point = 0;
+        ImVec2 origin;
+        XMFLOAT3 position, target;
+        bool pulling = false;
+    } logoGrab{};
+
+    LogoFlagHit FindLogoFlag(ImVec2 mouse, ImVec2 topLeft, ImVec2 size) const
     {
         const float clickedX = (mouse.x - topLeft.x) / size.x * TitleFrameColumns[5];
         const float clickedY = (mouse.y - topLeft.y) / size.y * TitleFrameHeight;
-        if (clickedY < 392.0f || clickedY > 662.0f || logoFlags[0].empty()) return;
+
+        if (clickedY < 392.0f || clickedY > 662.0f || logoFlags[0].empty()) return {};
 
         for (int flag = 0; flag < 2; ++flag)
         {
             auto& points = logoFlags[flag];
-            const float x0 = TitleFrameColumns[1 + flag * 2], x1 = TitleFrameColumns[2 + flag * 2];
             const float tip = (std::max)(0.0f, (clickedY - 550.0f) / 112.0f);
             const float center = flag == 0 ? 297.0f - 22.0f * tip : 1881.0f + 7.0f * tip;
             const float windY = (std::max)(clickedY, LogoFlagTop + 24.0f);
@@ -374,20 +385,82 @@
             const auto& centerPoint = points[(FlagRows / 2) * FlagColumns + row];
             const float sway = 19.0f * std::tanh((centerPoint.position.z - centerPoint.rest.z) * 0.95f);
             const float localX = clickedX - (clickedY >= LogoFlagTop ? sway : 0.0f);
-            if (std::fabs(localX - center) > 39.0f - 30.0f * tip) continue;
 
-            for (int col = 0; col < FlagRows; ++col)
-                for (int y = 1; y < FlagColumns; ++y)
-                {
-                    auto& point = points[col * FlagColumns + y];
-                    const float dx = (x0 + (x1 - x0) * col / (FlagRows - 1) - localX) / 58.0f;
-                    const float dy = (LogoFlagTop + (LogoFlagBottom - LogoFlagTop) * y / (FlagColumns - 1) - windY) / 90.0f;
-                    const float weight = (std::max)(0.0f, 1.0f - dx * dx - dy * dy);
-                    point.velocity.z -= 15.0f * weight * weight;
-                    point.velocity.y += 3.0f * weight * weight;
-                }
+            if (std::fabs(localX - center) <= 39.0f - 30.0f * tip) return {flag, localX, windY};
+        }
+        return {};
+    }
+
+    void ApplyLogoGust(LogoFlagHit hit)
+    {
+        if (hit.flag < 0) return;
+        auto& points = logoFlags[hit.flag];
+        const float x0 = TitleFrameColumns[1 + hit.flag * 2], x1 = TitleFrameColumns[2 + hit.flag * 2];
+        for (int col = 0; col < FlagRows; ++col)
+            for (int row = 1; row < FlagColumns; ++row)
+            {
+                auto& point = points[col * FlagColumns + row];
+                const float dx = (x0 + (x1 - x0) * col / (FlagRows - 1) - hit.x) / 58.0f;
+                const float dy = (LogoFlagTop + (LogoFlagBottom - LogoFlagTop) * row / (FlagColumns - 1) - hit.y) / 90.0f;
+                const float weight = (std::max)(0.0f, 1.0f - dx * dx - dy * dy);
+                point.velocity.z -= 15.0f * weight * weight;
+                point.velocity.y += 3.0f * weight * weight;
+            }
+    }
+
+    void BeginLogoGrab(LogoFlagHit hit, ImVec2 mouse)
+    {
+        if (hit.flag < 0) return;
+        const float x0 = TitleFrameColumns[1 + hit.flag * 2], x1 = TitleFrameColumns[2 + hit.flag * 2];
+        const int col = (std::max)(1, (std::min)(FlagRows - 2,
+            static_cast<int>(std::lround((hit.x - x0) / (x1 - x0) * (FlagRows - 1)))));
+        const int row = (std::max)(1, static_cast<int>(std::lround((hit.y - LogoFlagTop) /
+            (LogoFlagBottom - LogoFlagTop) * (FlagColumns - 1))));
+        const int index = col * FlagColumns + row;
+        const auto position = logoFlags[hit.flag][index].position;
+        logoGrab = {hit, index, mouse, position, position, false};
+    }
+
+    void MoveLogoGrab(ImVec2 mouse, ImVec2 size, bool startPull)
+    {
+        if (logoGrab.hit.flag < 0 || (!startPull && !logoGrab.pulling)) return;
+        logoGrab.pulling = true;
+        const float dx = (mouse.x - logoGrab.origin.x) * TitleFrameColumns[5] / size.x;
+        const float dy = (mouse.y - logoGrab.origin.y) * TitleFrameHeight / size.y;
+        logoGrab.target.z = logoGrab.position.z + (std::max)(-3.4f, (std::min)(3.4f, dx * 0.095f));
+        logoGrab.target.y = logoGrab.position.y + (std::max)(-1.6f, (std::min)(1.6f, dy * 0.068f));
+    }
+
+    void EndLogoGrab(bool released)
+    {
+        if (released && !logoGrab.pulling) ApplyLogoGust(logoGrab.hit);
+        logoGrab = {};
+    }
+
+    void ApplyLogoPull(float dt)
+    {
+        if (!logoGrab.pulling) return;
+        auto& point = logoFlags[logoGrab.hit.flag][logoGrab.point];
+        point.velocity.z += ((logoGrab.target.z - point.position.z) * 220 - point.velocity.z * 17) * dt;
+        point.velocity.y += ((logoGrab.target.y - point.position.y) * 220 - point.velocity.y * 17) * dt;
+    }
+
+    void UpdateLogoPointer(ImVec2 topLeft, ImVec2 size, bool enabled)
+    {
+        constexpr auto button = ImGuiMouseButton_Left;
+        const auto& io = ImGui::GetIO();
+        if (!enabled || io.AppFocusLost || !ImGui::IsMousePosValid())
+        {
+            EndLogoGrab(false);
             return;
         }
+        const auto mouse = ImGui::GetMousePos();
+        if (ImGui::IsMouseClicked(button) && ImGui::IsWindowHovered())
+            BeginLogoGrab(FindLogoFlag(mouse, topLeft, size), mouse);
+        if (ImGui::IsMouseDown(button))
+            MoveLogoGrab(mouse, size, ImGui::IsMouseDragging(button) || io.MouseDownDuration[button] >= 0.25f);
+        else
+            EndLogoGrab(ImGui::IsMouseReleased(button));
     }
 
     void DrawTitleFrame(ImDrawList* draw, ImVec2 topLeft, ImVec2 size, ImU32 color) const
