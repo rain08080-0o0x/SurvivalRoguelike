@@ -18,6 +18,178 @@
         return t * t * (3.0f - 2.0f * t);
     }
 
+    struct CameraShot { double seconds; XMFLOAT3 eye, focus; };
+    static constexpr double ReturnStart = 56.0;
+
+    static XMVECTOR OpeningVelocity()
+    {
+        return (CameraPoint(0.001) - CameraPoint(34.999)) * 500.0f;
+    }
+
+    struct ReturnPath
+    {
+        static constexpr int SamplesPerSegment = 128;
+        static constexpr int Segments = 3;
+        XMFLOAT3 waypoints[Segments + 1]{{-6,-196,16}, {0,-104,7}, {6,18,8}, {62,48.8f,81.2f}};
+        XMFLOAT3 tangents[Segments + 1]{{5,90,-12}, {6,106,-5}, {28,86,26}, {}};
+        float distances[Segments * SamplesPerSegment + 1]{};
+        float exitSpeed = 0;
+
+        XMVECTOR Sample(float progress) const
+        {
+            const int segment = (std::min)(static_cast<int>(progress), Segments - 1);
+            return XMVectorHermite(XMLoadFloat3(&waypoints[segment]), XMLoadFloat3(&tangents[segment]),
+                XMLoadFloat3(&waypoints[segment + 1]), XMLoadFloat3(&tangents[segment + 1]), progress - segment);
+        }
+
+        ReturnPath()
+        {
+            const auto exitVelocity = OpeningVelocity();
+            exitSpeed = XMVectorGetX(XMVector3Length(exitVelocity));
+            XMStoreFloat3(&tangents[Segments], XMVector3Normalize(exitVelocity) * 42.0f);
+            auto previous = Sample(0);
+            for (int i = 1; i <= Segments * SamplesPerSegment; ++i)
+            {
+                const auto point = Sample(static_cast<float>(i) / SamplesPerSegment);
+                distances[i] = distances[i - 1] + XMVectorGetX(XMVector3Length(point - previous));
+                previous = point;
+            }
+        }
+
+        XMVECTOR AtTime(float elapsed) const
+        {
+            constexpr float duration = static_cast<float>(TitleLoopSeconds - ReturnStart);
+            constexpr float acceleration = 0.65f, braking = 0.95f;
+            constexpr float brakeStart = duration - braking;
+            const float length = distances[Segments * SamplesPerSegment];
+            const float cruise = (length - exitSpeed * braking / 2) / (duration - (acceleration + braking) / 2);
+            // 時間から移動距離を求め、曲線は弧長でサンプリングする。
+            float distance;
+            if (elapsed < acceleration)
+                distance = cruise * elapsed * elapsed / (2 * acceleration);
+            else if (elapsed < brakeStart)
+                distance = cruise * (elapsed - acceleration / 2);
+            else
+            {
+                const float t = elapsed - brakeStart;
+                distance = cruise * (elapsed - acceleration / 2) + (exitSpeed - cruise) * t * t / (2 * braking);
+            }
+            const auto end = distances + Segments * SamplesPerSegment + 1;
+            const auto next = std::lower_bound(distances, end, distance);
+            if (next == distances) return Sample(0);
+            if (next == end) return Sample(static_cast<float>(Segments));
+            const auto index = next - distances;
+            const float fraction = (distance - next[-1]) / (*next - next[-1]);
+            return Sample((static_cast<float>(index - 1) + fraction) / SamplesPerSegment);
+        }
+    };
+
+    CameraShot TitleCamera() const
+    {
+        return TitleCameraAt(time);
+    }
+
+    XMVECTOR CampApproachEye(double seconds) const
+    {
+        const auto entering = XMVectorSet(camp.x + 2, camp.y + 28, camp.z + 28, 0);
+        const auto cruise = XMVectorSet(-3, -5, -5, 0);
+        const auto overlook = XMVectorSet(camp.x - 6, camp.y + 10, camp.z + 5, 0);
+        if (seconds < 6.5)
+            return XMVectorHermite(CameraPoint(0), OpeningVelocity() * 6.5f,
+                entering, cruise * 6.5f, static_cast<float>(seconds / 6.5));
+        if (seconds < 10.5)
+            return XMVectorHermite(entering, cruise * 4.0f, overlook, XMVectorZero(),
+                static_cast<float>((seconds - 6.5) / 4.0));
+        return overlook;
+    }
+
+    CameraShot TitleCameraAt(double seconds) const
+    {
+        const XMFLOAT3 emblemEye{camp.x - 1, camp.y + 4.2f, camp.z + 2.5f};
+        const XMFLOAT3 emblemFocus{camp.x + 0.6f, camp.y + 1.38f, camp.z - 2.1f};
+        if (seconds < 24.0)
+        {
+            const float close = CampEase(0, 10.5, seconds);
+            CameraShot shot{};
+            XMStoreFloat3(&shot.eye, CampApproachEye(seconds));
+            XMStoreFloat3(&shot.focus, XMVectorLerp(XMVectorSet(0, -5, 0, 0),
+                XMVectorSet(camp.x + 1.6f * CampEase(11, 15, seconds), camp.y + 1, camp.z - 0.7f, 0), close));
+            const float waterShot = CampEase(10.5, 12.5, seconds);
+            XMStoreFloat3(&shot.eye, XMVectorLerp(XMLoadFloat3(&shot.eye),
+                XMVectorSet(camp.x, camp.y + 5.45f, camp.z + 3.5f, 0), waterShot));
+            XMStoreFloat3(&shot.focus, XMVectorLerp(XMLoadFloat3(&shot.focus),
+                XMVectorSet(camp.x + 3.2f, camp.y + 0.07f, camp.z - 1.2f, 0), waterShot));
+            const float emblemShot = CampEase(15.3, 18.3, seconds);
+            XMStoreFloat3(&shot.eye, XMVectorLerp(XMLoadFloat3(&shot.eye), XMLoadFloat3(&emblemEye), emblemShot));
+            XMStoreFloat3(&shot.focus, XMVectorLerp(XMLoadFloat3(&shot.focus), XMLoadFloat3(&emblemFocus), emblemShot));
+            return shot;
+        }
+        if (seconds >= ReturnStart)
+        {
+            static const ReturnPath returnPath;
+            const float elapsed = static_cast<float>(seconds - ReturnStart);
+            CameraShot shot{};
+            XMStoreFloat3(&shot.eye, returnPath.AtTime(elapsed));
+            const auto upward = XMVectorSet(0, shot.eye.y + 22.0f, shot.eye.z - 4.0f, 0);
+            XMStoreFloat3(&shot.focus, XMVectorLerp(upward, XMVectorSet(0, -5, 0, 0),
+                CampEase(2.4, 3.65, elapsed)));
+            return shot;
+        }
+        const CameraShot shots[] = {
+            {24, emblemEye, emblemFocus},
+            {27, {10, 13, 4}, {0, -1, 0}},
+            {30, {0.6f, 8, 1.2f}, {0, -104, -7}},
+            {32, {0.4f, 5, 1.1f}, {0, -140, -7}},
+            {37, {2, -76, 2}, {0, -157, -1}},
+            // 地形ソースの worldCoordinate 適用後に、タイトル出力と同じ 0.04 倍にした座標。
+            {39.45, {2, -124, 2}, {22, -141, 20}},
+            {40.20, {4, -136, 12}, {47, -153, 48}},
+            {40.48, {5, -140, 16}, {48, -155, 50}},
+            {40.63, {6, -142, 17}, {49, -157, 51}},
+            {41, {5, -148, 19.5f}, {51.75f, -158.68f, 54.30f}},
+            {41.32, {4, -152, 21.5f}, {52, -159, 54}},
+            {42.15, {3, -161, 21}, {50, -166, 47}},
+            {43, {-3, -170, 21}, {46, -176, 31}},
+            {43.75, {-6, -176, 20}, {40.9f, -181.45f, 12}},
+            {43.98, {-6, -178, 18}, {39, -183, 3}},
+            {44.22, {-6, -180, 16}, {36, -186, -5}},
+            {44.45, {-6, -182, 16}, {34, -188, -4}},
+            {46, {-6, -196, 16}, {0, -219, 0}},
+            {48, {15, -203.2f, 12}, {0, -222.5f, 0}},
+            {52, {4, -206.2f, 28}, {0, -222.5f, 0}},
+            {55, {-19, -204, 21}, {0, -222.5f, 0}},
+            {ReturnStart, {-6, -196, 16}, {0, -174, 12}}
+        };
+        constexpr int last = _countof(shots) - 1;
+        int segment = 0;
+        while (segment + 1 < last && seconds > shots[segment + 1].seconds) ++segment;
+        const auto duration = static_cast<float>(shots[segment + 1].seconds - shots[segment].seconds);
+        const auto fraction = static_cast<float>((seconds - shots[segment].seconds) / duration);
+        const auto tangent = [&](int index, bool look) -> XMVECTOR {
+            if (index == 0 || index == last) return XMVectorZero();
+            const auto& a = shots[index - 1];
+            const auto& b = shots[index + 1];
+            return (XMLoadFloat3(look ? &b.focus : &b.eye) - XMLoadFloat3(look ? &a.focus : &a.eye)) /
+                static_cast<float>(b.seconds - a.seconds);
+        };
+        CameraShot shot{};
+        XMStoreFloat3(&shot.eye, XMVectorHermite(XMLoadFloat3(&shots[segment].eye), tangent(segment, false) * duration,
+            XMLoadFloat3(&shots[segment + 1].eye), tangent(segment + 1, false) * duration, fraction));
+        XMStoreFloat3(&shot.focus, XMVectorHermite(XMLoadFloat3(&shots[segment].focus), tangent(segment, true) * duration,
+            XMLoadFloat3(&shots[segment + 1].focus), tangent(segment + 1, true) * duration, fraction));
+        if (seconds > 27.0 && seconds < 40.20)
+        {
+            // 真下付近では注視点の補間で方位が突然反転するため、方位だけ時間で補間する。
+            const float heading = std::atan2(-10.0f, -4.0f) +
+                (std::atan2(43.0f, 36.0f) - std::atan2(-10.0f, -4.0f)) * CampEase(27, 40.20, seconds);
+            const float dx = shot.focus.x - shot.eye.x, dz = shot.focus.z - shot.eye.z;
+            const float horizontal = (std::max)(2.0f, std::sqrt(dx * dx + dz * dz));
+            shot.focus.x = shot.eye.x + std::sin(heading) * horizontal;
+            shot.focus.z = shot.eye.z + std::cos(heading) * horizontal;
+        }
+        return shot;
+    }
+
     void ResetCampSequence()
     {
         campTicks = 0;

@@ -121,6 +121,7 @@ float4 PSMain(Pixel input,bool frontFace:SV_IsFrontFace):SV_TARGET {
  // カメラからの距離と谷の深さでフォグを計算し、地形色へ重ねる。
  float distanceFog=1-exp(-length(camera.xyz-input.world)*0.006*effect.z);
  // heightFog は 高さ Fogを保持し、saturate に渡すときに使う。
- float heightFog=0.65*(1-exp(-max(0,-input.world.y)*0.018*effect.z));
+ float fogDepth = max(0, min(0, camera.y + 20) - input.world.y);
+ float heightFog=0.65*(1-exp(-fogDepth*0.018*effect.z));
  return float4(lerp(lit,float3(0.39,0.55,0.56),saturate(1-(1-distanceFog)*(1-heightFog))),1);
 }

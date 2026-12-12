@@ -25,6 +25,7 @@ namespace
     struct FrameConstants { /* viewProjection は ビュー Projectionを保持し、XMStoreFloat4x4 に渡すときに使う。 */ XMFLOAT4X4 viewProjection; /* camera は カメラを保持し、XMStoreFloat4 に渡すときに使う。 */ XMFLOAT4 camera; /* lightProjection は 光 Projectionを保持し、XMStoreFloat4x4 に渡すときに使う。 */ XMFLOAT4X4 lightProjection; /* effect は effectを作業値として保持し、処理中に更新する。 viewport は viewportを保持し、RSSetViewports に渡すときに使う。 */ XMFLOAT4 effect, viewport; };
     static_assert(sizeof(TitleVertex) == 40, "Title mesh vertex layout");
     struct TitleLighting { XMFLOAT4 impact, lantern; };
+    constexpr double TitleLoopSeconds = 60.0;
 
     // カメラ 地点を処理する。
     XMVECTOR CameraPoint(double seconds)
@@ -242,9 +243,10 @@ struct NarakuTitlePresentation::Impl
     {
         if (!Resize(width, height)) return false;
         // eye は CameraPoint から取得した eye。後続処理を続けられるか判定するために使う。
-        const auto eye = CameraPoint(time);
-        const auto focus = XMVectorSet(0, -5, 0, 0);
-        const float close = 1.0f;
+        const auto shot = TitleCamera();
+        const auto eye = XMLoadFloat3(&shot.eye);
+        const auto focus = XMLoadFloat3(&shot.focus);
+        const float close = CampEase(3, 11, time) * (1.0f - CampEase(24, 29, time));
         const auto view = XMMatrixLookAtLH(eye, focus, XMVectorSet(0, 1, 0, 0));
         // projection は XMMatrixPerspectiveFovLH から取得した projection。XMStoreFloat4x4 に渡すときに使う。
         const auto projection = XMMatrixPerspectiveFovLH(XMConvertToRadians(52), float(width) / height, 0.2f, 600.0f);
@@ -331,8 +333,8 @@ NarakuTitlePresentation::~NarakuTitlePresentation() = default;
 void NarakuTitlePresentation::Update(float deltaSeconds)
 {
     const double next = m_impl->time + deltaSeconds * m_impl->cameraSpeed;
-    m_impl->time = std::fmod(next, 35.0);
-    if (next >= 35.0) m_impl->ResetCampSequence();
+    m_impl->time = std::fmod(next, TitleLoopSeconds);
+    if (next >= TitleLoopSeconds) m_impl->ResetCampSequence();
     m_impl->UpdateCampSequence();
     m_impl->effectsTime += deltaSeconds;
     if (m_impl->ready) m_impl->UpdatePhysics(deltaSeconds);
