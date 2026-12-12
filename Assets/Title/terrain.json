@@ -1,10 +1,10 @@
 {
   "format": "NTTL",
   "version": 1,
-  "sourceSha256": "afb2c9d3f2dbdaf54585659200bb081b2461ee484aba656389658e7bd5731081",
+  "sourceSha256": "2a027e379d0f105f7245aa8dba8e86feea9582ec29cd163f164c617af994bb0b",
   "scale": 0.04,
-  "vertices": 1431860,
-  "triangles": 576496,
+  "vertices": 1433704,
+  "triangles": 577260,
   "bounds": {
     "min": [
       -131.246103515625,
@@ -17,5 +17,5 @@
       111.816845703125
     ]
   },
-  "meshSha256": "872484bd924a978ebdec3fcfc67df7ee2f5f65acc6c1ee487e0257f88cc451ba"
+  "meshSha256": "eed9de8eeae315b9b5cb034a6212b1482f6403e8a27e7d424305bf1b3a91591e"
 }
