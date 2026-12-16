@@ -346,6 +346,8 @@ export function createAbyssTerrain(walk, fallStreams = []) {
   const mouths = tunnels.flatMap(([row, start, end]) =>
     [start, end].map(column => ({ row, column, width: 2 })));
   const entrances = [];
+  const basinCaveRow = 17, basinCaveColumn = 9;
+  const basinExitRow = 23, basinExitColumn = 24;
   for (let row=12;row<=18;row++) {
     const count = row === 12 ? 6 : 5;
     for (let n=0;n<count;n++) {
@@ -420,6 +422,16 @@ export function createAbyssTerrain(walk, fallStreams = []) {
           ? rock[Math.min(4, tone + 1)] : wallColor;
         const a = face(column, step), b = face(column + 1, step);
         const c = face(column + 1, step + 1), d = face(column, step + 1);
+        if (row === basinExitRow && column >= basinExitColumn &&
+            column < basinExitColumn + 2 && step === steps - 1) {
+          const aboveMouth = (top, bottom) => {
+            const floorY = poolHeight(0);
+            const t = Math.max(0, Math.min(1, (floorY + 10 - bottom[1]) / (top[1] - bottom[1])));
+            return bottom.map((v, k) => v + (top[k] - v) * t);
+          };
+          quad(shade, a, b, aboveMouth(b, c), aboveMouth(a, d));
+          continue;
+        }
         if (row >= 7) { quad(shade, a, b, c, d); continue; }
         const progress = row + (step + 0.5) / steps;
         const variation = 0.55 * Math.sin(column * 0.21) + 0.28 * Math.cos(column * 0.45 + progress);
@@ -630,6 +642,8 @@ export function createAbyssTerrain(walk, fallStreams = []) {
       const center = column + width / 2;
       const p = cavePoint(row, center + (sector - center) * scale * mouthScale(row,column) + bend, floor, inset * fraction);
       p[1] += rise;
+      if (row === basinCaveRow && column === basinCaveColumn)
+        p[1] += cavePoint(row,center,1)[1] - cavePoint(row,center,1,inset*fraction)[1] - rise - fraction*0.7;
       return p;
     }
     for (let step = 0; step < sections.length - 1; step++) {
@@ -648,6 +662,63 @@ export function createAbyssTerrain(walk, fallStreams = []) {
       }
     }
     const back = sections.length - 1;
+    if (row === basinCaveRow && column === basinCaveColumn) {
+      const start = [passage(back,column,1), passage(back,column+width,1)];
+      const end = [terraceVertex(0,basinExitColumn+2,0), terraceVertex(0,basinExitColumn,0)];
+      const center = points => points[0].map((v,k)=>(v+points[1][k])/2);
+      const a = center(start), b = center(end);
+      const radial = ([x,,z]) => Math.atan2(z/0.89, x);
+      const r = ([x,,z]) => Math.hypot(x,z/0.89);
+      const bearing = radial(a), endBearing = radial(b);
+      const position = t => {
+        const radius = r(a)*(1-t)+r(b)*t+350*Math.sin(Math.PI*t);
+        const ease = t*t*(3-2*t);
+        const angle = bearing+(endBearing-bearing)*ease+0.24*Math.sin(Math.PI*t)**2;
+        return [radius*Math.cos(angle),a[1]+(b[1]-a[1])*t,radius*Math.sin(angle)*0.89];
+      };
+      const stations = Array.from({length:97}, (_, i) => position(i/96));
+      const distances = [0];
+      for (let i=1;i<stations.length;i++) {
+        const p=stations[i-1], q=stations[i];
+        distances.push(distances[i-1]+Math.hypot(q[0]-p[0],q[2]-p[2]));
+      }
+      const startY=worldCoordinate(a[1],1), endY=worldCoordinate(b[1],1);
+      const descentStart=280;
+      let previous = [...start, passage(back,column,0), passage(back,column+width,0)];
+      for (let i=1;i<stations.length;i++) {
+        const c=stations[i], p=stations[i-1], q=stations[Math.min(i+1,stations.length-1)];
+        const len=Math.hypot(q[0]-p[0],q[2]-p[2]), dx=-(q[2]-p[2])/len, dz=(q[0]-p[0])/len;
+        // Keep the entrance level until it clears the shelf, then use a constant grade after world scaling.
+        const descent=Math.max(0,distances[i]-descentStart)/(distances.at(-1)-descentStart);
+        const worldY=startY+(endY-startY)*descent;
+        let low=b[1], high=a[1];
+        for (let iteration=0;iteration<32;iteration++) {
+          const y=(low+high)/2;
+          if (worldCoordinate(y,1)<worldY) low=y;
+          else high=y;
+        }
+        c[1]=i===stations.length-1 ? b[1] : (low+high)/2;
+        const t=i/(stations.length-1);
+        const mouth=t<0.5 ? start : end, midpoint=t<0.5 ? a : b;
+        const reverse=(mouth[1][0]-mouth[0][0])*dx+(mouth[1][2]-mouth[0][2])*dz<0;
+        const blend=Math.min(1,t*12,(1-t)*12);
+        const next=[-1,1,-1,1].map((sign, k)=>{
+          const edge=mouth[(k%2) ^ Number(reverse)];
+          return [
+            c[0]+blend*sign*4*dx+(1-blend)*(edge[0]-midpoint[0]),
+            c[1]+(k>=2 ? 10 : 0)+(1-blend)*(edge[1]-midpoint[1]),
+            c[2]+blend*sign*4*dz+(1-blend)*(edge[2]-midpoint[2]),
+          ];
+        });
+        if (i===1 && reverse) previous=[previous[1],previous[0],previous[3],previous[2]];
+        for (const [u,v] of [[0,1],[1,3],[3,2],[2,0]]) {
+          collision=u===0 ? 'floor' : 'wall';
+          quad(rock[u===0 ? 3 : 2],previous[u],previous[v],next[v],next[u]);
+        }
+        previous=next;
+      }
+      continue;
+    }
     if(row===12 && !faultExit) {
       const floor=[passage(back,column,1),passage(back,column+width,1)];
       faultExit={floor,frame:[...floor,passage(back,column,0),passage(back,column+width,0)]};

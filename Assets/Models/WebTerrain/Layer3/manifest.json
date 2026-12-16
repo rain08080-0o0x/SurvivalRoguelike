@@ -1,7 +1,7 @@
 {
   "stage": "source-extraction",
   "region": "layer-3",
-  "sourceSha256": "afb2c9d3f2dbdaf54585659200bb081b2461ee484aba656389658e7bd5731081",
+  "sourceSha256": "2a027e379d0f105f7245aa8dba8e86feea9582ec29cd163f164c617af994bb0b",
   "sourceBounds": {
     "min": [
       -4000,
@@ -26,13 +26,13 @@
     "+Z"
   ],
   "modelImportFlip": "ZFlip",
-  "renderTriangles": 24193,
-  "collisionTriangles": 16201,
+  "renderTriangles": 24439,
+  "collisionTriangles": 16447,
   "colorGroups": 13,
   "collisionKinds": {
     "terrain": 10650,
-    "wall": 3824,
-    "floor": 1616,
+    "wall": 4009,
+    "floor": 1677,
     "street": 111
   },
   "start": [
