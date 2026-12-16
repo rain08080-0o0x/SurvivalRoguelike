@@ -1306,3 +1306,5 @@ bool SceneNarakuPieceEditor::RegisterCurrentPieceToHierarchy()
     SetMessage(changed ? u8"現在のピースをHierarchyへ登録しました" : u8"現在のピースのHierarchy登録情報を更新しました");
     return true;
 }
+
+

@@ -1467,3 +1467,4 @@ void Model::LerpTransform(Transform* pOut, const Transform& a, const Transform& 
 	DirectX::XMStoreFloat4(&pOut->quaternion, vec[1][0]);
 	DirectX::XMStoreFloat3(&pOut->scale, vec[2][0]);
 }
+

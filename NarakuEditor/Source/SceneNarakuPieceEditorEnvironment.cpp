@@ -1500,3 +1500,5 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectEditing()
     MarkPieceDirty();
     SetMessage(u8"環境オブジェクトを配置しました");
 }
+
+

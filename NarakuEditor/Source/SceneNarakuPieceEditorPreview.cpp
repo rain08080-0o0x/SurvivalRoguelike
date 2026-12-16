@@ -2245,3 +2245,5 @@ void SceneNarakuPieceEditor::DrawDebugWireBox3D(const XMFLOAT3& pos, const XMFLO
         Geometory::AddLine(corners[edge[0]], corners[edge[1]], color);
     }
 }
+
+
