@@ -38,6 +38,4 @@ private:
     int m_loadingStage = 0;
 /// 既存セーブから再開するかを保持する。ワールド読み込みと新規データ作成の分岐に使う。
 bool m_loadExisting = false;
-    /// m_webTerrainTrial は Web地形試作を実行中かどうか。移動、描画、保存の試作用処理を選ぶために使う。
-    bool m_webTerrainTrial = false;
 };

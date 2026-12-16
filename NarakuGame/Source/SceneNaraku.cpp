@@ -129,12 +129,12 @@ void SceneNaraku::InitializeProgressAndWorld(bool loadExisting, bool webTerrainT
 SceneNaraku::~SceneNaraku()
 {
 #if !defined(NARAKU_EDITOR_BUILD)
-    if (m_mode == Mode::Explore || (m_mode == Mode::Inventory && m_overlayReturnMode == Mode::Explore) ||
+    if (!m_webCampaign && (m_mode == Mode::Explore || (m_mode == Mode::Inventory && m_overlayReturnMode == Mode::Explore) ||
         m_mode == Mode::RelicPrompt || m_mode == Mode::WaterPrompt ||
         m_mode == Mode::ReturnConfirm || m_mode == Mode::AbandonConfirm || m_mode == Mode::Loading ||
         m_mode == Mode::LayerTransition || m_mode == Mode::UninsuredDescentConfirm ||
         m_mode == Mode::SecondBase || m_mode == Mode::ForwardBase ||
-        (m_mode == Mode::SaveError && m_pendingModeAfterSave == Mode::Explore))
+        (m_mode == Mode::SaveError && m_pendingModeAfterSave == Mode::Explore)))
     {
         if (m_mode == Mode::RelicPrompt && m_pendingRelicMiningIndex >= 0)
         {
@@ -157,7 +157,8 @@ SceneNaraku::~SceneNaraku()
         m_waterBottles.clear();
         m_cookingKits.clear();
     }
-    if (m_progressReady) SaveProgress();
+
+    if (m_progressReady && !m_webDiveActive) SaveProgress();
 #endif
     ReleaseBaseModels();
     ReleaseRopeModel();

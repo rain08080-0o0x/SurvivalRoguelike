@@ -12,6 +12,7 @@ using namespace SceneNarakuImplementation;
 void SceneNaraku::ResetDiveRuntimeState(int preservedMoney)
 {
     m_player = PlayerState();
+    m_webClimbing = m_webWallMoved = false;
     m_player.hp = GetMaxHp();
     m_player.stamina = GetMaxStamina();
     m_player.mental = GetMaxMental();
@@ -71,6 +72,7 @@ void SceneNaraku::ResetDiveRuntimeState(int preservedMoney)
     m_layerTransitionVisualOffset = 0.0f;
     m_layerTransitionAscending = false;
     m_heavyRunNotificationShown = false;
+    m_weightWarningTimer = 0.0f;
     m_shiftHold = 0.0f;
     m_shiftPendingStep = false;
     m_shiftWasPressed = false;
@@ -2006,6 +2008,12 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
 // モードを更新する。
 void SceneNaraku::EnterSurface(bool spawnAtAbyssEntrance)
 {
+    if (m_webCampaign)
+    {
+        PlaceWebCampaignAtGate(!spawnAtAbyssEntrance);
+        m_mode = Mode::Explore;
+        return;
+    }
     if (!BuildSurfaceRuntime(spawnAtAbyssEntrance)) return;
     m_mode = Mode::Surface;
 }

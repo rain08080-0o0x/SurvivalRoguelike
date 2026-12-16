@@ -210,8 +210,9 @@ void SceneNaraku::BeginNewGameWeek()
     m_directGateWeeklyUses.fill(0);
     m_directGateTargetAreas.fill(-1);
     m_directGateTargetPositions.fill({});
-    ResetAvailableQuestsForNewWeek();
-    ShowCenterNotification(u8"週が変わりました。次回潜行から奈落の構成が更新されます。");
+    if (!m_webCampaign) ResetAvailableQuestsForNewWeek();
+    ShowCenterNotification(m_webCampaign ? u8"週が変わりました。次回潜行時に敵・採掘地点・依頼が更新されます。"
+        : u8"週が変わりました。次回潜行から奈落の構成が更新されます。");
 }
 
 // ワールド Clock And Questsの状態を進める。
@@ -222,7 +223,7 @@ void SceneNaraku::UpdateWorldClockAndQuests(float dt)
 #endif
     if (m_mode != Mode::Explore && m_mode != Mode::Surface) return;
     if (m_mode == Mode::Surface && !m_surfaceWasMoving) return;
-    if (m_mode == Mode::Explore)
+    if (m_mode == Mode::Explore && (!m_webCampaign || m_webDiveActive))
     {
         UpdateRespawns(dt);
         UpdateMiningRespawns(dt);
@@ -231,7 +232,7 @@ void SceneNaraku::UpdateWorldClockAndQuests(float dt)
     // worldDelta は world 差分を保持し、UpdateFishingPointRecharge に渡すときに使う。
     const double worldDelta = dt * kGameTimeScale * (m_mode == Mode::Explore
         ? kWorldTimeDepthMultipliers[static_cast<std::size_t>(GetCurrentDepth() - 1)] : 1.0);
-    if (m_mode == Mode::Explore) UpdateMealBuff(dt);
+    if (m_mode == Mode::Explore && !IsWebTerrainSurface(m_player.feetWorldY)) UpdateMealBuff(dt);
     UpdateFishingPointRecharge(worldDelta);
     // previousWeekSeconds は 直前 Week Secondsを保持し、floor に渡すときに使う。
     const double previousWeekSeconds = m_gameWeekSeconds;
@@ -623,7 +624,7 @@ int SceneNaraku::GetImportantQuestWaterBottleReward(ImportantQuestType type) con
 // 依頼 Desk Unlockedに該当するか判定する。
 bool SceneNaraku::IsQuestDeskUnlocked() const
 {
-    return m_importantQuests[static_cast<std::size_t>(ImportantQuestType::FirstJourney)].status >=
+    return m_webTerrainTrial || m_importantQuests[static_cast<std::size_t>(ImportantQuestType::FirstJourney)].status >=
         ImportantQuestStatus::Complete;
 }
 
@@ -829,6 +830,7 @@ int SceneNaraku::GetPromotionQuestRequiredCash(std::size_t questIndex) const
 int SceneNaraku::GetPromotionQuestRequiredUpgrade(std::size_t questIndex) const
 {
     // values は valuesを保持し、処理結果として呼び出し元へ返す。
+    if (m_webTerrainTrial) return 0;
     static constexpr int values[] = { 1, 5, 10 };
     return questIndex < m_promotionQuests.size() ? values[questIndex] : 0;
 }
@@ -885,7 +887,7 @@ void SceneNaraku::RefreshPromotionQuestAvailability()
 
         if (quest.status != PromotionQuestStatus::Locked) continue;
         if (static_cast<int>(m_adventurerRank) == targetRank - 1 &&
-            m_level >= GetPromotionQuestRequiredLevel(index) &&
+            (m_webTerrainTrial || m_level >= GetPromotionQuestRequiredLevel(index)) &&
             m_maxReachedDepth >= GetPromotionQuestTargetDepth(index))
         {
             quest.status = PromotionQuestStatus::Available;
@@ -1122,13 +1124,14 @@ void SceneNaraku::DrawQuestTargets3D()
 // 依頼 Deskを描画する。
 void SceneNaraku::DrawQuestDesk()
 {
-    EnsureQuestBoard();
+    if (!m_webTerrainTrial) EnsureQuestBoard();
     RefreshPromotionQuestAvailability();
 
     // 地上施設 フレームを描画する。
     DrawTownFrame(u8"依頼受付", [this]()
     {
-        ImGui::Text(u8"階級: %s  保険対象: 第%d層まで  受注: %d/%d", GetRankName(m_adventurerRank),
+        if (m_webTerrainTrial) ImGui::Text(u8"階級: %s", GetRankName(m_adventurerRank));
+        else ImGui::Text(u8"階級: %s  保険対象: 第%d層まで  受注: %d/%d", GetRankName(m_adventurerRank),
             GetRankMaximumDepth(m_adventurerRank), static_cast<int>(std::count_if(m_quests.begin(), m_quests.end(), [](const QuestRecord& quest)
             { return quest.status == QuestStatus::Active || quest.status == QuestStatus::Complete; })), kMaximumActiveQuests);
         ImGui::Text(u8"所持金: %dG  借金: %dG", m_money, m_questDebt);
@@ -1142,13 +1145,13 @@ void SceneNaraku::DrawQuestDesk()
         const int questDeskDaySecond = questDeskWeekSecond % static_cast<int>(kGameDaySeconds);
         ImGui::Text(u8"ゲーム内時刻: %s曜日 %02d:%02d", kWeekdayNames[questDeskDay],
             questDeskDaySecond / 3600, (questDeskDaySecond % 3600) / 60);
-        if (m_weekResetPending)
+        if (!m_webTerrainTrial && m_weekResetPending)
             ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), u8"週が更新されました。次回潜行時に奈落が再生成されます。");
 
         // 条件 (NarakuUi::BeginTabBar("QuestTabs")) を確認する。
         if (NarakuUi::BeginTabBar("QuestTabs"))
         {
-            if (ImGui::BeginTabItem(u8"通常クエスト"))
+            if (!m_webTerrainTrial && ImGui::BeginTabItem(u8"通常クエスト"))
             {
                 ImGui::BeginChild("QuestList", ImVec2(0.0f, 160.0f), true);
 
@@ -1195,7 +1198,7 @@ void SceneNaraku::DrawQuestDesk()
             }
 
             // 条件 (ImGui::BeginTabItem(u8"重要クエスト")) を確認する。
-            if (ImGui::BeginTabItem(u8"重要クエスト"))
+            if (!m_webTerrainTrial && ImGui::BeginTabItem(u8"重要クエスト"))
             {
                 ImGui::BeginChild("ImportantQuestList", ImVec2(0.0f, 160.0f), true);
 
@@ -1285,17 +1288,27 @@ void SceneNaraku::DrawQuestDesk()
                 ImGui::TextUnformatted(GetPromotionQuestName(index));
                 ImGui::Separator();
                 ImGui::TextWrapped(u8"適正な実力を持って受け、指定深度から生還すること。");
-                ImGui::Text(u8"解放条件: Lv%d以上 / 第%d層へ到達済み",
+
+                if (m_webTerrainTrial)
+                    ImGui::Text(u8"解放条件: 第%d層へ到達済み", GetPromotionQuestTargetDepth(index));
+                else ImGui::Text(u8"解放条件: Lv%d以上 / 第%d層へ到達済み",
                     GetPromotionQuestRequiredLevel(index), GetPromotionQuestTargetDepth(index));
                 ImGui::Text(u8"達成条件: 第%d層で受注後に取得した遺物を持って生還",
                     GetPromotionQuestTargetDepth(index));
                 ImGui::Text(u8"換金用遺物: %d / %d", quest.cashRelicProgress,
                     GetPromotionQuestRequiredCash(index));
-                ImGui::Text(u8"強化系遺物: %d / %d", quest.upgradeRelicProgress,
-                    GetPromotionQuestRequiredUpgrade(index));
-                ImGui::Text(u8"報酬: %dG / EXP %d / 強化系遺物 %d個",
-                    GetPromotionQuestMoneyReward(index), GetPromotionQuestExpReward(index),
-                    GetPromotionQuestMaterialReward(index));
+                if (m_webTerrainTrial)
+                    ImGui::Text(u8"報酬: %dG / 強化系遺物 %d個",
+                        GetPromotionQuestMoneyReward(index), GetPromotionQuestMaterialReward(index));
+                else
+                {
+                    ImGui::Text(u8"強化系遺物: %d / %d", quest.upgradeRelicProgress,
+                        GetPromotionQuestRequiredUpgrade(index));
+                    ImGui::Text(u8"報酬: %dG / EXP %d / 強化系遺物 %d個",
+                        GetPromotionQuestMoneyReward(index), GetPromotionQuestExpReward(index),
+                        GetPromotionQuestMaterialReward(index));
+                }
+
                 ImGui::TextWrapped(u8"対象遺物は報告時に消費されません。通常帰還で不足、死亡、探索放棄の場合は失敗です。");
 
                 if (quest.status == PromotionQuestStatus::Available && ImGui::Button(u8"昇格試験を受注する"))
@@ -1410,7 +1423,7 @@ void SceneNaraku::DrawMapControls()
         ImGui::TextColored(ImVec4(1.0f, 0.73f, 0.36f, 1.0f), u8"↑↓  発見済みの層間口");
     }
     else if (m_webTerrainTrial && !IsWebTerrainSurface(m_player.feetWorldY))
-        ImGui::Text(u8"現在地: 第%d層 Web地形試作", GetCurrentDepth());
+        ImGui::Text(m_webCampaign ? u8"現在地: 第%d層" : u8"現在地: 第%d層 Web地形試作", GetCurrentDepth());
     else ImGui::TextUnformatted(u8"現在地: 地上");
     // kWeekdayNames は kWeekdayNamesを保持し、Text に渡すときに使う。
     static const char* kWeekdayNames[] = { u8"月", u8"火", u8"水", u8"木", u8"金", u8"土", u8"日" };

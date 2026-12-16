@@ -53,6 +53,7 @@ public:
     ~SceneNaraku() override;
     /// @brief Web地形試作を初期化し描画色とUIと床判定とセーブ隔離を検証する。
     static bool VerifyWebTerrainTrial(std::string& error);
+    static bool VerifyWebCampaign(bool resume, std::string& error);
 
 #if defined(NARAKU_EDITOR_BUILD)
     /**
@@ -103,7 +104,7 @@ private:
     /// @brief Horizontal_Boundaryを取得する。
     float GetHorizontalBoundary(int direction) const;
     /// @brief Saved 進行状況が存在するか判定する。
-    static bool HasSavedProgress();
+    static bool HasSavedProgress(bool webCampaign = false);
     /// @brief New 進行状況を作成する。
     bool CreateNewProgress();
     /// m_progressReady は 進捗 Readyのフラグ。対象の状態を表すために使う。
@@ -1328,9 +1329,17 @@ private:
     bool StartWebTerrainTrial();
     /// @brief Web 地形 Ropesを読み込む。
     bool LoadWebTerrainRopes();
+    bool LoadWebTerrainRopeRoute(const char* path);
     /// @brief Web 地形 Meshesを加える。
     enum class WebTerrainLoadStatus { Pending, Ready, Failed };
     void BeginWebTerrainTrial();
+    bool FinishWebCampaignLoading(bool loadExisting);
+    void EndWebCampaignDive();
+    bool IsNearWebReturnGate() const;
+    void PlaceWebCampaignAtGate(bool recover);
+    void ApplyDiveLoadout();
+    void ApplyWebCampaignWeek();
+    static std::string WebSpawnKey(const char* kind, Vec2 position, float y);
     WebTerrainLoadStatus AdvanceWebTerrainTrial();
     WebTerrainLoadStatus UpdateWebTerrainStreaming();
     NarakuTerrain::Point GetWebTerrainViewOrigin() const;
@@ -1366,6 +1375,11 @@ private:
     bool TryUseWebTerrainRope();
     /// @brief On Web 地形 ロープを移動する。
     void MoveOnWebTerrainRope(float direction, float dt);
+    /// @brief 向いている壁か、崖の縁のすぐ下でつかめる面を探す。
+    bool FindWebClimbGrip(NarakuTerrain::ClimbWall& wall) const;
+    bool TryGrabWebWall();
+    void ReleaseWebWall();
+    void MoveOnWebWall(float direction, float dt);
     /// @brief In Web 地形 範囲に該当するか判定する。
     bool IsInWebTerrainRange(float x, float y, float z) const;
     /// @brief Web 地形 Meshesを描画する。
@@ -1434,6 +1448,8 @@ private:
         std::vector<NarakuTerrain::Point> points;
         /// distances は distancesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<float> distances;
+        int topLanding = -1;
+        int bottomLanding = -1;
     };
     /// m_webTerrainTrial は Web地形試作を実行中かどうか。移動、描画、保存の試作用処理を選ぶために使う。
     bool m_webTerrainTrial = false;
@@ -1459,6 +1475,16 @@ private:
     std::vector<NarakuTerrain::Point> m_webTerrainLandings;
     /// m_webTerrainFacilities は web 地形 Facilitiesの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<WebTerrainFacility> m_webTerrainFacilities;
+    /// 地下への進入から地上への着地まで、昇格試験の帰還判定を保留する。
+    bool m_webTerrainUnderground = false;
+    // Web本編は地形処理を試作と共有し、精算と保存を有効にする。
+    bool m_webCampaign = false;
+    bool m_webDiveActive = false;
+    Vec2 m_webGateFacing{};
+    std::vector<EnemyState> m_webEnemySpawns;
+    std::vector<MiningPoint> m_webMiningSpawns;
+    bool m_webClimbing = false; // 壁につかまっている間は通常移動とスタミナ回復を止める。
+    bool m_webWallMoved = false; // 同じフレームで着地しても、昇降直後はスタミナを回復させない。
     /// m_webRopeLanding は web ロープ Landingを保持し、関連する処理で状態や値を参照するために使う。 m_webRopeSpan は web ロープ Spanを保持し、関連する処理で状態や値を参照するために使う。
     int m_webRopeLanding = -1, m_webRopeSpan = -1;
     /// m_webRopeDistance は web ロープ 距離を保持し、関連する処理で状態や値を参照するために使う。
@@ -2049,6 +2075,15 @@ private:
 
     /** @brief Fキーで行う帰還、ロープ、旧器拾い、採掘開始を近い順に処理します。 */
     void TryInteract();
+    bool CanInteractInField() const;
+    enum class RopeGrabKind { None, Nearby, Falling, Web };
+    /// F操作が実際に掴まりへ進む場合に案内の種類とロープ上の目印を返す。
+    RopeGrabKind FindRopeGrabTarget(DirectX::XMFLOAT3& marker) const;
+    int FindFallingRopeGrabIndex(float& progress) const;
+    const NarakuMap::BasePoint* FindNearbyInteractableBase() const;
+    int FindNearbyLayerGateIndex() const;
+    bool CanOpenReturnConfirmation() const;
+    void ShowWeightActionBlocked(const char* message);
 
     /**
      * @brief 落下中のプレイヤーが近傍のロープを掴めるか判定し、掴んだ状態へ遷移します。
@@ -2471,6 +2506,7 @@ private:
 
     /** @brief 旧器発見時の拾う/置く確認ウィンドウを描画します。 */
     void DrawRelicPrompt();
+    void PickUpPendingRelic();
     /**
      * @brief DrawWaterPrompt が担当する表示要素を現在状態から描画します。
      * @details DrawWaterPrompt の責務を呼び出し元から分離し、既存の判定順と状態反映順を維持します。
@@ -3147,6 +3183,10 @@ private:
      * @return 現在状態と引数から算出した値を返します。
      */
     float GetDepthLevelMentalConsumptionMultiplier() const;
+    /// @brief Web地形試作の防具による深度ペナルティの軽減率を返す。
+    float GetWebTerrainProtection() const;
+    /// @brief 第五層の盲目を表示するときの基準時間を返す。
+    float GetFifthUpperLoadDuration() const;
     /**
      * @brief GetDepthLevelFullnessConsumptionMultiplier に必要な値を現在状態から算出して返します。
      * @details GetDepthLevelFullnessConsumptionMultiplier の責務を呼び出し元から分離し、既存の判定順と状態反映順を維持します。
@@ -4079,6 +4119,8 @@ private:
 
     /** @brief 中央通知の残り表示時間です。 */
     float m_centerNotificationTimer = 0.0f;
+    /// 重量警告の連打を抑え、直後だけHUDの重量表示を強調する。
+    float m_weightWarningTimer = 0.0f;
 
     /** @brief 初回接続先生成を要求した層間口番号です。 */
     int m_loadingSourceGateIndex = -1;

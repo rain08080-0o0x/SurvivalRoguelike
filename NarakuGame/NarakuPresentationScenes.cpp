@@ -196,13 +196,13 @@ void SceneNarakuTitle::Draw()
         draw->AddRectFilled(panelMin, panelMax, IM_COL32(20, 17, 22, 248), 5.0f);
         draw->AddRect(panelMin, panelMax, IM_COL32(174, 104, 68, 255), 5.0f);
         draw->AddText(ImVec2(menuX, panelMin.y + height * 0.03f), IM_COL32(240, 223, 198, 255),
-            u8"セーブデータを削除しますか？");
+            u8"本編を最初から始めますか？");
         draw->AddText(ImVec2(menuX, panelMin.y + height * 0.072f), IM_COL32(199, 177, 164, 255),
-            u8"新しく始めると、現在の進行状況は失われます。");
+            u8"現在のWeb本編の進行状況を上書きします。");
     }
 
     const char* menuLabels[] = { "Start", "Continue", u8"Web地形試作", "Config", "Exit" };
-    const char* confirmLabels[] = { u8"キャンセル", u8"削除して始める" };
+    const char* confirmLabels[] = { u8"キャンセル", u8"最初から始める" };
 
     // 画面下の項目から動かす。先に降り始めた項目ほど下に進むため、移動中も行間が詰まらない。
     for (int i = 0; i < count; ++i)

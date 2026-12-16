@@ -30,7 +30,7 @@ SceneNaraku& NarakuGameSession::GetRuntime()
 // 保存が存在するか判定する。
 bool NarakuGameSession::HasSave() const
 {
-    return SceneNaraku::HasSavedProgress();
+    return SceneNaraku::HasSavedProgress(true);
 }
 
 // Loadingを開始する。
@@ -38,7 +38,7 @@ void NarakuGameSession::BeginLoading(bool loadExisting, bool webTerrainTrial)
 {
     m_loadingRuntime = new SceneNaraku(SceneNaraku::Initialization::Deferred);
     m_loadExisting = loadExisting;
-    m_webTerrainTrial = webTerrainTrial;
+    m_loadingRuntime->m_webCampaign = !webTerrainTrial;
     m_loadingStage = 0;
 }
 
@@ -49,32 +49,27 @@ NarakuGameSession::LoadingResult NarakuGameSession::AdvanceLoading()
     switch (m_loadingStage)
     {
     case 0:
-        if (m_webTerrainTrial) m_loadingRuntime->BeginWebTerrainTrial();
+        m_loadingRuntime->BeginWebTerrainTrial();
         m_loadingRuntime->LoadInitialVisuals();
         ++m_loadingStage;
         return LoadingResult::Pending;
     case 1: ++m_loadingStage; m_loadingRuntime->LoadInitialModels(); return LoadingResult::Pending;
-    case 2: ++m_loadingStage; m_loadingRuntime->InitializeProgressAndWorld(m_loadExisting, m_webTerrainTrial); return LoadingResult::Pending;
+    case 2: ++m_loadingStage; m_loadingRuntime->InitializeProgressAndWorld(false, true); return LoadingResult::Pending;
     default: break;
     }
-    if (m_webTerrainTrial)
-    {
-        // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
-        const auto result = m_loadingRuntime->AdvanceWebTerrainTrial();
-        if (result == SceneNaraku::WebTerrainLoadStatus::Pending) return LoadingResult::Pending;
-        if (result == SceneNaraku::WebTerrainLoadStatus::Failed)
-        {
-            delete m_loadingRuntime;
-            m_loadingRuntime = nullptr;
-            return LoadingResult::Failed;
-        }
-    }
-    else if (m_loadExisting ? !m_loadingRuntime->m_progressReady : !m_loadingRuntime->CreateNewProgress())
+
+    const auto result = m_loadingRuntime->AdvanceWebTerrainTrial();
+    if (result == SceneNaraku::WebTerrainLoadStatus::Pending) return LoadingResult::Pending;
+    if (result == SceneNaraku::WebTerrainLoadStatus::Failed ||
+        (m_loadingRuntime->m_webCampaign && !m_loadingRuntime->FinishWebCampaignLoading(m_loadExisting)))
     {
         delete m_loadingRuntime;
         m_loadingRuntime = nullptr;
         return LoadingResult::Failed;
     }
+
+    // 新しいチェックポイントを確定した後に、前の本編の終了処理で上書きしない。
+    if (m_runtime && m_runtime->m_webCampaign) m_runtime->m_progressReady = false;
     delete m_runtime;
     m_runtime = m_loadingRuntime;
     m_loadingRuntime = nullptr;

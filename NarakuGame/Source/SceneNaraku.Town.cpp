@@ -297,7 +297,8 @@ void SceneNaraku::DrawInventory()
     auto& accessibleLights = GetAccessibleLights();
 
     if (m_webTerrainTrial)
-        ImGui::Text(u8"試作用ライト: 使用時間無制限 / %s", m_portableLightOn ? u8"点灯中" : u8"消灯中");
+        ImGui::Text(m_webCampaign ? u8"ライト: 使用時間無制限 / %s" : u8"試作用ライト: 使用時間無制限 / %s",
+            m_portableLightOn ? u8"点灯中" : u8"消灯中");
     else
         ImGui::Text(u8"ライト: %d個 / %s", static_cast<int>(accessibleLights.size()),
             m_portableLightOn ? u8"点灯中" : u8"消灯中");
@@ -337,7 +338,29 @@ void SceneNaraku::DrawInventory()
     // 所持品ウィンドウを閉じます。
     ImGui::End();
 }
-// Relic_Promptを描画する。
+// 採掘地点に残っている出力を解除し、取得品を探索中の所持品へ入れる。
+void SceneNaraku::PickUpPendingRelic()
+{
+    // 発見中の旧器を所持品へ追加します。
+    m_inventory.push_back(m_pendingRelic);
+
+    if (m_pendingRelicMiningIndex >= 0 &&
+        m_pendingRelicMiningIndex < static_cast<int>(m_miningPoints.size()))
+    {
+        m_miningPoints[static_cast<std::size_t>(m_pendingRelicMiningIndex)].outputPending = false;
+    }
+
+    m_pendingRelicMiningIndex = -1;
+
+    // 探索モードへ戻ります。
+    m_mode = Mode::Explore;
+
+    // HUDログに取得を出します。
+    AddMessage(u8"旧器を拾いました。");
+    SaveProgress();
+}
+
+// 採掘した旧器を拾うか、その場に置くか選択する。
 void SceneNaraku::DrawRelicPrompt()
 {
     // メインウィンドウの作業領域中央へ、確認ウィンドウ自身の中央を合わせます。
@@ -368,24 +391,7 @@ void SceneNaraku::DrawRelicPrompt()
     if (GetCurrentWeight() + m_pendingRelic.weight <= GetPickupWeightLimit())
     {
         // 旧器を所持品に入れます。
-        if (ImGui::Button(u8"拾う"))
-        {
-            // 発見中の旧器を所持品へ追加します。
-            m_inventory.push_back(m_pendingRelic);
-            if (m_pendingRelicMiningIndex >= 0 &&
-                m_pendingRelicMiningIndex < static_cast<int>(m_miningPoints.size()))
-            {
-                m_miningPoints[static_cast<std::size_t>(m_pendingRelicMiningIndex)].outputPending = false;
-            }
-            m_pendingRelicMiningIndex = -1;
-
-            // 探索モードへ戻ります。
-            m_mode = Mode::Explore;
-
-            // HUDログに取得を出します。
-            AddMessage(u8"旧器を拾いました。");
-            SaveProgress();
-        }
+        if (ImGui::Button(u8"拾う")) PickUpPendingRelic();
 
         // Leaveボタンを横並びにします。
         ImGui::SameLine();
@@ -485,7 +491,8 @@ void SceneNaraku::DrawAbandonConfirm()
     ImGui::SetNextWindowPos(ImVec2(440.0f, 220.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(440.0f, 190.0f), ImGuiCond_Always);
     NarakuUi::Begin(u8"探窟放棄の確認", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
-    ImGui::TextWrapped(m_webTerrainTrial ? u8"Web地形試作を終了してタイトルへ戻ります。" :
+    ImGui::TextWrapped(m_webCampaign ? u8"今回の荷物と帰還報酬を失い、地上へ戻ります。" :
+        m_webTerrainTrial ? u8"Web地形試作を終了してタイトルへ戻ります。" :
         u8"今回持ち込んだ物と取得物、帰還報酬を失い、レベル進行が0.5戻ります。満腹度と水分は維持されます。");
     if (ImGui::Button(u8"放棄する", ImVec2(130.0f, 0.0f))) AbandonDive();
     ImGui::SameLine();
@@ -504,7 +511,10 @@ void SceneNaraku::DrawCurrentStatus()
     const EquipmentBonus equipment = GetEquipmentBonus();
     ImGui::Text(u8"装備  頭:%s / 胴:%s / 武器:%s", GetArmorName(m_equippedHeadArmor),
         GetArmorName(m_equippedBodyArmor), GetWeaponName(m_equippedWeapon));
-    ImGui::Text(u8"Lv%d  HP %.0f / %.0f", m_level, m_player.hp, GetMaxHp());
+    if (m_webTerrainTrial)
+        ImGui::Text(u8"HP %.0f / %.0f  防具の深度軽減 %.0f%%",
+            m_player.hp, GetMaxHp(), GetWebTerrainProtection() * 100.0f);
+    else ImGui::Text(u8"Lv%d  HP %.0f / %.0f", m_level, m_player.hp, GetMaxHp());
     ImGui::Text(u8"スタミナ %.0f / %.0f  精神力 %.0f / %.0f", m_player.stamina, GetMaxStamina(), m_player.mental, GetMaxMental());
     ImGui::Text(u8"満腹度 %.0f / 100  水分 %.0f / 100  重量 %.0f / %.0f", m_fullness, m_hydration, GetCurrentWeight(), GetMaxWeight());
     ImGui::Text(u8"攻撃力 %.2f  防御倍率 %.0f%%", GetAttackPower(), GetDefenseMultiplier() * 100.0f);
@@ -570,14 +580,16 @@ void SceneNaraku::DrawTownFrame(
 
     // web 地表 商店を用意する。
     // webSurfaceShop は webSurfaceShopのフラグ。条件分岐の切り替えに使う。
-    const bool webSurfaceShop = m_webTerrainTrial && returnMode == Mode::Surface;
+    const bool webSurfaceShop = m_webCampaign || (m_webTerrainTrial && returnMode == Mode::Surface);
+
     if (NarakuUi::BackButton(webSurfaceShop ? u8"街へ戻る" : returnLabel, ImVec2(140.0f, 0.0f)))
     {
         m_mode = webSurfaceShop ? Mode::Explore : returnMode;
         ImGui::End();
         return;
     }
-    if (!webSurfaceShop && (m_mode == Mode::Restaurant || m_mode == Mode::QuestDesk))
+
+    if (m_mode == Mode::Restaurant || m_mode == Mode::QuestDesk)
     {
         ImGui::SameLine();
         ImGui::BeginDisabled(m_mode == Mode::Restaurant && !IsQuestDeskUnlocked());
@@ -802,8 +814,16 @@ void SceneNaraku::DrawTownRightPane()
         char buf[128];
 
         // snprintfを処理する。
-        std::snprintf(buf, sizeof(buf), "%d", m_level);
-        addRow(u8"Lv", buf);
+        if (m_webTerrainTrial)
+        {
+            std::snprintf(buf, sizeof(buf), "%.0f%%", GetWebTerrainProtection() * 100.0f);
+            addRow(u8"防具の深度軽減", buf);
+        }
+        else
+        {
+            std::snprintf(buf, sizeof(buf), "%d", m_level);
+            addRow(u8"Lv", buf);
+        }
 
         // addRowを処理する。
         addRow(u8"階級", GetRankName(m_adventurerRank));
@@ -893,6 +913,7 @@ void SceneNaraku::DrawHome()
 {
     DrawTownFrame(u8"自宅 - 潜行準備", [this]()
     {
+        if (m_webCampaign && ImGui::Button(u8"出撃する")) { StartDive(1); return; }
         ImGui::Text(u8"所持金: %d G", m_money);
 
         if (m_uniqueRelicReturned)
@@ -1421,7 +1442,7 @@ void SceneNaraku::ExecuteShopTransaction()
         if (m_money >= totalCost)
         {
             m_money -= totalCost;
-            (m_webTerrainTrial ? m_foodCount : m_storedFoodCount) += count;
+            ((m_webTerrainTrial && !m_webCampaign) ? m_foodCount : m_storedFoodCount) += count;
             SaveProgress();
             ShowCenterNotification(u8"食料を購入しました。");
         }
@@ -1436,7 +1457,7 @@ void SceneNaraku::ExecuteShopTransaction()
             // iがcount未満の範囲を順に処理する。各回で push_backを処理する。
             for (int i = 0; i < count; ++i)
             {
-                (m_webTerrainTrial ? m_waterBottles : m_storedWaterBottles).push_back(WaterBottle());
+                ((m_webTerrainTrial && !m_webCampaign) ? m_waterBottles : m_storedWaterBottles).push_back(WaterBottle());
             }
 
             SaveProgress();
@@ -1453,7 +1474,7 @@ void SceneNaraku::ExecuteShopTransaction()
             // iがcount未満の範囲を順に処理する。各回で push_backを処理する。
             for (int i = 0; i < count; ++i)
             {
-                (m_webTerrainTrial ? m_cookingKits : m_storedCookingKits).push_back(CookingKit());
+                ((m_webTerrainTrial && !m_webCampaign) ? m_cookingKits : m_storedCookingKits).push_back(CookingKit());
             }
 
             SaveProgress();
@@ -1466,7 +1487,8 @@ void SceneNaraku::ExecuteShopTransaction()
         if (m_money >= totalCost)
         {
             m_money -= totalCost;
-            auto& lights = m_webTerrainTrial ? m_portableLights : m_storedPortableLights;
+            auto& lights = (m_webTerrainTrial && !m_webCampaign) ? m_portableLights : m_storedPortableLights;
+
             // iがcount未満の範囲を順に処理する。各回で push_backを処理する。
             for (int i = 0; i < count; ++i) lights.push_back(PortableLight());
             SaveProgress();
@@ -2027,6 +2049,7 @@ void SceneNaraku::DrawArmoryPurchaseModal()
                 if (m_webTerrainTrial && m_equippedWeapon != tier && ImGui::Button(u8"装備する"))
                 {
                     m_equippedWeapon = tier;
+                    if (m_webCampaign) SaveProgress();
                     ImGui::CloseCurrentPopup();
                 }
             }
@@ -2124,7 +2147,12 @@ void SceneNaraku::DrawArmoryPurchaseModal()
 
                 if (m_webTerrainTrial && equipped != tier && ImGui::Button(u8"装備する"))
                 {
+                    const float oldHp = GetMaxHp();
+                    const float oldStamina = GetMaxStamina();
+                    const float oldMental = GetMaxMental();
                     equipped = tier;
+                    PreserveResourceRatios(oldHp, oldStamina, oldMental);
+                    if (m_webCampaign) SaveProgress();
                     ImGui::CloseCurrentPopup();
                 }
             }
@@ -2246,7 +2274,8 @@ void SceneNaraku::DrawRestaurant()
             SaveProgress();
             ShowCenterNotification(u8"安全な水を飲みました。");
         }
-        auto& bottles = m_webTerrainTrial ? m_waterBottles : m_storedWaterBottles;
+
+        auto& bottles = (m_webTerrainTrial && !m_webCampaign) ? m_waterBottles : m_storedWaterBottles;
         // emptyBottle は find_if から取得した emptyBottle。後続処理を続けられるか判定するために使う。
         const auto emptyBottle = std::find_if(bottles.begin(), bottles.end(),
             [](const WaterBottle& bottle) { return bottle.amount <= 0.0f; });

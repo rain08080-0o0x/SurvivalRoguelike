@@ -13,6 +13,7 @@ using namespace SceneNarakuImplementation;
 void SceneNaraku::UpdateFrameEffects()
 {
     m_centerNotificationTimer = std::max(0.0f, m_centerNotificationTimer - kDt);
+    m_weightWarningTimer = std::max(0.0f, m_weightWarningTimer - kDt);
     m_characterAnimationTime += kDt;
 
     // m_jumpEffectsの要素数分を順に処理する。各回で effect.remainingTimeを更新する。
@@ -247,6 +248,12 @@ void SceneNaraku::UpdateExplore(float dt)
 
     // 入力に応じてプレイヤーの移動と行動制限を更新します。
     UpdateMovement(dt);
+    // 門で準備せず下り道を歩いた場合も、地上のチェックポイントを確定してから出撃する。
+    if (m_webCampaign && !m_webDiveActive && !IsWebTerrainSurface(m_player.feetWorldY))
+    {
+        StartDive(1);
+        if (!m_webDiveActive) { PlaceWebCampaignAtGate(false); return; }
+    }
     UpdateMentalAbilities(dt);
 
     // 攻撃タイマーとスタミナ回復を更新します。
@@ -254,8 +261,11 @@ void SceneNaraku::UpdateExplore(float dt)
 
     // 採掘中なら採掘タイマーを進めます。
     UpdateMining(dt);
-    UpdateHunger(dt);
-    UpdateHydration(dt);
+    if (!m_webCampaign || m_webDiveActive)
+    {
+        UpdateHunger(dt);
+        UpdateHydration(dt);
+    }
     UpdateCooking(dt);
     UpdateFishing(dt);
 
@@ -302,7 +312,9 @@ void SceneNaraku::UpdateExplore(float dt)
         RefreshPromotionQuestAvailability();
         SaveProgress();
     }
-    m_result.staySecondsByDepth[static_cast<std::size_t>(currentDepth - 1)] += dt;
+
+    if (!m_webCampaign || !IsWebTerrainSurface(m_player.feetWorldY))
+        m_result.staySecondsByDepth[static_cast<std::size_t>(currentDepth - 1)] += dt;
 
     // Fキーで帰還、ロープ、拾う、採掘のいずれかを試します。
     if (IsActionInteractTrigger() && m_fishingPhase == FishingPhase::None) TryInteract();
@@ -1178,7 +1190,7 @@ void SceneNaraku::UpdateMovement(float dt)
         {
             if (!m_heavyRunNotificationShown)
             {
-                ShowCenterNotification(u8"重すぎて走れない！");
+                ShowWeightActionBlocked(u8"重量超過で走れません。");
                 m_heavyRunNotificationShown = true;
             }
         }
@@ -1598,7 +1610,8 @@ void SceneNaraku::UpdateMeleeAttack(float dt)
 // 壁昇降から着地した直後も、消費したフレーム内での回復を防ぐ。
 void SceneNaraku::UpdateStaminaRecovery(float dt)
 {
-    if (m_player.stamina >= GetMaxStamina() || m_player.attackTimer > 0.0f || m_miningIndex >= 0)
+    if (m_webClimbing || m_webWallMoved || m_player.stamina >= GetMaxStamina() ||
+        m_player.attackTimer > 0.0f || m_miningIndex >= 0)
     {
         return;
     }
@@ -1622,6 +1635,9 @@ void SceneNaraku::UpdateAction(float dt)
     m_rationFullnessWardTimer = std::max(0.0f, m_rationFullnessWardTimer - dt);
     m_rationHydrationPenaltyTimer = std::max(0.0f, m_rationHydrationPenaltyTimer - dt);
     m_unknownWeaponCooldownTimer = std::max(0.0f, m_unknownWeaponCooldownTimer - dt);
+
+    // 壁をつかんでいる間は攻撃入力で向きを変えない。
+    if (m_webClimbing || m_webWallMoved) return;
 
     // 条件 (const auto* visualAttack = NarakuCombat::FindAttack(m_combatCatalog, m_player.vis など を確認する。
     if (const auto* visualAttack = NarakuCombat::FindAttack(m_combatCatalog, m_player.visualAttackId))
@@ -1934,6 +1950,12 @@ void SceneNaraku::UpdateUpperLoad(float dt)
         : m_player.feetWorldY;
     if (IsWebTerrainSurface(currentWorldY))
     {
+        if (m_webTerrainUnderground && m_player.grounded && m_player.hp > 0.0f)
+        {
+            m_webTerrainUnderground = false;
+            if (!m_webCampaign) UpdatePromotionQuestReturn(m_inventory);
+        }
+
         m_player.upperLoad = 0.0f;
         m_upperLoadAscentRemainder = 0.0f;
         m_upperLoadRecovering = true;
@@ -1944,6 +1966,8 @@ void SceneNaraku::UpdateUpperLoad(float dt)
 
     // ascent は ascentを保持し、条件を満たすか判定するために使う。
     const float ascent = currentWorldY - m_player.previousWorldY;
+
+    if (m_webTerrainTrial) m_webTerrainUnderground = true;
 
     // m_upperLoadRecoveringを更新する。
     m_upperLoadRecovering = ascent <= 0.0f;
@@ -1975,16 +1999,10 @@ void SceneNaraku::UpdateUpperLoad(float dt)
 // Catch ロープ While Fallingの条件を満たす場合に処理する。
 bool SceneNaraku::TryCatchRopeWhileFalling()
 {
-    if (m_player.grounded || m_player.onRope || m_player.verticalSpeed >= 0.0f)
-    {
-        return false;
-    }
-
-    // ロープ 進行状況を用意する。
-    // ropeProgress は ロープ 進捗を保持し、FindFallingRopeIndex に渡すときに使う。
+    // 接触したロープ上の位置を受け取り、掴まった直後の足元を決める。
     float ropeProgress = 0.0f;
-    // ropeIndex は ロープ インデックスを保持し、配列や一覧の参照位置を指定する。
-    const int ropeIndex = FindFallingRopeIndex(kFallingRopeGrabRadius, ropeProgress);
+    const int ropeIndex = FindFallingRopeGrabIndex(ropeProgress);
+
     if (ropeIndex < 0)
     {
         return false;
@@ -2010,62 +2028,115 @@ bool SceneNaraku::TryCatchRopeWhileFalling()
     return true;
 }
 
-// Enter_Nearby_Baseの条件を満たす場合に処理する。
-bool SceneNaraku::TryEnterNearbyBase()
+// 落下中に手が届くロープだけを探す。描画と入力で同じ条件を使う。
+int SceneNaraku::FindFallingRopeGrabIndex(float& progress) const
+{
+    if (m_player.grounded || m_player.onRope || m_player.verticalSpeed >= 0.0f) return -1;
+    return FindFallingRopeIndex(kFallingRopeGrabRadius, progress);
+}
+
+// 現在の床と操作範囲に入る最初の拠点を探す。
+const NarakuMap::BasePoint* SceneNaraku::FindNearbyInteractableBase() const
 {
 #if !defined(NARAKU_EDITOR_BUILD)
-    // m_runtimeMap.basesの要素数分を順に処理する。各回で モードを更新する。
-    for (const NarakuMap::BasePoint& base : m_runtimeMap.bases)
+    for (const auto& base : m_runtimeMap.bases)
     {
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, base.layerId);
-        if (layerIndex < 0 ||
-            std::fabs(m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)].layerDepth - m_player.depth) > 0.35f ||
-            !IsNear(m_player.pos, { base.xz.x, base.xz.z }, kInteractRange))
-        {
-            continue;
-        }
-        m_mode = base.type == NarakuMap::BaseType::SecondBase ? Mode::SecondBase : Mode::ForwardBase;
-        return true;
+
+        if (layerIndex >= 0 &&
+            std::fabs(m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)].layerDepth - m_player.depth) <= 0.35f &&
+            IsNear(m_player.pos, {base.xz.x, base.xz.z}, kInteractRange)) return &base;
     }
 #endif
-    return false;
+    return nullptr;
 }
 
-// Use Nearby レイヤー 出入口の条件を満たす場合に処理する。
+bool SceneNaraku::TryEnterNearbyBase()
+{
+    const auto* base = FindNearbyInteractableBase();
+
+    if (!base) return false;
+    m_mode = base->type == NarakuMap::BaseType::SecondBase ? Mode::SecondBase : Mode::ForwardBase;
+    return true;
+}
+
+// 層間口の候補を配置順に探す。使用可否の処理は候補を選んだ後に行う。
+int SceneNaraku::FindNearbyLayerGateIndex() const
+{
+    for (int index = 0; index < static_cast<int>(m_layerGates.size()); ++index)
+    {
+        const auto& gate = m_layerGates[static_cast<std::size_t>(index)];
+        const Vec2 point = gate.isEntry ? gate.ropePos : gate.loadPos;
+
+        if (IsNear(m_player.pos, point, kInteractRange) && std::fabs(m_player.depth - gate.depth) <= 0.35f)
+            return index;
+    }
+
+    return -1;
+}
+
 bool SceneNaraku::TryUseNearbyLayerGate()
 {
-    // gateIndexがstatic_cast<int>(m_layerGates.size())未満の範囲を順に処理する。各回で Use レイヤー 出入口の条件を満たす場合に処理する。
-    for (int gateIndex = 0; gateIndex < static_cast<int>(m_layerGates.size()); ++gateIndex)
-    {
-        const LayerGateState& gate = m_layerGates[gateIndex];
-        // interactPoint は interact 地点を保持し、条件を満たすか判定するために使う。
-        const Vec2 interactPoint = gate.isEntry ? gate.ropePos : gate.loadPos;
-        if (IsNear(m_player.pos, interactPoint, kInteractRange) &&
-            std::fabs(m_player.depth - gate.depth) <= 0.35f)
-        {
-            TryUseLayerGate(gateIndex);
-            return true;
-        }
-    }
-    return false;
+    const int gateIndex = FindNearbyLayerGateIndex();
+
+    if (gateIndex < 0) return false;
+    TryUseLayerGate(gateIndex);
+    return true;
 }
 
-// Open 帰還 Confirmationの条件を満たす場合に処理する。
-bool SceneNaraku::TryOpenReturnConfirmation()
+bool SceneNaraku::CanOpenReturnConfirmation() const
 {
-    // canReturnHere は canReturnHereのフラグ。条件分岐の切り替えに使う。
+    if (m_webCampaign) return m_webDiveActive && IsNearWebReturnGate();
     const bool canReturnHere = m_hookTrial || m_webTerrainTrial || (m_currentAreaIndex >= 0 &&
         m_currentAreaIndex < static_cast<int>(m_areas.size()) && m_areas[m_currentAreaIndex].canReturn);
-    if (!canReturnHere || !IsNear(m_player.pos, m_returnPoint, kReturnRange) ||
-        std::fabs(m_player.depth - m_returnDepth) > 0.35f ||
-        (m_webTerrainTrial && std::fabs(m_player.feetWorldY - m_webTerrainReturnY) > 1.0f))
-    {
-        return false;
-    }
+    return canReturnHere && IsNear(m_player.pos, m_returnPoint, kReturnRange) &&
+        std::fabs(m_player.depth - m_returnDepth) <= 0.35f &&
+        (!m_webTerrainTrial || std::fabs(m_player.feetWorldY - m_webTerrainReturnY) <= 1.0f);
+}
 
-    // モードを更新する。
+bool SceneNaraku::TryOpenReturnConfirmation()
+{
+    if (!CanOpenReturnConfirmation()) return false;
     m_mode = Mode::ReturnConfirm;
     return true;
+}
+
+// 入力と同じ優先順で判定し、実際に掴まる位置を強調表示へ渡す。
+SceneNaraku::RopeGrabKind SceneNaraku::FindRopeGrabTarget(DirectX::XMFLOAT3& marker) const
+{
+    if (m_mode != Mode::Explore || !CanInteractInField() || m_player.onRope || FindNearbyWebTerrainFacility())
+        return RopeGrabKind::None;
+
+    const int landingIndex = FindWebTerrainRopeLanding();
+
+    if (landingIndex >= 0)
+    {
+        const auto& landing = m_webTerrainLandings[static_cast<std::size_t>(landingIndex)];
+        marker = {landing.x, landing.y + 1.25f, landing.z};
+        return RopeGrabKind::Web;
+    }
+
+    float progress = 0.0f;
+    int ropeIndex = FindFallingRopeGrabIndex(progress);
+    const bool falling = ropeIndex >= 0;
+
+    if (!falling)
+    {
+        if (FindNearbyInteractableBase() || FindNearbyLayerGateIndex() >= 0 || CanOpenReturnConfirmation())
+            return RopeGrabKind::None;
+        ropeIndex = FindNearestRopeIndex(kInteractRange);
+
+        if (ropeIndex < 0) return RopeGrabKind::None;
+
+        const auto& rope = m_ropePoints[static_cast<std::size_t>(ropeIndex)];
+        const float topDistance = Distance(m_player.pos, rope.topPos) + std::fabs(m_player.depth - rope.topDepth);
+        const float bottomDistance = Distance(m_player.pos, rope.bottomPos) + std::fabs(m_player.depth - rope.bottomDepth);
+        progress = bottomDistance < topDistance ? GetBottomRopeGrabProgress(ropeIndex) : 0.0f;
+    }
+
+    const Vec2 position = GetRopePosition(ropeIndex, progress);
+    marker = {position.x, GetRopeWorldY(ropeIndex, progress), position.y};
+    return falling ? RopeGrabKind::Falling : RopeGrabKind::Nearby;
 }
 
 // Toggle Nearby ロープの条件を満たす場合に処理する。
@@ -2139,20 +2210,18 @@ bool SceneNaraku::TryToggleNearbyRope()
     return true;
 }
 
-// Interactの条件を満たす場合に処理する。
+// 牽引中、着地硬直中、採掘中は調べる操作を受け付けない。
+bool SceneNaraku::CanInteractInField() const
+{
+    return !m_hookPulling && m_player.landingRecoveryTimer <= 0.0f && m_miningIndex < 0;
+}
+
 void SceneNaraku::TryInteract()
 {
-    if (m_hookPulling) return;
-
-    // 着地直後の硬直中はインタラクトを受け付けません。
-    if (m_player.landingRecoveryTimer > 0.0f)
+    if (!CanInteractInField()) return;
+    if (m_webClimbing)
     {
-        return;
-    }
-
-    // 採掘中は他のインタラクトを受け付けません。
-    if (m_miningIndex >= 0)
-    {
+        ReleaseWebWall();
         return;
     }
 
@@ -2183,6 +2252,12 @@ void SceneNaraku::TryInteract()
     if (TryEnterNearbyBase()) return;
     if (TryUseNearbyLayerGate()) return;
     if (TryOpenReturnConfirmation()) return;
+    if (m_webCampaign && !m_webDiveActive && IsNearWebReturnGate())
+    {
+        m_mode = Mode::Home;
+        return;
+    }
+    if (m_webTerrainTrial && TryGrabWebWall()) return;
     if (TryToggleNearbyRope()) return;
 
 #if defined(NARAKU_EDITOR_BUILD)
@@ -2286,6 +2361,11 @@ void SceneNaraku::TryInteract()
             (m_webTerrainTrial && std::fabs(m_player.feetWorldY-point.webFloorY)>1.2f) ||
             !IsNear(m_player.pos, point.pos, kInteractRange)) continue;
 
+        if (m_webCampaign && !m_webDiveActive)
+        {
+            ShowCenterNotification(u8"帰還門で潜行準備を開いて出撃してください。");
+            return;
+        }
         // スタミナが足りない場合は採掘を開始しません。
         if (!CanSpendStamina(m_debugPlayerParams.miningCost))
         {
@@ -2319,6 +2399,17 @@ void SceneNaraku::TryInteract()
 }
 
 // 開始 ステップの条件を満たす場合に処理する。
+// 短い間隔の連打で通知とログを積み増さない。
+void SceneNaraku::ShowWeightActionBlocked(const char* message)
+{
+    if (m_weightWarningTimer > 0.0f ||
+        (m_centerNotificationTimer > 0.0f && m_centerNotification == message)) return;
+    m_weightWarningTimer = 0.55f;
+    ShowCenterNotification(message);
+    AddMessage(message);
+}
+
+// 回避ステップの可否を判定し、可能ならスタミナを消費する。
 void SceneNaraku::TryStartStep()
 {
     if (m_player.attackTimer > 0.0f)
@@ -2338,8 +2429,7 @@ void SceneNaraku::TryStartStep()
     // 重量100%以上ではステップ不可です。
     if (GetCurrentWeight() >= GetMaxWeight())
     {
-        AddMessage(u8"重量が重すぎてステップできません。");
-        ShowCenterNotification(u8"重すぎてステップができない！");
+        ShowWeightActionBlocked(u8"重量超過でステップできません。");
         return;
     }
 
@@ -2370,7 +2460,11 @@ void SceneNaraku::TryStartJump()
     if (m_player.onRope) return;
 
     // 重量100%以上ではジャンプ不可です。
-    if (GetCurrentWeight() >= GetMaxWeight()) { AddMessage(u8"重量が重すぎてジャンプできません。"); return; }
+    if (GetCurrentWeight() >= GetMaxWeight())
+    {
+        ShowWeightActionBlocked(u8"重量超過でジャンプできません。");
+        return;
+    }
 
     // スタミナ不足ならジャンプ不可です。
     if (!CanSpendStamina(m_debugPlayerParams.jumpCost)) { AddMessage(u8"スタミナが足りないためジャンプできません。"); return; }
@@ -2666,28 +2760,31 @@ void SceneNaraku::TriggerUpperLoad()
         AddMessage(message.str());
     };
 
+    // 試作では深度別の基準値を防具で軽減する。通常潜行は従来のレベル補間を使う。
+    const float exposure = m_webTerrainTrial ? 1.0f - GetWebTerrainProtection() : 1.0f;
+
     // 発症した深度で効果を切り替える。第一層から第三層は精神力と視界、第四層は割合ダメージ、第五層は盲目と移動時の負荷を扱う。
     switch (depth)
     {
     case 1:
         applyMentalAndVision(
-            GetLevelInterpolatedValue(kUpperLoadFirstMentalLoss, m_level),
-            GetLevelInterpolatedValue(kUpperLoadFirstVisionOcclusion, m_level));
+            (m_webTerrainTrial ? 5.0f * exposure : GetLevelInterpolatedValue(kUpperLoadFirstMentalLoss, m_level)),
+            (m_webTerrainTrial ? 0.25f * exposure : GetLevelInterpolatedValue(kUpperLoadFirstVisionOcclusion, m_level)));
         break;
     case 2:
         applyMentalAndVision(
-            GetLevelInterpolatedValue(kUpperLoadSecondMentalLoss, m_level),
-            GetLevelInterpolatedValue(kUpperLoadSecondVisionOcclusion, m_level));
+            (m_webTerrainTrial ? 18.0f * exposure : GetLevelInterpolatedValue(kUpperLoadSecondMentalLoss, m_level)),
+            (m_webTerrainTrial ? 0.50f * exposure : GetLevelInterpolatedValue(kUpperLoadSecondVisionOcclusion, m_level)));
         break;
     case 3:
         applyMentalAndVision(
-            GetLevelInterpolatedValue(kUpperLoadSecondMentalLoss, m_level) * 1.5f,
-            GetLevelInterpolatedValue(kUpperLoadSecondVisionOcclusion, m_level));
+            (m_webTerrainTrial ? 27.0f * exposure : GetLevelInterpolatedValue(kUpperLoadSecondMentalLoss, m_level) * 1.5f),
+            (m_webTerrainTrial ? 0.60f * exposure : GetLevelInterpolatedValue(kUpperLoadSecondVisionOcclusion, m_level)));
         break;
     case 4:
     {
         // damageRatio は GetLevelInterpolatedValue から取得した ダメージ 比率。後続の計算や参照に使う。
-        const float damageRatio = GetLevelInterpolatedValue(kUpperLoadFourthDamageRatios, m_level);
+        const float damageRatio = (m_webTerrainTrial ? 0.30f * exposure : GetLevelInterpolatedValue(kUpperLoadFourthDamageRatios, m_level));
         // damage は ダメージを保持し、条件を満たすか判定するために使う。
         const float damage = GetMaxHp() * damageRatio / kUpperLoadLimit;
 
@@ -2719,8 +2816,9 @@ void SceneNaraku::TriggerUpperLoad()
     {
         // wasActive は was 有効のフラグ。条件分岐の切り替えに使う。
         const bool wasActive = m_upperLoadFifthTimer > 0.0f;
-        m_upperLoadFifthTimer += GetLevelInterpolatedValue(kUpperLoadFifthDurations, m_level) / kUpperLoadLimit;
-        m_upperLoadFifthDamageRatio = GetLevelInterpolatedValue(kUpperLoadFifthDamageRatios, m_level);
+        m_upperLoadFifthTimer += GetFifthUpperLoadDuration() / kUpperLoadLimit;
+        m_upperLoadFifthDamageRatio = (m_webTerrainTrial ? 0.55f * exposure : GetLevelInterpolatedValue(kUpperLoadFifthDamageRatios, m_level));
+
         if (!wasActive) m_upperLoadFifthDamageCooldown = 0.0f;
         AddMessage(u8"上昇負荷が発症し、盲目と移動負荷が発生しました。");
         break;
@@ -2729,6 +2827,13 @@ void SceneNaraku::TriggerUpperLoad()
     default:
         break;
     }
+}
+
+// 第五層の盲目時間は発症と画面の暗転率で同じ基準を使う。
+float SceneNaraku::GetFifthUpperLoadDuration() const
+{
+    return m_webTerrainTrial ? 10.0f * (1.0f - GetWebTerrainProtection())
+        : GetLevelInterpolatedValue(kUpperLoadFifthDurations, m_level);
 }
 
 // Upper_Load_Effectsの状態を進める。
@@ -2810,7 +2915,7 @@ void SceneNaraku::UpdateHunger(float dt)
     m_player.stamina = std::min(m_player.stamina, GetMaxStamina());
 
     // 条件 (m_player.knockbackTimer <= 0.0f && m_lastFrameMovementDistance > 0.0f) を確認する。
-    if (m_player.knockbackTimer <= 0.0f && m_lastFrameMovementDistance > 0.0f)
+    if (!m_webTerrainTrial && m_player.knockbackTimer <= 0.0f && m_lastFrameMovementDistance > 0.0f)
     {
         // index は インデックスを保持し、配列や一覧の参照位置を指定する。
         const std::size_t index = static_cast<std::size_t>(depth - 1);
@@ -2937,6 +3042,7 @@ void SceneNaraku::UpdateCooking(float dt)
 // Mental_Abilitiesの状態を進める。
 void SceneNaraku::UpdateMentalAbilities(float dt)
 {
+    if (m_webTerrainTrial) return;
     m_upperLoadWardTimer = std::max(0.0f, m_upperLoadWardTimer - dt);
     m_miningSenseTimer = std::max(0.0f, m_miningSenseTimer - dt);
 
@@ -2977,6 +3083,7 @@ void SceneNaraku::UpdateMentalAbilities(float dt)
 // Show 中心 Notificationを処理する。m_player.mentalを更新する。
 void SceneNaraku::ActivateMiningSense()
 {
+    if (m_webTerrainTrial) return;
     if (m_level < 30) { ShowCenterNotification(u8"Lv30で解放されます。"); return; }
     // cost は costを保持し、条件を満たすか判定するために使う。
     const float cost = 15.0f * GetMentalAbilityDepthMultiplier(GetCurrentDepth()) *
@@ -3025,6 +3132,7 @@ void SceneNaraku::ActivateMiningSense()
 // Show 中心 Notificationを処理する。m_player.mentalを更新する。
 void SceneNaraku::ActivateUpperLoadWard()
 {
+    if (m_webTerrainTrial) return;
     if (m_level < 30) { ShowCenterNotification(u8"Lv30で解放されます。"); return; }
     // depth は GetCurrentDepth から取得した 深度。GetMentalAbilityDepthMultiplier に渡すときに使う。
     const int depth = GetCurrentDepth();
@@ -3040,6 +3148,7 @@ void SceneNaraku::ActivateUpperLoadWard()
 // Prevent_Upper_Loadの条件を満たす場合に処理する。
 bool SceneNaraku::TryPreventUpperLoad()
 {
+    if (m_webTerrainTrial) return false;
     if (GetCurrentDepth() >= 6 && TryConsumeFatalUpperLoadCartridge()) return true;
     if (m_upperLoadWardTimer <= 0.0f) return false;
     AddMessage(u8"安定化の力が上昇負荷を防ぎました。");
@@ -3444,7 +3553,12 @@ void SceneNaraku::UpdateRespawns(float dt)
     {
         if (enemy.alive || !IsInWebTerrainRange(enemy.pos.x, enemy.feetWorldY, enemy.pos.y)) continue;
         enemy.respawnTimer = std::max(0.0f, enemy.respawnTimer - dt);
-        if (enemy.respawnTimer <= 0.0f) RespawnEnemy(enemy);
+
+        if (enemy.respawnTimer <= 0.0f)
+        {
+            if (m_webCampaign) enemy = m_webEnemySpawns[static_cast<std::size_t>(&enemy - m_enemies.data())];
+            else RespawnEnemy(enemy);
+        }
     }
 
     // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で enemy.respawnTimerを更新する。
@@ -3553,6 +3667,7 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
     // すでに死亡リザルト中なら二重処理を防ぎます。
     if (m_mode == Mode::DeathResult)
     {
+        if (m_webTerrainTrial) return;
         // extraLoss は extraLossを保持し、条件を満たすか判定するために使う。
         const int extraLoss = std::max(0, GetDeathLevelLoss(cause) - GetDeathLevelLoss(m_pendingDeathCause));
         // oldHp は GetMaxHp から取得した old HP。PreserveResourceRatios に渡すときに使う。
@@ -3681,7 +3796,12 @@ void SceneNaraku::StartDeath(const char* reason, DeathCause cause)
 
     if (cause == DeathCause::Starvation) m_fullness = 50.0f;
 
-    // 死亡リザルトモードへ移行します。
+    // 死亡精算を確定した後は、続行時も地上または回収結果へ戻る。
+    if (m_webCampaign)
+    {
+        EndWebCampaignDive();
+        PlaceWebCampaignAtGate(true);
+    }
     CommitModeAfterSave(Mode::DeathResult, PresentationScene::Dive);
 }
 
@@ -3793,7 +3913,8 @@ void SceneNaraku::ResolveDeathRecovery(bool recover)
 // 帰還を完了する。
 void SceneNaraku::FinishReturn()
 {
-    if (m_hookTrial || m_webTerrainTrial)
+    if (m_webCampaign && (!m_webDiveActive || m_mode != Mode::ReturnConfirm)) return;
+    if (m_hookTrial || (m_webTerrainTrial && !m_webCampaign))
     {
         SceneManager::ChangeScene(SceneManager::SCENE_TITLE);
         return;
@@ -3884,6 +4005,7 @@ void SceneNaraku::FinishReturn()
 
     // 帰還リザルトモードへ移行します。
     m_firstReturnComplete = true;
+    if (m_webCampaign) EndWebCampaignDive();
     CommitModeAfterSave(Mode::ReturnResult, PresentationScene::Dive);
 }
 
@@ -3942,6 +4064,25 @@ void SceneNaraku::StartDive(int targetDepth)
     if (loadoutWeight > GetMaxWeight())
     {
         AddMessage(u8"持ち込み重量が最大重量を超えているため潜行できません。");
+        return;
+    }
+
+    if (m_webCampaign)
+    {
+        if (m_webDiveActive) return;
+        // 持ち込み品を移す前の地上状態を、途中終了時の再開点にする。
+        if (!SaveProgress())
+        {
+            ShowCenterNotification(u8"保存できないため出撃を中止しました。");
+            return;
+        }
+        ApplyWebCampaignWeek();
+        m_diveWorldSeed = m_weekSeed;
+        m_result = {};
+        m_runRelicAcquisitionDepths.clear();
+        ApplyDiveLoadout();
+        m_webDiveActive = true;
+        m_mode = Mode::Explore;
         return;
     }
 
@@ -4198,6 +4339,19 @@ void SceneNaraku::CompleteStartDive()
     }
 
     m_diedSinceLastDive = false;
+    ApplyDiveLoadout();
+
+    if (CommitModeAfterSave(Mode::Explore, sourceScene))
+    {
+        BeginDepthDirectionAnimation(m_pendingDiveDepth);
+        UpdateImportantQuestArrival();
+        SaveProgress();
+    }
+}
+
+// 積み込み指定を地上在庫から今回の所持品へ移す。
+void SceneNaraku::ApplyDiveLoadout()
+{
     m_foodCount = m_loadoutFoodCount;
     m_storedFoodCount -= m_loadoutFoodCount;
     m_loadoutFoodCount = 0;
@@ -4293,18 +4447,14 @@ void SceneNaraku::CompleteStartDive()
 
         m_loadoutRelics[i] = 0;
     }
-    if (CommitModeAfterSave(Mode::Explore, sourceScene))
-    {
-        BeginDepthDirectionAnimation(m_pendingDiveDepth);
-        UpdateImportantQuestArrival();
-        SaveProgress();
-    }
+
 }
 
 // Change シーンを処理する。loadout Food 件数を更新する。
 void SceneNaraku::RestartAfterDeath()
 {
-    if (m_hookTrial || m_webTerrainTrial)
+    if (m_webCampaign) { EnterSurface(false); m_mode = Mode::Home; return; }
+    if (m_hookTrial || (m_webTerrainTrial && !m_webCampaign))
     {
         SceneManager::ChangeScene(SceneManager::SCENE_TITLE);
         return;
@@ -4331,11 +4481,13 @@ void SceneNaraku::RestartAfterDeath()
 // Change シーンを処理する。Fail 有効 Promotion 依頼を処理する。
 void SceneNaraku::AbandonDive()
 {
-    if (m_hookTrial || m_webTerrainTrial)
+    if (m_hookTrial || (m_webTerrainTrial && !m_webCampaign))
     {
         SceneManager::ChangeScene(SceneManager::SCENE_TITLE);
         return;
     }
+
+    if (m_webCampaign && !m_webDiveActive) { m_mode = Mode::Explore; return; }
     if (m_mode == Mode::Home || m_mode == Mode::GeneralShop || m_mode == Mode::Armory || m_mode == Mode::Restaurant) return;
     FailActivePromotionQuest();
     ApplyAbandonPenalty();
@@ -4360,8 +4512,16 @@ void SceneNaraku::AbandonDive()
     m_cartridgeCount = 0;
     m_waterBottles.clear();
     m_cookingKits.clear();
+    if (m_webCampaign) ReturnCarriedLightsToStorage();
     m_portableLights.clear();
     m_portableLightOn = false;
+    if (m_webCampaign)
+    {
+        EndWebCampaignDive();
+        PlaceWebCampaignAtGate(false);
+        CommitModeAfterSave(Mode::Home, PresentationScene::Dive);
+        return;
+    }
     CaptureWeeklyWorld();
 
     if (BuildSurfaceRuntime(false)) CommitModeAfterSave(Mode::Home, PresentationScene::Dive);

@@ -105,6 +105,8 @@ namespace SceneNarakuImplementation
     constexpr const wchar_t* kProgressDirectory = L"Assets/Save";
     // kProgressPath は k 進捗 パスの固定値。対応する処理の既定値や計算の基準にする。
     constexpr const wchar_t* kProgressPath = L"Assets/Save/naraku_save.dat";
+    constexpr const wchar_t* kWebProgressPath = L"Assets/Save/naraku_web_save.dat";
+    constexpr const wchar_t* kWebProgressTempPath = L"Assets/Save/naraku_web_save.tmp";
     // kProgressTempPath は k 進捗 Temp パスの固定値。対応する処理の既定値や計算の基準にする。
     constexpr const wchar_t* kProgressTempPath = L"Assets/Save/naraku_save.tmp";
     // kWeeklyWorldDirectory は kWeeklyWorldDirectoryの固定値。対応する処理の既定値や計算の基準にする。

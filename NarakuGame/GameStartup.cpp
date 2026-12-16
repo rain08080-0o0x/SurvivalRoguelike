@@ -194,7 +194,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
     // verifyWebTerrain は verify Web 地形のフラグ。条件分岐の切り替えに使う。
     const bool verifyWebTerrain = commandLine != nullptr &&
         std::strstr(commandLine, "--verify-web-terrain") != nullptr;
-    if (!verifyWebTerrain) MigrateLegacySaveIfNeeded();
+    const bool verifyCampaignStart = commandLine && std::strstr(commandLine, "--verify-web-campaign-start");
+    const bool verifyCampaignContinue = commandLine && std::strstr(commandLine, "--verify-web-campaign-continue");
+    const bool verifying = verifyWebTerrain || verifyCampaignStart || verifyCampaignContinue;
+    if (!verifying) MigrateLegacySaveIfNeeded();
     // windowClass は ウィンドウ Classを保持し、条件を満たすか判定するために使う。
     WNDCLASSEXW windowClass = {};
     windowClass.cbSize = sizeof(WNDCLASSEXW);
@@ -230,7 +233,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
     }
 
     // Show ウィンドウを処理する。
-    ShowWindow(g_window, verifyWebTerrain ? SW_HIDE : commandShow);
+    ShowWindow(g_window, verifying ? SW_HIDE : commandShow);
     UpdateWindow(g_window);
     // client は clientを保持し、GetClientRect に渡すときに使う。
     RECT client = {};
@@ -243,15 +246,17 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
     }
 
     // 条件 (verifyWebTerrain) を確認する。
-    if (verifyWebTerrain)
+    if (verifying)
     {
         // error は エラーを保持し、VerifyWebTerrainTrial に渡すときに使う。
         std::string error;
         // verified は verifiedのフラグ。判定結果として呼び出し元に返す。
-        const bool verified = SceneNaraku::VerifyWebTerrainTrial(error);
+        const bool verified = verifyWebTerrain ? SceneNaraku::VerifyWebTerrainTrial(error)
+            : SceneNaraku::VerifyWebCampaign(verifyCampaignContinue, error);
         CreateDirectoryW(L"Assets/Temp", nullptr);
         // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
-        std::ofstream result("Assets/Temp/web_terrain_result.txt");
+        std::ofstream result(verifyWebTerrain ? "Assets/Temp/web_terrain_result.txt"
+            : "Assets/Temp/web_campaign_result.txt");
         result << (verified ? "OK" : error);
         result.close();
         Uninit();

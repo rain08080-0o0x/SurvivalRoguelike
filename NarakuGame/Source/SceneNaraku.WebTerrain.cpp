@@ -1,4 +1,5 @@
 #include "SceneNarakuImplementation.h"
+#include "NarakuGameSession.h"
 #include "MeshBuffer.h"
 #include "WebTerrainLoadingIndicator.h"
 #include <chrono>
@@ -17,6 +18,9 @@ namespace
     constexpr float kWebRopeRange = 1.4f;
     // kWebRopeSpeed は k Web ロープ 速度の固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kWebRopeSpeed = 7.0f;
+    constexpr float kWebWallSpeed = 2.0f; // 壁に沿った昇降の鉛直速度。
+    constexpr float kWebWallGripHeight = 0.70f; // 足元から手掛かりを探す高さ。
+    constexpr float kWebWallGripExtension = 0.60f;
     // kWebTerrainPrefetch は k Web 地形 Prefetchの固定値。対応する処理の既定値や計算の基準にする。
     constexpr float kWebTerrainPrefetch = 40.0f;
     // kWebTerrainRegions は k Web 地形 Regionsの固定値。_countof に渡すときの基準にする。
@@ -166,7 +170,8 @@ bool SceneNaraku::VerifyWebTerrainTrial(std::string& error)
     // playerAtStart は プレイヤー At 開始を保持し、関連する処理で状態や値を参照するために使う。
     const auto playerAtStart = scene.m_player;
     // farLanding は back から取得した farLanding。後続の計算や参照に使う。
-    const auto farLanding = scene.m_webTerrainLandings.back();
+    const std::size_t mainRopeCount = scene.m_webTerrainRopes.size() - 1;
+    const auto farLanding = scene.m_webTerrainLandings[scene.m_webTerrainRopes[mainRopeCount - 1].bottomLanding];
     // timeBeforeJump は 時間 変更前 Jumpを保持し、条件を満たすか判定するために使う。
     const auto timeBeforeJump = scene.m_gameWeekSeconds;
     scene.m_mode = Mode::Explore;
@@ -702,15 +707,47 @@ bool SceneNaraku::VerifyWebTerrainTrial(std::string& error)
         error = "Unlimited trial light could not be switched off";
         return false;
     }
-    // testRope は テスト ロープを保持し、条件を満たすか判定するために使う。
-    const auto testRope = [&](int start, int end) {
+
+    // 重量超過でジャンプを止め、連打で別の重量通知に置き換わらないことを確認する。
+    const int previousFood = scene.m_foodCount;
+    const auto previousPlayer = scene.m_player;
+    scene.m_foodCount += static_cast<int>(std::ceil(scene.GetMaxWeight()));
+    scene.m_player.grounded = true;
+    scene.m_player.onRope = false;
+    scene.m_player.landingRecoveryTimer = 0.0f;
+    scene.TryStartJump();
+    const bool jumpBlocked = scene.m_player.grounded &&
+        scene.m_centerNotification == u8"重量超過でジャンプできません。" &&
+        scene.m_weightWarningTimer > 0.0f;
+    scene.ShowWeightActionBlocked(u8"重量超過でステップできません。");
+
+    if (!jumpBlocked || scene.m_centerNotification != u8"重量超過でジャンプできません。")
+    {
+        error = "Weight action feedback or repeat suppression failed";
+        return false;
+    }
+
+    scene.m_foodCount = previousFood;
+    scene.m_player = previousPlayer;
+    scene.m_weightWarningTimer = 0.0f;
+
+    // 各固定ロープを上下に移動して反対側の足場へ着地することを確認する。
+    const auto testRope = [&](int start, int end, float input) {
         const auto& source = scene.m_webTerrainLandings[start];
         scene.m_player.pos = {source.x, source.z};
         scene.m_player.feetWorldY = source.y;
         scene.m_player.grounded = true;
-        if (!scene.TryUseWebTerrainRope()) return false;
+        // 実際に乗れる固定ロープだけを案内し、着地硬直中は案内を隠す。
+        DirectX::XMFLOAT3 marker{};
+        scene.m_player.landingRecoveryTimer = 0.1f;
+        const auto blocked = scene.FindRopeGrabTarget(marker);
+        scene.m_player.landingRecoveryTimer = 0.0f;
+
+        if (blocked != RopeGrabKind::None ||
+            scene.FindRopeGrabTarget(marker) != RopeGrabKind::Web ||
+            !scene.TryUseWebTerrainRope()) return false;
+        if (scene.FindRopeGrabTarget(marker) != RopeGrabKind::None) return false;
         // input は 入力を保持し、MoveOnWebTerrainRope に渡すときに使う。
-        const float input = end > start ? -1.0f : 1.0f;
         // 継続条件 frame < 3600 && scene.m_player.onRope を満たす間繰り返す。各回で On Web 地形 ロープを移動する。
         for (int frame = 0; frame < 3600 && scene.m_player.onRope; ++frame)
             scene.MoveOnWebTerrainRope(input, 1.0f / 60.0f);
@@ -721,9 +758,22 @@ bool SceneNaraku::VerifyWebTerrainTrial(std::string& error)
             HasWebCheckpointFooting(scene.m_webTerrainCollision, target);
     };
     // scene.m_webTerrainRopesの要素数分を順に処理する。各回で errorを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < scene.m_webTerrainRopes.size(); ++i)
+    const auto& campRope = scene.m_webTerrainRopes.back();
+    const float hpBeforeCamp = scene.m_player.hp;
+
+    if (!testRope(campRope.topLanding, campRope.bottomLanding, -1.0f) ||
+        !testRope(campRope.bottomLanding, campRope.topLanding, 1.0f) ||
+        scene.m_player.hp != hpBeforeCamp)
     {
-        if (!testRope(static_cast<int>(i), static_cast<int>(i + 1)))
+        error = "Could not use the Seeker Camp rope in both directions without damage";
+        return false;
+    }
+
+    for (std::size_t i = 0; i < mainRopeCount; ++i)
+    {
+        const auto& rope = scene.m_webTerrainRopes[i];
+
+        if (!testRope(rope.topLanding, rope.bottomLanding, -1.0f))
         {
             error = "Could not descend Web terrain rope " + std::to_string(i + 1);
             return false;
@@ -752,9 +802,11 @@ bool SceneNaraku::VerifyWebTerrainTrial(std::string& error)
     }
 
     // 継続条件 i > 0 を満たす間繰り返す。各回で errorを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = scene.m_webTerrainRopes.size(); i > 0; --i)
+    for (std::size_t i = mainRopeCount; i > 0; --i)
     {
-        if (!testRope(static_cast<int>(i), static_cast<int>(i - 1)))
+        const auto& rope = scene.m_webTerrainRopes[i - 1];
+
+        if (!testRope(rope.bottomLanding, rope.topLanding, 1.0f))
         {
             error = "Could not ascend Web terrain rope " + std::to_string(i);
             return false;
@@ -766,6 +818,265 @@ bool SceneNaraku::VerifyWebTerrainTrial(std::string& error)
         error = "Web terrain round trip did not return to the forest";
         return false;
     }
+
+    // 試作でレベル値が変動しても、能力値・経験値・Q能力に反映されない。
+    const float initialHp = scene.GetMaxHp();
+    const float initialAttack = scene.GetAttackPower();
+    const float initialMental = scene.m_player.mental;
+    scene.m_level = 100;
+    scene.AwardExp(1000000);
+    scene.ActivateMiningSense();
+    scene.ActivateUpperLoadWard();
+    scene.ApplyDeathPenalty(DeathCause::UpperLoad);
+    scene.ApplyAbandonPenalty();
+
+    if (scene.GetMaxHp() != initialHp || scene.GetAttackPower() != initialAttack ||
+        scene.m_player.mental != initialMental || scene.m_miningSenseTimer > 0.0f ||
+        scene.m_upperLoadWardTimer > 0.0f || scene.m_currentExp != 0 ||
+        scene.m_level100OverflowExp != 0 || scene.m_level != 100)
+    {
+        error = "Web trial still applies level growth, EXP, level penalties or Q abilities";
+        return false;
+    }
+
+    // 防具を替えると最大HPが増え、同じ深度の消耗と上昇負荷が小さくなる。
+    const float initialStaminaCost = scene.GetDepthLevelStaminaConsumptionMultiplier();
+    scene.TriggerUpperLoad();
+    const float mentalLoss = initialMental - scene.m_player.mental;
+    scene.m_player.mental = initialMental;
+    scene.m_equippedHeadArmor = ArmorTier::Iron;
+    scene.m_equippedBodyArmor = ArmorTier::Iron;
+    scene.m_equippedWeapon = WeaponTier::SharpPickaxe;
+    scene.TriggerUpperLoad();
+
+    if (scene.GetMaxHp() <= initialHp || scene.GetAttackPower() <= initialAttack ||
+        scene.GetDepthLevelStaminaConsumptionMultiplier() >= initialStaminaCost ||
+        mentalLoss <= 0.0f || initialMental - scene.m_player.mental >= mentalLoss)
+    {
+        error = "Web trial equipment did not alter combat stats, depth costs and ascent load";
+        return false;
+    }
+
+    // 食事は装備に重ねて適用され、実時間だけ経過すると解除される。
+    const float equippedAttack = scene.GetAttackPower();
+    MealDefinition meal;
+    meal.id = MealId::SpicyCurry;
+    meal.attack = 0.10f;
+    meal.durationDays = 5;
+
+    if (!scene.TryUseMeal(meal) || scene.GetAttackPower() <= equippedAttack)
+    {
+        error = "Web trial meal buff did not apply over equipment";
+        return false;
+    }
+
+    scene.UpdateMealBuff(5.0f * 30.0f * 60.0f);
+
+    if (scene.GetAttackPower() != equippedAttack)
+    {
+        error = "Web trial meal buff did not expire";
+        return false;
+    }
+
+    // 低レベルのまま受注し、対象深度で受注後に拾った旧器を地上へ届ける。
+    scene.m_level = 1;
+    scene.m_maxReachedDepth = 3;
+
+    if (!scene.IsQuestDeskUnlocked() || !scene.AcceptPromotionQuest(0))
+    {
+        error = "Web trial promotion was not available after reaching layer three";
+        return false;
+    }
+
+    scene.m_inventory.clear();
+
+    for (int count = 0; count < scene.GetPromotionQuestRequiredCash(0); ++count)
+    {
+        RelicItem relic;
+        relic.type = RelicType::CashLow;
+        relic.acquisitionOrder = scene.m_nextRelicAcquisitionOrder++;
+        scene.m_runRelicAcquisitionDepths[relic.acquisitionOrder] = 3;
+        scene.m_inventory.push_back(relic);
+    }
+
+    scene.m_webTerrainUnderground = true;
+    scene.m_player.feetWorldY = kWebSurfaceMinimumY;
+    scene.m_player.grounded = false;
+    scene.UpdateUpperLoad(1.0f / 60.0f);
+
+    if (scene.m_promotionQuests[0].status != PromotionQuestStatus::Active)
+    {
+        error = "Web trial promotion settled before landing on the surface";
+        return false;
+    }
+
+    scene.m_player.grounded = true;
+    scene.UpdateUpperLoad(1.0f / 60.0f);
+    scene.ReportPromotionQuest(0);
+
+    if (scene.m_promotionQuests[0].status != PromotionQuestStatus::Claimed ||
+        scene.m_adventurerRank != AdventurerRank::Blue ||
+        scene.m_inventory.size() != static_cast<std::size_t>(scene.GetPromotionQuestRequiredCash(0)))
+    {
+        error = "Web trial promotion did not settle or removed the required relics";
+        return false;
+    }
+
+    using NarakuTerrain::Point;
+    using NarakuTerrain::Face;
+    // 第四層最後の棚から第五層の岸へ、既設ロープを使わず往復する。
+    const auto beforeShoreClimb = scene.m_player;
+    float shoreRim = 0.0f;
+
+    if (!scene.m_webTerrainCollision.FindFloor(103.0f, 98.0f, -365.7f, shoreRim))
+    {
+        error = "Fourth-layer wall route has no starting floor";
+        return false;
+    }
+
+    scene.m_player.pos = {103.0f, 98.0f};
+    scene.m_player.feetWorldY = shoreRim;
+    scene.m_player.facing = {-1.0f, 0.0f};
+    scene.m_player.stamina = scene.GetMaxStamina();
+    scene.m_player.grounded = true;
+
+    if (!scene.TryGrabWebWall())
+    {
+        error = "Could not grab the wall from the fourth-layer cliff";
+        return false;
+    }
+
+    for (int frame = 0; frame < 360 && scene.m_webClimbing; ++frame)
+        scene.MoveOnWebWall(-1.0f, 1.0f / 60.0f);
+    if (!scene.m_player.grounded || scene.m_webClimbing || scene.GetCurrentDepth() != 5 ||
+        scene.m_player.hp != beforeShoreClimb.hp || scene.m_player.onRope)
+    {
+        error = "Could not descend to the fifth-layer shore without falling";
+        return false;
+    }
+
+    scene.m_player.stamina = scene.GetMaxStamina();
+
+    if (!scene.TryGrabWebWall())
+    {
+        error = "Could not grab the wall from the fifth-layer shore";
+        return false;
+    }
+
+    for (int frame = 0; frame < 360 && scene.m_webClimbing; ++frame)
+        scene.MoveOnWebWall(1.0f, 1.0f / 60.0f);
+    if (!scene.m_player.grounded || scene.m_webClimbing || scene.GetCurrentDepth() != 4 ||
+        scene.m_player.hp != beforeShoreClimb.hp || scene.m_player.onRope)
+    {
+        error = "Could not climb back onto the fourth-layer shelf";
+        return false;
+    }
+
+    scene.m_player = beforeShoreClimb;
+    const auto wallFaces = [](float topX) -> std::vector<Face>
+    {
+        const Point bottomA{0.0f, 0.0f, -2.0f}, bottomB{0.0f, 0.0f, 2.0f};
+        const Point topA{topX, 2.0f, -2.0f}, topB{topX, 2.0f, 2.0f};
+        return {{ {bottomA, bottomB, topA} }, { {bottomB, topB, topA} }};
+    };
+    // 210度の境界を挟む二つの壁と、真上にある天井を照合する。
+    NarakuTerrain::ClimbWall grip;
+    scene.m_webTerrainCollision.SetFaces(wallFaces(2.0f * 0.577350269f));
+
+    if (!scene.m_webTerrainCollision.FindClimbWall({0.85f, 0.70f, 0.0f}, {-1, 0, 0}, 0.9f, grip))
+    {
+        error = "Web wall rejected a 30-degree overhang";
+        return false;
+    }
+
+    scene.m_webTerrainCollision.SetFaces(wallFaces(1.30f));
+
+    if (scene.m_webTerrainCollision.FindClimbWall({0.85f, 0.70f, 0.0f}, {-1, 0, 0}, 0.9f, grip))
+    {
+        error = "Web wall accepted a steep overhang";
+        return false;
+    }
+
+    Face ceiling;
+    ceiling.points = {{{-2, 1.5f, -2}, {2, 1.5f, -2}, {0, 1.5f, 2}}};
+    scene.m_webTerrainCollision.SetFaces({ceiling});
+
+    if (scene.m_webTerrainCollision.CanMoveClimber({}, {0, 0.2f, 0}) ||
+        scene.m_webTerrainCollision.FindClimbWall({0.4f, 1.5f, 0}, {-1, 0, 0}, 0.9f, grip))
+    {
+        error = "Web wall climbed through a ceiling";
+        return false;
+    }
+
+    // 垂直壁を下から上り、上の床へ乗り移ってから同じ壁を降りる。
+    auto faces = wallFaces(0.0f);
+    const auto addFloor = [&faces](float left, float right, float y)
+    {
+        Face floor;
+        floor.floor = true;
+        floor.points = {{{left, y, -2}, {right, y, -2}, {left, y, 2}}};
+        faces.push_back(floor);
+        floor.points = {{{right, y, -2}, {right, y, 2}, {left, y, 2}}};
+        faces.push_back(floor);
+    };
+    addFloor(-3.0f, 0.0f, 2.0f);
+    addFloor(0.0f, 3.0f, 0.0f);
+    scene.m_webTerrainCollision.SetFaces(std::move(faces));
+    scene.m_player.pos = {0.4f, 0.0f};
+    scene.m_player.feetWorldY = 0.0f;
+    scene.m_player.facing = {-1, 0};
+    scene.m_player.stamina = scene.GetMaxStamina();
+    const float beforeClimb = scene.m_player.stamina;
+
+    if (!scene.TryGrabWebWall())
+    {
+        error = "Web wall could not be grabbed from the bottom";
+        return false;
+    }
+
+    for (int frame = 0; frame < 90 && scene.m_webClimbing; ++frame)
+        scene.MoveOnWebWall(1.0f, 1.0f / 60.0f);
+    if (!scene.m_player.grounded || scene.m_webClimbing || scene.m_player.feetWorldY != 2.0f ||
+        scene.m_player.stamina >= beforeClimb)
+    {
+        error = "Web wall did not climb onto the upper floor and spend stamina";
+        return false;
+    }
+
+    scene.m_player.facing = {1, 0};
+    const float beforeDescent = scene.m_player.stamina;
+
+    if (!scene.TryGrabWebWall())
+    {
+        error = "Web wall could not be grabbed from the ledge";
+        return false;
+    }
+
+    for (int frame = 0; frame < 90 && scene.m_webClimbing; ++frame)
+        scene.MoveOnWebWall(-1.0f, 1.0f / 60.0f);
+    if (!scene.m_player.grounded || scene.m_webClimbing || scene.m_player.feetWorldY != 0.0f ||
+        scene.m_player.stamina >= beforeDescent)
+    {
+        error = "Web wall did not descend onto the lower floor and spend stamina";
+        return false;
+    }
+
+    if (!scene.TryGrabWebWall())
+    {
+        error = "Web wall could not be re-grabbed";
+        return false;
+    }
+
+    scene.m_player.stamina = 0.0f;
+    scene.UpdateStaminaRecovery(1.0f);
+    scene.MoveOnWebWall(1.0f, 1.0f / 60.0f);
+
+    if (scene.m_webClimbing || scene.m_player.stamina != 0.0f)
+    {
+        error = "Web wall did not release the exhausted player";
+        return false;
+    }
+
     return true;
 }
 
@@ -889,9 +1200,10 @@ bool SceneNaraku::InitializeWebTerrainTrial(WebTerrainStartup data)
     const auto start = route.front();
     // forest は back から取得した forest。後続の計算や参照に使う。
     const auto forest = route.back();
-    ResetDiveRuntimeState(m_money);
     m_progressReady = false;
     m_webTerrainTrial = true;
+    ResetDiveRuntimeState(m_money);
+    m_webTerrainUnderground = false;
     m_webTerrainReturnY = start.y;
     m_webTerrainBoundaryY = forest.y;
     m_player.feetWorldY = start.y;
@@ -912,6 +1224,11 @@ bool SceneNaraku::InitializeWebTerrainTrial(WebTerrainStartup data)
     BuildCurrentAreaRuntime(true);
     m_enemies = std::move(enemies);
     m_miningPoints = std::move(mining);
+    if (m_webCampaign)
+    {
+        m_webEnemySpawns = m_enemies;
+        m_webMiningSpawns = m_miningPoints;
+    }
     m_webTerrainFacilities = std::move(facilities);
     m_runtimeMap.environmentObjects = std::move(models);
     m_startPoint = m_returnPoint = {start.x, start.z};
@@ -926,6 +1243,7 @@ bool SceneNaraku::InitializeWebTerrainTrial(WebTerrainStartup data)
     m_player.grounded = true;
     m_player.verticalSpeed = 0;
     m_player.facing = Normalize(Sub({route[1].x, route[1].z}, m_startPoint));
+    m_webGateFacing = m_player.facing;
     RebuildEnemyBillboardBatch();
     m_ropePoints.clear();
     m_layerGates.clear();
@@ -935,6 +1253,185 @@ bool SceneNaraku::InitializeWebTerrainTrial(WebTerrainStartup data)
     m_worldHalfSize = std::max(m_worldHalfSize, data.worldHalfSize);
     ShowCenterNotification(u8"下り道から森へ。固定ロープを使うと第五層まで往復できます。");
     return true;
+}
+
+void SceneNaraku::EndWebCampaignDive()
+{
+    m_webDiveActive = false;
+    m_miningIndex = m_pendingRelicMiningIndex = -1;
+    m_groundRelics.clear();
+    m_groundFoods.clear();
+    for (auto& point : m_miningPoints) point.outputPending = false;
+}
+
+bool SceneNaraku::VerifyWebCampaign(bool resume, std::string& error)
+{
+    // 検証は実プレイヤーのセーブから分けた作業フォルダでだけ実行する。
+    const auto require = [&](bool result, const char* message)
+    {
+        if (!result) error = message;
+        return result;
+    };
+    if (!require(std::ifstream("Assets/Temp/verify_web_campaign").good(),
+        "Campaign verification requires an isolated working directory")) return false;
+
+    auto& session = NarakuGameSession::Instance();
+    if (!require(session.HasSave() == resume, "Start/Continue save availability is incorrect")) return false;
+    session.BeginLoading(resume);
+    NarakuGameSession::LoadingResult result;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    do
+    {
+        result = session.AdvanceLoading();
+        if (result == NarakuGameSession::LoadingResult::Pending) Sleep(1);
+    } while (result == NarakuGameSession::LoadingResult::Pending &&
+        std::chrono::steady_clock::now() < deadline);
+    if (!require(result == NarakuGameSession::LoadingResult::Ready, "Campaign loading failed")) return false;
+
+    auto& scene = session.GetRuntime();
+    if (!require(scene.m_webCampaign && scene.m_progressReady && scene.IsNearWebReturnGate() &&
+        !scene.m_webDiveActive && !scene.m_miningPoints.empty(),
+        "Campaign did not open at the surface gate")) return false;
+    auto& point = scene.m_miningPoints.front();
+
+    if (!resume)
+    {
+        scene.TryInteract();
+        if (!require(scene.m_mode == Mode::Home, "Gate did not open preparations")) return false;
+        scene.StartDive(1);
+        if (!require(scene.m_webDiveActive, "Could not launch expedition")) return false;
+        scene.m_player.pos = point.pos;
+        scene.m_player.feetWorldY = point.webFloorY;
+        scene.TryInteract();
+        scene.UpdateMining(scene.m_miningDuration + 0.1f);
+        if (!require(scene.m_mode == Mode::RelicPrompt && point.mined, "Could not mine a relic")) return false;
+        scene.PickUpPendingRelic();
+        scene.PlaceWebCampaignAtGate(false);
+        if (!require(scene.TryOpenReturnConfirmation(), "Gate did not open return confirmation")) return false;
+        scene.FinishReturn();
+        if (!require(scene.m_mode == Mode::ReturnResult && !scene.m_webDiveActive &&
+            scene.m_storedInventory.size() == 1 && scene.m_storedInventory.front().stabilized &&
+            scene.m_money > 0 && session.HasSave(), "Return did not settle the item and reward")) return false;
+        scene.EnterSurface(true);
+        if (!require(scene.IsNearWebReturnGate(), "Return result did not reopen the surface")) return false;
+
+        // 探窟中に終了しても、この周回の変更が最後の地上チェックポイントへ混ざらない。
+        scene.StartDive(1);
+        if (!require(scene.m_webDiveActive, "Could not depart after return")) return false;
+        scene.m_storedInventory.clear();
+        point.mined = false;
+        scene.SaveProgress();
+        session.Shutdown();
+        return true;
+    }
+
+    if (!require(scene.m_storedInventory.size() == 1 && scene.m_money > 0 && point.mined &&
+        point.extractionCount == 1, "Continue did not restore the surface checkpoint and mined state")) return false;
+    scene.StartDive(1);
+    if (!require(scene.m_webDiveActive && point.mined, "Redeployment reset mining before the week changed")) return false;
+    scene.m_player.pos = point.pos;
+    scene.m_player.feetWorldY = point.webFloorY;
+    // 敵の配置がない地形でも、更新を遅らせる処理自体を検証できるようにする。
+    if (scene.m_enemies.empty())
+    {
+        auto enemy = scene.CreateEnemy(EnemyType::Charger, scene.GetCurrentDepth(), point.pos);
+        enemy.feetWorldY = point.webFloorY;
+        scene.m_enemies.push_back(enemy);
+        scene.m_webEnemySpawns.push_back(enemy);
+    }
+    scene.m_enemies.front().alive = false;
+    scene.m_enemies.front().respawnTimer = 100.0f;
+    scene.m_promotionQuests[0].status = PromotionQuestStatus::FailedThisWeek;
+    scene.m_gameWeekSeconds = kGameWeekSeconds - 0.01;
+    scene.UpdateWorldClockAndQuests(0.1f);
+    if (!require(scene.m_weekResetPending && point.mined && !scene.m_enemies.front().alive &&
+        scene.m_promotionQuests[0].status == PromotionQuestStatus::FailedThisWeek,
+        "Weekly rollover changed objects or quest availability during the expedition")) return false;
+
+    scene.m_inventory.push_back(scene.CreateRelic(RelicType::CashLow, "campaign-test"));
+    scene.AbandonDive();
+    if (!require(scene.m_mode == Mode::Home && !scene.m_webDiveActive && scene.m_inventory.empty() &&
+        scene.m_storedInventory.size() == 1 && scene.m_weekResetPending,
+        "Abandon did not discard cargo and preserve the queued weekly reset")) return false;
+    scene.StartDive(1);
+    if (!require(scene.m_webDiveActive && !scene.m_weekResetPending && !scene.m_miningPoints.front().mined &&
+        scene.m_enemies.front().alive && scene.m_promotionQuests[0].status != PromotionQuestStatus::FailedThisWeek,
+        "Redeployment did not apply the queued weekly reset")) return false;
+    scene.m_inventory.push_back(scene.CreateRelic(RelicType::CashLow, "campaign-test"));
+    scene.StartDeath(u8"検証用の死亡", DeathCause::Fall);
+    if (!require(scene.m_mode == Mode::DeathResult && scene.m_deathRecoveryPending && !scene.m_webDiveActive &&
+        scene.m_inventory.empty() && scene.IsNearWebReturnGate(),
+        "Death did not save the recovery result and return position")) return false;
+    scene.ResolveDeathRecovery(false);
+    scene.EnterSurface(false);
+    if (!require(!scene.m_deathRecoveryPending && scene.m_storedInventory.size() == 1 && scene.IsNearWebReturnGate(),
+        "Death recovery decision did not return to the surface")) return false;
+    scene.StartDive(1);
+    if (!require(scene.m_webDiveActive && scene.m_inventory.empty(), "Could not redeploy after death")) return false;
+    session.Shutdown();
+    return true;
+}
+
+bool SceneNaraku::FinishWebCampaignLoading(bool loadExisting)
+{
+    // 地形と配置を先に作り、セーブした周回状態を初期配置に重ねる。
+    if (loadExisting ? !LoadProgress() : !SaveProgress()) return false;
+    m_progressReady = true;
+    m_mode = m_deathRecoveryPending ? Mode::DeathResult : Mode::Explore;
+    if (m_deathRecoveryPending)
+    {
+        m_result.reason = m_pendingDeathReason;
+        m_result.lostRelics = static_cast<int>(m_pendingDeathRecoveryRelics.size());
+    }
+    return true;
+}
+
+std::string SceneNaraku::WebSpawnKey(const char* kind, Vec2 position, float y)
+{
+    return std::string("web.") + kind + '.' + std::to_string(position.x) + '.' +
+        std::to_string(y) + '.' + std::to_string(position.y);
+}
+
+bool SceneNaraku::IsNearWebReturnGate() const
+{
+    return m_webTerrainTrial && m_player.grounded &&
+        IsNear(m_player.pos, m_returnPoint, kReturnRange) &&
+        std::fabs(m_player.feetWorldY - m_webTerrainReturnY) <= 1.0f;
+}
+
+void SceneNaraku::PlaceWebCampaignAtGate(bool recover)
+{
+    // 探窟中に変わった移動状態だけを解除し、読み込み済みの地形と配置を再利用する。
+    m_player.pos = m_returnPoint;
+    m_player.facing = m_webGateFacing;
+    float floor = m_webTerrainReturnY;
+    m_webTerrainCollision.FindFloor(m_returnPoint.x, m_returnPoint.y, floor + 0.1f, floor);
+    m_player.feetWorldY = m_player.previousWorldY = m_player.peakFeetWorldY = floor;
+    m_player.grounded = true;
+    m_player.onRope = false;
+    m_player.verticalSpeed = m_player.airTime = m_player.landingRecoveryTimer = 0.0f;
+    m_player.attackTimer = m_player.stepTimer = m_player.knockbackTimer = 0.0f;
+    m_webRopeLanding = m_webRopeSpan = -1;
+    m_webClimbing = m_webWallMoved = m_webTerrainUnderground = false;
+    if (recover)
+    {
+        m_player.hp = GetMaxHp();
+        m_player.mental = GetMaxMental();
+        m_player.stamina = GetMaxStamina();
+    }
+}
+
+void SceneNaraku::ApplyWebCampaignWeek()
+{
+    if (!m_weekResetPending) return;
+    // 地形と固定ロープは再読込せず、配置から敵・採掘地点の初期状態を復元する。
+    m_enemies = m_webEnemySpawns;
+    m_miningPoints = m_webMiningSpawns;
+    m_groundRelics.clear();
+    m_groundFoods.clear();
+    ResetAvailableQuestsForNewWeek();
+    m_weekResetPending = false;
+    RebuildEnemyBillboardBatch();
 }
 
 bool SceneNaraku::ReadWebTerrainChunkIndex(const std::string& base, std::vector<WebTerrainMesh>& meshes)
@@ -1166,16 +1663,26 @@ SceneNaraku::WebTerrainLoadStatus SceneNaraku::UpdateWebTerrainStreaming()
 // Web 地形 Ropesを読み込む。
 bool SceneNaraku::LoadWebTerrainRopes()
 {
-    // file は ファイルを保持し、処理結果として呼び出し元へ返す。
-    std::ifstream file("Assets/Models/WebTerrain/ropes.txt");
+    m_webTerrainRopes.clear();
+    m_webTerrainLandings.clear();
+    m_webRopeLanding = m_webRopeSpan = -1;
+
+    if (!LoadWebTerrainRopeRoute("Assets/Models/WebTerrain/ropes.txt")) return false;
+    const auto mainRopeCount = m_webTerrainRopes.size();
+    return LoadWebTerrainRopeRoute("Assets/Models/WebTerrain/SeekerCamp/rope.txt") &&
+        m_webTerrainRopes.size() == mainRopeCount + 1;
+}
+
+bool SceneNaraku::LoadWebTerrainRopeRoute(const char* path)
+{
+    std::ifstream file(path);
     // tag は tagを保持し、条件を満たすか判定するために使う。
     std::string tag;
     // version は versionを保持し、条件を満たすか判定するために使う。
     int version = 0;
 
     if (!(file >> tag >> version) || tag != "NARAKU_WEB_ROPES" || version != 1) return false;
-    m_webTerrainRopes.clear();
-    m_webTerrainLandings.clear();
+    const auto routeStart = m_webTerrainRopes.size();
     // count は 件数を保持し、条件を満たすか判定するために使う。
     std::size_t count = 0;
 
@@ -1207,13 +1714,16 @@ bool SceneNaraku::LoadWebTerrainRopes()
             else rope.distances.push_back(0.0f);
             rope.points.push_back(point);
         }
-        if (m_webTerrainLandings.empty()) m_webTerrainLandings.push_back(rope.points.front());
+
+        if (m_webTerrainRopes.size() == routeStart) m_webTerrainLandings.push_back(rope.points.front());
         else if (WebDistance(m_webTerrainLandings.back(), rope.points.front()) > 0.01f) return false;
+        rope.topLanding = static_cast<int>(m_webTerrainLandings.size()) - 1;
+        rope.bottomLanding = static_cast<int>(m_webTerrainLandings.size());
         m_webTerrainLandings.push_back(rope.points.back());
         m_webTerrainRopes.push_back(std::move(rope));
     }
-    m_webRopeLanding = m_webRopeSpan = -1;
-    return file.eof() && !m_webTerrainRopes.empty();
+
+    return file.eof() && m_webTerrainRopes.size() > routeStart;
 }
 
 // Web 地形 Objectsを読み取る。
@@ -1329,7 +1839,7 @@ bool SceneNaraku::IsWebTerrainSurface(float worldY) const
 // Nearby Web 地形 Facilityを検索する。
 const SceneNaraku::WebTerrainFacility* SceneNaraku::FindNearbyWebTerrainFacility() const
 {
-    if (!IsWebTerrainSurface(m_player.feetWorldY) || !m_player.grounded) return nullptr;
+    if (m_webDiveActive || !IsWebTerrainSurface(m_player.feetWorldY) || !m_player.grounded) return nullptr;
     // nearest は nearestを保持し、処理結果として呼び出し元へ返す。
     const WebTerrainFacility* nearest = nullptr;
     // closestDistance は closest 距離を保持し、条件を満たすか判定するために使う。
@@ -1494,16 +2004,19 @@ void SceneNaraku::MoveOnWebTerrainRope(float direction, float dt)
     if (std::fabs(direction) < 0.1f) return;
     if (m_webRopeSpan < 0)
     {
-        // candidate は candidateを保持し、配列や一覧の参照位置を指定する。
-        const int candidate = direction > 0 ? m_webRopeLanding - 1 : m_webRopeLanding;
-        if (candidate < 0 || static_cast<std::size_t>(candidate) >= m_webTerrainRopes.size())
+        const auto rope = std::find_if(m_webTerrainRopes.begin(), m_webTerrainRopes.end(),
+            [&](const WebTerrainRope& candidate) {
+                return (direction > 0 ? candidate.bottomLanding : candidate.topLanding) == m_webRopeLanding;
+            });
+        if (rope == m_webTerrainRopes.end())
         {
             m_webRopeLanding = -1;
             m_player.onRope = false;
             return;
         }
-        m_webRopeSpan = candidate;
-        m_webRopeDistance = direction > 0 ? m_webTerrainRopes[candidate].distances.back() : 0.0f;
+
+        m_webRopeSpan = static_cast<int>(rope - m_webTerrainRopes.begin());
+        m_webRopeDistance = direction > 0 ? rope->distances.back() : 0.0f;
     }
 
     const auto& rope = m_webTerrainRopes[m_webRopeSpan];
@@ -1529,6 +2042,158 @@ void SceneNaraku::MoveOnWebTerrainRope(float direction, float dt)
     }
 }
 
+// ロープや攻撃など、別の操作中は壁への移行を受け付けない。
+// 正面で壁を探し、つかめる面がなければ、接地中に限り崖の外側から降り口を探す。
+bool SceneNaraku::FindWebClimbGrip(NarakuTerrain::ClimbWall& wall) const
+{
+    if (!m_webTerrainTrial || m_player.onRope || m_player.attackTimer > 0.0f ||
+        m_player.stepTimer > 0.0f || m_player.knockbackTimer > 0.0f ||
+        m_player.stamina <= 0.0f) return false;
+
+    const NarakuTerrain::Point facing{m_player.facing.x, 0.0f, m_player.facing.y};
+    const NarakuTerrain::Point feet{m_player.pos.x, m_player.feetWorldY, m_player.pos.y};
+
+    // 基準の手の高さ、少し上、少し下の順に試す。
+    // 高さをずらした候補でも足元をその距離だけ上下させないよう、交点から探索時の差分を引く。
+    for (float offset : {0.0f, kWebWallGripExtension, -kWebWallGripExtension})
+    {
+        if (m_webTerrainCollision.FindClimbWall(
+            {feet.x, feet.y + kWebWallGripHeight + offset, feet.z}, facing, 0.95f, wall))
+        {
+            wall.point.y -= offset;
+            return true;
+        }
+    }
+
+    // 崖側を向いて立っているときは、崖の外から内側を調べて降り始められる面を探す。
+    if (!m_player.grounded) return false;
+    NarakuTerrain::Point below{feet.x + facing.x * 0.95f, feet.y - 0.18f, feet.z + facing.z * 0.95f};
+    float floor = 0.0f;
+
+    if (m_webTerrainCollision.FindFloor(below.x, below.z, feet.y + 0.10f, floor) &&
+        floor > feet.y - 0.4f) return false;
+    // 崖の縁のすぐ下を優先し、出っ張りや小さな隙間がある場合は、さらに低い位置を候補にする。
+    for (float offset : {0.0f, kWebWallGripExtension * 0.5f, kWebWallGripExtension})
+    {
+        if (m_webTerrainCollision.FindClimbWall({below.x, below.y - offset, below.z},
+            {-facing.x, 0.0f, -facing.z}, 0.90f, wall))
+            return true;
+    }
+
+    return false;
+}
+
+bool SceneNaraku::TryGrabWebWall()
+{
+    NarakuTerrain::ClimbWall wall;
+
+    if (!FindWebClimbGrip(wall)) return false;
+    const NarakuTerrain::Point feet{m_player.pos.x, m_player.feetWorldY, m_player.pos.y};
+    const NarakuTerrain::Point grip{wall.point.x + wall.outward.x * wall.clearance,
+        wall.point.y - kWebWallGripHeight, wall.point.z + wall.outward.z * wall.clearance};
+
+    // 崖上からは空中側へ出てから体を下げ、縁の地面をすり抜けないようにする。
+    const NarakuTerrain::Point outside{grip.x, feet.y, grip.z};
+
+    if (!m_webTerrainCollision.CanMoveClimber(feet, outside) ||
+        !m_webTerrainCollision.CanMoveClimber(outside, grip)) return false;
+
+    m_webClimbing = true;
+    m_player.pos = {grip.x, grip.z};
+    m_player.feetWorldY = m_player.peakFeetWorldY = grip.y;
+    m_player.facing = {-wall.outward.x, -wall.outward.z};
+    m_player.grounded = false;
+    m_player.verticalSpeed = m_player.airTime = 0.0f;
+    return true;
+}
+
+void SceneNaraku::ReleaseWebWall()
+{
+    m_webClimbing = false;
+    m_player.peakFeetWorldY = m_player.feetWorldY;
+    m_player.verticalSpeed = m_player.airTime = 0.0f;
+}
+
+void SceneNaraku::MoveOnWebWall(float direction, float dt)
+{
+    if (m_player.knockbackTimer > 0.0f || m_player.stamina <= 0.0f)
+    {
+        ReleaseWebWall();
+        return;
+    }
+
+    if (std::fabs(direction) < 0.1f) return;
+
+    // direction の符号は昇るか降りるかを表す。消費量には絶対値を使い、入力の強さと経過時間で調整する。
+    // この時点では消費できるかだけを調べ、床や壁の判定で位置が決まった後に差し引く。
+    const float cost = m_debugPlayerParams.ropeCostPerSecond * std::fabs(direction) * dt;
+
+    if (!CanSpendStamina(cost))
+    {
+        m_player.stamina = 0.0f;
+        ReleaseWebWall();
+        return;
+    }
+
+    const NarakuTerrain::Point feet{m_player.pos.x, m_player.feetWorldY, m_player.pos.y};
+    const NarakuTerrain::Point toward{m_player.facing.x, 0.0f, m_player.facing.y};
+    NarakuTerrain::Point next = feet;
+    next.y += direction * kWebWallSpeed * dt;
+    NarakuTerrain::ClimbWall wall;
+    bool landed = false;
+
+    // 下端で足が支持面を横切るときは、壁から離して歩行へ戻す。
+    float floor = 0.0f;
+
+    if (direction < 0.0f && m_webTerrainCollision.FindFloor(next.x, next.z, feet.y + 0.02f, floor) &&
+        floor >= next.y)
+    {
+        next.y = floor;
+
+        if (!m_webTerrainCollision.CanMoveClimber(feet, next)) return;
+        landed = true;
+    }
+    else if (direction > 0.0f &&
+        m_webTerrainCollision.FindClimbLanding(feet, {-toward.x, 0.0f, -toward.z}, next))
+    {
+        landed = true;
+    }
+    else
+    {
+        // 縁の上下で手の高さに面がない場合も、少し先の手掛かりまでつかまり続ける。
+        bool gripping = false;
+        // 移動先の手の高さを先に調べ、接触しないときは移動方向と反対側に探す範囲を広げる。
+        // この範囲があるため、手が壁の縁をわずかに越えても、次の床へ移る前につかまり続けられる。
+        const float extension = std::copysign(kWebWallGripExtension, -direction);
+
+        for (float offset : {0.0f, extension * 0.5f, extension})
+        {
+            if (m_webTerrainCollision.FindClimbWall(
+                {next.x, next.y + kWebWallGripHeight + offset, next.z}, toward, 1.05f, wall))
+            {
+                gripping = true;
+                break;
+            }
+        }
+
+        if (!gripping) return;
+        next.x = wall.point.x + wall.outward.x * wall.clearance;
+        next.z = wall.point.z + wall.outward.z * wall.clearance;
+
+        if (!m_webTerrainCollision.CanMoveClimber(feet, next)) return;
+        m_player.facing = {-wall.outward.x, -wall.outward.z};
+    }
+
+    SpendStamina(cost);
+    // 移動したフレームを記録して、同じフレームで着地して壁から離れたときもスタミナの回復を抑える。
+    m_webWallMoved = true;
+    m_player.pos = {next.x, next.z};
+    m_player.feetWorldY = m_player.peakFeetWorldY = next.y;
+    m_player.grounded = landed;
+
+    if (landed || m_player.stamina <= 0.0f) ReleaseWebWall();
+}
+
 // 操作から移動量を求めWeb地形の衝突処理で位置と着地を更新する。
 void SceneNaraku::UpdateWebTerrainMovement(float dt)
 {
@@ -1544,6 +2209,14 @@ void SceneNaraku::UpdateWebTerrainMovement(float dt)
     // input は 入力を保持し、GetActionMoveVector に渡すときに使う。
     Vec2 input;
     GetActionMoveVector(input.x, input.y);
+    m_webWallMoved = false;
+
+    if (m_webClimbing)
+    {
+        MoveOnWebWall(input.y, dt);
+        return;
+    }
+
     if (m_player.onRope)
     {
         MoveOnWebTerrainRope(input.y, dt);
@@ -1621,5 +2294,7 @@ void SceneNaraku::UpdateWebTerrainMovement(float dt)
         m_player.peakFeetWorldY = body.feet.y;
         m_player.airTime = 0;
     }
-    if (body.feet.y < m_webTerrainMinimumY) StartDeath(u8"試験区画の外へ落下しました。", DeathCause::Fall);
+
+    if (body.feet.y < m_webTerrainMinimumY)
+        StartDeath(m_webCampaign ? u8"奈落の足場から落下しました。" : u8"試験区画の外へ落下しました。", DeathCause::Fall);
 }

@@ -29,7 +29,8 @@ void SceneNaraku::DrawResult()
     ImGui::SetNextWindowPos(ImVec2(390.0f, 160.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(620.0f, 520.0f), ImGuiCond_Always);
     NarakuUi::Begin(m_mode == Mode::DeathResult ? u8"死亡リザルト" : u8"帰還リザルト", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
-    if (m_webTerrainTrial)
+
+    if (m_webTerrainTrial && !m_webCampaign)
     {
         ImGui::TextWrapped("%s", m_result.reason.c_str());
 
@@ -106,8 +107,11 @@ void SceneNaraku::DrawResult()
     else
     {
         ImGui::Text(u8"失った遺物: %d", m_result.lostRelics);
-        ImGui::Text(u8"レベル: %d -> %d", m_result.levelBeforeDeath, m_result.levelAfterDeath);
-        ImGui::Text(u8"消費した保護: %d", m_result.protectionConsumed);
+        if (!m_webCampaign)
+        {
+            ImGui::Text(u8"レベル: %d -> %d", m_result.levelBeforeDeath, m_result.levelAfterDeath);
+            ImGui::Text(u8"消費した保護: %d", m_result.protectionConsumed);
+        }
 
         // 条件 (m_deathRecoveryPending) を確認する。
         if (m_deathRecoveryPending)

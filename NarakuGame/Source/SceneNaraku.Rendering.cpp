@@ -117,43 +117,48 @@ void SceneNaraku::DrawFieldGuide()
             IM_COL32(210, 66, 55, static_cast<int>(90 * pulse)), 0.0f, 0, 8.0f);
     }
 
-    // can 帰還を用意する。
-    // canReturn は canReturnのフラグ。条件分岐の切り替えに使う。
-    const bool canReturn = m_hookTrial || m_webTerrainTrial || (m_currentAreaIndex >= 0 &&
-        m_currentAreaIndex < static_cast<int>(m_areas.size()) && m_areas[m_currentAreaIndex].canReturn);
-    // interaction は interactionを保持し、条件を満たすか判定するために使う。
     const char* interaction = nullptr;
-    if (m_mode == Mode::Explore)
+
+    if (m_mode == Mode::Explore && CanInteractInField())
     {
-        if (const auto* facility = FindNearbyWebTerrainFacility())
-        {
+        DirectX::XMFLOAT3 marker{};
+        const auto ropeGrab = FindRopeGrabTarget(marker);
+
+        if (m_webClimbing)
+            interaction = u8"壁から手を離す";
+        else if (const auto* facility = FindNearbyWebTerrainFacility())
             interaction = facility->Label();
-        }
-        else if (FindWebTerrainRopeLanding() >= 0)
-        {
+        else if (ropeGrab == RopeGrabKind::Web)
             interaction = u8"固定ロープにつかまる";
-        }
-        else if (canReturn && (!m_webTerrainTrial || std::fabs(m_player.feetWorldY - m_webTerrainReturnY) <= 1.0f) &&
-            IsNear(m_player.pos, m_returnPoint, kReturnRange) &&
-            std::fabs(m_player.depth - m_returnDepth) <= 0.35f)
+        else if (ropeGrab == RopeGrabKind::Falling)
+            interaction = u8"落下中にロープをつかむ";
+        else if (ropeGrab == RopeGrabKind::Nearby)
+            interaction = u8"ロープにつかまる";
+        else if (!(m_webTerrainTrial && m_player.onRope) && !FindNearbyInteractableBase())
         {
-            interaction = u8"帰還門を使う";
-        }
-        else
-        {
-            // レイヤー Gatesの要素数分を順に処理する。各回で interactionを更新する。
-            for (const auto& gate : m_layerGates)
+            const int gateIndex = FindNearbyLayerGateIndex();
+
+            if (gateIndex >= 0)
             {
-                if (gate.disabled || gate.destinationAreaIndex < 0 ||
-                    std::fabs(m_player.depth - gate.depth) > 0.35f ||
-                    !IsNear(m_player.pos, gate.isEntry ? gate.ropePos : gate.loadPos, kInteractRange)) continue;
-                // destination は 移動先を保持し、配列や一覧の参照位置を指定する。
+                const auto& gate = m_layerGates[static_cast<std::size_t>(gateIndex)];
                 const int destination = gate.destinationAreaIndex;
-                // ready は readyのフラグ。対象の状態を表すために使う。
-                const bool ready = gate.previewReady || (destination >= 0 &&
-                    destination < static_cast<int>(m_areas.size()) && m_areas[destination].generated);
-                interaction = ready ? u8"層間口から進む" : u8"層間口を調べる";
-                break;
+
+                if (!gate.disabled && destination >= 0)
+                {
+                    const bool ready = gate.previewReady ||
+                        (destination < static_cast<int>(m_areas.size()) && m_areas[destination].generated);
+                    interaction = ready ? u8"層間口から進む" : u8"層間口を調べる";
+                }
+            }
+            else if (CanOpenReturnConfirmation())
+                interaction = u8"帰還門を使う";
+            else if (m_webCampaign && !m_webDiveActive && IsNearWebReturnGate())
+                interaction = u8"潜行準備を開く";
+            else
+            {
+                NarakuTerrain::ClimbWall wall;
+
+                if (FindWebClimbGrip(wall)) interaction = u8"壁につかまる";
             }
         }
     }
@@ -170,7 +175,10 @@ void SceneNaraku::DrawFieldGuide()
             // foundRelic は foundRelicのフラグ。対象の状態を表すために使う。
             const bool foundRelic = std::any_of(m_inventory.begin(), m_inventory.end(),
                 [](const RelicItem& item) { return !item.stabilized; });
-            step = foundRelic ? (canReturn ? 2 : 3) : 1;
+            // 帰還門までの距離に関係なく、今のエリアで帰還できるかで案内を選ぶ。
+            const bool canReturnFromArea = m_hookTrial || (m_currentAreaIndex >= 0 &&
+                m_currentAreaIndex < static_cast<int>(m_areas.size()) && m_areas[m_currentAreaIndex].canReturn);
+            step = foundRelic ? (canReturnFromArea ? 2 : 3) : 1;
         }
     }
 #endif
@@ -206,7 +214,7 @@ void SceneNaraku::DrawFieldGuide()
         if (showWebRoute)
         {
             if (IsWebTerrainSurface(m_player.feetWorldY)) ImGui::TextUnformatted(u8"地上");
-            else ImGui::Text(u8"Web地形試作  第%d層 / 5層", GetCurrentDepth());
+            else ImGui::Text(m_webCampaign ? u8"第%d層 / 5層" : u8"Web地形試作  第%d層 / 5層", GetCurrentDepth());
             // nearest は min_element から取得した nearest。Sub に渡すときに使う。
             const auto nearest = std::min_element(m_webTerrainLandings.begin(), m_webTerrainLandings.end(),
                 [&](const auto& a, const auto& b) {
@@ -467,7 +475,8 @@ void SceneNaraku::DrawExplorationHelp()
             ImGui::TextWrapped(u8"満腹度が低いとスタミナの消費が増え、最大値も低下する。携帯食料を食べるか、拠点で食事をとる。水分が尽きると視界が狭くなる。水筒や給水所で補給する。");
             ImGui::TextWrapped(u8"奈落活性度が上がると敵の索敵や攻撃が強まる。拾った遺物を手放すと活性度が下がる。");
             ImGui::TextWrapped(u8"上昇負荷は上ると蓄積する。上昇を止めると徐々に減り、発症する効果は深度で異なる。");
-            actionRow(u8"Lv30以上で短押しは採掘地点感知、長押しは上昇負荷無効化", GameAction::Skill);
+
+            if (!m_webTerrainTrial) actionRow(u8"Lv30以上で短押しは採掘地点感知、長押しは上昇負荷無効化", GameAction::Skill);
         }
     }
 
@@ -3481,6 +3490,29 @@ void SceneNaraku::Draw3DField()
     DrawFieldSky3D(view, projection, cameraPosition);
     DrawFieldWorldGeometry3D(view, projection, cameraPosition);
     DrawWebTerrainRopes();
+    DirectX::XMFLOAT3 grabPoint{};
+
+    if (FindRopeGrabTarget(grabPoint) != RopeGrabKind::None)
+    {
+        // 掴まり位置を示す小さな菱形。遮蔽物の奥では描画しない。
+        DirectX::XMFLOAT4X4 identity;
+        DirectX::XMStoreFloat4x4(&identity, DirectX::XMMatrixIdentity());
+        Geometory::SetWorld(identity);
+        SetDepthTest(true);
+        const Vec2 facingRight = GetCameraRight();
+        constexpr float radius = 0.20f;
+        const DirectX::XMFLOAT3 top{grabPoint.x, grabPoint.y + radius, grabPoint.z};
+        const DirectX::XMFLOAT3 bottom{grabPoint.x, grabPoint.y - radius, grabPoint.z};
+        const DirectX::XMFLOAT3 left{grabPoint.x - facingRight.x * radius, grabPoint.y, grabPoint.z - facingRight.y * radius};
+        const DirectX::XMFLOAT3 right{grabPoint.x + facingRight.x * radius, grabPoint.y, grabPoint.z + facingRight.y * radius};
+        const DirectX::XMFLOAT4 color{1.0f, 0.85f, 0.48f, 1.0f};
+        Geometory::AddLine(top, left, color);
+        Geometory::AddLine(left, bottom, color);
+        Geometory::AddLine(bottom, right, color);
+        Geometory::AddLine(right, top, color);
+        Geometory::DrawLines();
+    }
+
     DrawWebTerrainFacilities(view, projection);
     DrawFieldActors3D(view, projection, playerCenter);
     DrawAttackHitEffects3D(view);
@@ -3667,7 +3699,7 @@ void SceneNaraku::DrawUpperLoadVisionEffect() const
     {
         // fullDuration は fullDurationを保持し、更新時の経過や発動の可否を判定するために使う。
         const float fullDuration = std::max(0.01f,
-            GetLevelInterpolatedValue(kUpperLoadFifthDurations, m_level));
+            GetFifthUpperLoadDuration());
         // alpha は alphaを保持し、IM_COL32 に渡すときに使う。
         const int alpha = static_cast<int>(255.0f * std::min(1.0f, m_upperLoadFifthTimer / fullDuration));
         draw->AddRectFilled(minimum, maximum, IM_COL32(0, 0, 0, alpha));
@@ -4115,6 +4147,17 @@ void SceneNaraku::DrawHud()
         drawGauge(m_player.mental / GetMaxMental(), u8"精神力", ImVec4(0.22f, 0.48f, 0.82f, 1.0f), mentalGaugeWidth);
         drawGauge(m_fullness / kFullnessMaximum, u8"満腹度", ImVec4(0.78f, 0.56f, 0.20f, 1.0f), fixedGaugeWidth);
         drawGauge(m_hydration / kHydrationMaximum, u8"水分", ImVec4(0.15f, 0.62f, 0.86f, 1.0f), fixedGaugeWidth);
+
+        if (m_mode == Mode::Explore)
+        {
+            const float weight = GetCurrentWeight();
+            const float limit = GetMaxWeight();
+            const float pulse = m_weightWarningTimer > 0.0f ?
+                0.45f + 0.55f * std::fabs(std::cos(m_weightWarningTimer * 16.0f)) : 0.0f;
+            ImGui::TextColored(ImVec4(0.86f + 0.14f * pulse, 0.83f - 0.38f * pulse,
+                0.80f - 0.60f * pulse, 1.0f), u8"重量 %.0f / %.0f", weight, limit);
+        }
+
         // activityLabel は activityLabelを保持し、snprintf に渡すときに使う。
         char activityLabel[64];
         std::snprintf(activityLabel, sizeof(activityLabel), u8"奈落活性度 %d", GetCurrentActivity());
@@ -4136,7 +4179,9 @@ void SceneNaraku::DrawHud()
             ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
                 IM_COL32(255, 171, 100, static_cast<int>(flash * 255.0f)), 2.0f, 0, 2.0f);
         drawGauge(m_player.upperLoad / kUpperLoadLimit, u8"上昇負荷", ImVec4(0.88f, 0.58f, 0.18f, 1.0f), fixedGaugeWidth);
-        if (m_level < 100)
+
+        if (m_webTerrainTrial) ImGui::Text(u8"階級: %s", GetRankName(m_adventurerRank));
+        else if (m_level < 100)
             ImGui::Text(u8"Lv%d  EXP %s / %s", m_level, FormatExp(m_currentExp).c_str(), FormatExp(GetRequiredExp(m_level)).c_str());
         else
             ImGui::Text(u8"Lv100  保護:%d  余剰:%s", m_levelProtection, FormatExp(m_level100OverflowExp).c_str());
@@ -4153,14 +4198,16 @@ void SceneNaraku::DrawHud()
         const char* activityDescriptions[] = { u8"低活性", u8"中活性：索敵範囲が拡大",
             u8"高活性：索敵範囲拡大・攻撃間隔短縮", u8"危険活性：敵の強化が最大" };
         ImGui::Text(u8"活性段階: %s", activityDescriptions[activityTier]);
-        if (m_level >= 30)
+
+        if (!m_webTerrainTrial && m_level >= 30)
         {
             // skill は GetActionPromptText から取得した skill。Text に渡すときに使う。
             const auto skill = InputConfig::GetInstance().GetActionPromptText(
                 GameAction::Skill, GetLastActiveDevice(), IsUsingDirectInput());
             ImGui::Text(u8"精神力能力 %s 短押し／長押し", skill.c_str());
         }
-        else ImGui::TextUnformatted(u8"精神力能力はLv30で解放");
+        else if (!m_webTerrainTrial) ImGui::TextUnformatted(u8"精神力能力はLv30で解放");
+
         if (m_miningSenseTimer > 0.0f) ImGui::Text(u8"採掘感知: %.0f秒", std::ceil(m_miningSenseTimer));
         if (m_upperLoadWardTimer > 0.0f) ImGui::Text(u8"上昇負荷無効: %.0f秒", std::ceil(m_upperLoadWardTimer));
         if (m_upperLoadVisionTimer > 0.0f) ImGui::Text(u8"上昇負荷・視界不良: %.0f秒", std::ceil(m_upperLoadVisionTimer));
@@ -4232,7 +4279,8 @@ void SceneNaraku::DrawDebugPlayerTuning()
         // requestedLevelを用意する。
         // requestedLevel は requestedLevelを保持し、条件を満たすか判定するために使う。
         int requestedLevel = m_level;
-        if (ImGui::InputInt(u8"レベル", &requestedLevel, 1, 10))
+
+        if (!m_webTerrainTrial && ImGui::InputInt(u8"レベル", &requestedLevel, 1, 10))
         {
             requestedLevel = std::max(1, std::min(100, requestedLevel));
 

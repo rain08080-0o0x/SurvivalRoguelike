@@ -10,10 +10,10 @@
 using namespace SceneNarakuImplementation;
 
 // Saved 進行状況が存在するか判定する。
-bool SceneNaraku::HasSavedProgress()
+bool SceneNaraku::HasSavedProgress(bool webCampaign)
 {
     // attributes は GetFileAttributesW から取得した attributes。処理結果として呼び出し元に返す。
-    const DWORD attributes = GetFileAttributesW(kProgressPath);
+    const DWORD attributes = GetFileAttributesW(webCampaign ? kWebProgressPath : kProgressPath);
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
@@ -353,17 +353,17 @@ void SceneNaraku::InitializeNewProgress()
 // 進行状況を保存する。
 bool SceneNaraku::SaveProgress()
 {
-    if (m_hookTrial || m_webTerrainTrial) return true;
+    if (m_hookTrial || (m_webTerrainTrial && !m_webCampaign) || m_webDiveActive) return true;
 #if defined(NARAKU_EDITOR_BUILD)
     return true;
 #endif
-    CaptureWeeklyWorld();
+    if (!m_webCampaign) CaptureWeeklyWorld();
     // directory は directoryを保持し、_wmkdir に渡すときに使う。
     const std::wstring directory = kProgressDirectory;
     // temporaryPath は temporary パスを保持し、処理結果として呼び出し元へ返す。
-    const std::wstring temporaryPath = kProgressTempPath;
+    const std::wstring temporaryPath = m_webCampaign ? kWebProgressTempPath : kProgressTempPath;
     // finalPath は final パスを保持し、処理結果として呼び出し元へ返す。
-    const std::wstring finalPath = kProgressPath;
+    const std::wstring finalPath = m_webCampaign ? kWebProgressPath : kProgressPath;
     _wmkdir(directory.c_str());
     // stream は streamを保持し、条件を満たすか判定するために使う。
     std::ofstream stream(temporaryPath, std::ios::binary | std::ios::trunc);
@@ -400,6 +400,28 @@ bool SceneNaraku::SaveProgress()
 
     stream << "NARAKU_SAVE\n";
     stream << "version=" << kSaveVersion << '\n';
+    if (m_webCampaign)
+    {
+        // 配置順でなく初期座標をキーにし、配置の追加や並べ替えで状態が移らないようにする。
+        stream << "webCampaign=1\n";
+        stream << "webHp=" << m_player.hp << '\n';
+        stream << "webStamina=" << m_player.stamina << '\n';
+        stream << "webMental=" << m_player.mental << '\n';
+        for (std::size_t i = 0; i < m_webEnemySpawns.size(); ++i)
+        {
+            const auto& spawn = m_webEnemySpawns[i];
+            const auto& enemy = m_enemies[i];
+            if (!enemy.alive)
+                stream << WebSpawnKey(enemy.type == EnemyType::Charger ? "charger" : "territory",
+                    spawn.pos, spawn.feetWorldY) << '=' << enemy.respawnTimer << '\n';
+        }
+        for (const auto& point : m_miningPoints)
+        {
+            if (point.extractionCount > 0 || point.mined)
+                stream << WebSpawnKey("mining", point.pos, point.webFloorY) << '='
+                    << point.mined << ' ' << point.respawnTimer << ' ' << point.extractionCount << '\n';
+        }
+    }
     stream << "mapVersion=" << ReadCurrentMapVersion() << '\n';
     stream << "money=" << m_money << '\n';
     stream << "level=" << m_level << '\n';
@@ -627,7 +649,7 @@ bool SceneNaraku::SaveProgress()
     stream.close();
 
     if (!stream.good()) return false;
-    if (!SaveWeeklyWorld()) return false;
+    if (!m_webCampaign && !SaveWeeklyWorld()) return false;
 
     // verifyを用意する。
     std::ifstream verify(temporaryPath, std::ios::binary);
@@ -679,7 +701,8 @@ bool SceneNaraku::CommitModeAfterSave(Mode targetMode, PresentationScene sourceS
 // 進行状況 Load データを読み取る。
 bool SceneNaraku::ReadProgressLoadData(ProgressLoadData& outData) const
 {
-    std::ifstream stream(kProgressPath, std::ios::binary);
+    std::ifstream stream(m_webCampaign ? kWebProgressPath : kProgressPath, std::ios::binary);
+
     if (!stream) return false;
 
     // magicを用意する。
@@ -912,7 +935,8 @@ void SceneNaraku::ApplyProgressScalarValues(ProgressLoadData& data, int version)
     const std::string currentMapVersion = ReadCurrentMapVersion();
     // savedMapVersion は saved マップ Versionを保持し、条件を満たすか判定するために使う。
     const std::string savedMapVersion = values.count("mapVersion") ? values["mapVersion"] : std::string();
-    if (savedMapVersion != currentMapVersion)
+
+    if (!m_webCampaign && savedMapVersion != currentMapVersion)
     {
         m_areas.clear();
         m_weeklyAreas.clear();
@@ -1544,7 +1568,39 @@ bool SceneNaraku::LoadProgress()
         ApplyProgressScalarValues(data, version);
         ApplyProgressCollections(data, version);
         ApplyProgressQuests(data, version);
-        if (version == kSaveVersion && !m_weekResetPending) LoadWeeklyWorld();
+
+        if (m_webCampaign)
+        {
+            if (version != kSaveVersion || data.values["webCampaign"] != "1") return false;
+            const auto loadResource = [&](const char* key, float maximum)
+            {
+                const float value = std::stof(data.values.at(key));
+                if (!std::isfinite(value)) throw std::runtime_error("Invalid Web campaign resource");
+                return std::max(0.0f, std::min(maximum, value));
+            };
+            m_player.hp = loadResource("webHp", GetMaxHp());
+            m_player.stamina = loadResource("webStamina", GetMaxStamina());
+            m_player.mental = loadResource("webMental", GetMaxMental());
+            for (auto& enemy : m_enemies)
+            {
+                const auto found = data.values.find(WebSpawnKey(
+                    enemy.type == EnemyType::Charger ? "charger" : "territory", enemy.pos, enemy.feetWorldY));
+                if (found == data.values.end()) continue;
+                enemy.respawnTimer = std::stof(found->second);
+                if (!std::isfinite(enemy.respawnTimer) || enemy.respawnTimer < 0.0f) return false;
+                enemy.alive = false;
+                enemy.hp = 0.0f;
+            }
+            for (auto& point : m_miningPoints)
+            {
+                const auto found = data.values.find(WebSpawnKey("mining", point.pos, point.webFloorY));
+                if (found == data.values.end()) continue;
+                std::istringstream saved(found->second);
+                if (!(saved >> point.mined >> point.respawnTimer >> point.extractionCount) ||
+                    !std::isfinite(point.respawnTimer) || point.respawnTimer < 0.0f) return false;
+            }
+        }
+        else if (version == kSaveVersion && !m_weekResetPending) LoadWeeklyWorld();
         else if (version == kPreviousSaveVersion) m_weekResetPending = true;
     }
     catch (...)

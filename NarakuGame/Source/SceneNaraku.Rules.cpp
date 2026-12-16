@@ -870,12 +870,26 @@ float SceneNaraku::GetStaminaCost(float baseCost, bool applyStandardReduction) c
 // 深度 Level Stamina Consumption Multiplierを取得する。
 float SceneNaraku::GetDepthLevelStaminaConsumptionMultiplier() const
 {
+    if (m_webTerrainTrial)
+    {
+        static constexpr float baseline[] = { 1.0f, 1.2f, 1.5f, 1.9f, 2.4f };
+        const float depthMultiplier = baseline[GetCurrentDepth() - 1];
+        return 1.0f + (depthMultiplier - 1.0f) * (1.0f - GetWebTerrainProtection());
+    }
+
     return GetDepthLevelMultiplier(kStaminaConsumptionMultipliers, GetCurrentDepth(), m_level);
 }
 
 // 深度 Level Stamina Recovery Multiplierを取得する。
 float SceneNaraku::GetDepthLevelStaminaRecoveryMultiplier() const
 {
+    if (m_webTerrainTrial)
+    {
+        static constexpr float baseline[] = { 1.0f, 0.9f, 0.8f, 0.7f, 0.6f };
+        const float depthMultiplier = baseline[GetCurrentDepth() - 1];
+        return 1.0f + (depthMultiplier - 1.0f) * (1.0f - GetWebTerrainProtection());
+    }
+
     return GetDepthLevelMultiplier(kStaminaRecoveryMultipliers, GetCurrentDepth(), m_level);
 }
 
@@ -888,6 +902,13 @@ float SceneNaraku::GetDepthLevelMentalConsumptionMultiplier() const
 // 深度 Level Fullness Consumption Multiplierを取得する。
 float SceneNaraku::GetDepthLevelFullnessConsumptionMultiplier() const
 {
+    if (m_webTerrainTrial)
+    {
+        static constexpr float baseline[] = { 1.0f, 1.1f, 1.2f, 1.35f, 1.5f };
+        const float depthMultiplier = baseline[GetCurrentDepth() - 1];
+        return 1.0f + (depthMultiplier - 1.0f) * (1.0f - GetWebTerrainProtection());
+    }
+
     return GetDepthLevelMultiplier(kFullnessConsumptionMultipliers, GetCurrentDepth(), m_level);
 }
 
@@ -947,9 +968,19 @@ float SceneNaraku::GetDepthRewardMultiplier(int depth) const { return GetRulesFo
 // 深度 Stay 報酬 Multiplierを取得する。
 float SceneNaraku::GetDepthStayRewardMultiplier(int depth) const { return GetRulesForDepth(depth).stayReward; }
 
+// 頭は4割、胴は6割の配分で防具の軽減率を合算する。
+float SceneNaraku::GetWebTerrainProtection() const
+{
+    static constexpr float protection[] = { 0.10f, 0.20f, 0.32f, 0.50f, 0.42f, 0.55f, 0.65f, 0.0f };
+    static_assert(std::size(protection) == static_cast<std::size_t>(ArmorTier::Count));
+    return protection[static_cast<int>(m_equippedHeadArmor)] * 0.4f +
+        protection[static_cast<int>(m_equippedBodyArmor)] * 0.6f;
+}
+
 // Level_Growthを取得する。
 float SceneNaraku::GetLevelGrowth() const
 {
+    if (m_webTerrainTrial) return 0.0f;
     // t は tを保持し、exp に渡すときに使う。
     const float t = static_cast<float>(std::max(0, std::min(99, m_level - 1))) / 99.0f;
     return (1.0f - std::exp(-0.5f * t)) / (1.0f - std::exp(-0.5f));
@@ -1015,6 +1046,19 @@ SceneNaraku::EquipmentBonus SceneNaraku::GetEquipmentBonus() const
     case WeaponTier::RelicPickaxe: bonus.miningSpeed += 1.50f; break;
     default: break;
     }
+
+    if (m_webTerrainTrial)
+    {
+        // 試作では武器ごとに攻撃力を変え、防具で耐久と消耗対策を調整する。
+        static constexpr float weaponAttack[] = { 0.0f, 0.25f, 0.65f, 1.10f, 1.80f, 0.0f, 0.0f };
+        static_assert(std::size(weaponAttack) == static_cast<std::size_t>(WeaponTier::Count));
+        bonus.attack += weaponAttack[static_cast<int>(m_equippedWeapon)];
+        const float protection = GetWebTerrainProtection();
+        bonus.maxHp += protection * 2.0f;
+        bonus.maxStamina += protection;
+        bonus.maxMental += protection;
+    }
+
     return bonus;
 }
 
@@ -1155,6 +1199,7 @@ int SceneNaraku::GetRequiredExp(int level) const
 // m_level100OverflowExpを更新する。現在 Expを更新する。
 void SceneNaraku::AwardExp(int amount)
 {
+    if (m_webTerrainTrial) return;
     if (amount <= 0) return;
     if (m_level >= 100)
     {
@@ -1233,6 +1278,7 @@ int SceneNaraku::GetDeathLevelLoss(DeathCause cause) const
 // Death_Penaltyを反映する。
 void SceneNaraku::ApplyDeathPenalty(DeathCause cause)
 {
+    if (m_webTerrainTrial) return;
     // oldHp は GetMaxHp から取得した old HP。PreserveResourceRatios に渡すときに使う。
     const float oldHp = GetMaxHp();
     // oldStamina は GetMaxStamina から取得した old スタミナ。PreserveResourceRatios に渡すときに使う。
@@ -1256,6 +1302,7 @@ void SceneNaraku::ApplyDeathPenalty(DeathCause cause)
 // Abandon_Penaltyを反映する。
 void SceneNaraku::ApplyAbandonPenalty()
 {
+    if (m_webTerrainTrial) return;
     if (m_level <= 1 && m_currentExp <= 0) return;
     // progress は 進捗を保持し、関連する処理で状態や値を参照するために使う。
     const float progress = static_cast<float>(m_level) +
