@@ -149,6 +149,7 @@
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)Tools\Stage-RuntimeAssets.ps1&quot; -Role Game -Configuration $(Configuration) -ProjectDirectory &quot;$(ProjectDir).&quot; -OutputDirectory &quot;$(OutDir).&quot;" />
   </Target>
   <Target Name="PackWebTerrain" AfterTargets="StageRuntimeAssets">
+    <Exec Command="node &quot;$(RepositoryRoot)Tools\Pack-WebTerrain.mjs&quot; &quot;$(ProjectDir)Assets\Models\WebTerrain&quot;" />
     <Exec Command="node &quot;$(RepositoryRoot)Tools\Pack-WebTerrain.mjs&quot; &quot;$(OutDir)Assets\Models\WebTerrain&quot;" />
   </Target>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
