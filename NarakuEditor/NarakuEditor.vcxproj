@@ -106,6 +106,7 @@
   <Target Name="StageRuntimeAssets" AfterTargets="Build"><Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepositoryRoot)Tools\Stage-RuntimeAssets.ps1&quot; -Role Editor -Configuration $(Configuration) -ProjectDirectory &quot;$(ProjectDir).&quot; -OutputDirectory &quot;$(OutDir).&quot;" /></Target>
   <Target Name="StageWebTerrainTools" AfterTargets="Build">
     <ItemGroup>
+      <WebTerrainTool Include="$(RepositoryRoot)Assets\Naraku\environment_models.cfg" />
       <WebTerrainTool Include="$(RepositoryRoot)Tools\WebTerrainEditor\native.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\abyss-terrain.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\terrain-edits.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\preview.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\export-terrain.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\stream-mesh.mjs;$(RepositoryRoot)Tools\WebTerrainEditor\object-catalog.mjs" />
     </ItemGroup>
     <Copy SourceFiles="@(WebTerrainTool)" DestinationFolder="$(OutDir)WebTerrainTools" SkipUnchangedFiles="true" />

@@ -1,5 +1,6 @@
 #include "SceneWebTerrainEditor.h"
 #include "SceneManager.h"
+#include "Model.h"
 #include "Texture.h"
 #include "imgui.h"
 #include <DirectXMath.h>
@@ -12,6 +13,8 @@
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <map>
+#include <optional>
 #include <sstream>
 #include <vector>
 
@@ -30,6 +33,28 @@ namespace
     struct PlacedObject { /* id は IDを保持し、処理結果として呼び出し元へ返す。 asset は assetを保持し、処理結果として呼び出し元へ返す。 */ std::string id, asset; /* layer は レイヤーを保持し、配列や一覧の参照位置を指定する。 */ int layer; /* point は 地点を保持し、条件を満たすか判定するために使う。 */ XMFLOAT3 point; /* turn は turnを保持し、条件を満たすか判定するために使う。 */ int turn; };
     // TerrainScale は 地形 倍率を保持し、関連する処理で状態や値を参照するために使う。
     constexpr float TerrainScale = 0.075f;
+
+    struct ObjectVertex
+    {
+        XMFLOAT3 point;
+        DirectX::XMFLOAT2 uv;
+    };
+
+    struct ObjectMesh
+    {
+        ComPtr<ID3D11Buffer> vertices;
+        ComPtr<ID3D11ShaderResourceView> texture;
+        DirectX::XMFLOAT4 color{1, 1, 1, 1};
+        UINT count = 0;
+    };
+
+    struct ObjectVisual
+    {
+        std::vector<ObjectMesh> meshes;
+        XMFLOAT3 anchor{};
+        XMFLOAT3 scale{1, 1, 1};
+        bool billboard = false;
+    };
 
     // Quoteを処理する。
     std::wstring Quote(std::wstring value)
@@ -91,6 +116,17 @@ struct SceneWebTerrainEditor::Impl
     std::vector<ObjectAsset> objectAssets;
     /// placedObjects は placedObjectsを保持し、処理結果として呼び出し元へ返す。
     std::vector<PlacedObject> placedObjects;
+    // 編集処理が完了するまでは、クリックした配置だけを一時的に描画する。
+    std::optional<PlacedObject> pendingObject;
+    std::map<std::string, ObjectVisual> objectVisuals;
+    struct PlacementHit
+    {
+        float x, y, yaw, pitch, span;
+        XMFLOAT3 center;
+        bool perspective;
+        std::optional<XMFLOAT3> point;
+    };
+    std::optional<PlacementHit> placementHit;
     /// activeAsset は 有効 Assetを保持し、条件を満たすか判定するために使う。 activeObject は 有効 オブジェクトを保持し、処理結果として呼び出し元へ返す。
     std::string activeAsset, activeObject;
     /// assetFilter は assetFilterを保持し、処理結果として呼び出し元へ返す。
@@ -141,6 +177,13 @@ struct SceneWebTerrainEditor::Impl
     ComPtr<ID3D11ShaderResourceView> image;
     /// depth は 深度を保持し、条件を満たすか判定するために使う。
     ComPtr<ID3D11DepthStencilView> depth;
+    ComPtr<ID3D11VertexShader> objectVS;
+    ComPtr<ID3D11PixelShader> objectPS;
+    ComPtr<ID3D11InputLayout> objectLayout;
+    ComPtr<ID3D11Buffer> objectConstants;
+    ComPtr<ID3D11SamplerState> objectSampler;
+    ComPtr<ID3D11BlendState> previewBlend;
+    ComPtr<ID3D11DepthStencilState> previewDepth;
 
     // Module ファイル Name Wを取得する。scriptを更新する。
     Impl()
@@ -262,6 +305,7 @@ struct SceneWebTerrainEditor::Impl
         GetExitCodeProcess(process,&code);
         CloseHandle(process);
         process=nullptr;
+        pendingObject.reset();
         // completed は completedを保持し、条件を満たすか判定するために使う。
         const auto completed=job;
         job=None;
@@ -344,6 +388,7 @@ struct SceneWebTerrainEditor::Impl
 
         if(FAILED(GetDevice()->CreateBuffer(&buffer,&data,&nextMesh))) { status=u8"地形をGPUに読み込めません。"; return; }
         mesh=std::move(nextMesh);
+        placementHit.reset();
         vertices=std::move(nextVertices);
         buildings=std::move(nextBuildings);
         anchors=std::move(nextAnchors);
@@ -423,14 +468,19 @@ struct SceneWebTerrainEditor::Impl
 cbuffer Camera:register(b0) {float4 center;float4 right;float4 up;float4 outward;float4 extent;}
 struct Input {float3 position:POSITION;float color:COLOR;float building:BLENDINDICES;};
 struct Output {float4 clip:SV_POSITION;float3 world:TEXCOORD0;float3 rgb:COLOR;};
-Output VS(Input v){
-  Output o; float3 p=v.position-center.xyz;
+float4 Project(float3 world){
+  float3 p=world-center.xyz;
   float z=dot(p,outward.xyz);
   if(extent.w>0){
     float depth=extent.w-z;
-    o.clip=float4(dot(p,right.xyz)/extent.x,dot(p,up.xyz)/extent.y,
+    return float4(dot(p,right.xyz)/extent.x,dot(p,up.xyz)/extent.y,
       (depth-.5)*24000/(23999.5*extent.w),depth/extent.w);
-  } else o.clip=float4(dot(p,right.xyz)/extent.x,dot(p,up.xyz)/extent.y,0.5-z/24000,1);
+  }
+  return float4(dot(p,right.xyz)/extent.x,dot(p,up.xyz)/extent.y,0.5-z/24000,1);
+}
+Output VS(Input v){
+  Output o;
+  o.clip=Project(v.position);
   o.world=v.position; o.rgb=fmod(floor(v.color/float3(65536,256,1)),256)/255;
   if(extent.z>0 && v.building==extent.z)o.rgb=lerp(o.rgb,float3(.4,.94,.88),.52);
   return o;
@@ -438,15 +488,43 @@ Output VS(Input v){
 float4 PS(Output i):SV_TARGET {
   float3 n=normalize(cross(ddx(i.world),ddy(i.world)));
   return float4(i.rgb*(.68+.32*abs(dot(n,normalize(float3(.4,1,.5))))),1);
+}
+cbuffer Object:register(b1) {
+  row_major float4x4 objectWorld;
+  float4 objectColor;
+  float4 objectOptions;
+}
+Texture2D objectTexture:register(t0);
+SamplerState objectSampler:register(s0);
+struct ObjectInput {float3 position:POSITION;float2 uv:TEXCOORD0;};
+struct ObjectOutput {float4 clip:SV_POSITION;float3 world:TEXCOORD0;float2 uv:TEXCOORD1;};
+ObjectOutput ObjectVS(ObjectInput v) {
+  ObjectOutput o;
+  o.world=mul(float4(v.position,1),objectWorld).xyz;
+  o.clip=Project(o.world);
+  o.uv=v.uv;
+  return o;
+}
+float4 ObjectPS(ObjectOutput i):SV_TARGET {
+  float4 color=objectOptions.x!=0 ? objectTexture.Sample(objectSampler,i.uv) : objectColor;
+  clip(color.a-.2);
+  float3 n=normalize(cross(ddx(i.world),ddy(i.world)));
+  float light=objectOptions.y!=0 ? 1 : .68+.32*abs(dot(n,normalize(float3(.4,1,.5))));
+  return float4(color.rgb*light,objectColor.a);
 })";
         // device は GetDevice から取得した デバイス。処理結果として呼び出し元に返す。
         auto* device=GetDevice();
         // vertex は 頂点を保持し、D3DCompile に渡すときに使う。 pixel は pixelを保持し、D3DCompile に渡すときに使う。
-        ComPtr<ID3DBlob> vertex,pixel;
+        ComPtr<ID3DBlob> vertex,pixel,modelVertex,modelPixel;
+
         if(FAILED(D3DCompile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,"VS","vs_5_0",0,0,&vertex,nullptr)) ||
             FAILED(D3DCompile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,"PS","ps_5_0",0,0,&pixel,nullptr)) ||
             FAILED(device->CreateVertexShader(vertex->GetBufferPointer(),vertex->GetBufferSize(),nullptr,&vs)) ||
             FAILED(device->CreatePixelShader(pixel->GetBufferPointer(),pixel->GetBufferSize(),nullptr,&ps)) ||
+            FAILED(D3DCompile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,"ObjectVS","vs_5_0",0,0,&modelVertex,nullptr)) ||
+            FAILED(D3DCompile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,"ObjectPS","ps_5_0",0,0,&modelPixel,nullptr)) ||
+            FAILED(device->CreateVertexShader(modelVertex->GetBufferPointer(),modelVertex->GetBufferSize(),nullptr,&objectVS)) ||
+            FAILED(device->CreatePixelShader(modelPixel->GetBufferPointer(),modelPixel->GetBufferSize(),nullptr,&objectPS)) ||
             FAILED(device->CreateDeferredContext(0,&drawContext)))return false;
         // elements は elementsを保持し、CreateInputLayout に渡すときに使う。
         const D3D11_INPUT_ELEMENT_DESC elements[]={
@@ -463,14 +541,184 @@ float4 PS(Output i):SV_TARGET {
         // buffer は バッファを保持し、CreateBuffer に渡すときに使う。
         D3D11_BUFFER_DESC buffer={};
         buffer.ByteWidth=80;buffer.Usage=D3D11_USAGE_DEFAULT;buffer.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
-        return SUCCEEDED(device->CreateInputLayout(elements,_countof(elements),vertex->GetBufferPointer(),vertex->GetBufferSize(),&layout)) &&
-            SUCCEEDED(device->CreateRasterizerState(&rast,&rasterizer)) &&
-            SUCCEEDED(device->CreateDepthStencilState(&ds,&depthState)) &&
-            SUCCEEDED(device->CreateBuffer(&buffer,nullptr,&constants));
+        if (FAILED(device->CreateInputLayout(elements,_countof(elements),vertex->GetBufferPointer(),vertex->GetBufferSize(),&layout)) ||
+            FAILED(device->CreateRasterizerState(&rast,&rasterizer)) ||
+            FAILED(device->CreateDepthStencilState(&ds,&depthState)) ||
+            FAILED(device->CreateBuffer(&buffer,nullptr,&constants))) return false;
+
+        const D3D11_INPUT_ELEMENT_DESC objectElements[] = {
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0}
+        };
+        buffer.ByteWidth = sizeof(DirectX::XMFLOAT4X4) + 2 * sizeof(DirectX::XMFLOAT4);
+        D3D11_SAMPLER_DESC sampler{};
+        sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+        sampler.MaxLOD = D3D11_FLOAT32_MAX;
+        sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
+
+        // 仮配置は地形の奥に隠れるが、地形や配置済みモデルの深度は変更しない。
+        ds.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        D3D11_BLEND_DESC blend{};
+        auto& color = blend.RenderTarget[0];
+        color.BlendEnable = TRUE;
+        color.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+        color.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        color.BlendOp = color.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        color.SrcBlendAlpha = D3D11_BLEND_ONE;
+        color.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+        color.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+        return SUCCEEDED(device->CreateInputLayout(objectElements, _countof(objectElements),
+                modelVertex->GetBufferPointer(), modelVertex->GetBufferSize(), &objectLayout)) &&
+            SUCCEEDED(device->CreateBuffer(&buffer, nullptr, &objectConstants)) &&
+            SUCCEEDED(device->CreateSamplerState(&sampler, &objectSampler)) &&
+            SUCCEEDED(device->CreateDepthStencilState(&ds, &previewDepth)) &&
+            SUCCEEDED(device->CreateBlendState(&blend, &previewBlend));
     }
 
-    // Render の条件を判定して結果を返す。
-    bool Render(UINT w, UINT h)
+    ObjectMesh MakeObjectMesh(const std::vector<ObjectVertex>& points, ID3D11ShaderResourceView* texture)
+    {
+        ObjectMesh result;
+        if (points.empty()) return result;
+
+        D3D11_BUFFER_DESC desc{};
+        desc.ByteWidth = static_cast<UINT>(points.size() * sizeof(ObjectVertex));
+        desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        const D3D11_SUBRESOURCE_DATA source{points.data()};
+        if (FAILED(GetDevice()->CreateBuffer(&desc, &source, &result.vertices))) return result;
+        result.count = static_cast<UINT>(points.size());
+        result.texture = texture;
+        return result;
+    }
+
+    ObjectVisual LoadObjectVisual(const ObjectAsset& asset)
+    {
+        ObjectVisual visual;
+        if (asset.kind == "enemy")
+        {
+            // 敵はゲームと同じ画像を、足元を原点とするカメラ向きの板に貼る。
+            Texture texture;
+            const char* path = asset.id == "charger" ? "Assets/Enemy/skeleton.png" : "Assets/Enemy/monster.png";
+            if (FAILED(texture.Create(path))) return visual;
+            const std::vector<ObjectVertex> quad{
+                {{-1.2f, 0, 0}, {0, 1}}, {{-1.2f, 2.4f, 0}, {0, 0}}, {{1.2f, 2.4f, 0}, {1, 0}},
+                {{-1.2f, 0, 0}, {0, 1}}, {{1.2f, 2.4f, 0}, {1, 0}}, {{1.2f, 0, 0}, {1, 1}}
+            };
+            auto batch = MakeObjectMesh(quad, texture.GetResource());
+            if (batch.count) visual.meshes.push_back(std::move(batch));
+            visual.billboard = true;
+            return visual;
+        }
+
+        std::string path;
+        float targetWidth = 0;
+        if (asset.kind == "model")
+        {
+            // 編集用の登録を優先する。古い登録簿に標準モデルがまだない場合は、同梱した登録を引く。
+            const Fs::path catalogs[] = {"Assets/Naraku/environment_models.cfg",
+                script.parent_path() / "environment_models.cfg"};
+            for (const auto& catalogPath : catalogs)
+            {
+                std::ifstream catalog(catalogPath);
+                for (std::string line; std::getline(catalog, line);)
+                {
+                    std::istringstream entry(line);
+                    std::string id, name, registeredPath;
+                    XMFLOAT3 scale;
+                    if (!(entry >> std::quoted(id) >> std::quoted(name) >> std::quoted(registeredPath) >>
+                        scale.x >> scale.y >> scale.z) || id != asset.id) continue;
+                    path = std::move(registeredPath);
+                    visual.scale = scale;
+                    break;
+                }
+                if (!path.empty()) break;
+            }
+        }
+        else if (asset.kind == "mining")
+        {
+            path = "Assets/Model/Mining/garakuta.fbx";
+            targetWidth = 1.8f;
+        }
+        else if (asset.kind == "facility")
+        {
+            // 施設の配置は入口座標なので、建物モデルを入口マーカーの大きさに収める。
+            if (asset.id == "surface_shop") path = "Assets/Model/ground/shopping.fbx";
+            else if (asset.id == "surface_armory") path = "Assets/Model/ground/medieval_blacksmith_1_001.fbx";
+            else if (asset.id == "surface_restaurant") path = "Assets/Model/ground/SALOON.fbx";
+            targetWidth = 2.4f;
+        }
+
+        Model model;
+        if (path.empty() || !model.LoadStatic(path.c_str(), 1.0f, Model::ZFlip)) return visual;
+        const float limit = (std::numeric_limits<float>::max)();
+        XMFLOAT3 minimum{limit, limit, limit}, maximum{-limit, -limit, -limit};
+        for (unsigned int index = 0; index < model.GetMeshNum(); ++index)
+        {
+            const auto* part = model.GetMesh(index);
+            if (!part) continue;
+
+            std::vector<ObjectVertex> points;
+            points.reserve(part->indices.size());
+            for (const auto vertexIndex : part->indices)
+            {
+                const auto& vertex = part->vertices[vertexIndex];
+                const auto& p = vertex.pos;
+                minimum = {(std::min)(minimum.x, p.x), (std::min)(minimum.y, p.y), (std::min)(minimum.z, p.z)};
+                maximum = {(std::max)(maximum.x, p.x), (std::max)(maximum.y, p.y), (std::max)(maximum.z, p.z)};
+                points.push_back({p, vertex.uv});
+            }
+            const auto* material = model.GetMaterial(part->materialID);
+            auto batch = MakeObjectMesh(points,
+                material && material->pTexture ? material->pTexture->GetResource() : nullptr);
+            if (!batch.count) continue;
+            if (material) batch.color = material->diffuse;
+            visual.meshes.push_back(std::move(batch));
+        }
+        if (visual.meshes.empty()) return visual;
+
+        // ゲームと同じく底面の中央を配置座標に合わせる。
+        visual.anchor = {(minimum.x + maximum.x) * 0.5f, minimum.y, (minimum.z + maximum.z) * 0.5f};
+        if (targetWidth > 0)
+        {
+            const float width = (std::max)(0.001f, (std::max)(maximum.x - minimum.x, maximum.z - minimum.z));
+            visual.scale = {targetWidth / width, targetWidth / width, targetWidth / width};
+        }
+        return visual;
+    }
+
+    void DrawObject(ID3D11DeviceContext* context, const PlacedObject& object, float alpha)
+    {
+        using namespace DirectX;
+        const auto* asset = FindAsset(object.asset);
+        if (!asset) return;
+
+        // 同じアセットの配置を増やしても、モデルの読込と頂点バッファを共有する。
+        const auto entry = objectVisuals.try_emplace(asset->id);
+        if (entry.second) entry.first->second = LoadObjectVisual(*asset);
+        const auto& visual = entry.first->second;
+        const float rotation = visual.billboard ? yaw : XM_PIDIV2 * static_cast<float>(object.turn);
+        const auto world = XMMatrixTranslation(-visual.anchor.x, -visual.anchor.y, -visual.anchor.z) *
+            XMMatrixScaling(visual.scale.x / TerrainScale, visual.scale.y / TerrainScale, visual.scale.z / TerrainScale) *
+            XMMatrixRotationY(rotation) * XMMatrixTranslation(object.point.x, object.point.y, object.point.z);
+        struct DrawData { XMFLOAT4X4 world; XMFLOAT4 color; XMFLOAT4 options; };
+        DrawData data{};
+        XMStoreFloat4x4(&data.world, world);
+        const UINT stride = sizeof(ObjectVertex), offset = 0;
+        for (const auto& batch : visual.meshes)
+        {
+            data.color = {batch.color.x, batch.color.y, batch.color.z, alpha};
+            data.options = {batch.texture ? 1.f : 0.f, visual.billboard ? 1.f : 0.f, 0, 0};
+            context->UpdateSubresource(objectConstants.Get(), 0, nullptr, &data, 0, 0);
+            context->IASetVertexBuffers(0, 1, batch.vertices.GetAddressOf(), &stride, &offset);
+            context->PSSetShaderResources(0, 1, batch.texture.GetAddressOf());
+            context->Draw(batch.count, 0);
+        }
+    }
+
+    // 配置済みモデルと仮配置を同じカメラと深度バッファで描画する。
+    bool Render(UINT w, UINT h, const PlacedObject* preview = nullptr)
     {
         if(!mesh || !w || !h)return false;
         if(width!=w || height!=h)
@@ -524,6 +772,25 @@ float4 PS(Output i):SV_TARGET {
         context->UpdateSubresource(constants.Get(),0,nullptr,camera,0,0);
         context->VSSetConstantBuffers(0,1,constants.GetAddressOf());
         context->Draw(static_cast<UINT>(vertices.size()),0);
+
+        context->IASetInputLayout(objectLayout.Get());
+        context->VSSetShader(objectVS.Get(), nullptr, 0);
+        context->PSSetShader(objectPS.Get(), nullptr, 0);
+        context->VSSetConstantBuffers(1, 1, objectConstants.GetAddressOf());
+        context->PSSetConstantBuffers(1, 1, objectConstants.GetAddressOf());
+        context->PSSetSamplers(0, 1, objectSampler.GetAddressOf());
+        for (const auto& object : placedObjects)
+        {
+            if (object.layer == layer && (!pendingObject || object.id != pendingObject->id))
+                DrawObject(context, object, 1.0f);
+        }
+        if (pendingObject && pendingObject->layer == layer) DrawObject(context, *pendingObject, 1.0f);
+        if (preview)
+        {
+            context->OMSetDepthStencilState(previewDepth.Get(), 0);
+            context->OMSetBlendState(previewBlend.Get(), nullptr, 0xffffffff);
+            DrawObject(context, *preview, 0.38f);
+        }
         // commands は commandsを保持し、条件を満たすか判定するために使う。
         ComPtr<ID3D11CommandList> commands;
 
@@ -645,6 +912,27 @@ float4 PS(Output i):SV_TARGET {
         return true;
     }
 
+    std::optional<PlacedObject> PreviewObject(float x, float y)
+    {
+        if (tool != Objects || process) return {};
+        const auto* moving = movingObject ? SelectedObject() : nullptr;
+        if (movingObject ? !moving : !FindAsset(activeAsset)) return {};
+
+        // マウスと投影が同じ間は地形へのレイと周囲の床を調べ直さない。
+        if (!placementHit || placementHit->x != x || placementHit->y != y ||
+            placementHit->yaw != yaw || placementHit->pitch != pitch || placementHit->span != span ||
+            placementHit->perspective != perspective || placementHit->center.x != center.x ||
+            placementHit->center.y != center.y || placementHit->center.z != center.z)
+        {
+            placementHit = PlacementHit{x, y, yaw, pitch, span, center, perspective, {}};
+            Vertex hit;
+            if (Pick(x, y, hit) && HasStandingArea(hit.point)) placementHit->point = hit.point;
+        }
+        if (!placementHit->point) return {};
+        return PlacedObject{"", moving ? moving->asset : activeAsset, layer, *placementHit->point,
+            moving ? moving->turn : objectTurn};
+    }
+
     // Json 地点を処理する。Applyを処理する。
     void EditBuilding(const char* operation, XMFLOAT3 point)
     {
@@ -691,6 +979,7 @@ float4 PS(Output i):SV_TARGET {
         JsonPoint(edit,object.point);
         edit << '}';
         Apply("objects",edit.str());
+        if (process) pendingObject = object;
     }
 
     // Assets ウィンドウを描画する。
@@ -902,7 +1191,18 @@ bool SceneWebTerrainEditor::Verify()
     // testObject は テスト オブジェクトを保持し、EditObject に渡すときに使う。
     const PlacedObject testObject{"object:verify","charger",4,{0,-5528,0},0};
     editor.EditObject(testObject);
+
+    if (!editor.pendingObject || !editor.Render(320,180) ||
+        editor.objectVisuals.at("charger").meshes.empty()) return false;
     if(!finish() || editor.placedObjects.size()!=1 || editor.placedObjects.front().asset!="charger")return false;
+    if (editor.pendingObject || !editor.Render(320,180)) return false;
+    const PlacedObject preview{"", "l1_mini_rocks", 4, testObject.point, 1};
+    if (!editor.Render(320,180,&preview) || editor.objectVisuals.at(preview.asset).meshes.empty()) return false;
+    for (const auto& asset : editor.objectAssets)
+    {
+        if (editor.objectVisuals.count(asset.id) == 0 && editor.LoadObjectVisual(asset).meshes.empty())
+            return false;
+    }
     // rotated は rotatedを保持し、EditObject に渡すときに使う。
     auto rotated=testObject;
     rotated.turn=2;
@@ -1153,7 +1453,11 @@ void SceneWebTerrainEditor::Draw()
         if(ImGui::IsItemHovered() && !io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_F,false) &&
             e.selection>0 && size_t(e.selection)<=e.buildings.size())
         {e.center=e.buildings[e.selection-1].point;e.span=65;}
-        if(e.Render(static_cast<UINT>(size.x),static_cast<UINT>(size.y)))
+        const float cursorX = ((io.MousePos.x - at.x) / size.x * 2 - 1) * e.span * size.x / size.y;
+        const float cursorY = (1 - (io.MousePos.y - at.y) / size.y * 2) * e.span;
+        const auto preview = ImGui::IsItemHovered() && e.cameraDrag < 0 && !io.KeyAlt
+            ? e.PreviewObject(cursorX, cursorY) : std::optional<PlacedObject>{};
+        if(e.Render(static_cast<UINT>(size.x),static_cast<UINT>(size.y),preview ? &*preview : nullptr))
         {
             // draw は GetWindowDrawList から取得した draw。後続の計算や参照に使う。
             auto* draw=ImGui::GetWindowDrawList();
@@ -1188,6 +1492,7 @@ void SceneWebTerrainEditor::Draw()
             // e.placedObjectsの要素数分を順に処理する。各回で Circle_Filledを加える。Circleを加える。
             for(const auto& object:e.placedObjects)if(object.layer==e.layer)
             {
+                if (e.pendingObject && object.id == e.pendingObject->id) continue;
                 // marker は markerを保持し、条件を満たすか判定するために使う。
                 ImVec2 marker;
                 // asset は FindAsset から取得した asset。後続処理を続けられるか判定するために使う。
@@ -1227,8 +1532,7 @@ void SceneWebTerrainEditor::Draw()
 
             if(ImGui::IsMouseDown(ImGuiMouseButton_Left) && dx*dx+dy*dy>=16)e.editClick=false;
             if(ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) && e.editClick && dx*dx+dy*dy<16)
-                e.EditAt(((io.MousePos.x-at.x)/size.x*2-1)*e.span*size.x/size.y,
-                    (1-(io.MousePos.y-at.y)/size.y*2)*e.span);
+                e.EditAt(cursorX, cursorY);
             if(ImGui::IsMouseReleased(ImGuiMouseButton_Left))e.editClick=false;
         }
     }
