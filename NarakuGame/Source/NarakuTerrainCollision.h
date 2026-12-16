@@ -30,6 +30,12 @@ namespace NarakuTerrain
         /// grounded は 足元に支持面があるかを保持する。重力で落下させるかやジャンプできるかの判断に使う。
         bool grounded = false;
     };
+    struct ClimbWall
+    {
+        Point point;     // プレイヤーが手を掛ける面上の位置。
+        Point outward;   // プレイヤー側を向く水平の法線。
+        float clearance = 0.0f; // 張り出しを含めて全身が壁の外に立てる水平距離。
+    };
     class Collision
     {
     public:
@@ -45,11 +51,18 @@ namespace NarakuTerrain
         bool FindFloor(float x, float z, float maximumY, float& height) const;
         /// @brief 線分の周辺にある衝突面を集め最も近い交差までの距離を返す。
         float Raycast(Point from, Point to, float minimumDistance = 0.0f) const;
+        /// @brief 最初に接触した面が昇降できる壁なら、手を掛ける位置と体の離隔を返す。
+        bool FindClimbWall(Point from, Point toward, float reach, ClimbWall& wall) const;
+        /// @brief 壁の上端から安全に歩行へ移れる床を探す。
+        bool FindClimbLanding(Point feet, Point outward, Point& landing) const;
+        /// @brief 登攀中に頭上や体が別の面にぶつからないか確認する。
+        bool CanMoveClimber(Point from, Point to) const;
         /// @brief Candidate 件数を処理する。
         std::size_t CandidateCount(float x, float z) const;
         /// @brief & Faces() constを処理する。
         const std::vector<Face>& Faces() const { return m_faces; }
     private:
+        float TraceSegment(Point from, Point to, float minimumDistance, const Face** hitFace) const;
         const std::vector<std::size_t>& Nearby(float x, float z) const;
         /// @brief プレイヤーの上下方向に重なる面を調べ接触する辺から移動先を押し戻す。
         void Slide(const Body& body, float& x, float& z) const;

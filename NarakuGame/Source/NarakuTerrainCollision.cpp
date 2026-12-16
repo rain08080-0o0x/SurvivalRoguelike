@@ -264,6 +264,12 @@ namespace NarakuTerrain
     // 線分の周辺にある衝突面を集め最も近い交差までの距離を返す。
     float Collision::Raycast(Point from, Point to, float minimumDistance) const
     {
+        return TraceSegment(from, to, minimumDistance, nullptr);
+    }
+
+    // 壁の傾きが必要な呼び出しには、最も近い交差面も返す。
+    float Collision::TraceSegment(Point from, Point to, float minimumDistance, const Face** hitFace) const
+    {
         // delta は Sub から取得した 差分。sqrt に渡すときに使う。
         const auto delta = Sub(to, from);
         // length は sqrt から取得した 長さ。後続処理を続けられるか判定するために使う。
@@ -319,11 +325,81 @@ namespace NarakuTerrain
             const float t = dot(edge2, q) / determinant;
             // distance は 距離を保持し、条件を満たすか判定するために使う。
             const float distance = t * length;
-            if (t >= 0 && t <= 1 && distance >= minimumDistance)
-                nearest = std::min(nearest, distance);
+
+            if (t >= 0 && t <= 1 && distance >= minimumDistance && distance <= nearest)
+            {
+                nearest = distance;
+
+                if (hitFace) *hitFace = &face;
+            }
         }
 
         return nearest;
+    }
+
+    bool Collision::FindClimbWall(Point from, Point toward, float reach, ClimbWall& wall) const
+    {
+        const Point end{from.x + toward.x * reach, from.y, from.z + toward.z * reach};
+        const Face* face = nullptr;
+        const float distance = TraceSegment(from, end, 0.01f, &face);
+
+        if (!face || face->floor) return false;
+
+        // ポリゴンの頂点順に関係なく、水平法線がプレイヤーを向くように揃える。
+        const Point normal = face->normal;
+        const float horizontal = std::hypot(normal.x, normal.z);
+
+        if (horizontal < 0.000001f) return false;
+        const float sign = normal.x * toward.x + normal.z * toward.z > 0.0f ? -1.0f : 1.0f;
+        // slope は壁の手前に張り出す向きを負、奥へ寝る向きを正とした傾き。
+        // 法線の長さで結果が変わらないよう、垂直成分を水平成分の長さで割る。
+        const float slope = sign * normal.y / horizontal;
+
+        // 垂直を180度とし、手前への張り出し30度まで許可する。緩斜面や天井は対象外。
+        if (slope < -0.57736f || slope >= 1.0f) return false;
+        wall.point = {from.x + toward.x * distance, from.y, from.z + toward.z * distance};
+        wall.outward = {sign * normal.x / horizontal, 0.0f, sign * normal.z / horizontal};
+        wall.clearance = Radius + 0.03f + std::fabs(slope) * Height * 0.5f;
+        return true;
+    }
+
+    bool Collision::CanMoveClimber(Point from, Point to) const
+    {
+        // 足元と頭の移動経路を検査し、着地した地面と接触中の壁を横切らないようにする。
+        const Point offset = Sub(to, from);
+        const float length = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
+
+        for (float height : {0.05f, Height * 0.5f, Height})
+        {
+            if (Raycast({from.x, from.y + height, from.z},
+                {to.x, to.y + height, to.z}, 0.01f) < length - 0.001f) return false;
+        }
+
+        // 移動後の体の半径も確認して、中心線だけが通る狭い隙間に入るのを防ぐ。
+        float x = to.x, z = to.z;
+        Slide({to, 0.0f, false}, x, z);
+
+        if (std::hypot(x - to.x, z - to.z) > 0.01f) return false;
+
+        const float clearance = Height - 0.05f;
+        return Raycast({to.x, to.y + 0.05f, to.z}, {to.x, to.y + Height, to.z}, 0.01f)
+            >= clearance - 0.001f;
+    }
+
+    bool Collision::FindClimbLanding(Point feet, Point outward, Point& landing) const
+    {
+        // 壁側に一歩入った場所で、手が届く高さの支持面だけを候補にする。
+        Point target{feet.x - outward.x * 0.95f, feet.y, feet.z - outward.z * 0.95f};
+
+        if (!FindFloor(target.x, target.z, feet.y + 0.80f, target.y) || target.y < feet.y - 0.35f)
+            return false;
+        const Point raised{feet.x, std::max(feet.y, target.y) + 0.05f, feet.z};
+        const Point across{target.x, raised.y, target.z};
+
+        if (!CanMoveClimber(feet, raised) || !CanMoveClimber(raised, across) ||
+            !CanMoveClimber(across, target)) return false;
+        landing = target;
+        return true;
     }
 
     // プレイヤーの上下方向に重なる面を調べ接触する辺から移動先を押し戻す。
