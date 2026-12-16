@@ -200,6 +200,27 @@ bool SceneNaraku::VerifyWebTerrainTrial(std::string& error)
     }
 
     scene.m_player = playerAtStart;
+
+#if defined(_DEBUG)
+    scene.m_webDebugFlight = true;
+    scene.m_webDebugFlightEye = farLanding;
+    const auto flightStartTime = scene.m_gameWeekSeconds;
+    if (!finishStreaming()) return false;
+    scene.Update();
+    DirectX::XMFLOAT4X4 flightView{}, flightProjection{};
+    DirectX::XMFLOAT3 flightPosition{}, playerCenter{};
+    scene.SetupFieldCamera3D(flightView, flightProjection, flightPosition, playerCenter);
+    if (!scene.IsInWebTerrainRange(farLanding.x, farLanding.y, farLanding.z) ||
+        scene.IsInWebTerrainRange(playerAtStart.pos.x, playerAtStart.feetWorldY, playerAtStart.pos.y) ||
+        WebDistance({flightPosition.x, flightPosition.y, flightPosition.z}, farLanding) > 0.01f ||
+        scene.m_gameWeekSeconds != flightStartTime || scene.m_player.feetWorldY != playerAtStart.feetWorldY ||
+        scene.Distance(scene.m_player.pos, playerAtStart.pos) > 0.01f)
+    {
+        error = "Debug flight did not stream and render from the camera while pausing the player";
+        return false;
+    }
+    scene.m_webDebugFlight = false;
+#endif
     if (!finishStreaming()) return false;
     // indexがTerrainTextureCount未満の範囲を順に処理する。各回で Descを取得する。errorを更新する。
     // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
@@ -262,9 +283,27 @@ bool SceneNaraku::VerifyWebTerrainTrial(std::string& error)
     SetDepthTest(true);
     SetBlendMode(BLEND_NONE);
     SetCullingMode(D3D11_CULL_BACK);
+#if defined(_DEBUG)
+    // 視点とプレイヤーを別の層に置き、視点直下の地形がGPUに届くことを確認する。
+    scene.m_webDebugFlight = true;
+    scene.m_webDebugFlightEye = {camera.x, camera.y, camera.z};
+    scene.m_player.pos = {farLanding.x, farLanding.z};
+    scene.m_player.feetWorldY = farLanding.y;
+    const auto fog = scene.BuildSceneLight().atmosphereOriginStart;
+#endif
     GetContext()->Begin(query);
     scene.DrawWebTerrainMeshes(view, projection);
     GetContext()->End(query);
+#if defined(_DEBUG)
+    scene.m_player = feet;
+    scene.m_webDebugFlight = false;
+    if (WebDistance({fog.x, fog.y, fog.z}, {camera.x, camera.y, camera.z}) > 0.01f)
+    {
+        query->Release();
+        error = "Web terrain fog did not follow the flight camera";
+        return false;
+    }
+#endif
     scene.DrawDebugPlayerTuning();
     scene.DrawPlayerPositionDebug();
     ImGui::Render();
@@ -1008,16 +1047,17 @@ SceneNaraku::WebTerrainLoadStatus SceneNaraku::UpdateWebTerrainStreaming()
         return WebTerrainLoadStatus::Failed;
     };
     // distanceSquared は 距離 Squaredを保持し、条件を満たすか判定するために使う。
+    const auto origin = GetWebTerrainViewOrigin();
     const auto distanceSquared = [&](const WebTerrainMesh& chunk) {
         const auto outside = [](float position, float low, float high) {
             return std::max(0.0f, std::max(low - position, position - high));
         };
         // x は outside から取得した X座標。処理結果として呼び出し元に返す。
-        const float x = outside(m_player.pos.x, chunk.min.x, chunk.max.x);
+        const float x = outside(origin.x, chunk.min.x, chunk.max.x);
         // y は outside から取得した Y座標。処理結果として呼び出し元に返す。
-        const float y = outside(m_player.feetWorldY, chunk.min.y, chunk.max.y);
+        const float y = outside(origin.y, chunk.min.y, chunk.max.y);
         // z は outside から取得した Z座標。処理結果として呼び出し元に返す。
-        const float z = outside(m_player.pos.y, chunk.min.z, chunk.max.z);
+        const float z = outside(origin.z, chunk.min.z, chunk.max.z);
         return x * x + y * y + z * z;
     };
     // loadRadius は load 半径を保持し、関連する処理で状態や値を参照するために使う。
@@ -1326,10 +1366,63 @@ SceneNaraku::Vec2 SceneNaraku::MoveEnemyOnTerrain(EnemyState& enemy, const Vec2&
 }
 
 // In Web 地形 範囲に該当するか判定する。
+NarakuTerrain::Point SceneNaraku::GetWebTerrainViewOrigin() const
+{
+#if defined(_DEBUG)
+    if (m_webDebugFlight) return m_webDebugFlightEye;
+#endif
+    return {m_player.pos.x, m_player.feetWorldY, m_player.pos.y};
+}
+
+#if defined(_DEBUG)
+DirectX::XMFLOAT3 SceneNaraku::GetWebDebugFlightForward() const
+{
+    const float horizontal = std::cos(m_webDebugFlightPitch);
+    return {-std::sin(m_webDebugFlightYaw) * horizontal, -std::sin(m_webDebugFlightPitch),
+        -std::cos(m_webDebugFlightYaw) * horizontal};
+}
+
+bool SceneNaraku::UpdateWebDebugFlight(float dt)
+{
+    if (IsKeyTrigger(VK_F6))
+    {
+        m_webDebugFlight = !m_webDebugFlight;
+        if (m_webDebugFlight)
+        {
+            m_webDebugFlightYaw = m_cameraYaw;
+            m_webDebugFlightPitch = std::max(-1.55f, std::min(1.55f, m_cameraPitch));
+            const auto forward = GetWebDebugFlightForward();
+            const float distance = m_cameraCollisionDistance > 0.0f ? m_cameraCollisionDistance : m_cameraDistance;
+            m_webDebugFlightEye = {m_player.pos.x - forward.x * distance,
+                m_player.feetWorldY + 0.7f - forward.y * distance, m_player.pos.y - forward.z * distance};
+        }
+        return true;
+    }
+    if (!m_webDebugFlight) return false;
+    if (!IsMouseRightPress()) return true;
+
+    const POINT delta = GetMouseDelta();
+    m_webDebugFlightYaw = std::remainder(m_webDebugFlightYaw + static_cast<float>(delta.x) * 0.008f, DirectX::XM_2PI);
+    const float pitch = m_webDebugFlightPitch + static_cast<float>(delta.y) * 0.008f;
+    m_webDebugFlightPitch = std::max(-1.55f, std::min(1.55f, pitch));
+    const auto forward = GetWebDebugFlightForward();
+    const auto axis = [](BYTE positive, BYTE negative) {
+        return static_cast<float>(IsKeyPress(positive)) - static_cast<float>(IsKeyPress(negative));
+    };
+    const float ahead = axis('W', 'S');
+    const float sideways = axis('D', 'A');
+    const float speed = std::max(3.0f, m_cameraDistance / std::sqrt(3.0f)) * dt *
+        (IsKeyPress(VK_SHIFT) ? 3.0f : 0.8f);
+    m_webDebugFlightEye.x += speed * (ahead * forward.x - sideways * std::cos(m_webDebugFlightYaw));
+    m_webDebugFlightEye.y += speed * (ahead * forward.y + axis('E', 'Q'));
+    m_webDebugFlightEye.z += speed * (ahead * forward.z + sideways * std::sin(m_webDebugFlightYaw));
+    return true;
+}
+#endif
+
 bool SceneNaraku::IsInWebTerrainRange(float x, float y, float z) const
 {
-    return !m_webTerrainTrial || WebDistance({x, y, z},
-        {m_player.pos.x, m_player.feetWorldY, m_player.pos.y}) <= m_webTerrainRange;
+    return !m_webTerrainTrial || WebDistance({x, y, z}, GetWebTerrainViewOrigin()) <= m_webTerrainRange;
 }
 
 // Web 地形 ロープ Landingを検索する。

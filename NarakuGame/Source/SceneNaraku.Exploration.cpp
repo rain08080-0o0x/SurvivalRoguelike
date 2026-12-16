@@ -134,6 +134,10 @@ void SceneNaraku::UpdatePortableLightForActiveMode()
 // 深度 Direction アニメーションの状態を進める。レイヤー Transitionの状態を進める。
 void SceneNaraku::Update()
 {
+#if defined(_DEBUG)
+    const bool pauseForFlight = m_webTerrainTrial && m_mode == Mode::Explore &&
+        m_screenFadePhase == ScreenFadePhase::None && UpdateWebDebugFlight(kDt);
+#endif
     if (m_webTerrainTrial)
     {
         // status は UpdateWebTerrainStreaming から取得した status。後続処理を続けられるか判定するために使う。
@@ -146,6 +150,10 @@ void SceneNaraku::Update()
             return;
         }
     }
+
+#if defined(_DEBUG)
+    if (pauseForFlight) return;
+#endif
     UpdateDepthDirectionAnimation(kDt);
 
     // 条件 (m_screenFadePhase != ScreenFadePhase::None) を確認する。

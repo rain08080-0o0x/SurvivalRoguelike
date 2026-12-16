@@ -1333,6 +1333,15 @@ private:
     void BeginWebTerrainTrial();
     WebTerrainLoadStatus AdvanceWebTerrainTrial();
     WebTerrainLoadStatus UpdateWebTerrainStreaming();
+    NarakuTerrain::Point GetWebTerrainViewOrigin() const;
+#if defined(_DEBUG)
+    bool UpdateWebDebugFlight(float dt);
+    DirectX::XMFLOAT3 GetWebDebugFlightForward() const;
+    bool m_webDebugFlight = false;
+    NarakuTerrain::Point m_webDebugFlightEye{};
+    float m_webDebugFlightYaw = 0.0f;
+    float m_webDebugFlightPitch = 0.0f;
+#endif
     struct WebTerrainFacility
     {
         NarakuTerrain::Point entrance;

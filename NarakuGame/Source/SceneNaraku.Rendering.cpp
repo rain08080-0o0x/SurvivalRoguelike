@@ -268,6 +268,7 @@ void SceneNaraku::DrawWebTerrainMeshes(const DirectX::XMFLOAT4X4& view, const Di
     using namespace DirectX;
     // closest は closestを保持し、条件を満たすか判定するために使う。
     const auto closest = [](float value, float low, float high) { return std::max(low, std::min(high, value)); };
+    const auto origin = GetWebTerrainViewOrigin();
     // matrices は matricesを保持し、XMStoreFloat4x4 に渡すときに使う。
     XMFLOAT4X4 matrices[3];
     XMStoreFloat4x4(&matrices[0], XMMatrixIdentity());
@@ -295,9 +296,9 @@ void SceneNaraku::DrawWebTerrainMeshes(const DirectX::XMFLOAT4X4& view, const Di
     for (const auto& chunk : m_webTerrainMeshes)
     {
         if (!chunk.buffer) continue;
-        if (!IsInWebTerrainRange(closest(m_player.pos.x, chunk.min.x, chunk.max.x),
-            closest(m_player.feetWorldY, chunk.min.y, chunk.max.y),
-            closest(m_player.pos.y, chunk.min.z, chunk.max.z)))
+        if (!IsInWebTerrainRange(closest(origin.x, chunk.min.x, chunk.max.x),
+            closest(origin.y, chunk.min.y, chunk.max.y),
+            closest(origin.z, chunk.min.z, chunk.max.z)))
             continue;
 
         // outsideを用意する。
@@ -322,6 +323,7 @@ void SceneNaraku::DrawWebTerrainMeshes(const DirectX::XMFLOAT4X4& view, const Di
 void SceneNaraku::DrawWebTerrainRopes() const
 {
     if (!m_webTerrainTrial) return;
+    const auto origin = GetWebTerrainViewOrigin();
     using namespace DirectX;
     // identity は identityを保持し、XMStoreFloat4x4 に渡すときに使う。
     XMFLOAT4X4 identity;
@@ -342,8 +344,8 @@ void SceneNaraku::DrawWebTerrainRopes() const
             const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
             const float length2 = dx * dx + dy * dy + dz * dz;
             // t は tを保持し、条件を満たすか判定するために使う。
-            const float t = std::max(0.0f, std::min(1.0f, ((m_player.pos.x - a.x) * dx +
-                (m_player.feetWorldY - a.y) * dy + (m_player.pos.y - a.z) * dz) / length2));
+            const float t = std::max(0.0f, std::min(1.0f, ((origin.x - a.x) * dx +
+                (origin.y - a.y) * dy + (origin.z - a.z) * dz) / length2));
             if (!IsInWebTerrainRange(a.x + t * dx, a.y + t * dy, a.z + t * dz)) continue;
             // {-0.04f, 0.0f, 0.04f}の要素数分を順に処理する。各回で 線を加える。
             for (float offset : {-0.04f, 0.0f, 0.04f})
@@ -362,7 +364,8 @@ void SceneNaraku::DrawWebTerrainRopes() const
 void SceneNaraku::DrawWebTerrainFacilities(const DirectX::XMFLOAT4X4& view,
     const DirectX::XMFLOAT4X4& projection) const
 {
-    if (m_mode != Mode::Explore || !IsWebTerrainSurface(m_player.feetWorldY)) return;
+    const auto origin = GetWebTerrainViewOrigin();
+    if (m_mode != Mode::Explore || !IsWebTerrainSurface(origin.y)) return;
 
     using namespace DirectX;
     // viewProjection は ビュー Projectionを保持し、XMVector4Transform に渡すときに使う。
@@ -377,7 +380,8 @@ void SceneNaraku::DrawWebTerrainFacilities(const DirectX::XMFLOAT4X4& view,
     for (const auto& facility : m_webTerrainFacilities)
     {
         const auto& point = facility.entrance;
-        if (Distance(m_player.pos, {point.x, point.z}) > 40.0f) continue;
+
+        if (Distance({origin.x, origin.z}, {point.x, point.z}) > 40.0f) continue;
         // clip は XMVector4Transform から取得した clip。後続処理を続けられるか判定するために使う。
         const auto clip = XMVector4Transform(XMVectorSet(point.x, point.y + 2.4f, point.z, 1), viewProjection);
         // w は XMVectorGetW から取得した w。後続処理を続けられるか判定するために使う。
@@ -508,6 +512,17 @@ void SceneNaraku::Draw()
     }
 
     if (m_webTerrainWaiting) DrawWebTerrainLoadingIndicator(m_webTerrainStreamFailed);
+#if defined(_DEBUG)
+    if (m_webDebugFlight)
+    {
+        const auto origin = ImGui::GetMainViewport()->WorkPos;
+        char label[256];
+        std::snprintf(label, sizeof(label), u8"飛行カメラ  X %.2f / Y %.2f / Z %.2f (m)\n"
+            u8"F6で解除 / 右クリック中: WASD 移動・Q/E 下降/上昇・Shift 加速",
+            m_webDebugFlightEye.x, m_webDebugFlightEye.y, m_webDebugFlightEye.z);
+        ImGui::GetForegroundDrawList()->AddText({origin.x + 20.0f, origin.y + 20.0f}, IM_COL32_WHITE, label);
+    }
+#endif
     NarakuUi::BeginFrame(static_cast<int>(m_mode));
 
     if (m_mode == Mode::Loading)
@@ -1348,8 +1363,9 @@ ShaderList::ExtendedLight SceneNaraku::BuildSceneLight() const
             {
                 // fogStart は fog 開始を保持し、関連する処理で状態や値を参照するために使う。
                 const float fogStart = m_webTerrainRange * 0.65f;
-                light.atmosphereColorStrength = GetWebTerrainFogColor(m_player.feetWorldY, m_webTerrainBoundaryY + 0.5f);
-                light.atmosphereOriginStart = {m_player.pos.x, m_player.feetWorldY, m_player.pos.y, fogStart};
+                const auto origin = GetWebTerrainViewOrigin();
+                light.atmosphereColorStrength = GetWebTerrainFogColor(origin.y, m_webTerrainBoundaryY + 0.5f);
+                light.atmosphereOriginStart = {origin.x, origin.y, origin.z, fogStart};
                 light.atmosphereRange = {m_webTerrainRange - fogStart, m_webTerrainRange, 0.0f, 0.0f};
             }
         }
@@ -2840,6 +2856,14 @@ void SceneNaraku::SetupFieldCamera3D(
         target = XMVectorAdd(target, XMVectorSet(-shakeX * 0.25f, -shakeY * 0.15f, 0.0f, 0.0f));
     }
 
+#if defined(_DEBUG)
+    if (m_webDebugFlight)
+    {
+        eye = XMVectorSet(m_webDebugFlightEye.x, m_webDebugFlightEye.y, m_webDebugFlightEye.z, 0.0f);
+        const auto forward = GetWebDebugFlightForward();
+        target = XMVectorAdd(eye, XMLoadFloat3(&forward));
+    }
+#endif
     // DirectXの標準的な上方向を使ってビュー行列を作ります。
     const XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 
