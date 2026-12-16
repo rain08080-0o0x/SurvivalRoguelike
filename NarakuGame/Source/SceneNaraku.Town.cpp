@@ -6,6 +6,7 @@
  */
 
 #include "SceneNarakuImplementation.h"
+#include "NarakuRelicCatalog.h"
 
 using namespace SceneNarakuImplementation;
 
@@ -1902,6 +1903,70 @@ void SceneNaraku::DrawArmory()
                     // Tableを終える。
                     ImGui::EndTable();
                 }
+
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem(u8"旧器加工"))
+            {
+                ImGui::TextUnformatted(u8"自宅に保管した旧器を加工します。");
+
+                for (const auto& entry : NarakuRelics::GameCatalog())
+                {
+                    using NarakuRelics::Use;
+
+                    if (entry.use == Use::Sell) continue;
+                    const auto output = entry.use == Use::Armament ? RelicType::ArmamentUpgrade :
+                        entry.use == Use::Armor ? RelicType::ArmorUpgrade : RelicType::MentalRecovery;
+                    const auto inputName = NarakuRelics::SavedName(entry);
+                    const auto matches = [&](const RelicItem& item) {
+                        return !item.broken && item.name == inputName;
+                    };
+                    const int count = static_cast<int>(std::count_if(m_storedInventory.begin(), m_storedInventory.end(), matches));
+                    ImGui::PushID(entry.id);
+                    ImGui::Text(u8"%s %d / %d + %dG → %s ×1", entry.name, count,
+                        entry.materialCount, entry.fee, GetRelicTypeName(output));
+                    ImGui::BeginDisabled(count < entry.materialCount || m_money < entry.fee);
+
+                    if (ImGui::Button(u8"加工する") && count >= entry.materialCount && m_money >= entry.fee)
+                    {
+                        // セーブ失敗時に素材・所持金・持込設定と採取順を復元する。
+                        const auto previousInventory = m_storedInventory;
+                        const auto previousLoadout = m_loadoutRelics;
+                        const auto previousOrder = m_nextRelicAcquisitionOrder;
+                        const auto outputIndex = static_cast<std::size_t>(output);
+                        const bool previouslyIdentified = m_identifiedRelics[outputIndex];
+
+                        for (int used = 0; used < entry.materialCount; ++used)
+                            m_storedInventory.erase(std::find_if(m_storedInventory.begin(), m_storedInventory.end(), matches));
+                        auto product = CreateRelic(output, GetRelicTypeName(output));
+                        product.stabilized = true;
+                        m_storedInventory.push_back(product);
+                        const auto inputType = entry.highGrade ? RelicType::CashHigh : RelicType::CashLow;
+                        const auto index = static_cast<std::size_t>(inputType);
+                        m_loadoutRelics[index] = std::min(m_loadoutRelics[index], CountStoredRelics(inputType));
+                        m_money -= entry.fee;
+                        m_identifiedRelics[outputIndex] = true;
+
+                        if (!SaveProgress())
+                        {
+                            m_storedInventory = previousInventory;
+                            m_loadoutRelics = previousLoadout;
+                            m_nextRelicAcquisitionOrder = previousOrder;
+                            m_identifiedRelics[outputIndex] = previouslyIdentified;
+                            m_money += entry.fee;
+                            ShowCenterNotification(u8"保存できなかったため加工を取り消しました。");
+                        }
+                        else
+                        {
+                            ShowCenterNotification(u8"旧器を加工しました。");
+                        }
+                    }
+
+                    ImGui::EndDisabled();
+                    ImGui::PopID();
+                }
+
                 ImGui::EndTabItem();
             }
 

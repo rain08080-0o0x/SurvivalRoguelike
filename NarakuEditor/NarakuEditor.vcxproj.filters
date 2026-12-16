@@ -90,6 +90,8 @@
     <ClInclude Include="Source\NarakuUiNavigation.h"><Filter>Input and Controls</Filter></ClInclude>
     <ClInclude Include="Source\Scene.h"><Filter>Rendering\DirectX and Models</Filter></ClInclude>
     <ClInclude Include="Source\SceneAttackEditor.h"><Filter>Editors\Attacks</Filter></ClInclude>
+    <ClInclude Include="Source\RelicCatalogEditor.h"><Filter>Editors</Filter></ClInclude>
+    <ClInclude Include="..\NarakuGame\Source\NarakuRelicCatalog.h"><Filter>Shared Data\Referenced from Game</Filter></ClInclude>
     <ClInclude Include="Source\SceneNaraku.h"><Filter>Gameplay\Exploration and Rendering</Filter></ClInclude>
     <ClInclude Include="Source\SceneNarakuEditor.h"><Filter>Editors\Terrain</Filter></ClInclude>
     <ClInclude Include="Source\SceneNarakuImplementation.h"><Filter>Gameplay\Exploration and Rendering</Filter></ClInclude>

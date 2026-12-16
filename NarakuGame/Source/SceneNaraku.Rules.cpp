@@ -6,8 +6,19 @@
  */
 
 #include "SceneNarakuImplementation.h"
+#include "NarakuRelicCatalog.h"
 
 using namespace SceneNarakuImplementation;
+
+const NarakuRelics::Catalog& NarakuRelics::GameCatalog()
+{
+    static const Catalog catalog = [] {
+        Catalog loaded = Defaults();
+        Read(ResolveRuntimeAssetPath(AssetPath), loaded);
+        return loaded;
+    }();
+    return catalog;
+}
 
 // Relic_Type_Nameを取得する。
 const char* SceneNaraku::GetRelicTypeName(RelicType type) const
@@ -39,6 +50,8 @@ const char* SceneNaraku::GetRelicDisplayName(const RelicItem& item) const
     if ((item.type == RelicType::CashLow || item.type == RelicType::CashHigh) &&
         !item.name.empty() && item.name.compare(1, sizeof(u8"級旧器・") - 1, u8"級旧器・") == 0)
         return item.name.c_str();
+    if (const auto* entry = NarakuRelics::Find(NarakuRelics::GameCatalog(), item.name))
+        return entry->name;
     return GetRelicTypeName(item.type);
 }
 
@@ -126,9 +139,19 @@ SceneNaraku::RelicItem SceneNaraku::CreateRandomRelic(const std::string& sourceN
     const int roll = RandomInt(1, 100);
     // cumulative は cumulativeを保持し、条件を満たすか判定するために使う。
     int cumulative = weights[0];
-    if (roll <= cumulative) return CreateRelic(RelicType::CashLow, sourceName);
+
+    if (roll <= weights[0] + weights[1])
+    {
+        const bool high = roll > weights[0];
+        const auto& entry = NarakuRelics::Select(NarakuRelics::GameCatalog(), high,
+            static_cast<std::size_t>(depth - 1), [](int lo, int hi) { return RandomInt(lo, hi); });
+        auto item = CreateRelic(high ? RelicType::CashHigh : RelicType::CashLow, NarakuRelics::SavedName(entry));
+        item.weight = static_cast<float>(entry.weight);
+        item.value = entry.value;
+        return item;
+    }
+
     cumulative += weights[1];
-    if (roll <= cumulative) return CreateRelic(RelicType::CashHigh, sourceName);
     cumulative += weights[2];
 
     if (roll <= cumulative)

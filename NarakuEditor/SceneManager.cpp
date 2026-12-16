@@ -6,6 +6,7 @@
 #include "SceneAttackEditor.h"
 #include "SceneWebTerrainEditor.h"
 #include "EditorPerformanceProfiler.h"
+#include "RelicCatalogEditor.h"
 
 // m_pScene は p シーンを保持し、条件を満たすか判定するために使う。
 Scene* SceneManager::m_pScene = nullptr;
@@ -165,4 +166,6 @@ void SceneManager::Draw()
     {
         m_pScene->RootDraw();
     }
+
+    RelicCatalogEditor::Draw();
 }

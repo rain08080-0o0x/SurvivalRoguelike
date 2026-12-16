@@ -84,6 +84,8 @@
     <ClInclude Include="Source\NarakuUiNavigation.h" />
     <ClInclude Include="Source\Scene.h" />
     <ClInclude Include="Source\SceneAttackEditor.h" />
+    <ClInclude Include="Source\RelicCatalogEditor.h" />
+    <ClInclude Include="..\NarakuGame\Source\NarakuRelicCatalog.h" />
     <ClInclude Include="Source\SceneNaraku.h" />
     <ClInclude Include="Source\SceneNarakuEditor.h" />
     <ClInclude Include="Source\SceneNarakuImplementation.h" />

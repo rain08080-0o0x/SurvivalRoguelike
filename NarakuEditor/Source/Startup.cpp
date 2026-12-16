@@ -13,6 +13,7 @@
 #include "SceneNaraku.h"
 #include "SceneAttackEditor.h"
 #include "SceneWebTerrainEditor.h"
+#include "RelicCatalogEditor.h"
 #include <cstring>
 #include <fstream>
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
@@ -38,6 +39,7 @@ namespace
 	constexpr UINT MenuShowAttackEditor = 49005;
 	// MenuShowWebTerrainEditor は Menu Show Web 地形 Editorを保持し、条件を満たすか判定するために使う。
 	constexpr UINT MenuShowWebTerrainEditor = 49006;
+	constexpr UINT MenuShowRelicCatalog = 49007;
 	// g_isFullscreen は g_isFullscreenのフラグ。条件分岐の切り替えに使う。
 	bool g_isFullscreen = false;
 	// g_mainWindow は main ウィンドウを保持し、SetWindowFullscreen に渡すときに使う。
@@ -135,6 +137,7 @@ namespace
 		AppendMenuW(viewMenu, MF_STRING, MenuShowNarakuPieceEditor, L"Piece Editor");
 		AppendMenuW(viewMenu, MF_STRING, MenuShowAttackEditor, L"Attack Editor");
 		AppendMenuW(viewMenu, MF_STRING, MenuShowWebTerrainEditor, L"Web地形編集");
+		AppendMenuW(viewMenu, MF_STRING, MenuShowRelicCatalog, L"旧器設定");
 		AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuEditor::MenuSnapTopView, L"\x771F\x4E0A\x30D3\x30E5\x30FC");
 		AppendMenuW(viewMenu, MF_STRING, SceneNarakuEditor::MenuFocusSelection, L"\x9078\x629E\x5BFE\x8C61\x3078\x30D5\x30A9\x30FC\x30AB\x30B9");
@@ -192,6 +195,7 @@ namespace
 		AppendMenuW(viewMenu, MF_STRING, MenuShowGeneratedPreviewFromPieceEditor, L"Generated Preview");
 		AppendMenuW(viewMenu, MF_STRING, MenuShowAttackEditor, L"Attack Editor");
 		AppendMenuW(viewMenu, MF_STRING, MenuShowWebTerrainEditor, L"Web地形編集");
+		AppendMenuW(viewMenu, MF_STRING, MenuShowRelicCatalog, L"旧器設定");
 
 		// メニュー Wを末尾に追加する。
 		AppendMenuW(modelsMenu, MF_STRING, SceneNarakuPieceEditor::MenuNewEnvironmentModel, L"New Model...");
@@ -229,6 +233,7 @@ namespace
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuToggleTimelineWindow, L"フレームメータ");
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuToggleHitboxWindow, L"フレーム設定");
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuTogglePreviewWindow, L"ビュー");
+		AppendMenuW(viewMenu, MF_STRING, MenuShowRelicCatalog, L"旧器設定");
 		AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuShowStageEditor, L"\x30B9\x30C6\x30FC\x30B8\x30A8\x30C7\x30A3\x30BF");
 		AppendMenuW(viewMenu, MF_STRING, SceneAttackEditor::MenuShowPieceEditor, L"\x5C0F\x30B9\x30C6\x30FC\x30B8\x30A8\x30C7\x30A3\x30BF");
@@ -336,6 +341,12 @@ namespace
 	// DispatchNativeEditorMenu の条件を判定して結果を返す。
 	bool DispatchNativeEditorMenu(HWND hWnd, UINT commandId)
 	{
+		if (commandId == MenuShowRelicCatalog)
+		{
+			RelicCatalogEditor::IsOpen() = !RelicCatalogEditor::IsOpen();
+			return true;
+		}
+
 		if (commandId == MenuShowWebTerrainEditor)
 		{
 			SceneManager::ChangeScene(SceneManager::SCENE_WEB_TERRAIN_EDITOR);

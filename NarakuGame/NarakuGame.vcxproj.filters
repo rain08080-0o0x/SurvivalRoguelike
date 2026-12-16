@@ -84,6 +84,7 @@
     <ClInclude Include="Source\NarakuTitlePresentation.h"><Filter>Screens\Title and Transitions</Filter></ClInclude>
     <ClInclude Include="Source\NarakuUiNavigation.h"><Filter>Input and Controls</Filter></ClInclude>
     <ClInclude Include="Source\Scene.h"><Filter>Rendering\DirectX and Models</Filter></ClInclude>
+    <ClInclude Include="Source\NarakuRelicCatalog.h"><Filter>Shared Data</Filter></ClInclude>
     <ClInclude Include="Source\SceneNaraku.h"><Filter>Gameplay\Exploration and Rendering</Filter></ClInclude>
     <ClInclude Include="Source\SceneNarakuImplementation.h"><Filter>Gameplay\Exploration and Rendering</Filter></ClInclude>
     <ClInclude Include="Source\SceneNarakuInputSettings.h"><Filter>Input and Controls</Filter></ClInclude>
