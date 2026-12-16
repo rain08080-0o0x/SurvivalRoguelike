@@ -31,11 +31,13 @@ void SceneNaraku::LoadInitialVisuals()
     {
         m_combatCatalog = {};
     }
+
     InitializeTerrainFloorBatch();
     InitializeEnemyBillboardBatch();
 
     // 攻撃 命中 テクスチャを更新する。
     m_attackHitTexture = new Texture();
+
     if (FAILED(m_attackHitTexture->Create("Assets/Texture/Effect/yellow_bom.png")))
     {
         SAFE_DELETE(m_attackHitTexture);
@@ -43,6 +45,7 @@ void SceneNaraku::LoadInitialVisuals()
 
     // プレイヤー テクスチャを更新する。
     m_playerTexture = new Texture();
+
     if (FAILED(m_playerTexture->Create("Assets/Player/Chara/hero.png")))
     {
         SAFE_DELETE(m_playerTexture);
@@ -50,6 +53,7 @@ void SceneNaraku::LoadInitialVisuals()
 
     // jump 演出 テクスチャを更新する。
     m_jumpEffectTexture = new Texture();
+
     if (FAILED(m_jumpEffectTexture->Create("Assets/Player/VFX/jumpFX.png")))
     {
         SAFE_DELETE(m_jumpEffectTexture);
@@ -60,6 +64,7 @@ void SceneNaraku::LoadInitialVisuals()
 void SceneNaraku::LoadInitialModels()
 {
     m_skyModel = new Model();
+
     if (!m_skyModel->Load("Assets/Model/sky/sky.obj"))
     {
         SAFE_DELETE(m_skyModel);
@@ -101,6 +106,7 @@ void SceneNaraku::InitializeProgressAndWorld(bool loadExisting, bool webTerrainT
     // 奈落の生成と初到達EXPは、地上から実際に潜行を開始するまで行わない。
     ResetDiveRuntimeState(m_money);
     LoadEnvironmentModels();
+
     if (webTerrainTrial) return;
     if (m_deathRecoveryPending)
     {
@@ -136,6 +142,7 @@ SceneNaraku::~SceneNaraku()
                 m_pendingRelicMiningIndex });
             m_pendingRelicMiningIndex = -1;
         }
+
         FailActivePromotionQuest();
         ApplyAbandonPenalty();
         m_inventory.clear();
@@ -163,6 +170,7 @@ SceneNaraku::~SceneNaraku()
     SAFE_DELETE(m_attackHitTexture);
     SAFE_DELETE(m_jumpEffectTexture);
     SAFE_DELETE(m_playerTexture);
+
     // 深度 Direction Texturesの要素数分を順に処理する。各回で SAFE_DELETEを処理する。
     for (Texture*& texture : m_depthDirectionTextures)
     {
@@ -182,21 +190,26 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
     {
         // maximumFrames は 最大 Framesを保持し、関連する処理で状態や値を参照するために使う。
         constexpr int maximumFrames = 256;
+
         // 継続条件 frame < maximumFrames && scene.m_mode == Mode::Loading を満たす間繰り返す。各回で Loadingの状態を進める。
         for (int frame = 0; frame < maximumFrames && scene.m_mode == Mode::Loading; ++frame)
         {
             scene.UpdateLoading();
         }
+
         if (scene.m_mode == Mode::Loading || scene.m_editorPreviewGenerationFailed)
         {
             outError = scene.m_generationFailureSummary;
+
             if (!scene.m_generationFailureDetail.empty())
             {
                 outError += "\n" + scene.m_generationFailureDetail;
             }
+
             if (outError.empty()) outError = u8"15段階生成が規定フレーム内に完了しませんでした。";
             return false;
         }
+
         return true;
     };
 
@@ -208,27 +221,34 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
         signature << "startArea=" << scene.m_currentAreaIndex << '\n';
         // stageCounts は ステージ Countsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::array<int, 15> stageCounts = {};
+
         // scene.m_areasの要素数分を順に処理する。
         for (const AreaState& area : scene.m_areas)
         {
             // stage は ステージを保持し、配列や一覧の参照位置を指定する。
             const int stage = (area.depth - 1) * 3 + area.sublayer;
+
             if (stage >= 0 && stage < 15) ++stageCounts[static_cast<std::size_t>(stage)];
             signature << area.depth << ',' << area.sublayer << ',' << area.areaNumber << ':';
             signature << "grid=" << area.horizontalGridX << ',' << area.horizontalGridZ << ':';
             signature << "neighbors=";
+
             // area.horizontalNeighborsの要素数分を順に処理する。
             for (int neighbor : area.horizontalNeighbors) signature << neighbor << ',';
             signature << ':';
+
             // area.plannedGatesの要素数分を順に処理する。
             for (const PlannedLayerGate& gate : area.plannedGates)
                 signature << gate.isEntry << ',' << gate.destinationAreaIndex << ',' << gate.connectionId << ';';
             signature << '|';
+
             // area.map.pieceNamesの要素数分を順に処理する。
             for (const std::string& pieceName : area.map.pieceNames) signature << pieceName << ';';
             signature << '\n';
         }
+
         signature << "counts:";
+
         // ステージ Countsの要素数分を順に処理する。
         for (int count : stageCounts) signature << count << ',';
         return signature.str();
@@ -240,6 +260,7 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
     {
         // first は 先頭を保持し、配列や一覧の参照位置を指定する。
         SceneNaraku first;
+
         if (!finishGeneration(first)) return false;
         if (preview.spawnAtReturnArea &&
             (first.m_currentAreaIndex < 0 ||
@@ -249,6 +270,7 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
             outError = u8"開始・帰還地点のあるエリアがプレビュー開始位置に選ばれていません。";
             return false;
         }
+
         firstSignature = createSignature(first);
 
         // 保存済みマップを再現するため、明示的な床間接続なしで継ぎ目を往復する。
@@ -274,19 +296,24 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
         // layerId は レイヤー IDを保持し、条件を満たすか判定するために使う。
         int layerId = -1;
         first.ResolveFloorMove({ -0.01f, 0.0f }, { 0.23f, 0.0f }, 0.0f, 0.30f, 1.40f, nullptr, left.id, &layerId);
+
         if (layerId != right.id)
         {
             outError = "Could not walk uphill across a valid cached piece seam.";
             return false;
         }
+
         first.ResolveFloorMove({ 0.23f, 0.0f }, { -0.01f, 0.0f }, 0.0f, 0.30f, 1.40f, nullptr, right.id, &layerId);
+
         if (layerId != left.id)
         {
             outError = "Could not return across a valid cached piece seam.";
             return false;
         }
+
         first.m_runtimeMap.terrainLayers[1].heights = { 0.75f, 1.90f, 0.75f, 1.90f };
         first.ResolveFloorMove({ -0.01f, 0.0f }, { 0.23f, 0.0f }, 0.0f, 0.30f, 1.40f, nullptr, left.id, &layerId);
+
         if (layerId != left.id)
         {
             outError = "A cached piece seam accepted an excessive step.";
@@ -309,19 +336,24 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
         first.m_runtimeMap.floorWalkConnections = {
             { { 1.0f, 0.0f }, { 1.0f, 0.0f }, left.id, right.id } };
         first.ResolveFloorMove({ -0.1f, 0.0f }, { 0.1f, 0.0f }, left.layerDepth, 0.30f, 1.40f, nullptr, left.id, &layerId);
+
         if (layerId != right.id)
         {
             outError = "Could not enter an overlapping floor connection.";
             return false;
         }
+
         first.ResolveFloorMove({ 0.1f, 0.0f }, { 0.2f, 0.0f }, right.layerDepth, 0.30f, 1.40f, nullptr, right.id, &layerId);
+
         if (layerId != right.id)
         {
             outError = "An overlapping floor connection reversed inside the same cell.";
             return false;
         }
+
         first.m_runtimeMap.floorWalkConnections[0].fromXZ.x = -1.0f;
         first.ResolveFloorMove({ 0.1f, 0.0f }, { -0.1f, 0.0f }, right.layerDepth, 0.30f, 1.40f, nullptr, right.id, &layerId);
+
         if (layerId != left.id)
         {
             outError = "Could not cross an adjacent floor connection in reverse.";
@@ -335,11 +367,13 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
         first.m_runtimeMap.terrainLayers[1] = right;
         first.m_floorRegions[1] = { { 4.0f, 0.0f }, { 2.0f, 1.0f }, -1.0f, {}, right.id };
         first.m_player.feetWorldY = 1.1f;
+
         if (first.ResolveAirMove({ 1.9f, 0.0f }, { 2.1f, 0.0f }, left.layerDepth, left.id).x < 2.0f)
         {
             outError = "Air movement could not reach a floor at another depth.";
             return false;
         }
+
         first.m_player.pos = { 2.1f, 0.0f };
         first.m_player.depth = left.layerDepth;
         first.m_player.floorLayerId = left.id;
@@ -348,11 +382,13 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
         first.m_player.verticalSpeed = -2.0f;
         first.m_player.peakFeetWorldY = 1.1f;
         first.UpdateAirborneMotion(0.1f, first.m_player.pos, 0.0f, true);
+
         if (!first.m_player.grounded || first.m_player.floorLayerId != right.id)
         {
             outError = "Descending jump missed a valid floor at another depth.";
             return false;
         }
+
         // { NarakuMap::CellAttributeHole, NarakuMap::CellAttributeRemoved }の要素数分を順に処理する。各回で セル Attribute フラグを設定する。first.m_player.groundedを更新する。
         for (const auto flag : { NarakuMap::CellAttributeHole, NarakuMap::CellAttributeRemoved })
         {
@@ -361,6 +397,7 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
             first.m_player.feetWorldY = 1.1f;
             first.m_player.verticalSpeed = -2.0f;
             first.UpdateAirborneMotion(0.1f, first.m_player.pos, 0.0f, true);
+
             if (first.m_player.grounded)
             {
                 outError = "Descending jump landed on a hole or removed cell.";
@@ -390,36 +427,43 @@ bool SceneNaraku::VerifyPreviewGenerationDeterminism(std::string& outError)
         first.m_transitionDestinationAreaIndex = 1;
         first.m_transitionDestinationGateIndex = 0;
         first.CompleteLayerTransition();
+
         if (first.m_currentAreaIndex != 1 || first.m_player.pos.x != 5.0f ||
             first.m_player.floorLayerId != right.id || !first.m_player.hasSafeGroundPos)
         {
             outError = "A layer gate did not land on its walkable support cell.";
             return false;
         }
+
         first.ActivateArea(0, false);
         NarakuMap::SetCellAttributeFlags(gateFloor, 1, 0, NarakuMap::CellAttributeRemoved);
         first.m_transitionDestinationAreaIndex = 1;
         first.m_transitionDestinationGateIndex = 0;
         first.CompleteLayerTransition();
+
         if (first.m_currentAreaIndex != 0)
         {
             outError = "An unsafe layer gate did not return to the departure area.";
             return false;
         }
     }
+
     // secondSignature は secondSignatureを保持し、条件を満たすか判定するために使う。
     std::string secondSignature;
     {
         // second は secondを保持し、条件を満たすか判定するために使う。
         SceneNaraku second;
+
         if (!finishGeneration(second)) return false;
         secondSignature = createSignature(second);
     }
+
     if (firstSignature != secondSignature)
     {
         outError = u8"段階別エリア数・接続ID・小ステージ配置IDが一致しません。";
         return false;
     }
+
     return true;
 }
 
@@ -431,12 +475,14 @@ void SceneNaraku::FocusEditorOverviewOnCurrentArea()
     float centerX = 0.0f;
     // centerZ は 中心 Z座標を作業値として保持し、処理中に更新する。
     float centerZ = 0.0f;
+
     // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で 中心 Xを更新する。中心 Zを更新する。
     for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
     {
         centerX += layer.center.x;
         centerZ += layer.center.z;
     }
+
     const float divisor = static_cast<float>(m_runtimeMap.terrainLayers.size());
     m_player.pos = { centerX / divisor, centerZ / divisor };
     m_player.depth = m_runtimeMap.terrainLayers.front().layerDepth;
@@ -475,8 +521,10 @@ void SceneNaraku::SetEditorPreviewOverview(bool enabled)
 void SceneNaraku::ReturnEditorPreviewToStart()
 {
     SetEditorPreviewOverview(false);
+
     // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で Activate エリアを処理する。m_player.posを更新する。
-    for (/* areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
+    // areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
     {
         if (!m_areas[static_cast<std::size_t>(areaIndex)].canReturn) continue;
         ActivateArea(areaIndex, false);
@@ -497,6 +545,7 @@ void SceneNaraku::InitializeTerrainFloorBatch()
 
 
     m_terrainFloorVS = new VertexShader();
+
     if (FAILED(m_terrainFloorVS->LoadBuiltIn(L"TerrainFloor.vs.cso")))
     {
         SAFE_DELETE(m_terrainFloorVS);
@@ -504,6 +553,7 @@ void SceneNaraku::InitializeTerrainFloorBatch()
 
     // 地形 床 PSを更新する。
     m_terrainFloorPS = new PixelShader();
+
     if (FAILED(m_terrainFloorPS->LoadBuiltIn(L"TerrainFloor.ps.cso")))
     {
         SAFE_DELETE(m_terrainFloorPS);
@@ -518,18 +568,22 @@ void SceneNaraku::InitializeTerrainFloorBatch()
         "Assets/Texture/Tile/cobble.dds",
         "Assets/Texture/Tile/wetland.dds"
     };
+
     // indexがTerrainTextureCount未満の範囲を順に処理する。各回で m_terrainFloorTextures[index]を更新する。SAFE_DELETEを処理する。
     for (std::size_t index = 0; index < TerrainTextureCount; ++index)
     {
         m_terrainFloorTextures[index] = new Texture();
+
         if (FAILED(m_terrainFloorTextures[index]->Create(texturePaths[index])))
         {
             SAFE_DELETE(m_terrainFloorTextures[index]);
         }
     }
+
     // whitePixel は whitePixelを保持し、条件を満たすか判定するために使う。
     const unsigned int whitePixel = 0xffffffff;
     m_terrainFloorTextures[TerrainTextureCount] = new Texture();
+
     if (FAILED(m_terrainFloorTextures[TerrainTextureCount]->Create(
             DXGI_FORMAT_R8G8B8A8_UNORM, 1, 1, &whitePixel)))
     {
@@ -546,6 +600,7 @@ void SceneNaraku::ReleaseTerrainFloorBatch()
     for (Texture*& texture : m_terrainFloorTextures) SAFE_DELETE(texture);
     SAFE_DELETE(m_terrainFloorPS);
     SAFE_DELETE(m_terrainFloorVS);
+
     // 地形 床 頂点一覧の要素数分を順に処理する。各回で clearを処理する。
     for (std::vector<TerrainFloorVertex>& vertices : m_terrainFloorVertices) vertices.clear();
     m_terrainFloorVertexCounts.fill(0);
@@ -556,6 +611,7 @@ void SceneNaraku::RebuildTerrainFloorBatch()
 {
     // quadCapacity は quadCapacityを保持し、条件を満たすか判定するために使う。
     std::size_t quadCapacity = m_ropePoints.size() * 2u + m_layerGates.size();
+
     // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で quadCapacityを更新する。
     for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
     {
@@ -563,6 +619,7 @@ void SceneNaraku::RebuildTerrainFloorBatch()
         {
             continue;
         }
+
         quadCapacity += static_cast<std::size_t>(layer.gridWidth - 1) *
             static_cast<std::size_t>(layer.gridHeight - 1) * 2u;
     }
@@ -572,13 +629,15 @@ void SceneNaraku::RebuildTerrainFloorBatch()
     // 地形 床 頂点一覧の要素数分を順に処理する。各回で clearを処理する。
     for (std::vector<TerrainFloorVertex>& vertices : m_terrainFloorVertices) vertices.clear();
     m_terrainFloorVertexCounts.fill(0);
+
     if (quadCapacity == 0 || m_terrainFloorVS == nullptr || m_terrainFloorPS == nullptr)
     {
         return;
     }
 
     // batchIndexがTerrainBatchCount未満の範囲を順に処理する。各回で resizeを処理する。desc.pVtxを更新する。
-    for (/* batchIndex は batch インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t batchIndex = 0; batchIndex < TerrainBatchCount; ++batchIndex)
+    // batchIndex は batch インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t batchIndex = 0; batchIndex < TerrainBatchCount; ++batchIndex)
     {
         std::vector<TerrainFloorVertex>& vertices = m_terrainFloorVertices[batchIndex];
         vertices.resize(quadCapacity * 6u);
@@ -590,6 +649,7 @@ void SceneNaraku::RebuildTerrainFloorBatch()
         desc.isWrite = true;
         desc.topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
         m_terrainFloorMeshes[batchIndex] = new MeshBuffer();
+
         if (FAILED(m_terrainFloorMeshes[batchIndex]->Create(desc)))
         {
             SAFE_DELETE(m_terrainFloorMeshes[batchIndex]);
@@ -608,6 +668,7 @@ void SceneNaraku::AppendTerrainFloorQuad(
     const std::size_t batchIndex = TerrainTextureCount;
     unsigned int& vertexCount = m_terrainFloorVertexCounts[batchIndex];
     std::vector<TerrainFloorVertex>& vertices = m_terrainFloorVertices[batchIndex];
+
     if (vertexCount + 6u > vertices.size())
     {
         return;
@@ -653,6 +714,7 @@ void SceneNaraku::AppendTerrainFloorCell(
     const std::size_t batchIndex = static_cast<std::size_t>(std::max(0, std::min(textureId, 3)));
     unsigned int& vertexCount = m_terrainFloorVertexCounts[batchIndex];
     std::vector<TerrainFloorVertex>& vertices = m_terrainFloorVertices[batchIndex];
+
     if (vertexCount + 6u > vertices.size()) return;
 
     // aを用意する。
@@ -683,6 +745,7 @@ void SceneNaraku::AppendTerrainFloorOverlayCell(
     const std::size_t batchIndex = TerrainTextureCount;
     unsigned int& vertexCount = m_terrainFloorVertexCounts[batchIndex];
     std::vector<TerrainFloorVertex>& vertices = m_terrainFloorVertices[batchIndex];
+
     if (vertexCount + 6u > vertices.size()) return;
 
     // upを用意する。
@@ -721,6 +784,7 @@ void SceneNaraku::DrawTerrainFloorBatch(
     ShaderList::ExtendedLight light = BuildSceneLight();
     m_terrainFloorPS->WriteBuffer(0, &light);
     m_terrainFloorPS->Bind();
+
     // batchIndexがTerrainBatchCount未満の範囲を順に処理する。各回で Blend モードを設定する。テクスチャを設定する。
     for (std::size_t batchIndex = 0; batchIndex < TerrainBatchCount; ++batchIndex)
     {
@@ -728,6 +792,7 @@ void SceneNaraku::DrawTerrainFloorBatch(
         MeshBuffer* mesh = m_terrainFloorMeshes[batchIndex];
         // vertexCount は 頂点 件数を保持し、条件を満たすか判定するために使う。
         const unsigned int vertexCount = m_terrainFloorVertexCounts[batchIndex];
+
         if (mesh == nullptr || vertexCount == 0 || m_terrainFloorTextures[batchIndex] == nullptr) continue;
         SetBlendMode(batchIndex < TerrainTextureCount ? BLEND_NONE : BLEND_ALPHA);
         m_terrainFloorPS->SetTexture(0, m_terrainFloorTextures[batchIndex]);
@@ -742,6 +807,7 @@ void SceneNaraku::InitializeEnemyBillboardBatch()
 
 
     m_enemyBillboardVS = new VertexShader();
+
     if (FAILED(m_enemyBillboardVS->LoadBuiltIn(L"EnemyBillboard.vs.cso")))
     {
         SAFE_DELETE(m_enemyBillboardVS);
@@ -749,6 +815,7 @@ void SceneNaraku::InitializeEnemyBillboardBatch()
 
     // 敵 Billboard PSを更新する。
     m_enemyBillboardPS = new PixelShader();
+
     if (FAILED(m_enemyBillboardPS->LoadBuiltIn(L"EnemyBillboard.ps.cso")))
     {
         SAFE_DELETE(m_enemyBillboardPS);
@@ -761,10 +828,12 @@ void SceneNaraku::InitializeEnemyBillboardBatch()
         "Assets/Enemy/skeleton.png",
         "Assets/Enemy/monster.png",
     };
+
     // m_enemyTexturesの要素数分を順に処理する。各回で m_enemyTextures[index]を更新する。SAFE_DELETEを処理する。
     for (std::size_t index = 0; index < m_enemyTextures.size(); ++index)
     {
         m_enemyTextures[index] = new Texture();
+
         if (FAILED(m_enemyTextures[index]->Create(texturePaths[index])))
         {
             SAFE_DELETE(m_enemyTextures[index]);
@@ -778,11 +847,13 @@ void SceneNaraku::ReleaseEnemyBillboardBatch()
     SAFE_DELETE(m_enemyBillboardMesh);
     SAFE_DELETE(m_enemyBillboardPS);
     SAFE_DELETE(m_enemyBillboardVS);
+
     // 敵 Texturesの要素数分を順に処理する。各回で SAFE_DELETEを処理する。
     for (Texture*& texture : m_enemyTextures)
     {
         SAFE_DELETE(texture);
     }
+
     m_enemyBillboardVertices.clear();
     m_enemyBillboardVertexCount = 0;
 }
@@ -793,6 +864,7 @@ void SceneNaraku::RebuildEnemyBillboardBatch()
     SAFE_DELETE(m_enemyBillboardMesh);
     m_enemyBillboardVertices.clear();
     m_enemyBillboardVertexCount = 0;
+
     if (m_enemies.empty() || m_enemyBillboardVS == nullptr ||
         m_enemyBillboardPS == nullptr ||
         (m_enemyTextures[0] == nullptr && m_enemyTextures[1] == nullptr))
@@ -812,6 +884,7 @@ void SceneNaraku::RebuildEnemyBillboardBatch()
 
     // 敵 Billboard メッシュを更新する。
     m_enemyBillboardMesh = new MeshBuffer();
+
     if (FAILED(m_enemyBillboardMesh->Create(desc)))
     {
         SAFE_DELETE(m_enemyBillboardMesh);
@@ -852,6 +925,7 @@ void SceneNaraku::DrawEnemyBillboardBatch(
 
     // 敵 Billboard 頂点 件数を更新する。
     m_enemyBillboardVertexCount = 0;
+
     // 敵一覧の要素数分を順に処理する。各回で XMStoreFloat3を処理する。destination[0]を更新する。
     for (const EnemyState& enemy : m_enemies)
     {

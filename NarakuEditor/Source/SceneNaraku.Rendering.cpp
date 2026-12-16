@@ -34,6 +34,7 @@ void SceneNaraku::DrawFieldGuide()
 {
     // now は GetTime から取得した now。後続処理を続けられるか判定するために使う。
     const double now = ImGui::GetTime();
+
     if (m_mode != Mode::Explore && m_mode != Mode::Surface)
     {
         m_lastUpperLoad = m_player.upperLoad;
@@ -48,6 +49,7 @@ void SceneNaraku::DrawFieldGuide()
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     // pulse は pulseを保持し、条件を満たすか判定するために使う。
     const float pulse = static_cast<float>(1.0 - (now - m_upperLoadChangedAt) / 0.35);
+
     if (m_mode == Mode::Explore && pulse > 0.0f)
     {
         // end は 終了を保持し、AddRect に渡すときに使う。
@@ -62,6 +64,7 @@ void SceneNaraku::DrawFieldGuide()
         m_areas[m_currentAreaIndex].canReturn;
     // interaction は interactionを保持し、条件を満たすか判定するために使う。
     const char* interaction = nullptr;
+
     if (m_mode == Mode::Explore)
     {
         if (canReturn && IsNear(m_player.pos, m_returnPoint, kReturnRange) &&
@@ -109,6 +112,7 @@ void SceneNaraku::DrawFieldGuide()
         m_lastGuideStep = step;
         m_guideChangedAt = now;
     }
+
     if (step < 0 && !interaction) return;
 
     // promptを用意する。
@@ -125,6 +129,7 @@ void SceneNaraku::DrawFieldGuide()
     ImGui::SetNextWindowBgAlpha(0.92f);
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.06f, 0.057f, 0.06f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.70f, 0.47f, 0.28f, 0.80f));
+
     if (ImGui::Begin("##FieldGuide", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize))
     {
@@ -135,12 +140,14 @@ void SceneNaraku::DrawFieldGuide()
             ImGui::TextColored(ImVec4(0.79f + accent * 0.20f, 0.62f + accent * 0.18f, 0.44f, 1.0f),
                 u8"初めての探窟");
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.94f, 0.90f, 0.81f, 1.0f));
+
             if (step == 0) ImGui::TextWrapped(u8"奈落塔入口へ行き、%s で潜行先を選ぶ。", prompt(GameAction::Interact).c_str());
             if (step == 1) ImGui::TextWrapped(u8"採掘地点を見つけ、%s で採掘して遺物を拾う。", prompt(GameAction::Interact).c_str());
             if (step == 2) ImGui::TextWrapped(u8"%s で地図を開き、青白い帰還門へ戻る。", prompt(GameAction::MenuMap).c_str());
             if (step == 3) ImGui::TextWrapped(u8"帰還門は潜行開始エリアにある。地図で接続を確認して戻る。");
             ImGui::PopStyleColor();
         }
+
         if (interaction)
         {
             if (step >= 0) ImGui::Separator();
@@ -148,6 +155,7 @@ void SceneNaraku::DrawFieldGuide()
                 prompt(GameAction::Interact).c_str(), interaction);
         }
     }
+
     ImGui::End();
     ImGui::PopStyleColor(2);
 }
@@ -165,6 +173,7 @@ void SceneNaraku::DrawExplorationHelp()
     ImGui::SetNextWindowPos(ImVec2(160.0f, 80.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(660.0f, 520.0f), ImGuiCond_FirstUseEver);
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.07f, 0.064f, 0.065f, 0.98f));
+
     if (NarakuUi::Begin(u8"探窟手帳##ExplorationHelp", nullptr, ImGuiWindowFlags_NoCollapse))
     {
         if (ImGui::Button(u8"← 設定"))
@@ -172,17 +181,21 @@ void SceneNaraku::DrawExplorationHelp()
             m_activeMenuTab = MenuTab::Settings;
             m_inputSettings.OnOpen();
         }
+
         ImGui::SameLine();
+
         if (ImGui::Button(u8"地図 →"))
         {
             m_activeMenuTab = MenuTab::Map;
             m_inventoryMapShowingMap = true;
         }
+
         // accent は accentを保持し、ImVec4 に渡すときに使う。
         const float accent = std::max(0.0f, 1.0f - static_cast<float>(ImGui::GetTime() - m_guideOpenedAt) * 2.0f);
         ImGui::TextColored(ImVec4(0.82f + 0.16f * accent, 0.63f + 0.14f * accent, 0.44f, 1.0f),
             u8"操作と奈落の状態");
         ImGui::Separator();
+
         if (ImGui::CollapsingHeader(u8"基本操作", ImGuiTreeNodeFlags_DefaultOpen))
         {
             actionRow(u8"前進", GameAction::MoveUp);
@@ -197,11 +210,13 @@ void SceneNaraku::DrawExplorationHelp()
             actionRow(u8"所持品", GameAction::MenuInventory);
             actionRow(u8"携帯ライトの点灯・消灯（所持品からも操作可能）", GameAction::ToggleLight);
         }
+
         if (ImGui::CollapsingHeader(u8"帰還と層間移動", ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::TextWrapped(u8"青白い帰還門から地上へ戻れる。琥珀色の層間口は上り口・下り口を示す。未調査の層間口は近くで調べてから進む。");
             ImGui::TextWrapped(u8"死亡時に荷物を回収できる深度は階級で決まる。深層へ進む前に保険の警告を確認する。");
         }
+
         if (ImGui::CollapsingHeader(u8"状態と対処", ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::TextWrapped(u8"満腹度が低いとスタミナの消費が増え、最大値も低下する。携帯食料を食べるか、拠点で食事をとる。水分が尽きると視界が狭くなる。水筒や給水所で補給する。");
@@ -210,6 +225,7 @@ void SceneNaraku::DrawExplorationHelp()
             actionRow(u8"Lv30以上で短押しは採掘地点感知、長押しは上昇負荷無効化", GameAction::Skill);
         }
     }
+
     ImGui::End();
     ImGui::PopStyleColor();
 }
@@ -218,6 +234,7 @@ void SceneNaraku::DrawExplorationHelp()
 void SceneNaraku::Draw()
 {
     NarakuUi::BeginFrame(static_cast<int>(m_mode));
+
     if (m_mode == Mode::Loading)
     {
         DrawLoadingScreen();
@@ -229,6 +246,7 @@ void SceneNaraku::Draw()
     // fade 有効を用意する。
     // fadeActive は fade 有効のフラグ。条件分岐の切り替えに使う。
     const bool fadeActive = m_screenFadePhase != ScreenFadePhase::None;
+
     if (fadeActive) ImGui::BeginDisabled();
 
     // デバッグ用3Dフィールドを最初に描画します。
@@ -261,6 +279,7 @@ void SceneNaraku::Draw()
 
     // 常時確認するステータスHUDを描画します。
     DrawHud();
+
     if (m_mode == Mode::Explore) DrawRouteInfo();
     if (m_mode == Mode::Surface) DrawSurfaceFacilityMarkers();
     if (m_mode == Mode::Explore) DrawBaseInteractionMarker();
@@ -275,11 +294,13 @@ void SceneNaraku::Draw()
     static Mode s_lastModeForFocus = Mode::Explore;
     // s_lastMenuTabForFocus は 末尾 Menu Tab For Focusを保持し、条件を満たすか判定するために使う。
     static MenuTab s_lastMenuTabForFocus = MenuTab::Inventory;
+
     if (m_mode != s_lastModeForFocus || (m_mode == Mode::Inventory && m_activeMenuTab != s_lastMenuTabForFocus))
     {
         m_menuFocusPending = true;
         s_lastModeForFocus = m_mode;
         s_lastMenuTabForFocus = m_activeMenuTab;
+
         if (m_mode == Mode::Inventory && m_activeMenuTab == MenuTab::Map) m_mapOpenedAt = ImGui::GetTime();
         if (m_mode == Mode::Inventory && m_activeMenuTab == MenuTab::Guide) m_guideOpenedAt = ImGui::GetTime();
         if (m_mode == Mode::ReturnResult) m_returnShownAt = ImGui::GetTime();
@@ -301,12 +322,15 @@ void SceneNaraku::Draw()
         {
             ImGui::SetNextWindowPos(ImVec2(160.0f, 80.0f), ImGuiCond_FirstUseEver);
             ImGui::SetNextWindowSize(ImVec2(720.0f, 600.0f), ImGuiCond_FirstUseEver);
+
             if (NarakuUi::Begin(u8"統合メニュー##SettingsWindow", nullptr, ImGuiWindowFlags_NoCollapse))
             {
                 if (ImGui::Button(u8"地図", ImVec2(140.0f, 28.0f))) { m_activeMenuTab = MenuTab::Map; m_inventoryMapShowingMap = true; }
                 ImGui::SameLine();
+
                 if (ImGui::Button(u8"所持品", ImVec2(140.0f, 28.0f))) { m_activeMenuTab = MenuTab::Inventory; m_inventoryMapShowingMap = false; }
                 ImGui::SameLine();
+
                 if (ImGui::Button(u8"探窟手帳 →")) m_activeMenuTab = MenuTab::Guide;
                 ImGui::SameLine();
                 ImGui::TextDisabled(u8" (LB / RB でタブ切替, [B/Esc] 閉じる)");
@@ -316,6 +340,7 @@ void SceneNaraku::Draw()
                 // 設定 タブを描画する。
                 m_inputSettings.DrawSettingsTab();
             }
+
             ImGui::End();
         }
         else DrawInventory();
@@ -359,6 +384,7 @@ void SceneNaraku::Draw()
     // 採掘（探窟）進行度バーを画面中央にオーバーレイ表示します。
     DrawMiningProgressBar();
     DrawFishingProgress();
+
     if (fadeActive) ImGui::EndDisabled();
     DrawScreenFade();
     DrawDepthDirectionAnimation();
@@ -441,6 +467,7 @@ void SceneNaraku::DrawUninsuredDescentConfirm()
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
     ImGui::TextWrapped(u8"階級適正より下の保険の対象外となり、死亡時に持ち物が保持される保険が適用されません。よろしいですか？");
     ImGui::Separator();
+
     if (ImGui::Button(u8"進入する", ImVec2(150.0f, 0.0f)))
     {
         // gateIndex は gate インデックスを保持し、一覧から対象を特定するために使う。
@@ -450,12 +477,15 @@ void SceneNaraku::DrawUninsuredDescentConfirm()
         m_mode = Mode::Explore;
         TryUseLayerGate(gateIndex);
     }
+
     ImGui::SameLine();
+
     if (NarakuUi::BackButton(u8"キャンセル", ImVec2(150.0f, 0.0f)))
     {
         m_pendingUninsuredGateIndex = -1;
         m_mode = Mode::Explore;
     }
+
     ImGui::End();
 }
 
@@ -525,14 +555,17 @@ void SceneNaraku::DrawLoadingScreen()
             ImGui::TextWrapped("%s", m_generationFailureDetail.c_str());
             ImGui::Spacing();
             ImGui::TextWrapped(u8"詳細ログ: Assets/Logs/naraku_generation_failure.log");
+
             if (ImGui::Button(u8"Editorへ戻る", ImVec2(160.0f, 0.0f)))
             {
                 SceneManager::ChangeScene(SceneManager::SCENE_NARAKU_EDITOR);
             }
+
             ImGui::EndChild();
         }
 #endif
     }
+
     ImGui::End();
 }
 
@@ -544,6 +577,7 @@ void SceneNaraku::DrawGenerationFailurePopup()
         ImGui::OpenPopup(u8"生成失敗##Naraku");
         m_openGenerationFailurePopup = false;
     }
+
     if (!NarakuUi::BeginPopupModal(u8"生成失敗##Naraku", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         return;
@@ -556,10 +590,12 @@ void SceneNaraku::DrawGenerationFailurePopup()
     ImGui::TextUnformatted(m_generationFailureDetail.c_str());
     ImGui::EndChild();
     ImGui::TextUnformatted(u8"詳細ログ: Assets/Logs/naraku_generation_failure.log");
+
     if (ImGui::Button(u8"閉じる", ImVec2(120.0f, 0.0f)))
     {
         ImGui::CloseCurrentPopup();
     }
+
     ImGui::EndPopup();
 }
 
@@ -568,6 +604,7 @@ void SceneNaraku::UpdateCameraControls()
 {
     // zoomDelta は GetActionCameraZoomDelta から取得した zoom 差分。後続処理を続けられるか判定するために使う。
     const float zoomDelta = GetActionCameraZoomDelta();
+
     if (zoomDelta != 0.0f)
     {
         m_cameraDistance -= zoomDelta;
@@ -588,6 +625,7 @@ void SceneNaraku::UpdateCameraControls()
     // twoPiを用意する。
     // twoPi は twoPiを保持し、条件を満たすか判定するために使う。
     constexpr float twoPi = DirectX::XM_2PI;
+
     if (m_cameraYaw > twoPi || m_cameraYaw < -twoPi)
     {
         m_cameraYaw = std::fmod(m_cameraYaw, twoPi);
@@ -631,6 +669,7 @@ void SceneNaraku::ReleaseEnvironmentModels()
     {
         SAFE_DELETE(resource.model);
     }
+
     m_environmentModels.clear();
 }
 
@@ -641,11 +680,13 @@ void SceneNaraku::LoadEnvironmentModels()
     // catalogPath は ResolveRuntimeAssetPath から取得した catalog パス。後続の計算や参照に使う。
     const std::wstring catalogPath = ResolveRuntimeAssetPath(kEnvironmentModelCatalogRelativePath);
     std::ifstream input(catalogPath, std::ios::binary);
+
     if (!input) return;
 
     // 線を用意する。
     // line は lineを保持し、条件を満たすか判定するために使う。
     std::string line;
+
     // 条件 (std::getline(input, line)) を満たす間繰り返す。各回で footprintXを更新する。footprintZを更新する。
     while (std::getline(input, line))
     {
@@ -665,11 +706,13 @@ void SceneNaraku::LoadEnvironmentModels()
         float scaleY = 1.0f;
         // scaleZ は 倍率 Z座標を保持し、条件を満たすか判定するために使う。
         float scaleZ = 1.0f;
+
         if (!(row >> std::quoted(id) >> std::quoted(name) >> std::quoted(modelPath)
             >> scaleX >> scaleY >> scaleZ))
         {
             continue;
         }
+
         // footprintX は footprint X座標を作業値として保持し、処理中に更新する。
         int footprintX = 1;
         // footprintZ は footprint Z座標を作業値として保持し、処理中に更新する。
@@ -680,6 +723,7 @@ void SceneNaraku::LoadEnvironmentModels()
         DirectX::XMFLOAT3 colliderCenter = {};
         // colliderSize は collider サイズを保持し、条件を満たすか判定するために使う。
         DirectX::XMFLOAT3 colliderSize = { 1.0f, 1.0f, 1.0f };
+
         if (!(row >> footprintX >> footprintZ >> colliderEnabled
             >> colliderCenter.x >> colliderCenter.y >> colliderCenter.z
             >> colliderSize.x >> colliderSize.y >> colliderSize.z))
@@ -696,6 +740,7 @@ void SceneNaraku::LoadEnvironmentModels()
         const std::string resolvedModelPath = WideToUtf8(ResolveRuntimeAssetPath(Utf8ToWide(modelPath)));
         // model は モデルを保持し、条件を満たすか判定するために使う。
         Model* model = new Model();
+
         if (!model->LoadStatic(resolvedModelPath.c_str(), 1.0f, Model::ZFlip)) SAFE_DELETE(model);
 
         // 最小 値を用意する。
@@ -711,11 +756,14 @@ void SceneNaraku::LoadEnvironmentModels()
             std::numeric_limits<float>::lowest() };
         // hasVertex は has 頂点のフラグ。条件分岐の切り替えに使う。
         bool hasVertex = false;
+
         // 継続条件 model != nullptr && meshIndex < model->GetMeshNum() を満たす間繰り返す。各回で minValue.xを更新する。minValue.yを更新する。
-        for (/* meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int meshIndex = 0; model != nullptr && meshIndex < model->GetMeshNum(); ++meshIndex)
+        // meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (unsigned int meshIndex = 0; model != nullptr && meshIndex < model->GetMeshNum(); ++meshIndex)
         {
             // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
             const Model::Mesh* mesh = model->GetMesh(meshIndex);
+
             if (mesh == nullptr) continue;
             // mesh->verticesの要素数分を順に処理する。各回で minValue.xを更新する。minValue.yを更新する。
             for (const Model::Vertex& vertex : mesh->vertices)
@@ -745,6 +793,7 @@ void SceneNaraku::LoadEnvironmentModels()
         std::string treeSource = name + ' ' + modelPath;
         std::transform(treeSource.begin(), treeSource.end(), treeSource.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         resource.isTree = treeSource.find("tree") != std::string::npos;
+
         if (model != nullptr && hasVertex)
         {
             resource.placementAnchor = {
@@ -755,6 +804,7 @@ void SceneNaraku::LoadEnvironmentModels()
                 0.001f,
                 std::max(maxValue.x - minValue.x, maxValue.z - minValue.z));
         }
+
         m_environmentModels.push_back(resource);
     }
 }
@@ -772,16 +822,19 @@ void SceneNaraku::LoadBaseModels()
     };
 
     // m_baseModelsの要素数分を順に処理する。各回で SAFE_DELETEを処理する。モデルを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < m_baseModels.size(); ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < m_baseModels.size(); ++index)
     {
         // model は モデルを保持し、条件を満たすか判定するために使う。
         Model* model = new Model();
+
         if (!model->Load(modelPaths[index], 1.0f, Model::ZFlip))
         {
             SAFE_DELETE(model);
             model = new Model();
             // resolvedPath は WideToUtf8 から取得した resolved パス。後続処理を続けられるか判定するために使う。
             const std::string resolvedPath = WideToUtf8(ResolveProjectPath(Utf8ToWide(modelPaths[index])));
+
             if (!model->Load(resolvedPath.c_str(), 1.0f, Model::ZFlip))
             {
                 SAFE_DELETE(model);
@@ -802,11 +855,14 @@ void SceneNaraku::LoadBaseModels()
             std::numeric_limits<float>::lowest() };
         // hasVertex は has 頂点のフラグ。条件分岐の切り替えに使う。
         bool hasVertex = false;
+
         // meshIndexがmodel->GetMeshNum()未満の範囲を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
-        for (/* meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int meshIndex = 0; meshIndex < model->GetMeshNum(); ++meshIndex)
+        // meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (unsigned int meshIndex = 0; meshIndex < model->GetMeshNum(); ++meshIndex)
         {
             // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
             const Model::Mesh* mesh = model->GetMesh(meshIndex);
+
             if (mesh == nullptr) continue;
             // mesh->verticesの要素数分を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
             for (const Model::Vertex& vertex : mesh->vertices)
@@ -820,6 +876,7 @@ void SceneNaraku::LoadBaseModels()
                 hasVertex = true;
             }
         }
+
         if (!hasVertex)
         {
             SAFE_DELETE(model);
@@ -884,11 +941,13 @@ void SceneNaraku::TogglePortableLight()
         ShowCenterNotification(u8"ライトを消灯しました。");
         return;
     }
+
     if (!IsPortableLightAvailable())
     {
         ShowCenterNotification(u8"使用できるライトを所持していません。");
         return;
     }
+
     m_portableLightOn = true;
     ShowCenterNotification(u8"ライトを点灯しました。");
 }
@@ -907,14 +966,18 @@ void SceneNaraku::UpdatePortableLight(float dt)
         const float rightTime = (!right.broken && right.remainingSeconds > 0.0f) ? right.remainingSeconds : FLT_MAX;
         return leftTime < rightTime;
     });
+
     if (current == lights.end() || current->broken || current->remainingSeconds <= 0.0f)
     {
         m_portableLightOn = false;
         return;
     }
+
     current->remainingSeconds = std::max(0.0f, current->remainingSeconds - dt);
+
     if (current->remainingSeconds > 0.0f) return;
     current->broken = true;
+
     if (IsPortableLightAvailable())
         ShowCenterNotification(u8"ライトが破損したため、次のライトへ自動で切り替えました。");
     else
@@ -953,6 +1016,7 @@ ShaderList::ExtendedLight SceneNaraku::BuildSceneLight() const
     const int depth = std::max(1, std::min(5, GetCurrentDepth()));
     // depthIntensities は 深度 Intensitiesを保持し、関連する処理で状態や値を参照するために使う。
     const float depthIntensities[] = { 1.0f, 0.10f, 0.85f, 0.60f };
+
     if (depth <= 4)
     {
         if (depth == 1)
@@ -978,6 +1042,7 @@ ShaderList::ExtendedLight SceneNaraku::BuildSceneLight() const
             const float intensity = depthIntensities[depth - 1];
             light.directionalColor = { intensity, intensity, intensity, 1.0f };
         }
+
         light.directionalDirection = { 0.0f, -1.0f, 0.0f, 0.0f };
     }
     else
@@ -1015,14 +1080,17 @@ ShaderList::ExtendedLight SceneNaraku::BuildSceneLight() const
                 std::max(1.0f, m_worldHalfSize * 8.0f) });
         }
     }
+
     // fixedLights は fixedLightsを保持し、sort に渡すときに使う。
     std::vector<const NarakuMap::EnvironmentObject*> fixedLights;
+
     // m_runtimeMap.environmentObjectsの要素数分を順に処理する。各回で push_backを処理する。
     for (const NarakuMap::EnvironmentObject& object : m_runtimeMap.environmentObjects)
     {
         if (object.pointLightEnabled && object.pointLightIntensity > 0.0f && object.pointLightRange > 0.0f)
             fixedLights.push_back(&object);
     }
+
     std::sort(fixedLights.begin(), fixedLights.end(), [&](const auto* left, const auto* right)
     {
         // leftX は left X座標を保持し、処理結果として呼び出し元へ返す。
@@ -1035,12 +1103,14 @@ ShaderList::ExtendedLight SceneNaraku::BuildSceneLight() const
         const float rightZ = right->xz.z - m_player.pos.y;
         return leftX * leftX + leftZ * leftZ < rightX * rightX + rightZ * rightZ;
     });
+
     // fixedLightsの要素数分を順に処理する。各回で add 地点 照明を処理する。
     for (const NarakuMap::EnvironmentObject* object : fixedLights)
     {
         if (pointLightCount >= ShaderList::ExtendedLight::MaxPointLights) break;
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, object->layerId);
+
         if (layerIndex < 0) continue;
         // layerDepth は レイヤー 深度を保持し、GetGroundWorldY に渡すときに使う。
         const float layerDepth = m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)].layerDepth;
@@ -1053,6 +1123,7 @@ ShaderList::ExtendedLight SceneNaraku::BuildSceneLight() const
             { object->xz.x, groundY + object->offsetY + object->pointLightOffsetY,
                 object->xz.z, object->pointLightRange });
     }
+
     if (m_portableLightOn && IsPortableLightAvailable())
     {
         // downwardAngle は XMConvertToRadians から取得した downward 角度。cos に渡すときに使う。
@@ -1073,6 +1144,7 @@ ShaderList::ExtendedLight SceneNaraku::BuildSceneLight() const
             std::cos(XMConvertToRadians(15.0f)) };
         light.spotOuterCos = { std::cos(XMConvertToRadians(30.0f)), 0.0f, 0.0f, 0.0f };
     }
+
     return light;
 }
 
@@ -1113,6 +1185,7 @@ DirectX::XMFLOAT3 SceneNaraku::CalculateSceneLightColor(
         color.y += glow * 0.12f;
         color.z += glow * 0.035f;
     }
+
     if (depth == 5)
     {
         // base は find_if から取得した base。後続処理を続けられるか判定するために使う。
@@ -1162,14 +1235,17 @@ DirectX::XMFLOAT3 SceneNaraku::CalculateSceneLightColor(
             color = { side, side, side };
         }
     }
+
     // fixedLights は fixedLightsを保持し、sort に渡すときに使う。
     std::vector<const NarakuMap::EnvironmentObject*> fixedLights;
+
     // m_runtimeMap.environmentObjectsの要素数分を順に処理する。各回で push_backを処理する。
     for (const NarakuMap::EnvironmentObject& object : m_runtimeMap.environmentObjects)
     {
         if (object.pointLightEnabled && object.pointLightIntensity > 0.0f && object.pointLightRange > 0.0f)
             fixedLights.push_back(&object);
     }
+
     std::sort(fixedLights.begin(), fixedLights.end(), [&](const auto* left, const auto* right)
     {
         // leftX は left X座標を保持し、処理結果として呼び出し元へ返す。
@@ -1186,11 +1262,13 @@ DirectX::XMFLOAT3 SceneNaraku::CalculateSceneLightColor(
     const std::size_t lightCount = std::min<std::size_t>(
         fixedLights.size(), ShaderList::ExtendedLight::MaxPointLights);
     // lightIndexがlightCount未満の範囲を順に処理する。各回で color.xを更新する。color.yを更新する。
-    for (/* lightIndex は 光 インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t lightIndex = 0; lightIndex < lightCount; ++lightIndex)
+    // lightIndex は 光 インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t lightIndex = 0; lightIndex < lightCount; ++lightIndex)
     {
         const NarakuMap::EnvironmentObject& object = *fixedLights[lightIndex];
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, object.layerId);
+
         if (layerIndex < 0) continue;
         // objectDepth は オブジェクト 深度を保持し、GetGroundWorldY に渡すときに使う。
         const float objectDepth = m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)].layerDepth;
@@ -1212,6 +1290,7 @@ DirectX::XMFLOAT3 SceneNaraku::CalculateSceneLightColor(
         color.y += object.pointLightColorG * amount;
         color.z += object.pointLightColorB * amount;
     }
+
     if (m_portableLightOn && IsPortableLightAvailable())
     {
         // downwardAngle は XMConvertToRadians から取得した downward 角度。cos に渡すときに使う。
@@ -1231,6 +1310,7 @@ DirectX::XMFLOAT3 SceneNaraku::CalculateSceneLightColor(
         const float offsetZ = position.y - m_player.pos.y;
         // distance は sqrt から取得した 距離。後続処理を続けられるか判定するために使う。
         const float distance = std::sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ);
+
         if (distance > 0.001f && distance < 45.0f)
         {
             // inverseDistance は inverse 距離を保持し、関連する処理で状態や値を参照するために使う。
@@ -1249,6 +1329,7 @@ DirectX::XMFLOAT3 SceneNaraku::CalculateSceneLightColor(
             color.z += spot * 0.70f;
         }
     }
+
     color.x = std::max(0.015f, std::min(1.5f, color.x));
     color.y = std::max(0.015f, std::min(1.5f, color.y));
     color.z = std::max(0.015f, std::min(1.5f, color.z));
@@ -1273,6 +1354,7 @@ void SceneNaraku::LoadRopeModel()
     // modelPath は WideToUtf8 から取得した モデル パス。後続処理を続けられるか判定するために使う。
     const std::string modelPath = WideToUtf8(ResolveRuntimeAssetPath(kRopeModelRelativePath));
     m_ropeModel = new Model();
+
     if (!m_ropeModel->LoadStatic(modelPath.c_str(), 1.0f, Model::ZFlip))
     {
         SAFE_DELETE(m_ropeModel);
@@ -1292,11 +1374,14 @@ void SceneNaraku::LoadRopeModel()
         std::numeric_limits<float>::lowest() };
     // hasVertex は has 頂点のフラグ。条件分岐の切り替えに使う。
     bool hasVertex = false;
+
     // meshIndexがm_ropeModel->GetMeshNum()未満の範囲を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
-    for (/* meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int meshIndex = 0; meshIndex < m_ropeModel->GetMeshNum(); ++meshIndex)
+    // meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (unsigned int meshIndex = 0; meshIndex < m_ropeModel->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = m_ropeModel->GetMesh(meshIndex);
+
         if (mesh == nullptr) continue;
         // mesh->verticesの要素数分を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
         for (const Model::Vertex& vertex : mesh->vertices)
@@ -1310,6 +1395,7 @@ void SceneNaraku::LoadRopeModel()
             hasVertex = true;
         }
     }
+
     if (!hasVertex)
     {
         SAFE_DELETE(m_ropeModel);
@@ -1326,15 +1412,18 @@ void SceneNaraku::LoadRopeModel()
         std::max(0.001f, maximum.y - minimum.y),
         std::max(0.001f, maximum.z - minimum.z) };
     m_ropeModelLengthAxis = 0;
+
     if (m_ropeModelSize.y > m_ropeModelSize.x) m_ropeModelLengthAxis = 1;
     // longestSize は longest サイズを保持し、条件を満たすか判定するために使う。
     const float longestSize = m_ropeModelLengthAxis == 0 ? m_ropeModelSize.x : m_ropeModelSize.y;
+
     if (m_ropeModelSize.z > longestSize) m_ropeModelLengthAxis = 2;
 
     // テクスチャ パスを用意する。
     // texturePath は WideToUtf8 から取得した テクスチャ パス。Create に渡すときに使う。
     const std::string texturePath = WideToUtf8(ResolveRuntimeAssetPath(kRopeTextureRelativePath));
     m_ropeTexture = new Texture();
+
     if (FAILED(m_ropeTexture->Create(texturePath.c_str())))
     {
         SAFE_DELETE(m_ropeTexture);
@@ -1344,6 +1433,7 @@ void SceneNaraku::LoadRopeModel()
     // supportModelPath は WideToUtf8 から取得した 支持 モデル パス。後続処理を続けられるか判定するために使う。
     const std::string supportModelPath = WideToUtf8(ResolveRuntimeAssetPath(kRopeSupportModelRelativePath));
     m_ropeSupportModel = new Model();
+
     if (!m_ropeSupportModel->LoadStatic(supportModelPath.c_str(), 1.0f, Model::ZFlip))
     {
         SAFE_DELETE(m_ropeSupportModel);
@@ -1360,11 +1450,14 @@ void SceneNaraku::LoadRopeModel()
         std::numeric_limits<float>::lowest(),
         std::numeric_limits<float>::lowest() };
     hasVertex = false;
+
     // meshIndexがm_ropeSupportModel->GetMeshNum()未満の範囲を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
-    for (/* meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int meshIndex = 0; meshIndex < m_ropeSupportModel->GetMeshNum(); ++meshIndex)
+    // meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (unsigned int meshIndex = 0; meshIndex < m_ropeSupportModel->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = m_ropeSupportModel->GetMesh(meshIndex);
+
         if (mesh == nullptr) continue;
         // mesh->verticesの要素数分を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
         for (const Model::Vertex& vertex : mesh->vertices)
@@ -1378,6 +1471,7 @@ void SceneNaraku::LoadRopeModel()
             hasVertex = true;
         }
     }
+
     if (!hasVertex)
     {
         SAFE_DELETE(m_ropeSupportModel);
@@ -1399,6 +1493,7 @@ void SceneNaraku::LoadRopeModel()
     // supportTexturePath は WideToUtf8 から取得した 支持 テクスチャ パス。Create に渡すときに使う。
     const std::string supportTexturePath = WideToUtf8(ResolveRuntimeAssetPath(kRopeSupportTextureRelativePath));
     m_ropeSupportTexture = new Texture();
+
     if (FAILED(m_ropeSupportTexture->Create(supportTexturePath.c_str())))
     {
         SAFE_DELETE(m_ropeSupportTexture);
@@ -1430,6 +1525,7 @@ void SceneNaraku::LoadMiningPointModel()
     // modelPath は WideToUtf8 から取得した モデル パス。後続処理を続けられるか判定するために使う。
     const std::string modelPath = WideToUtf8(ResolveRuntimeAssetPath(kMiningPointModelRelativePath));
     m_miningPointModel = new Model();
+
     if (!m_miningPointModel->LoadStatic(modelPath.c_str(), 1.0f, Model::ZFlip))
     {
         SAFE_DELETE(m_miningPointModel);
@@ -1449,11 +1545,14 @@ void SceneNaraku::LoadMiningPointModel()
         std::numeric_limits<float>::lowest() };
     // hasVertex は has 頂点のフラグ。条件分岐の切り替えに使う。
     bool hasVertex = false;
+
     // meshIndexがm_miningPointModel->GetMeshNum()未満の範囲を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
-    for (/* meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int meshIndex = 0; meshIndex < m_miningPointModel->GetMeshNum(); ++meshIndex)
+    // meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (unsigned int meshIndex = 0; meshIndex < m_miningPointModel->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = m_miningPointModel->GetMesh(meshIndex);
+
         if (mesh == nullptr) continue;
         // mesh->verticesの要素数分を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
         for (const Model::Vertex& vertex : mesh->vertices)
@@ -1467,6 +1566,7 @@ void SceneNaraku::LoadMiningPointModel()
             hasVertex = true;
         }
     }
+
     if (!hasVertex)
     {
         SAFE_DELETE(m_miningPointModel);
@@ -1505,6 +1605,7 @@ void SceneNaraku::LoadPickaxeModel()
     // modelPath は WideToUtf8 から取得した モデル パス。後続処理を続けられるか判定するために使う。
     const std::string modelPath = WideToUtf8(ResolveRuntimeAssetPath(Utf8ToWide(modelDefinition->filePath)));
     m_pickaxeModel = new Model();
+
     if (!m_pickaxeModel->LoadStatic(modelPath.c_str(), 1.0f,
         modelDefinition->zFlip ? Model::ZFlip : Model::None))
     {
@@ -1525,11 +1626,14 @@ void SceneNaraku::LoadPickaxeModel()
         std::numeric_limits<float>::lowest() };
     // hasVertex は has 頂点のフラグ。条件分岐の切り替えに使う。
     bool hasVertex = false;
+
     // meshIndexがm_pickaxeModel->GetMeshNum()未満の範囲を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
-    for (/* meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int meshIndex = 0; meshIndex < m_pickaxeModel->GetMeshNum(); ++meshIndex)
+    // meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (unsigned int meshIndex = 0; meshIndex < m_pickaxeModel->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = m_pickaxeModel->GetMesh(meshIndex);
+
         if (mesh == nullptr) continue;
         // mesh->verticesの要素数分を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
         for (const Model::Vertex& vertex : mesh->vertices)
@@ -1543,6 +1647,7 @@ void SceneNaraku::LoadPickaxeModel()
             hasVertex = true;
         }
     }
+
     if (!hasVertex)
     {
         SAFE_DELETE(m_pickaxeModel);
@@ -1577,6 +1682,7 @@ void SceneNaraku::DrawPickaxeModel(
     const DirectX::XMFLOAT3& playerCenter)
 {
     using namespace DirectX;
+
     if (m_pickaxeModel == nullptr || m_player.attackTimer <= 0.0f ||
         m_equippedWeapon == WeaponTier::Unknown)
     {
@@ -1586,6 +1692,7 @@ void SceneNaraku::DrawPickaxeModel(
     // * attackを用意する。
     // attack は FindAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
     const NarakuCombat::AttackDefinition* attack = NarakuCombat::FindAttack(m_combatCatalog, m_player.activeAttackId);
+
     if (attack == nullptr || attack->presentation != NarakuCombat::PresentationKind::WeaponTransform ||
         attack->transformKeys.empty()) return;
     // transform は EvaluateTransform から取得した transform。XMMatrixScaling に渡すときに使う。
@@ -1594,11 +1701,13 @@ void SceneNaraku::DrawPickaxeModel(
     // facingを用意する。
     // facing は Normalize から取得した facing。後続処理を続けられるか判定するために使う。
     Vec2 facing = Normalize(m_player.attackFacing);
+
     if (Dot(facing, facing) <= 0.0001f) facing = { 0.0f, 1.0f };
     // facingYaw は atan2 から取得した facing 水平角。XMMatrixRotationY に渡すときに使う。
     const float facingYaw = std::atan2(facing.x, facing.y);
     // modelDefinition は FindModel から取得した モデル Definition。後続処理を続けられるか判定するために使う。
     const NarakuCombat::ModelDefinition* modelDefinition = NarakuCombat::FindModel(m_combatCatalog, attack->modelId);
+
     if (modelDefinition == nullptr) return;
     // modelScale は モデル 倍率を保持し、XMMatrixScaling に渡すときに使う。
     const float modelScale = kPickaxeVisualLength / m_pickaxeModelLongestSize * modelDefinition->scale;
@@ -1631,20 +1740,24 @@ void SceneNaraku::DrawPickaxeModel(
     SetCullingMode(D3D11_CULL_BACK);
     m_pickaxeModel->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
     m_pickaxeModel->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
     // meshIndexがm_pickaxeModel->GetMeshNum()未満の範囲を順に処理する。各回で マテリアルを設定する。描画を処理する。
     for (unsigned int meshIndex = 0; meshIndex < m_pickaxeModel->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = m_pickaxeModel->GetMesh(meshIndex);
+
         if (mesh == nullptr) continue;
         // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
         const Model::Material* sourceMaterial = m_pickaxeModel->GetMaterial(mesh->materialID);
+
         if (sourceMaterial != nullptr)
         {
             // material は マテリアルを保持し、SetMaterial に渡すときに使う。
             Model::Material material = *sourceMaterial;
             ShaderList::SetMaterial(material);
         }
+
         m_pickaxeModel->Draw(static_cast<int>(meshIndex));
     }
 }
@@ -1658,6 +1771,7 @@ void SceneNaraku::DrawCombatDebugGeometry3D(const DirectX::XMFLOAT3& playerCente
     const bool drawCharacters = m_debugPlayerParams.showCharacterCollision >= 0.5f;
     // drawAttack は draw 攻撃のフラグ。条件分岐の切り替えに使う。
     const bool drawAttack = m_debugPlayerParams.showAttackCollision >= 0.5f;
+
     if (!drawCharacters && !drawAttack) return;
 
     // identity は identityを保持し、XMStoreFloat4x4 に渡すときに使う。
@@ -1690,6 +1804,7 @@ void SceneNaraku::DrawCombatDebugGeometry3D(const DirectX::XMFLOAT3& playerCente
             const XMFLOAT3 top1 = { bottom1.x, bottomY + height, bottom1.z };
             Geometory::AddLine(bottom0, bottom1, color);
             Geometory::AddLine(top0, top1, color);
+
             if ((segment % 6) == 0) Geometory::AddLine(bottom0, top0, color);
         }
     };
@@ -1738,8 +1853,10 @@ void SceneNaraku::DrawCombatDebugGeometry3D(const DirectX::XMFLOAT3& playerCente
             y,
             m_player.pos.y + std::sin(centerAngle - halfAngle) * m_debugPlayerParams.attackRange };
         Geometory::AddLine(origin, previous, m_debugPlayerParams.attackCollisionColor);
+
         // segmentがarcSegments以下の範囲を順に処理する。各回で 線を加える。previousを更新する。
-        for (/* segment は segmentを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int segment = 1; segment <= arcSegments; ++segment)
+        // segment は segmentを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int segment = 1; segment <= arcSegments; ++segment)
         {
             const float rate = static_cast<float>(segment) / static_cast<float>(arcSegments);
             // angle は 角度を保持し、cos に渡すときに使う。
@@ -1752,8 +1869,10 @@ void SceneNaraku::DrawCombatDebugGeometry3D(const DirectX::XMFLOAT3& playerCente
             Geometory::AddLine(previous, current, m_debugPlayerParams.attackCollisionColor);
             previous = current;
         }
+
         Geometory::AddLine(previous, origin, m_debugPlayerParams.attackCollisionColor);
     }
+
     Geometory::DrawLines();
 #else
     (void)playerCenter;
@@ -1767,6 +1886,7 @@ void SceneNaraku::DrawMiningPointModels(
     const DirectX::XMFLOAT3& cameraPosition)
 {
     using namespace DirectX;
+
     if (m_miningPointModel == nullptr) return;
 
     // カメラ Posを設定する。
@@ -1808,20 +1928,24 @@ void SceneNaraku::DrawMiningPointModels(
         ShaderList::SetWVP(wvp);
         m_miningPointModel->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
         m_miningPointModel->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
         // meshIndexがm_miningPointModel->GetMeshNum()未満の範囲を順に処理する。各回で マテリアルを設定する。描画を処理する。
         for (unsigned int meshIndex = 0; meshIndex < m_miningPointModel->GetMeshNum(); ++meshIndex)
         {
             // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
             const Model::Mesh* mesh = m_miningPointModel->GetMesh(meshIndex);
+
             if (mesh == nullptr) continue;
             // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
             const Model::Material* sourceMaterial = m_miningPointModel->GetMaterial(mesh->materialID);
+
             if (sourceMaterial != nullptr)
             {
                 // material は マテリアルを保持し、SetMaterial に渡すときに使う。
                 Model::Material material = *sourceMaterial;
                 ShaderList::SetMaterial(material);
             }
+
             m_miningPointModel->Draw(static_cast<int>(meshIndex));
         }
     }
@@ -1851,20 +1975,24 @@ void SceneNaraku::DrawEnvironmentObjects(
         // レイヤー インデックスを用意する。
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, object.layerId);
+
         if (layerIndex < 0) return;
         const NarakuMap::TerrainLayer& layer = m_runtimeMap.terrainLayers[layerIndex];
         // footprintX は footprint X座標を保持し、swap に渡すときに使う。
         int footprintX = resourceIt->footprintX;
         // footprintZ は footprint Z座標を保持し、swap に渡すときに使う。
         int footprintZ = resourceIt->footprintZ;
+
         if ((object.rotationQuarterTurns & 1) != 0) std::swap(footprintX, footprintZ);
         // position は 位置を保持し、GetGroundWorldY に渡すときに使う。
         Vec2 position = { object.xz.x, object.xz.z };
+
         if (object.footprintAnchored)
         {
             position.x += static_cast<float>(footprintX - 1) * layer.cellSize * 0.5f;
             position.y += static_cast<float>(footprintZ - 1) * layer.cellSize * 0.5f;
         }
+
         // groundY は ground Y座標を保持し、XMMatrixTranslation に渡すときに使う。
         const float groundY = object.followTerrain
             ? GetGroundWorldY(position, layer.layerDepth) : object.worldY;
@@ -1885,20 +2013,24 @@ void SceneNaraku::DrawEnvironmentObjects(
         ShaderList::SetWVP(wvp);
         resourceIt->model->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
         resourceIt->model->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
         // meshIndexがresourceIt->model->GetMeshNum()未満の範囲を順に処理する。各回で マテリアルを設定する。描画を処理する。
         for (unsigned int meshIndex = 0; meshIndex < resourceIt->model->GetMeshNum(); ++meshIndex)
         {
             // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
             const Model::Mesh* mesh = resourceIt->model->GetMesh(meshIndex);
+
             if (mesh == nullptr) continue;
             // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
             const Model::Material* sourceMaterial = resourceIt->model->GetMaterial(mesh->materialID);
+
             if (sourceMaterial != nullptr)
             {
                 // material は マテリアルを保持し、SetMaterial に渡すときに使う。
                 Model::Material material = *sourceMaterial;
                 ShaderList::SetMaterial(material);
             }
+
             resourceIt->model->Draw(static_cast<int>(meshIndex));
         }
     };
@@ -1918,6 +2050,7 @@ void SceneNaraku::DrawEnvironmentObjects(
     {
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = FindLayerIndexAt(m_returnPoint, m_returnDepth);
+
         if (layerIndex >= 0)
         {
             // resourceIt は find_if から取得した resourceIt。後続処理を続けられるか判定するために使う。
@@ -1964,11 +2097,13 @@ void SceneNaraku::DrawBaseModels(
         // resourceIndex は resource インデックスを保持し、配列や一覧の参照位置を指定する。
         const std::size_t resourceIndex = basePoint.type == NarakuMap::BaseType::SecondBase ? 0u : 1u;
         const BaseModelResource& resource = m_baseModels[resourceIndex];
+
         if (resource.model == nullptr) continue;
 
         // レイヤー インデックスを用意する。
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, basePoint.layerId);
+
         if (layerIndex < 0) continue;
         const NarakuMap::TerrainLayer& layer = m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)];
         // position は 位置を保持し、GetGroundWorldY に渡すときに使う。
@@ -1997,20 +2132,24 @@ void SceneNaraku::DrawBaseModels(
         ShaderList::SetWVP(wvp);
         resource.model->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
         resource.model->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
         // meshIndexがresource.model->GetMeshNum()未満の範囲を順に処理する。各回で マテリアルを設定する。描画を処理する。
         for (unsigned int meshIndex = 0; meshIndex < resource.model->GetMeshNum(); ++meshIndex)
         {
             // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
             const Model::Mesh* mesh = resource.model->GetMesh(meshIndex);
+
             if (mesh == nullptr) continue;
             // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
             const Model::Material* sourceMaterial = resource.model->GetMaterial(mesh->materialID);
+
             if (sourceMaterial != nullptr)
             {
                 // material は マテリアルを保持し、SetMaterial に渡すときに使う。
                 Model::Material material = *sourceMaterial;
                 ShaderList::SetMaterial(material);
             }
+
             resource.model->Draw(static_cast<int>(meshIndex));
         }
     }
@@ -2023,6 +2162,7 @@ void SceneNaraku::DrawRopeModels(
     const DirectX::XMFLOAT3& cameraPosition)
 {
     using namespace DirectX;
+
     if (m_ropeModel == nullptr) return;
 
     // カメラ Posを設定する。
@@ -2046,6 +2186,7 @@ void SceneNaraku::DrawRopeModels(
         // descentDirectionを用意する。
         // descentDirection は Normalize から取得した descent 方向。後続処理を続けられるか判定するために使う。
         Vec2 descentDirection = Normalize(Sub(rope.bottomPos, rope.topPos));
+
         if (Distance({}, descentDirection) <= 0.001f)
         {
             descentDirection = { 0.0f, 1.0f };
@@ -2098,17 +2239,21 @@ void SceneNaraku::DrawRopeModels(
             ShaderList::SetWVP(supportWvp);
             m_ropeSupportModel->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
             m_ropeSupportModel->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
             // meshIndexがm_ropeSupportModel->GetMeshNum()未満の範囲を順に処理する。各回で material.pTextureを更新する。マテリアルを設定する。
             for (unsigned int meshIndex = 0; meshIndex < m_ropeSupportModel->GetMeshNum(); ++meshIndex)
             {
                 // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
                 const Model::Mesh* mesh = m_ropeSupportModel->GetMesh(meshIndex);
+
                 if (mesh == nullptr) continue;
                 // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
                 const Model::Material* sourceMaterial = m_ropeSupportModel->GetMaterial(mesh->materialID);
+
                 if (sourceMaterial == nullptr) continue;
                 // material は マテリアルを保持し、SetMaterial に渡すときに使う。
                 Model::Material material = *sourceMaterial;
+
                 if (m_ropeSupportTexture != nullptr) material.pTexture = m_ropeSupportTexture;
                 ShaderList::SetMaterial(material);
                 m_ropeSupportModel->Draw(static_cast<int>(meshIndex));
@@ -2126,6 +2271,7 @@ void SceneNaraku::DrawRopeModels(
         const XMVECTOR segment = XMVectorSubtract(bottom, top);
         // segmentLength は XMVectorGetX から取得した segment 長さ。後続処理を続けられるか判定するために使う。
         const float segmentLength = XMVectorGetX(XMVector3Length(segment));
+
         if (segmentLength <= 0.001f) continue;
 
         // 対象 軸を用意する。
@@ -2136,10 +2282,12 @@ void SceneNaraku::DrawRopeModels(
             XMVectorGetX(XMVector3Dot(sourceAxis, targetAxis))));
         // rotation は XMMatrixIdentity から取得した rotation。XMMatrixTranspose に渡すときに使う。
         XMMATRIX rotation = XMMatrixIdentity();
+
         if (axisDot < 0.9999f)
         {
             // rotationAxis は XMVector3Cross から取得した rotation 軸。XMVector3Normalize に渡すときに使う。
             XMVECTOR rotationAxis = XMVector3Cross(sourceAxis, targetAxis);
+
             if (axisDot <= -0.9999f)
             {
                 // perpendicular は perpendicularを保持し、XMVector3Cross に渡すときに使う。
@@ -2152,6 +2300,7 @@ void SceneNaraku::DrawRopeModels(
             {
                 rotationAxis = XMVector3Normalize(rotationAxis);
             }
+
             rotation = XMMatrixRotationAxis(rotationAxis, std::acos(axisDot));
         }
 
@@ -2162,6 +2311,7 @@ void SceneNaraku::DrawRopeModels(
         float scaleY = kRopeVisualDiameter / m_ropeModelSize.y;
         // scaleZ は 倍率 Z座標を保持し、XMMatrixScaling に渡すときに使う。
         float scaleZ = kRopeVisualDiameter / m_ropeModelSize.z;
+
         if (m_ropeModelLengthAxis == 0) scaleX = segmentLength / m_ropeModelSize.x;
         else if (m_ropeModelLengthAxis == 1) scaleY = segmentLength / m_ropeModelSize.y;
         else scaleZ = segmentLength / m_ropeModelSize.z;
@@ -2182,17 +2332,21 @@ void SceneNaraku::DrawRopeModels(
         ShaderList::SetWVP(wvp);
         m_ropeModel->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
         m_ropeModel->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
         // meshIndexがm_ropeModel->GetMeshNum()未満の範囲を順に処理する。各回で material.pTextureを更新する。マテリアルを設定する。
         for (unsigned int meshIndex = 0; meshIndex < m_ropeModel->GetMeshNum(); ++meshIndex)
         {
             // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
             const Model::Mesh* mesh = m_ropeModel->GetMesh(meshIndex);
+
             if (mesh == nullptr) continue;
             // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
             const Model::Material* sourceMaterial = m_ropeModel->GetMaterial(mesh->materialID);
+
             if (sourceMaterial == nullptr) continue;
             // material は マテリアルを保持し、SetMaterial に渡すときに使う。
             Model::Material material = *sourceMaterial;
+
             if (m_ropeTexture != nullptr) material.pTexture = m_ropeTexture;
             ShaderList::SetMaterial(material);
             m_ropeModel->Draw(static_cast<int>(meshIndex));
@@ -2264,6 +2418,7 @@ void SceneNaraku::SetupFieldCamera3D(
         const XMVECTOR perpendicular = XMVector3Cross(cameraDirection, edgeAC);
         // determinant は XMVectorGetX から取得した determinant。後続処理を続けられるか判定するために使う。
         const float determinant = XMVectorGetX(XMVector3Dot(edgeAB, perpendicular));
+
         if (std::fabs(determinant) < epsilon) return;
 
         // inverseDeterminantを用意する。
@@ -2272,6 +2427,7 @@ void SceneNaraku::SetupFieldCamera3D(
         const XMVECTOR originOffset = XMVectorSubtract(target, vertexA);
         // triangleU は triangleUを保持し、条件を満たすか判定するために使う。
         const float triangleU = XMVectorGetX(XMVector3Dot(originOffset, perpendicular)) * inverseDeterminant;
+
         if (triangleU < 0.0f || triangleU > 1.0f) return;
 
         // crossを用意する。
@@ -2279,11 +2435,13 @@ void SceneNaraku::SetupFieldCamera3D(
         const XMVECTOR cross = XMVector3Cross(originOffset, edgeAB);
         // triangleV は triangleVを保持し、条件を満たすか判定するために使う。
         const float triangleV = XMVectorGetX(XMVector3Dot(cameraDirection, cross)) * inverseDeterminant;
+
         if (triangleV < 0.0f || triangleU + triangleV > 1.0f) return;
 
         // 距離を用意する。
         // distance は 距離を保持し、条件を満たすか判定するために使う。
         const float distance = XMVectorGetX(XMVector3Dot(edgeAC, cross)) * inverseDeterminant;
+
         if (distance > 0.75f && distance < nearestTerrainDistance)
             nearestTerrainDistance = distance;
     };
@@ -2300,6 +2458,7 @@ void SceneNaraku::SetupFieldCamera3D(
             {
                 // flags は GetCellAttributeFlags から取得した フラグ。後続処理を続けられるか判定するために使う。
                 const std::uint32_t flags = NarakuMap::GetCellAttributeFlags(layer, cellX, cellZ);
+
                 if ((flags & (NarakuMap::CellAttributeRemoved | NarakuMap::CellAttributeHole)) != 0u) continue;
                 if (!NarakuMap::IsVertexEnabled(layer, cellX, cellZ) ||
                     !NarakuMap::IsVertexEnabled(layer, cellX + 1, cellZ) ||
@@ -2420,6 +2579,7 @@ void SceneNaraku::DrawFieldWorldGeometry3D(
             color.y *= 0.45f;
             color.z *= 0.55f;
         }
+
         color.w = 1.0f;
         return color;
     };
@@ -2428,13 +2588,16 @@ void SceneNaraku::DrawFieldWorldGeometry3D(
     for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
     {
         // cellZがlayer.gridHeight - 1未満の範囲を順に処理する。各回で 地形 床 セルを末尾に追加する。水場 色を更新する。
-        for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < layer.gridHeight - 1; ++cellZ)
+        // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int cellZ = 0; cellZ < layer.gridHeight - 1; ++cellZ)
         {
             // cellXがlayer.gridWidth - 1未満の範囲を順に処理する。各回で 地形 床 セルを末尾に追加する。水場 色を更新する。
-            for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
+            // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
             {
                 // flags は GetCellAttributeFlags から取得した フラグ。後続処理を続けられるか判定するために使う。
                 const std::uint32_t flags = NarakuMap::GetCellAttributeFlags(layer, cellX, cellZ);
+
                 if ((flags & (NarakuMap::CellAttributeRemoved | NarakuMap::CellAttributeHole)) != 0u)
                 {
                     continue;
@@ -2474,6 +2637,7 @@ void SceneNaraku::DrawFieldWorldGeometry3D(
                 // 水場 色を用意する。
                 // waterColor は water 色を保持し、条件を満たすか判定するために使う。
                 XMFLOAT4 waterColor = {};
+
                 if ((flags & NarakuMap::CellAttributeWaterLake) != 0u)
                     waterColor = { 0.06f, 0.40f, 0.78f, 0.64f };
                 else if ((flags & NarakuMap::CellAttributeWaterPond) != 0u)
@@ -2500,6 +2664,7 @@ void SceneNaraku::DrawFieldWorldGeometry3D(
     {
         // lowestTerrainY は lowest 地形 Y座標を保持し、AppendTerrainFloorQuad に渡すときに使う。
         float lowestTerrainY = m_player.feetWorldY;
+
         // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で lowest 地形 Yを更新する。
         for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
         {
@@ -2509,6 +2674,7 @@ void SceneNaraku::DrawFieldWorldGeometry3D(
                 lowestTerrainY = std::min(lowestTerrainY, layer.baseWorldY + height);
             }
         }
+
         // abyssPlaneSize は abyss Plane サイズを保持し、AppendTerrainFloorQuad に渡すときに使う。
         const float abyssPlaneSize = std::max(120.0f, m_worldHalfSize * 5.0f);
         AppendTerrainFloorQuad(
@@ -2537,17 +2703,20 @@ void SceneNaraku::DrawFieldWorldGeometry3D(
                 : DirectX::XMFLOAT4{ 0.82f, 0.50f, 0.12f, 0.55f });
         AppendTerrainFloorQuad(ToWorld3D(point, gate.depth, -0.03f), { 2.0f, 2.0f }, color);
     }
+
     DrawTerrainFloorBatch(view, projection);
 
     // 拠点モデルの占有範囲をEditorとゲームで共通のライン表示にします。
     XMFLOAT4X4 identity;
     XMStoreFloat4x4(&identity, XMMatrixIdentity());
     Geometory::SetWorld(identity);
+
     // m_runtimeMap.basesの要素数分を順に処理する。各回で 線を加える。
     for (const NarakuMap::BasePoint& basePoint : m_runtimeMap.bases)
     {
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, basePoint.layerId);
+
         if (layerIndex < 0) continue;
         const NarakuMap::TerrainLayer& layer = m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)];
         // halfSize は half サイズを保持し、処理対象の数や範囲を決めるために使う。
@@ -2573,6 +2742,7 @@ void SceneNaraku::DrawFieldWorldGeometry3D(
         Geometory::AddLine(nw, se, color);
         Geometory::AddLine(ne, sw, color);
     }
+
     // 地表 Facilitiesの要素数分を順に処理する。各回で 線を加える。
     for (const SurfaceFacilityState& facility : m_surfaceFacilities)
     {
@@ -2595,6 +2765,7 @@ void SceneNaraku::DrawFieldWorldGeometry3D(
         Geometory::AddLine(se, sw, color); Geometory::AddLine(sw, nw, color);
         Geometory::AddLine(nw, se, color); Geometory::AddLine(ne, sw, color);
     }
+
     Geometory::DrawLines();
 
 }
@@ -2630,6 +2801,7 @@ void SceneNaraku::DrawFieldActors3D(
         {
             // visibleInField は 表示 In Fieldのフラグ。条件分岐の切り替えに使う。
             const bool visibleInField = point.discovered || point.sensed || IsNear(m_player.pos, point.pos, kNearbyMiningVisibleRange);
+
             if (!visibleInField) continue;
 
             // baseを用意する。
@@ -2640,6 +2812,7 @@ void SceneNaraku::DrawFieldActors3D(
             DrawDebugBox3D({ base.x, base.y + 0.2f, base.z }, { width, 0.4f, width });
         }
     }
+
     // m_fishingPointsの要素数分を順に処理する。各回で デバッグ Box3 Dを描画する。
     for (const FishingPoint& point : m_fishingPoints)
     {
@@ -2741,6 +2914,7 @@ void SceneNaraku::DrawFieldActors3D(
                 static_cast<float>(frameY) / static_cast<float>(kJumpEffectRows) });
             Sprite::Draw();
         }
+
         SetSamplerState(SAMPLER_LINEAR);
     }
 
@@ -2794,12 +2968,14 @@ void SceneNaraku::DrawFieldActors3D(
             static_cast<float>(frameY) / static_cast<float>(kCharacterSpriteRows) });
         // playerLight は CalculateSceneLightColor から取得した プレイヤー 光。SetColor に渡すときに使う。
         XMFLOAT3 playerLight = CalculateSceneLightColor(m_player.pos, m_player.depth, playerCenter.y);
+
         if (m_portableLightOn)
         {
             playerLight.x = std::max(playerLight.x, 1.0f);
             playerLight.y = std::max(playerLight.y, 0.88f);
             playerLight.z = std::max(playerLight.z, 0.70f);
         }
+
         Sprite::SetColor({ playerLight.x, playerLight.y, playerLight.z, 1.0f });
         Sprite::SetWorld(playerWorld);
         Sprite::Draw();
@@ -2822,6 +2998,7 @@ void SceneNaraku::DrawFieldActors3D(
 
 #if defined(_DEBUG) || defined(NARAKU_EDITOR_BUILD)
     DrawCombatDebugGeometry3D(playerCenter);
+
     if (m_showCollisionDebug)
     {
         // 帰還範囲のデバッグ表示を追加
@@ -2901,6 +3078,7 @@ void SceneNaraku::DrawAttackHitEffects3D(const DirectX::XMFLOAT4X4& view)
             Sprite::SetUVPos({ static_cast<float>(frame) / static_cast<float>(kAttackHitEffectFrameCount), 0.0f });
             Sprite::Draw();
         }
+
         SetBlendMode(BLEND_ALPHA);
     }
 }
@@ -2938,6 +3116,7 @@ void SceneNaraku::DrawCombatFeedback3D(
     const float viewportWidth = viewport->WorkSize.x;
     // viewportHeight は viewport 高さを保持し、条件を満たすか判定するために使う。
     const float viewportHeight = viewport->WorkSize.y;
+
     if (viewportWidth <= 0.0f || viewportHeight <= 0.0f) return;
 
     // ビュー Matrixを用意する。
@@ -2954,6 +3133,7 @@ void SceneNaraku::DrawCombatFeedback3D(
         const XMVECTOR worldVector = XMLoadFloat3(&worldPosition);
         // viewPosition は XMVector3TransformCoord から取得した ビュー 位置。後続処理を続けられるか判定するために使う。
         const XMVECTOR viewPosition = XMVector3TransformCoord(worldVector, viewMatrix);
+
         if (XMVectorGetZ(viewPosition) <= 0.1f) return false;
 
         // projectedを用意する。
@@ -2972,6 +3152,7 @@ void SceneNaraku::DrawCombatFeedback3D(
         // projectedPosition は projected 位置を保持し、条件を満たすか判定するために使う。
         XMFLOAT3 projectedPosition = {};
         XMStoreFloat3(&projectedPosition, projected);
+
         if (projectedPosition.x < viewport->WorkPos.x ||
             projectedPosition.x > viewport->WorkPos.x + viewportWidth ||
             projectedPosition.y < viewport->WorkPos.y ||
@@ -2993,6 +3174,7 @@ void SceneNaraku::DrawCombatFeedback3D(
     constexpr float barWidth = 54.0f;
     // barHeight は bar 高さを保持し、関連する処理で状態や値を参照するために使う。
     constexpr float barHeight = 7.0f;
+
     // m_enemiesの要素数分を順に処理する。各回で Rect_Filledを加える。Rectを加える。
     for (std::size_t enemyIndex = 0; enemyIndex < m_enemies.size(); ++enemyIndex)
     {
@@ -3010,6 +3192,7 @@ void SceneNaraku::DrawCombatFeedback3D(
             : enemy.feetWorldY - GetGroundWorldY(enemy.pos, enemy.depth);
         // screenPosition は screen 位置を保持し、条件を満たすか判定するために使う。
         ImVec2 screenPosition;
+
         if (!project(ToWorld3D(enemy.pos, enemy.depth, enemyHeight + airborneOffset), screenPosition)) continue;
 
         // ratioを用意する。
@@ -3020,6 +3203,7 @@ void SceneNaraku::DrawCombatFeedback3D(
         // maximum は 最大を保持し、AddRectFilled に渡すときに使う。
         const ImVec2 maximum(minimum.x + barWidth, minimum.y + barHeight);
         draw->AddRectFilled(minimum, maximum, IM_COL32(16, 18, 20, 225), 1.0f);
+
         if (ratio > 0.0f)
         {
             draw->AddRectFilled(
@@ -3027,6 +3211,7 @@ void SceneNaraku::DrawCombatFeedback3D(
                 ImVec2(minimum.x + 1.0f + (barWidth - 2.0f) * ratio, maximum.y - 1.0f),
                 IM_COL32(205, 48, 48, 245));
         }
+
         draw->AddRect(minimum, maximum, IM_COL32(235, 238, 242, 245), 1.0f, 0, 1.5f);
     }
 
@@ -3035,6 +3220,7 @@ void SceneNaraku::DrawCombatFeedback3D(
     {
         // screenPosition は screen 位置を保持し、条件を満たすか判定するために使う。
         ImVec2 screenPosition;
+
         if (!project(ToWorld3D(number.pos, number.depth, number.heightOffset), screenPosition)) continue;
 
         // normalized 時間を用意する。
@@ -3101,6 +3287,7 @@ void SceneNaraku::DrawUpperLoadVisionEffect() const
     // occlusionを用意する。
     // occlusion は occlusionを保持し、条件を満たすか判定するために使う。
     const float occlusion = std::max(0.0f, std::min(1.0f, m_upperLoadVisionOcclusion));
+
     if (occlusion <= 0.0f) return;
     if (occlusion >= 1.0f)
     {
@@ -3125,6 +3312,7 @@ void SceneNaraku::DrawUpperLoadVisionEffect() const
     const float sliceHeight = (maximum.y - minimum.y) / static_cast<float>(sliceCount);
     // black は IM_COL32 から取得した black。AddRectFilled に渡すときに使う。
     const ImU32 black = IM_COL32(0, 0, 0, 255);
+
     // sliceがsliceCount未満の範囲を順に処理する。各回で half 可視 幅を更新する。Rect_Filledを加える。
     for (int slice = 0; slice < sliceCount; ++slice)
     {
@@ -3137,14 +3325,17 @@ void SceneNaraku::DrawUpperLoadVisionEffect() const
         const float normalizedY = radiusY > 0.0f ? (middle - center.y) / radiusY : 2.0f;
         // halfVisibleWidth は half 表示 幅を作業値として保持し、処理中に更新する。
         float halfVisibleWidth = 0.0f;
+
         if (std::fabs(normalizedY) < 1.0f)
         {
             halfVisibleWidth = radiusX * std::sqrt(std::max(0.0f, 1.0f - normalizedY * normalizedY));
         }
+
         // visibleLeft は 表示 Leftを保持し、条件を満たすか判定するために使う。
         const float visibleLeft = std::max(minimum.x, center.x - halfVisibleWidth);
         // visibleRight は 表示 Rightを保持し、条件を満たすか判定するために使う。
         const float visibleRight = std::min(maximum.x, center.x + halfVisibleWidth);
+
         if (visibleLeft > minimum.x)
             draw->AddRectFilled(ImVec2(minimum.x, top), ImVec2(visibleLeft, bottom), black);
         if (visibleRight < maximum.x)
@@ -3187,6 +3378,7 @@ void SceneNaraku::DrawDehydrationVisionEffect() const
     const float sliceHeight = (maximum.y - minimum.y) / static_cast<float>(sliceCount);
     // black は IM_COL32 から取得した black。AddRectFilled に渡すときに使う。
     const ImU32 black = IM_COL32(0, 0, 0, 255);
+
     // sliceがsliceCount未満の範囲を順に処理する。各回で half 可視 幅を更新する。Rect_Filledを加える。
     for (int slice = 0; slice < sliceCount; ++slice)
     {
@@ -3199,12 +3391,14 @@ void SceneNaraku::DrawDehydrationVisionEffect() const
         const float normalizedY = radiusY > 0.0f ? (middle - center.y) / radiusY : 2.0f;
         // halfVisibleWidth は half 表示 幅を作業値として保持し、処理中に更新する。
         float halfVisibleWidth = 0.0f;
+
         if (std::fabs(normalizedY) < 1.0f)
             halfVisibleWidth = radiusX * std::sqrt(std::max(0.0f, 1.0f - normalizedY * normalizedY));
         // visibleLeft は 表示 Leftを保持し、条件を満たすか判定するために使う。
         const float visibleLeft = std::max(minimum.x, center.x - halfVisibleWidth);
         // visibleRight は 表示 Rightを保持し、条件を満たすか判定するために使う。
         const float visibleRight = std::min(maximum.x, center.x + halfVisibleWidth);
+
         if (visibleLeft > minimum.x)
             draw->AddRectFilled(ImVec2(minimum.x, top), ImVec2(visibleLeft, bottom), black);
         if (visibleRight < maximum.x)
@@ -3357,6 +3551,7 @@ void SceneNaraku::DrawField()
     {
         // 未記録でも近くまで来たポイントは、初期記録済みと同じ色で見せます。
         const bool visibleInField = point.discovered || point.sensed || IsNear(m_player.pos, point.pos, kNearbyMiningVisibleRange);
+
         if (!visibleInField) continue;
 
         // 採掘ポイント座標を斜め見下ろし座標へ変換します。
@@ -3539,16 +3734,19 @@ void SceneNaraku::DrawHud()
         const int activityTier = activity >= 100 ? 3 : activity >= 65 ? 2 : activity >= 40 ? 1 : 0;
         // now は GetTime から取得した now。後続の計算や参照に使う。
         const double now = ImGui::GetTime();
+
         if (m_mode == Mode::Explore && m_lastActivityTier >= 0 && activityTier != m_lastActivityTier)
             m_activityChangedAt = now;
         m_lastActivityTier = activityTier;
         drawGauge(std::min(1.0f, GetCurrentActivity() / 100.0f), activityLabel, ImVec4(0.70f, 0.20f, 0.72f, 1.0f), fixedGaugeWidth);
         // flash は flashを保持し、条件を満たすか判定するために使う。
         const float flash = std::max(0.0f, 1.0f - static_cast<float>((now - m_activityChangedAt) / 0.6));
+
         if (flash > 0.0f)
             ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
                 IM_COL32(255, 171, 100, static_cast<int>(flash * 255.0f)), 2.0f, 0, 2.0f);
         drawGauge(m_player.upperLoad / kUpperLoadLimit, u8"上昇負荷", ImVec4(0.88f, 0.58f, 0.18f, 1.0f), fixedGaugeWidth);
+
         if (m_level < 100)
             ImGui::Text(u8"Lv%d  EXP %s / %s", m_level, FormatExp(m_currentExp).c_str(), FormatExp(GetRequiredExp(m_level)).c_str());
         else
@@ -3561,10 +3759,12 @@ void SceneNaraku::DrawHud()
             const int capacity = m_fullness <= kFullnessCritical ? 30 : m_fullness <= 25.0f ? 10 : 0;
             ImGui::TextColored(ImVec4(1.0f, 0.67f, 0.31f, 1.0f), u8"! 空腹  消費 +%d%% / 最大スタミナ -%d%%", cost, capacity);
         }
+
         // activityDescriptions は activityDescriptionsを保持し、Text に渡すときに使う。
         const char* activityDescriptions[] = { u8"低活性", u8"中活性：索敵範囲が拡大",
             u8"高活性：索敵範囲拡大・攻撃間隔短縮", u8"危険活性：敵の強化が最大" };
         ImGui::Text(u8"活性段階: %s", activityDescriptions[activityTier]);
+
         if (m_level >= 30)
         {
             // skill は GetActionPromptText から取得した skill。Text に渡すときに使う。
@@ -3573,6 +3773,7 @@ void SceneNaraku::DrawHud()
             ImGui::Text(u8"精神力能力 %s 短押し／長押し", skill.c_str());
         }
         else ImGui::TextUnformatted(u8"精神力能力はLv30で解放");
+
         if (m_miningSenseTimer > 0.0f) ImGui::Text(u8"採掘感知: %.0f秒", std::ceil(m_miningSenseTimer));
         if (m_upperLoadWardTimer > 0.0f) ImGui::Text(u8"上昇負荷無効: %.0f秒", std::ceil(m_upperLoadWardTimer));
         if (m_upperLoadVisionTimer > 0.0f) ImGui::Text(u8"上昇負荷・視界不良: %.0f秒", std::ceil(m_upperLoadVisionTimer));
@@ -3593,13 +3794,16 @@ void SceneNaraku::DrawHud()
                 const float rightTime = (!right.broken && right.remainingSeconds > 0.0f) ? right.remainingSeconds : FLT_MAX;
                 return leftTime < rightTime;
             });
+
             if (active != lights.end() && !active->broken)
                 ImGui::Text(u8"ライト点灯中: %.0f:%02.0f", std::floor(active->remainingSeconds / 60.0f),
                     std::fmod(active->remainingSeconds, 60.0f));
         }
+
         if (m_cookingTarget != CookingTarget::None)
             ImGui::Text(u8"%s: %.0f秒", m_cookingTarget == CookingTarget::BoilBottle ? u8"煮沸中" : u8"加熱中", std::ceil(m_cookingTimer));
     }
+
     ImGui::End();
 }
 
@@ -3633,9 +3837,11 @@ void SceneNaraku::DrawDebugPlayerTuning()
         // requestedLevelを用意する。
         // requestedLevel は requestedLevelを保持し、条件を満たすか判定するために使う。
         int requestedLevel = m_level;
+
         if (ImGui::InputInt(u8"レベル", &requestedLevel, 1, 10))
         {
             requestedLevel = std::max(1, std::min(100, requestedLevel));
+
             if (requestedLevel != m_level)
             {
                 // oldMaxHp は GetMaxHp から取得した old 最大 HP。PreserveResourceRatios に渡すときに使う。
@@ -3672,6 +3878,7 @@ void SceneNaraku::DrawDebugPlayerTuning()
             debugMinute = (daySecond % 3600) / 60;
             dateControlInitialized = true;
         }
+
         // weekdayNames は weekdayNamesを保持し、Text に渡すときに使う。
         const char* weekdayNames[] = { u8"月曜日", u8"火曜日", u8"水曜日", u8"木曜日", u8"金曜日", u8"土曜日", u8"日曜日" };
         // currentDebugDaySecond は 現在 デバッグ Day Secondを保持し、Text に渡すときに使う。
@@ -3681,6 +3888,7 @@ void SceneNaraku::DrawDebugPlayerTuning()
             currentDebugDaySecond / 3600, (currentDebugDaySecond % 3600) / 60);
         // requestedTotalDay は requestedTotalDayを保持し、条件を満たすか判定するために使う。
         int requestedTotalDay = m_totalGameDay;
+
         if (ImGui::InputInt(u8"通算日数", &requestedTotalDay, 1, 7))
         {
             requestedTotalDay = std::max(1, std::min(9999, requestedTotalDay));
@@ -3692,11 +3900,13 @@ void SceneNaraku::DrawDebugPlayerTuning()
             dateControlInitialized = false;
             SaveProgress();
         }
+
         ImGui::Combo(u8"変更先の曜日", &debugWeekday, weekdayNames, 7);
         ImGui::SliderInt(u8"変更先の時", &debugHour, 0, 23);
         ImGui::SliderInt(u8"変更先の分", &debugMinute, 0, 59);
         ImGui::TextDisabled(u8"現在時刻以前を指定すると、次週の指定日時へ進みます。");
         ImGui::TextDisabled(u8"敵・採掘復活と依頼期限の実時間タイマーは進みません。");
+
         if (ImGui::Button(u8"指定日時へ進める"))
             DebugAdvanceGameDate(debugWeekday, debugHour, debugMinute);
 #endif
@@ -3711,24 +3921,29 @@ void SceneNaraku::DrawDebugPlayerTuning()
         static int warpAreaNumber = 1;
         // sublayerNames は sublayerNamesを保持し、条件を満たすか判定するために使う。
         const char* sublayerNames[] = { u8"上層", u8"中層", u8"下層" };
+
         if (ImGui::SliderInt(u8"ワープ先の層", &warpDepth, 1, 5)) warpAreaNumber = 1;
         if (ImGui::Combo(u8"ワープ先の区分", &warpSublayer, sublayerNames, 3)) warpAreaNumber = 1;
 
         // maximum エリア Numberを用意する。
         // maximumAreaNumber は 最大 エリア Numberを保持し、条件を満たすか判定するために使う。
         int maximumAreaNumber = 0;
+
         // m_areasの要素数分を順に処理する。各回で maximum エリア Numberを更新する。
         for (const AreaState& area : m_areas)
         {
             if (area.depth == warpDepth && area.sublayer == warpSublayer)
                 maximumAreaNumber = std::max(maximumAreaNumber, area.areaNumber);
         }
+
         warpAreaNumber = std::max(1, std::min(std::max(1, maximumAreaNumber), warpAreaNumber));
         ImGui::SliderInt(u8"ワープ先のエリア番号", &warpAreaNumber, 1, std::max(1, maximumAreaNumber));
+
         if (maximumAreaNumber <= 0) ImGui::TextDisabled(u8"該当するエリアがありません。");
         if (maximumAreaNumber > 0 && ImGui::Button(u8"指定エリアへワープ"))
             DebugWarpToArea(warpDepth, warpSublayer, warpAreaNumber);
     }
+
     ImGui::Separator();
 
     // 条件 (ImGui::Button(u8"調整値を保存")) を確認する。
@@ -3740,11 +3955,14 @@ void SceneNaraku::DrawDebugPlayerTuning()
             ? u8"プレイテスト調整を保存しました。"
             : u8"プレイテスト調整を保存できませんでした。");
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button(u8"初期値に戻す"))
     {
         ResetDebugPlayerParams();
     }
+
     ImGui::Separator();
 
     // 調整値は毎フレームクランプされますが、UI操作直後にも即座に丸めます。
@@ -3795,12 +4013,14 @@ void SceneNaraku::DrawDebugPlayerTuning()
         ImGui::SliderFloat(u8"上層レイヤー透明度", &m_debugPlayerParams.upperLayerAlpha, 0.0f, 0.30f, "%.2f");
         // showCharacterCollision は show Character 衝突判定のフラグ。条件分岐の切り替えに使う。
         bool showCharacterCollision = m_debugPlayerParams.showCharacterCollision >= 0.5f;
+
         if (ImGui::Checkbox(u8"プレイヤー・敵の当たり判定", &showCharacterCollision))
             m_debugPlayerParams.showCharacterCollision = showCharacterCollision ? 1.0f : 0.0f;
         ImGui::ColorEdit4(u8"当たり判定色", &m_debugPlayerParams.characterCollisionColor.x,
             ImGuiColorEditFlags_AlphaBar);
         // showAttackCollision は show 攻撃 衝突判定のフラグ。条件分岐の切り替えに使う。
         bool showAttackCollision = m_debugPlayerParams.showAttackCollision >= 0.5f;
+
         if (ImGui::Checkbox(u8"攻撃判定", &showAttackCollision))
             m_debugPlayerParams.showAttackCollision = showAttackCollision ? 1.0f : 0.0f;
         ImGui::ColorEdit4(u8"攻撃判定色", &m_debugPlayerParams.attackCollisionColor.x,
@@ -3839,6 +4059,7 @@ void SceneNaraku::DebugAdvanceGameDate(int weekday, int hour, int minute)
     // entersNextWeek は enters 次 Weekのフラグ。条件分岐の切り替えに使う。
     const bool entersNextWeek = targetSeconds <= currentSeconds;
     m_gameWeekSeconds = targetSeconds;
+
     if (entersNextWeek) BeginNewGameWeek();
     else ShowCenterNotification(u8"ゲーム内日時を変更しました。");
     SaveProgress();
@@ -3866,6 +4087,7 @@ bool SceneNaraku::DebugWarpToArea(int depth, int sublayer, int areaNumber)
     const int destinationAreaIndex = static_cast<int>(std::distance(m_areas.begin(), destination));
     // sourceAreaIndex は 元 エリア インデックスを保持し、配列や一覧の参照位置を指定する。
     const int sourceAreaIndex = m_currentAreaIndex;
+
     if (m_cookingTarget != CookingTarget::None)
         CancelCooking(u8"デバッグワープを実行したため調理を中断しました。料理セットの使用回数は戻りません。");
     SaveCurrentAreaState();
@@ -3875,6 +4097,7 @@ bool SceneNaraku::DebugWarpToArea(int depth, int sublayer, int areaNumber)
     {
         // error は エラーを保持し、条件を満たすか判定するために使う。
         std::string error;
+
         if (!GeneratePlannedArea(destinationAreaIndex, error))
         {
             if (sourceAreaIndex >= 0 && sourceAreaIndex < static_cast<int>(m_areas.size()) &&
@@ -3882,6 +4105,7 @@ bool SceneNaraku::DebugWarpToArea(int depth, int sublayer, int areaNumber)
             {
                 ActivateArea(sourceAreaIndex, false);
             }
+
             ReportGenerationFailure(u8"デバッグワープ先を生成できませんでした。", error);
             ShowCenterNotification(u8"デバッグワープに失敗しました。詳細を表示します。");
             return false;
@@ -3896,6 +4120,7 @@ bool SceneNaraku::DebugWarpToArea(int depth, int sublayer, int areaNumber)
     m_player.pos = m_startPoint;
     m_player.depth = m_startDepth;
     m_player.floorLayerId = m_startLayerId;
+
     // レイヤー Gatesの要素数分を順に処理する。各回で m_player.posを更新する。m_player.depthを更新する。
     for (const LayerGateState& gate : m_layerGates)
     {
@@ -3904,12 +4129,15 @@ bool SceneNaraku::DebugWarpToArea(int depth, int sublayer, int areaNumber)
         m_player.depth = gate.depth;
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = FindLayerIndexAt(m_player.pos, m_player.depth);
+
         if (layerIndex >= 0)
         {
             m_player.floorLayerId = m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)].id;
         }
+
         break;
     }
+
     m_player.previousDepth = m_player.depth;
     m_player.feetWorldY = GetGroundWorldY(
         m_player.pos, m_player.depth, m_player.floorLayerId);

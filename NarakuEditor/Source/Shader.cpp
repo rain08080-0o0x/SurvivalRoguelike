@@ -15,6 +15,7 @@ Shader::~Shader()
 {
 	// it は begin から取得した it。後続処理を続けられるか判定するために使う。
 	std::vector<ID3D11Buffer*>::iterator it = m_pBuffers.begin();
+
 	// 条件 (it != m_pBuffers.end()) を満たす間繰り返す。各回で SAFE_RELEASEを処理する。
 	while (it != m_pBuffers.end())
 	{
@@ -25,6 +26,7 @@ Shader::~Shader()
 	// テクスチャ Itを用意する。
 	// textureIt は begin から取得した テクスチャ It。後続処理を続けられるか判定するために使う。
 	std::vector<ID3D11ShaderResourceView*>::iterator textureIt = m_pTextures.begin();
+
 	// 条件 (textureIt != m_pTextures.end()) を満たす間繰り返す。各回で SAFE_RELEASEを処理する。
 	while (textureIt != m_pTextures.end())
 	{
@@ -41,6 +43,7 @@ HRESULT Shader::Load(const char* pFileName)
 	// ファイルを読み込む
 	FILE* fp;
 	fopen_s(&fp, pFileName, "rb");
+
 	if (!fp) { return hr; }
 
 	// ファイルのサイズを調べる
@@ -104,12 +107,15 @@ void Shader::SetTexture(UINT slot, Texture* tex)
 	if (slot >= m_pTextures.size()) { return; }
 	// pTex は pTexを保持し、条件を満たすか判定するために使う。
 	ID3D11ShaderResourceView* pTex = tex ? tex->GetResource() : nullptr;
+
 	if (pTex)
 	{
 		pTex->AddRef();
 	}
+
 	SAFE_RELEASE(m_pTextures[slot]);
 	m_pTextures[slot] = pTex;
+
 	// (m_kind) に応じて 頂点 と Pixel などの処理を振り分ける。
 	switch (m_kind)
 	{
@@ -129,14 +135,17 @@ HRESULT Shader::Make(void* pData, UINT size)
 	// 解析用のリフレクション作成
 	ID3D11ShaderReflection* pReflection;
 	hr = D3DReflect(pData, size, IID_PPV_ARGS(&pReflection));
+
 	if (FAILED(hr)) { return hr; }
 
 	// 定数バッファ作成
 	D3D11_SHADER_DESC shaderDesc;
 	pReflection->GetDesc(&shaderDesc);
 	m_pBuffers.resize(shaderDesc.ConstantBuffers, nullptr);
+
 	// iがshaderDesc.ConstantBuffers未満の範囲を順に処理する。各回で Descを取得する。bufDesc.ByteWidthを更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ UINT i = 0; i < shaderDesc.ConstantBuffers; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (UINT i = 0; i < shaderDesc.ConstantBuffers; ++i)
 	{
 		// シェーダーの定数バッファの情報を取得
 		D3D11_SHADER_BUFFER_DESC shaderBufDesc;
@@ -152,8 +161,10 @@ HRESULT Shader::Make(void* pData, UINT size)
 
 		// バッファの作成
 		hr = pDevice->CreateBuffer(&bufDesc, nullptr, &m_pBuffers[i]);
+
 		if (FAILED(hr)) { return hr; }
 	}
+
 	// テクスチャ領域作成
 	m_pTextures.resize(shaderDesc.TextureNormalInstructions, nullptr);
 	SAFE_RELEASE(pReflection);
@@ -185,6 +196,7 @@ void VertexShader::Bind(void)
 	ID3D11DeviceContext* pContext =	GetContext();
 	pContext->VSSetShader(m_pVS, NULL, 0);
 	pContext->IASetInputLayout(m_pInputLayout);
+
 	// m_pBuffersの要素数分を順に処理する。各回で VSSetConstantBuffersを処理する。
 	for (int i = 0; i < m_pBuffers.size(); ++i)
 		pContext->VSSetConstantBuffers(i, 1, &m_pBuffers[i]);
@@ -203,6 +215,7 @@ HRESULT VertexShader::MakeShader(void* pData, UINT size)
 	
 	// シェーダー作成
 	hr = pDevice->CreateVertexShader(pData, size, NULL, &m_pVS);
+
 	if(FAILED(hr)) { return hr; }
 
 	/*
@@ -244,13 +257,16 @@ HRESULT VertexShader::MakeShader(void* pData, UINT size)
 
 	// hrを更新する。
 	hr = D3DReflect(pData, size, IID_PPV_ARGS(&pReflection));
+
 	if (FAILED(hr)) { return hr; }
 
 	// Descを取得する。
 	pReflection->GetDesc(&shaderDesc);
 	pInputDesc = new D3D11_INPUT_ELEMENT_DESC[shaderDesc.InputParameters];
+
 	// iがshaderDesc.InputParameters未満の範囲を順に処理する。各回で 入力 Parameter Descを取得する。pInputDesc[i].SemanticNameを更新する。
-	for(/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ UINT i = 0; i < shaderDesc.InputParameters; ++ i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for(UINT i = 0; i < shaderDesc.InputParameters; ++ i)
 	{
 		pReflection->GetInputParameterDesc(i, &sigDesc);
 		pInputDesc[i].SemanticName = sigDesc.SemanticName;
@@ -275,6 +291,7 @@ HRESULT VertexShader::MakeShader(void* pData, UINT size)
 				pInputDesc[i].Format = formats[2][elementCount - 1];
 				break;
 		}
+
 		pInputDesc[i].InputSlot = 0;
 		pInputDesc[i].AlignedByteOffset = i == 0 ? 0 : D3D11_APPEND_ALIGNED_ELEMENT;
 		pInputDesc[i].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
@@ -313,6 +330,7 @@ void PixelShader::Bind(void)
 	// pContext は GetContext から取得した p コンテキスト。後続の計算や参照に使う。
 	ID3D11DeviceContext* pContext = GetContext();
 	pContext->PSSetShader(m_pPS, nullptr, 0);
+
 	// m_pBuffersの要素数分を順に処理する。各回で PSSetConstantBuffersを処理する。
 	for (int i = 0; i < m_pBuffers.size(); ++i)
 		pContext->PSSetConstantBuffers(i, 1, &m_pBuffers[i]);

@@ -142,6 +142,7 @@ bool SceneNaraku::RestoreWeeklyRun()
             EnsureQuestBoard();
             return true;
         }
+
         m_weeklyAreas.clear();
         m_areas.clear();
     }
@@ -166,11 +167,13 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
 
 #if !defined(NARAKU_EDITOR_BUILD)
     CaptureWeeklyWorld();
+
     if (m_weekResetPending)
     {
         m_weeklyAreas.clear();
         m_weekResetPending = false;
     }
+
     m_diveWorldSeed = m_weekSeed;
 #endif
 
@@ -205,8 +208,10 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
     // initial エリア インデックスを用意する。
     // initialAreaIndex は initial エリア インデックスを保持し、一覧から対象を特定するために使う。
     int initialAreaIndex = -1;
+
     // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で initial エリア インデックスを更新する。
-    for (/* areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
+    // areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
     {
         if (m_areas[areaIndex].canReturn) initialAreaIndex = areaIndex;
 #if defined(NARAKU_EDITOR_BUILD)
@@ -222,7 +227,8 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
     }
 
     // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で 現在 エリア インデックスを更新する。generatedを更新する。
-    for (/* areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
+    // areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
     {
         if (areaIndex != initialAreaIndex) continue;
         m_currentAreaIndex = areaIndex;
@@ -230,6 +236,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
         int entryCount = 0;
         // exitCount は exit 件数を保持し、条件を満たすか判定するために使う。
         int exitCount = 0;
+
         // m_areas[areaIndex].plannedGatesの要素数分を順に処理する。
         for (const PlannedLayerGate& gate : m_areas[areaIndex].plannedGates)
             gate.isEntry ? ++entryCount : ++exitCount;
@@ -259,6 +266,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
                 break;
             }
         }
+
         break;
     }
 
@@ -267,6 +275,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
     {
         // summary は summaryを保持し、ReportGenerationFailure に渡すときに使う。
         std::ostringstream summary;
+
         if (m_currentAreaIndex >= 0 && m_currentAreaIndex < static_cast<int>(m_areas.size()))
         {
             const AreaState& failedArea = m_areas[static_cast<std::size_t>(m_currentAreaIndex)];
@@ -277,6 +286,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
         {
             summary << u8"開始エリアを特定できませんでした。";
         }
+
         ReportGenerationFailure(summary.str(), mapError);
         m_mode = Mode::Home;
         return false;
@@ -285,6 +295,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
     // auto Fall 開始 高さを更新する。
     m_autoFallStartHeight = m_runtimeMap.autoFallStartHeight;
     m_worldHalfSize = 1.0f;
+
     // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で ワールド Half サイズを更新する。
     for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
     {
@@ -367,6 +378,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
         const int topIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, rope.topLayerId);
         // bottomIndex は bottom インデックスを保持し、配列や一覧の参照位置を指定する。
         const int bottomIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, rope.bottomLayerId);
+
         if (topIndex < 0 || bottomIndex < 0)
         {
             continue;
@@ -387,10 +399,12 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
     {
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, gate.layerId);
+
         if (layerIndex < 0)
         {
             continue;
         }
+
         // runtimeGate は runtimeGateを作業値として保持し、処理中に更新する。
         LayerGateState runtimeGate;
         runtimeGate.isEntry = gate.isEntry;
@@ -416,6 +430,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
     // fallback Relic インデックスを用意する。
     // fallbackRelicIndex は fallback Relic インデックスを保持し、配列や一覧の参照位置を指定する。
     int fallbackRelicIndex = 0;
+
     // m_runtimeMap.miningPointsの要素数分を順に処理する。各回で runtimePoint.posを更新する。runtimePoint.visualTypeを更新する。
     for (const NarakuMap::MiningPoint& point : m_runtimeMap.miningPoints)
     {
@@ -444,6 +459,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
     RebuildTerrainFloorBatch();
     RebuildEnemyBillboardBatch();
     AddMessage(u8"奈落塔を開始しました。");
+
     if (generated)
     {
         AreaState& startArea = m_areas[m_currentAreaIndex];
@@ -458,12 +474,14 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
         {
             // previewStartArea は preview 開始 エリアを保持し、条件を満たすか判定するために使う。
             const int previewStartArea = m_currentAreaIndex;
+
             // previewAreaがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で モードを更新する。ReportGenerationFailureを処理する。
             for (int previewArea = 0; previewArea < static_cast<int>(m_areas.size()); ++previewArea)
             {
                 if (previewArea == previewStartArea) continue;
                 // previewError は preview エラーを保持し、条件を満たすか判定するために使う。
                 std::string previewError;
+
                 if (!GeneratePlannedArea(previewArea, previewError))
                 {
                     m_mode = Mode::Home;
@@ -477,6 +495,7 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
                     return false;
                 }
             }
+
             ActivateArea(previewStartArea, false);
             m_player.pos = m_startPoint;
             m_player.depth = m_startDepth;
@@ -486,11 +505,14 @@ bool SceneNaraku::ResetRun(bool generateCompleteEditorPreview)
         }
 #endif
     }
+
     EnsureQuestBoard();
+
     if (!generated)
     {
         m_mode = Mode::Home;
     }
+
     return generated;
 }
 
@@ -509,14 +531,17 @@ bool SceneNaraku::BuildDiveStructure()
     // プレビューを用意する。
     // preview は LoadEditorPreviewConfiguration から取得した preview。後続の計算や参照に使う。
     const EditorPreviewConfiguration preview = LoadEditorPreviewConfiguration();
+
     // attemptがmaximumAttempts未満の範囲を順に処理する。各回で clearを処理する。emplace_backを処理する。
     for (int attempt = 0; attempt < maximumAttempts; ++attempt)
     {
         m_areas.clear();
         // stageAreas は ステージ Areasを保持し、find に渡すときに使う。
         std::array<std::vector<int>, stageCount> stageAreas;
+
         // stageがstageCount未満の範囲を順に処理する。各回で emplace_backを処理する。area.depthを更新する。
-        for (/* stage は ステージを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int stage = 0; stage < stageCount; ++stage)
+        // stage は ステージを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int stage = 0; stage < stageCount; ++stage)
         {
             // configuredAreaCount は configured エリア 件数を保持し、処理対象の数や範囲を決めるために使う。
             const int configuredAreaCount = preview.areaCounts[static_cast<std::size_t>(stage)];
@@ -524,9 +549,10 @@ bool SceneNaraku::BuildDiveStructure()
             const int areaCount = configuredAreaCount == 2 || configuredAreaCount == 4
                 ? configuredAreaCount : (RandomInt(0, 1) == 0 ? 2 : 4);
             // numberがareaCount未満の範囲を順に処理する。各回で emplace_backを処理する。area.depthを更新する。
-            for (/* number は numberを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int number = 0; number < areaCount; ++number)
+            // number は numberを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int number = 0; number < areaCount; ++number)
             {
-                // areaIndex は エリア インデックスを保持し、配列や一覧の参照位置を指定する。
+                // areaIndex はこの時点での m_areas の要素数。要素の選択や反復の上限を決めるために保持する。
                 const int areaIndex = static_cast<int>(m_areas.size());
                 m_areas.emplace_back();
                 AreaState& area = m_areas.back();
@@ -537,6 +563,7 @@ bool SceneNaraku::BuildDiveStructure()
                 area.horizontalGridZ = areaCount == 2 ? 0 : number / 2;
                 stageAreas[stage].push_back(areaIndex);
             }
+
             // stageAreas[stage]の要素数分を順に処理する。各回で source.horizontalNeighbors[1]を更新する。source.horizontalNeighbors[3]を更新する。
             for (int first : stageAreas[stage])
             {
@@ -550,6 +577,7 @@ bool SceneNaraku::BuildDiveStructure()
                     const int dx = destination.horizontalGridX - source.horizontalGridX;
                     // dz は dzを保持し、条件を満たすか判定するために使う。
                     const int dz = destination.horizontalGridZ - source.horizontalGridZ;
+
                     if (dx == 1 && dz == 0) source.horizontalNeighbors[1] = second;
                     else if (dx == -1 && dz == 0) source.horizontalNeighbors[3] = second;
                     else if (dx == 0 && dz == 1) source.horizontalNeighbors[2] = second;
@@ -571,8 +599,10 @@ bool SceneNaraku::BuildDiveStructure()
         const auto shuffledIndices = [](int count)
         {
             std::vector<int> result(static_cast<std::size_t>(count));
+
             // indexがcount未満の範囲を順に処理する。各回で result[static_cast<std::size_t>(index)]を更新する。
-            for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int index = 0; index < count; ++index) result[static_cast<std::size_t>(index)] = index;
+            // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int index = 0; index < count; ++index) result[static_cast<std::size_t>(index)] = index;
             // 継続条件 index > 0 を満たす間繰り返す。各回で swapを処理する。
             for (int index = count - 1; index > 0; --index)
             {
@@ -580,6 +610,7 @@ bool SceneNaraku::BuildDiveStructure()
                 const int swapIndex = RandomInt(0, index);
                 std::swap(result[static_cast<std::size_t>(index)], result[static_cast<std::size_t>(swapIndex)]);
             }
+
             return result;
         };
 
@@ -600,6 +631,7 @@ bool SceneNaraku::BuildDiveStructure()
                 const int edgeCount = upperCount + lowerCount - 1 + RandomInt(0, 1);
                 // connected は connectedのフラグ。条件分岐の切り替えに使う。
                 bool connected = false;
+
                 // 継続条件 edgeAttempt < 1000 && !connected を満たす間繰り返す。各回で clearを処理する。push_backを処理する。
                 for (int edgeAttempt = 0; edgeAttempt < 1000 && !connected; ++edgeAttempt)
                 {
@@ -608,6 +640,7 @@ bool SceneNaraku::BuildDiveStructure()
                     std::vector<int> upperDegree(static_cast<std::size_t>(upperCount), 0);
                     // lowerDegree は lowerDegreeを保持し、条件を満たすか判定するために使う。
                     std::vector<int> lowerDegree(static_cast<std::size_t>(lowerCount), 0);
+
                     // edgeがedgeCount未満の範囲を順に処理する。各回で push_backを処理する。
                     for (int edge = 0; edge < edgeCount; ++edge)
                     {
@@ -619,6 +652,7 @@ bool SceneNaraku::BuildDiveStructure()
                         ++upperDegree[static_cast<std::size_t>(upper)];
                         ++lowerDegree[static_cast<std::size_t>(lower)];
                     }
+
                     if (std::find(upperDegree.begin(), upperDegree.end(), 0) != upperDegree.end() ||
                         std::find(lowerDegree.begin(), lowerDegree.end(), 0) != lowerDegree.end()) continue;
 
@@ -629,10 +663,12 @@ bool SceneNaraku::BuildDiveStructure()
                         std::find(stageAreas[0].begin(), stageAreas[0].end(), startAreaIndex) - stageAreas[0].begin())] = true;
                     // changed は changedのフラグ。条件分岐の切り替えに使う。
                     bool changed = true;
+
                     // 条件 (changed) を満たす間繰り返す。各回で changedを更新する。reachedLower[static_cast<std::size_t>(edge.second)]を更新する。
                     while (changed)
                     {
                         changed = false;
+
                         // edgesの要素数分を順に処理する。各回で reachedLower[static_cast<std::size_t>(edge.second)]を更新する。changedを更新する。
                         for (const auto& edge : edges)
                         {
@@ -642,9 +678,11 @@ bool SceneNaraku::BuildDiveStructure()
                             { reachedUpper[static_cast<std::size_t>(edge.first)] = true; changed = true; }
                         }
                     }
+
                     connected = std::find(reachedUpper.begin(), reachedUpper.end(), false) == reachedUpper.end() &&
                         std::find(reachedLower.begin(), reachedLower.end(), false) == reachedLower.end();
                 }
+
                 if (!connected) failed = true;
             }
             else
@@ -653,6 +691,7 @@ bool SceneNaraku::BuildDiveStructure()
                 const std::vector<int> upperOrder = shuffledIndices(upperCount);
                 // lowerOrder は shuffledIndices から取得した lowerOrder。後続の計算や参照に使う。
                 const std::vector<int> lowerOrder = shuffledIndices(lowerCount);
+
                 if (upperCount >= lowerCount)
                 {
                     // indexがupperCount未満の範囲を順に処理する。各回で push_backを処理する。
@@ -667,6 +706,7 @@ bool SceneNaraku::BuildDiveStructure()
                         edges.push_back({ upperOrder[static_cast<std::size_t>(index % upperCount)],
                             lowerOrder[static_cast<std::size_t>(index)] });
                 }
+
                 if (RandomInt(0, 1) != 0)
                     edges.push_back({ RandomInt(0, upperCount - 1), RandomInt(0, lowerCount - 1) });
             }
@@ -688,7 +728,8 @@ bool SceneNaraku::BuildDiveStructure()
         // 条件 (failed) を確認する。
         if (failed) continue;
         // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で failedを更新する。
-        for (/* areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
+        // areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
         {
             const AreaState& area = m_areas[areaIndex];
             // isSecondBaseArea は is Second Base エリアのフラグ。対象の状態を表すために使う。
@@ -709,6 +750,7 @@ bool SceneNaraku::BuildDiveStructure()
             if (area.sublayer + (area.depth - 1) * 3 > 0 && !hasEntry) { failed = true; break; }
             if (area.sublayer + (area.depth - 1) * 3 < stageCount - 1 && !hasExit) { failed = true; break; }
         }
+
         if (failed) continue;
 
         // reachedを用意する。
@@ -717,6 +759,7 @@ bool SceneNaraku::BuildDiveStructure()
         // queue は queueを保持し、配列や一覧の参照位置を指定する。
         std::vector<int> queue = { startAreaIndex };
         reached[static_cast<std::size_t>(startAreaIndex)] = true;
+
         // queueの要素数分を順に処理する。各回で reached[static_cast<std::size_t>(gate.destinationAreaIndex)]を更新する。push_backを処理する。
         for (std::size_t cursor = 0; cursor < queue.size(); ++cursor)
         {
@@ -728,9 +771,11 @@ bool SceneNaraku::BuildDiveStructure()
                 queue.push_back(gate.destinationAreaIndex);
             }
         }
+
         if (std::find(reached.begin(), reached.end(), false) != reached.end()) continue;
         return true;
     }
+
     m_areas.clear();
     return false;
 }
@@ -742,13 +787,16 @@ bool SceneNaraku::AssignPlannedGates(int areaIndex)
     const std::vector<PlannedLayerGate>& planned = m_areas[areaIndex].plannedGates;
     // assigned は assignedを保持し、処理結果として呼び出し元へ返す。
     std::vector<bool> assigned(planned.size(), false);
+
     // レイヤー Gatesの要素数分を順に処理する。各回で gate.destinationAreaIndexを更新する。gate.connectionIdを更新する。
     for (LayerGateState& gate : m_layerGates)
     {
         // found は foundのフラグ。条件分岐の切り替えに使う。
         bool found = false;
+
         // plannedの要素数分を順に処理する。各回で gate.destinationAreaIndexを更新する。gate.connectionIdを更新する。
-        for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < planned.size(); ++index)
+        // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (std::size_t index = 0; index < planned.size(); ++index)
         {
             if (assigned[index] || planned[index].isEntry != gate.isEntry) continue;
             gate.destinationAreaIndex = planned[index].destinationAreaIndex;
@@ -757,8 +805,10 @@ bool SceneNaraku::AssignPlannedGates(int areaIndex)
             found = true;
             break;
         }
+
         if (!found) return false;
     }
+
     return m_layerGates.size() == planned.size() &&
         std::find(assigned.begin(), assigned.end(), false) == assigned.end();
 }
@@ -771,11 +821,13 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
         outError = u8"生成対象のエリア番号が範囲外です。";
         return false;
     }
+
     AreaState& area = m_areas[areaIndex];
     // entryCount は entry 件数を保持し、条件を満たすか判定するために使う。
     int entryCount = 0;
     // exitCount は exit 件数を保持し、条件を満たすか判定するために使う。
     int exitCount = 0;
+
     // area.plannedGatesの要素数分を順に処理する。
     for (const PlannedLayerGate& gate : area.plannedGates) gate.isEntry ? ++entryCount : ++exitCount;
     // generationContext は generation コンテキストを保持し、条件を満たすか判定するために使う。
@@ -792,8 +844,10 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
     NarakuMap::MapData generatedMap;
     // generated は generatedのフラグ。条件分岐の切り替えに使う。
     bool generated = false;
+
     // attemptがkMapGenerationMaxAttempts未満の範囲を順に処理する。各回で generatedを更新する。
-    for (/* attempt は attemptを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int attempt = 0; attempt < kMapGenerationMaxAttempts; ++attempt)
+    // attempt は attemptを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int attempt = 0; attempt < kMapGenerationMaxAttempts; ++attempt)
     {
 #if defined(NARAKU_EDITOR_BUILD)
         if (NarakuStageGenerator::GenerateFixed4x4AreaMapData(
@@ -805,6 +859,7 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
 #endif
         { generated = true; break; }
     }
+
     if (!generated) return false;
 
     // configureHorizontalBoundaryを用意する。
@@ -819,19 +874,23 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
         {
             // value は 値を保持し、条件を満たすか判定するために使う。
             const float value = direction == 0 || direction == 2 ? layer.center.z : layer.center.x;
+
             if (direction == 0 || direction == 3) extreme = std::min(extreme, value);
             else extreme = std::max(extreme, value);
         }
+
         // generatedMap.terrainLayersの要素数分を順に処理する。各回で フラグを更新する。セル Attribute フラグを設定する。
         for (NarakuMap::TerrainLayer& layer : generatedMap.terrainLayers)
         {
             // value は 値を保持し、条件を満たすか判定するために使う。
             const float value = direction == 0 || direction == 2 ? layer.center.z : layer.center.x;
+
             if (std::fabs(value - extreme) > 0.01f) continue;
             // cellWidth は セル 幅を保持し、関連する処理で状態や値を参照するために使う。
             const int cellWidth = layer.gridWidth - 1;
             // cellHeight は セル 高さを保持し、関連する処理で状態や値を参照するために使う。
             const int cellHeight = layer.gridHeight - 1;
+
             // 継続条件 index < (direction == 0 || direction == 2 ? cellWidth : cellHeight) を満たす間繰り返す。各回で フラグを更新する。セル Attribute フラグを設定する。
             for (int index = 0; index < (direction == 0 || direction == 2 ? cellWidth : cellHeight); ++index)
             {
@@ -880,6 +939,7 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
             }
         }
     };
+
     // directionが4未満の範囲を順に処理する。各回で configureHorizontalBoundaryを処理する。
     for (int direction = 0; direction < 4; ++direction)
         configureHorizontalBoundary(direction, area.horizontalNeighbors[static_cast<size_t>(direction)] >= 0);
@@ -895,6 +955,7 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
     float maximumZ = std::numeric_limits<float>::lowest();
     // previewCellSize は preview セル サイズを保持し、round に渡すときに使う。
     float previewCellSize = 2.0f;
+
     // generatedMap.terrainLayersの要素数分を順に処理する。各回で プレビュー セル サイズを更新する。minimumXを更新する。
     for (const NarakuMap::TerrainLayer& layer : generatedMap.terrainLayers)
     {
@@ -909,8 +970,10 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
         minimumZ = std::min(minimumZ, layer.center.z - halfHeight);
         maximumZ = std::max(maximumZ, layer.center.z + halfHeight);
     }
+
     // directionが4未満の範囲を順に処理する。各回で previewLayer.idを更新する。previewLayer.previewOnlyを更新する。
-    for (/* direction は 方向を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int direction = 0; direction < 4; ++direction)
+    // direction は 方向を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int direction = 0; direction < 4; ++direction)
     {
         if (area.horizontalNeighbors[static_cast<size_t>(direction)] < 0) continue;
         // previewLayer は preview レイヤーを作業値として保持し、処理中に更新する。
@@ -929,6 +992,7 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
         previewLayer.groundTextureId = 2;
         // offset は オフセットを保持し、関連する処理で状態や値を参照するために使う。
         const float offset = previewCellSize * 1.5f;
+
         if (direction == 0) previewLayer.center = { 0.0f, minimumZ - offset };
         else if (direction == 1) previewLayer.center = { maximumX + offset, 0.0f };
         else if (direction == 2) previewLayer.center = { 0.0f, maximumZ + offset };
@@ -951,11 +1015,13 @@ bool SceneNaraku::GeneratePlannedArea(int areaIndex, std::string& outError)
     m_runtimeMap = std::move(generatedMap);
     m_currentAreaIndex = areaIndex;
     BuildCurrentAreaRuntime(false);
+
     if (!AssignPlannedGates(areaIndex))
     {
         outError = u8"生成された層間出入口の数または入口・出口の種別が、接続計画と一致しません。";
         return false;
     }
+
     area.generated = true;
     SaveCurrentAreaState();
     return true;
@@ -1008,6 +1074,7 @@ void SceneNaraku::CaptureWeeklyWorld()
     return;
 #else
     SaveCurrentAreaState();
+
     if (!m_areas.empty() && !m_weekResetPending) m_weeklyAreas = m_areas;
 #endif
 }
@@ -1021,6 +1088,7 @@ bool SceneNaraku::SaveWeeklyWorld() const
     _wmkdir(kWeeklyWorldDirectory);
     // stream は streamを保持し、条件を満たすか判定するために使う。
     std::ofstream stream(kWeeklyWorldTempPath, std::ios::binary | std::ios::trunc);
+
     if (!stream) return false;
     const auto write = [&stream](const auto& value)
     { stream.write(reinterpret_cast<const char*>(&value), sizeof(value)); };
@@ -1036,6 +1104,7 @@ bool SceneNaraku::SaveWeeklyWorld() const
         // size は サイズを保持し、条件を満たすか判定するために使う。
         const std::uint64_t size = values.size();
         write(size);
+
         if (size > 0) stream.write(reinterpret_cast<const char*>(values.data()),
             static_cast<std::streamsize>(sizeof(values.front()) * size));
     };
@@ -1064,6 +1133,7 @@ bool SceneNaraku::SaveWeeklyWorld() const
     // areaCount は エリア 件数を保持し、write に渡すときに使う。
     const std::uint64_t areaCount = m_weeklyAreas.size();
     write(areaCount);
+
     // m_weeklyAreasの要素数分を順に処理する。各回で writeを処理する。writePodVectorを処理する。
     for (std::size_t areaIndex = 0; areaIndex < m_weeklyAreas.size(); ++areaIndex)
     {
@@ -1075,15 +1145,18 @@ bool SceneNaraku::SaveWeeklyWorld() const
         write(area.discoveredEnemyCount); write(area.discoveredMiningCount); write(area.discoveredCliffCount);
         write(area.totalCliffCount); write(area.firstAreaExpAwarded); write(area.firstAreaRewardAwarded);
         writePodVector(area.discoveredCells); writePodVector(area.discoveredCliffs); write(area.cellExpThresholds);
+
         if (!area.generated) continue;
         // mapPath は マップ パスを保持し、条件を満たすか判定するために使う。
         wchar_t mapPath[160] = {};
         std::swprintf(mapPath, 160, L"Assets/Save/WeeklyWorld/area_%03zu.json", areaIndex);
         // mapError は マップ エラーを保持し、条件を満たすか判定するために使う。
         std::string mapError;
+
         if (!NarakuMap::SaveMap(mapPath, area.map, &mapError)) return false;
         // relicCount は relic 件数を保持し、write に渡すときに使う。
         const std::uint64_t relicCount = area.groundRelics.size(); write(relicCount);
+
         // area.groundRelicsの要素数分を順に処理する。各回で writeStringを処理する。writeを処理する。
         for (const GroundRelic& relic : area.groundRelics)
         {
@@ -1092,9 +1165,11 @@ bool SceneNaraku::SaveWeeklyWorld() const
             write(relic.item.broken); write(relic.item.stabilized); write(relic.item.autoTrigger);
             write(relic.pos); write(relic.depth); write(relic.active); write(relic.sourceMiningIndex);
         }
+
         writePodVector(area.groundFoods);
         // miningCount は mining 件数を保持し、write に渡すときに使う。
         const std::uint64_t miningCount = area.miningPoints.size(); write(miningCount);
+
         // area.miningPointsの要素数分を順に処理する。各回で writeを処理する。writeStringを処理する。
         for (const MiningPoint& point : area.miningPoints)
         {
@@ -1102,25 +1177,32 @@ bool SceneNaraku::SaveWeeklyWorld() const
             write(point.respawnTimer); write(point.extractionCount); write(point.outputPending); write(point.sensed);
             writeString(point.relicName);
         }
+
         // fishingCount は fishing 件数を保持し、write に渡すときに使う。
         const std::uint64_t fishingCount = area.fishingPoints.size(); write(fishingCount);
+
         // area.fishingPointsの要素数分を順に処理する。各回で writeを処理する。writeStringを処理する。
         for (const FishingPoint& point : area.fishingPoints)
         {
             write(point.pos); write(point.depth); write(point.lake); write(point.discovered);
             write(point.remainingUses); write(point.rechargeGameSeconds); writeString(point.id);
         }
+
         // enemyCount は 敵 件数を保持し、write に渡すときに使う。
         const std::uint64_t enemyCount = area.enemies.size();
         write(enemyCount);
+
         // area.enemiesの要素数分を順に処理する。各回で write 敵を処理する。
         for (const EnemyState& enemy : area.enemies)
         {
             writeEnemy(enemy);
         }
+
         writePodVector(area.layerGates); writePodVector(area.pins);
     }
+
     stream.close();
+
     if (!stream.good()) return false;
     return MoveFileExW(kWeeklyWorldTempPath, kWeeklyWorldPath,
         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
@@ -1134,6 +1216,7 @@ bool SceneNaraku::LoadWeeklyWorld()
     return false;
 #else
     std::ifstream stream(kWeeklyWorldPath, std::ios::binary);
+
     if (!stream) return false;
     const auto read = [&stream](auto& value)
     { stream.read(reinterpret_cast<char*>(&value), sizeof(value)); };
@@ -1141,16 +1224,20 @@ bool SceneNaraku::LoadWeeklyWorld()
     {
         // size は サイズを保持し、条件を満たすか判定するために使う。
         std::uint64_t size = 0; read(size);
+
         if (size > 1024 * 1024) { stream.setstate(std::ios::failbit); return; }
         value.resize(static_cast<std::size_t>(size));
+
         if (size > 0) stream.read(&value[0], static_cast<std::streamsize>(size));
     };
     const auto readPodVector = [&stream, &read](auto& values)
     {
         // size は サイズを保持し、条件を満たすか判定するために使う。
         std::uint64_t size = 0; read(size);
+
         if (size > 1000000) { stream.setstate(std::ios::failbit); return; }
         values.resize(static_cast<std::size_t>(size));
+
         if (size > 0) stream.read(reinterpret_cast<char*>(values.data()),
             static_cast<std::streamsize>(sizeof(values.front()) * size));
     };
@@ -1176,11 +1263,14 @@ bool SceneNaraku::LoadWeeklyWorld()
     std::uint32_t magic = 0; read(magic);
     // savedSeed は savedSeedを保持し、条件を満たすか判定するために使う。
     std::uint64_t savedSeed = 0; read(savedSeed);
+
     if (magic != 0x39574E4E || savedSeed != m_weekSeed || m_weekResetPending) return false;
     // areaCount は エリア 件数を保持し、条件を満たすか判定するために使う。
     std::uint64_t areaCount = 0; read(areaCount);
+
     if (areaCount == 0 || areaCount > 1000) return false;
     m_weeklyAreas.clear(); m_weeklyAreas.resize(static_cast<std::size_t>(areaCount));
+
     // m_weeklyAreasの要素数分を順に処理する。各回で readを処理する。readPodVectorを処理する。
     for (std::size_t areaIndex = 0; areaIndex < m_weeklyAreas.size(); ++areaIndex)
     {
@@ -1192,17 +1282,21 @@ bool SceneNaraku::LoadWeeklyWorld()
         read(area.discoveredEnemyCount); read(area.discoveredMiningCount); read(area.discoveredCliffCount);
         read(area.totalCliffCount); read(area.firstAreaExpAwarded); read(area.firstAreaRewardAwarded);
         readPodVector(area.discoveredCells); readPodVector(area.discoveredCliffs); read(area.cellExpThresholds);
+
         if (!area.generated) continue;
         // mapPath は マップ パスを保持し、条件を満たすか判定するために使う。
         wchar_t mapPath[160] = {};
         std::swprintf(mapPath, 160, L"Assets/Save/WeeklyWorld/area_%03zu.json", areaIndex);
         // mapError は マップ エラーを保持し、条件を満たすか判定するために使う。
         std::string mapError;
+
         if (!NarakuMap::LoadMap(mapPath, area.map, &mapError)) { m_weeklyAreas.clear(); return false; }
         // relicCount は relic 件数を保持し、条件を満たすか判定するために使う。
         std::uint64_t relicCount = 0; read(relicCount);
+
         if (relicCount > 100000) return false;
         area.groundRelics.resize(static_cast<std::size_t>(relicCount));
+
         // area.groundRelicsの要素数分を順に処理する。各回で readStringを処理する。readを処理する。
         for (GroundRelic& relic : area.groundRelics)
         {
@@ -1211,11 +1305,14 @@ bool SceneNaraku::LoadWeeklyWorld()
             read(relic.item.broken); read(relic.item.stabilized); read(relic.item.autoTrigger);
             read(relic.pos); read(relic.depth); read(relic.active); read(relic.sourceMiningIndex);
         }
+
         readPodVector(area.groundFoods);
         // miningCount は mining 件数を保持し、条件を満たすか判定するために使う。
         std::uint64_t miningCount = 0; read(miningCount);
+
         if (miningCount > 100000) return false;
         area.miningPoints.resize(static_cast<std::size_t>(miningCount));
+
         // area.miningPointsの要素数分を順に処理する。各回で readを処理する。readStringを処理する。
         for (MiningPoint& point : area.miningPoints)
         {
@@ -1223,27 +1320,35 @@ bool SceneNaraku::LoadWeeklyWorld()
             read(point.respawnTimer); read(point.extractionCount); read(point.outputPending); read(point.sensed);
             readString(point.relicName);
         }
+
         // fishingCount は fishing 件数を保持し、条件を満たすか判定するために使う。
         std::uint64_t fishingCount = 0; read(fishingCount);
+
         if (fishingCount > 100000) return false;
         area.fishingPoints.resize(static_cast<std::size_t>(fishingCount));
+
         // area.fishingPointsの要素数分を順に処理する。各回で readを処理する。readStringを処理する。
         for (FishingPoint& point : area.fishingPoints)
         {
             read(point.pos); read(point.depth); read(point.lake); read(point.discovered);
             read(point.remainingUses); read(point.rechargeGameSeconds); readString(point.id);
         }
+
         // enemyCount は 敵 件数を保持し、条件を満たすか判定するために使う。
         std::uint64_t enemyCount = 0; read(enemyCount);
+
         if (enemyCount > 100000) return false;
         area.enemies.resize(static_cast<std::size_t>(enemyCount));
+
         // area.enemiesの要素数分を順に処理する。各回で read 敵を処理する。
         for (EnemyState& enemy : area.enemies)
         {
             readEnemy(enemy);
         }
+
         readPodVector(area.layerGates); readPodVector(area.pins);
     }
+
     if (!stream.good()) { m_weeklyAreas.clear(); return false; }
     m_diveWorldSeed = savedSeed;
     return RestoreWeeklyAreaRuntimes();
@@ -1257,10 +1362,13 @@ bool SceneNaraku::RestoreWeeklyAreaRuntimes()
     return false;
 #else
     m_areas = m_weeklyAreas;
+
     // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で 現在 エリア インデックスを更新する。実行時 マップを更新する。
-    for (/* areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
+    // areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
     {
         AreaState& area = m_areas[static_cast<std::size_t>(areaIndex)];
+
         if (!area.generated) continue;
         // groundRelics は groundRelicsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         const std::vector<GroundRelic> groundRelics = area.groundRelics;
@@ -1297,6 +1405,7 @@ bool SceneNaraku::RestoreWeeklyAreaRuntimes()
         m_currentAreaIndex = areaIndex;
         m_runtimeMap = area.map;
         BuildCurrentAreaRuntime(false);
+
         if (!AssignPlannedGates(areaIndex)) return false;
         m_groundRelics = groundRelics; m_groundFoods = groundFoods; m_miningPoints = miningPoints;
         m_fishingPoints = fishingPoints;
@@ -1312,6 +1421,7 @@ bool SceneNaraku::RestoreWeeklyAreaRuntimes()
         area.cellExpThresholds = cellExpThresholds;
         SaveCurrentAreaState();
     }
+
     m_weeklyAreas = m_areas;
     m_currentAreaIndex = -1;
     return true;
@@ -1361,6 +1471,7 @@ void SceneNaraku::ActivateArea(int areaIndex, bool placeAtEntry)
             {
                 continue;
             }
+
             m_player.pos = gate.ropePos;
             m_player.depth = gate.depth;
             // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
@@ -1371,12 +1482,14 @@ void SceneNaraku::ActivateArea(int areaIndex, bool placeAtEntry)
             break;
         }
     }
+
     m_player.previousDepth = m_player.depth;
     m_player.feetWorldY = GetGroundWorldY(
         m_player.pos, m_player.depth, m_player.floorLayerId);
     m_player.peakFeetWorldY = m_player.feetWorldY;
     m_player.grounded = true;
     m_player.verticalSpeed = 0.0f;
+
     // 敵一覧の要素数分を順に処理する。各回で Respawn 敵を処理する。
     for (EnemyState& enemy : m_enemies)
         if (!enemy.alive && enemy.respawnTimer <= 0.0f) RespawnEnemy(enemy);
@@ -1398,6 +1511,7 @@ float SceneNaraku::GetHorizontalBoundary(int direction) const
     float boundary = positive ? std::numeric_limits<float>::lowest() : std::numeric_limits<float>::max();
     // found は foundのフラグ。判定結果として呼び出し元に返す。
     bool found = false;
+
     // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で boundaryを更新する。foundを更新する。
     for (const auto& layer : m_runtimeMap.terrainLayers)
     {
@@ -1410,6 +1524,7 @@ float SceneNaraku::GetHorizontalBoundary(int direction) const
         boundary = positive ? std::max(boundary, center + half) : std::min(boundary, center - half);
         found = true;
     }
+
     return found ? boundary : (positive ? m_worldHalfSize : -m_worldHalfSize);
 }
 
@@ -1472,6 +1587,7 @@ void SceneNaraku::BuildCurrentAreaRuntime(bool placeAtStart)
         {
             continue;
         }
+
         // width は 幅を保持し、関連する処理で状態や値を参照するために使う。
         const float width = static_cast<float>(layer.gridWidth - 1) * layer.cellSize;
         // height は 高さを保持し、関連する処理で状態や値を参照するために使う。
@@ -1489,6 +1605,7 @@ void SceneNaraku::BuildCurrentAreaRuntime(bool placeAtStart)
         const int top = NarakuMap::FindLayerIndexById(m_runtimeMap, rope.topLayerId);
         // bottom は bottomを保持し、配列や一覧の参照位置を指定する。
         const int bottom = NarakuMap::FindLayerIndexById(m_runtimeMap, rope.bottomLayerId);
+
         if (top >= 0 && bottom >= 0)
         {
             m_ropePoints.push_back({ { rope.topXZ.x, rope.topXZ.z }, { rope.bottomXZ.x, rope.bottomXZ.z },
@@ -1502,10 +1619,12 @@ void SceneNaraku::BuildCurrentAreaRuntime(bool placeAtStart)
     {
         // layer は レイヤーを保持し、配列や一覧の参照位置を指定する。
         const int layer = NarakuMap::FindLayerIndexById(m_runtimeMap, gate.layerId);
+
         if (layer < 0)
         {
             continue;
         }
+
         // runtimeGate は runtimeGateを作業値として保持し、処理中に更新する。
         LayerGateState runtimeGate;
         runtimeGate.isEntry = gate.isEntry;
@@ -1518,6 +1637,7 @@ void SceneNaraku::BuildCurrentAreaRuntime(bool placeAtStart)
     // relic インデックスを用意する。
     // relicIndex は relic インデックスを保持し、配列や一覧の参照位置を指定する。
     int relicIndex = 0;
+
     // m_runtimeMap.miningPointsの要素数分を順に処理する。各回で runtimePoint.posを更新する。runtimePoint.visualTypeを更新する。
     for (const NarakuMap::MiningPoint& point : m_runtimeMap.miningPoints)
     {
@@ -1525,6 +1645,7 @@ void SceneNaraku::BuildCurrentAreaRuntime(bool placeAtStart)
         {
             continue;
         }
+
         // runtimePoint は runtime 地点を作業値として保持し、処理中に更新する。
         MiningPoint runtimePoint;
         runtimePoint.pos = { point.xz.x, point.xz.z };
@@ -1558,6 +1679,7 @@ void SceneNaraku::BuildCurrentAreaRuntime(bool placeAtStart)
         m_player.pos = m_startPoint;
         m_player.depth = m_startDepth;
         m_player.floorLayerId = m_startLayerId;
+
         // レイヤー Gatesの要素数分を順に処理する。各回で m_player.posを更新する。m_player.depthを更新する。
         for (const LayerGateState& gate : m_layerGates)
         {
@@ -1568,18 +1690,22 @@ void SceneNaraku::BuildCurrentAreaRuntime(bool placeAtStart)
                 break;
             }
         }
+
         // playerLayerIndex は プレイヤー レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int playerLayerIndex = FindLayerIndexAt(m_player.pos, m_player.depth);
+
         if (playerLayerIndex >= 0)
         {
             m_player.floorLayerId =
                 m_runtimeMap.terrainLayers[static_cast<std::size_t>(playerLayerIndex)].id;
         }
+
         m_player.previousDepth = m_player.depth;
         m_player.feetWorldY = GetGroundWorldY(
             m_player.pos, m_player.depth, m_player.floorLayerId);
         m_player.peakFeetWorldY = m_player.feetWorldY;
     }
+
     RebuildTerrainFloorBatch();
     RebuildEnemyBillboardBatch();
 }
@@ -1599,6 +1725,7 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
     WIN32_FIND_DATAW findData = {};
     // findHandle は FindFirstFileW から取得した findHandle。後続処理を続けられるか判定するために使う。
     HANDLE findHandle = FindFirstFileW(searchPattern.c_str(), &findData);
+
     if (findHandle == INVALID_HANDLE_VALUE)
     {
         m_generationFailureSummary = u8"地上マップを読み込めませんでした。";
@@ -1606,6 +1733,7 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
         m_openGenerationFailurePopup = true;
         return false;
     }
+
     // 条件 (FindNextFileW(findHandle, &findData)) を満たす間繰り返す。各回で Closeを検索する。m_generationFailureSummaryを更新する。
     do
     {
@@ -1616,6 +1744,7 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
         std::string error;
         // path は パスを保持し、条件を満たすか判定するために使う。
         const std::wstring path = completedDirectory + L"\\" + findData.cFileName;
+
         if (!NarakuPiece::LoadPieceData(path, piece, &error) || !piece.isSurface)
         {
             FindClose(findHandle);
@@ -1625,8 +1754,10 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
             m_openGenerationFailurePopup = true;
             return false;
         }
+
         // typeIt は find から取得した typeIt。後続処理を続けられるか判定するために使う。
         const auto typeIt = std::find(kSurfaceFacilityOrder.begin(), kSurfaceFacilityOrder.end(), piece.surfaceFacility.type);
+
         if (typeIt == kSurfaceFacilityOrder.end())
         {
             FindClose(findHandle);
@@ -1635,8 +1766,10 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
             m_openGenerationFailurePopup = true;
             return false;
         }
+
         // index は インデックスを保持し、配列や一覧の参照位置を指定する。
         const std::size_t index = static_cast<std::size_t>(std::distance(kSurfaceFacilityOrder.begin(), typeIt));
+
         if (foundSurfacePieces[index])
         {
             FindClose(findHandle);
@@ -1645,6 +1778,7 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
             m_openGenerationFailurePopup = true;
             return false;
         }
+
         surfacePieces[index] = std::move(piece);
         foundSurfacePieces[index] = true;
     } while (FindNextFileW(findHandle, &findData));
@@ -1653,6 +1787,7 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
     // missingTypeを用意する。
     // missingType は find から取得した missingType。後続処理を続けられるか判定するために使う。
     const auto missingType = std::find(foundSurfacePieces.begin(), foundSurfacePieces.end(), false);
+
     if (missingType != foundSurfacePieces.end())
     {
         // index は インデックスを保持し、配列や一覧の参照位置を指定する。
@@ -1695,18 +1830,22 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
     m_surfaceFacilities.clear();
 
     // surfacePiecesの要素数分を順に処理する。各回で layer.vertexEnabled[globalVertex]を更新する。layer.heights[globalVertex]を更新する。
-    for (/* pieceIndex は 小ステージ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t pieceIndex = 0; pieceIndex < surfacePieces.size(); ++pieceIndex)
+    // pieceIndex は 小ステージ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t pieceIndex = 0; pieceIndex < surfacePieces.size(); ++pieceIndex)
     {
         const NarakuPiece::PieceData& piece = surfacePieces[pieceIndex];
         // offsetX は オフセット X座標を保持し、関連する処理で状態や値を参照するために使う。
         const int offsetX = offsets[pieceIndex].x;
         // offsetZ は オフセット Z座標を保持し、関連する処理で状態や値を参照するために使う。
         const int offsetZ = offsets[pieceIndex].z;
+
         // zが8以下の範囲を順に処理する。各回で layer.vertexEnabled[globalVertex]を更新する。layer.heights[globalVertex]を更新する。
-        for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = 0; z <= 8; ++z)
+        // z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int z = 0; z <= 8; ++z)
         {
             // xが8以下の範囲を順に処理する。各回で layer.vertexEnabled[globalVertex]を更新する。layer.heights[globalVertex]を更新する。
-            for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = 0; x <= 8; ++x)
+            // x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int x = 0; x <= 8; ++x)
             {
                 // globalX は global X座標を保持し、関連する処理で状態や値を参照するために使う。
                 const int globalX = offsetX + x;
@@ -1721,14 +1860,18 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
                 // sourceVertex は 元 頂点を保持し、配列や一覧の参照位置を指定する。
                 const std::size_t sourceVertex = static_cast<std::size_t>(sourceZ * piece.gridWidth + sourceX);
                 layer.vertexEnabled[globalVertex] = 1;
+
                 if (sourceVertex < piece.heights.size()) layer.heights[globalVertex] = piece.heights[sourceVertex];
             }
         }
+
         // zが8未満の範囲を順に処理する。各回で ground テクスチャ IDを更新する。フラグを更新する。
-        for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = 0; z < 8; ++z)
+        // z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int z = 0; z < 8; ++z)
         {
             // xが8未満の範囲を順に処理する。各回で ground テクスチャ IDを更新する。フラグを更新する。
-            for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = 0; x < 8; ++x)
+            // x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int x = 0; x < 8; ++x)
             {
                 // globalX は global X座標を保持し、関連する処理で状態や値を参照するために使う。
                 const int globalX = offsetX + x;
@@ -1746,10 +1889,12 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
                 std::uint32_t flags = NarakuMap::CellAttributeNone;
                 // groundTextureId は ground テクスチャ IDを保持し、assign に渡すときに使う。
                 int groundTextureId = layer.groundTextureId;
+
                 if (sourceCell < piece.cells.size())
                 {
                     const NarakuPiece::CellData& cell = piece.cells[sourceCell];
                     groundTextureId = cell.groundTextureId;
+
                     if (cell.deleted) flags |= NarakuMap::CellAttributeRemoved;
                     if (!cell.walkable) flags |= NarakuMap::CellAttributeBlocked;
                     if (!cell.enemySpawnAllowed) flags |= NarakuMap::CellAttributeEnemySpawnBlocked;
@@ -1757,6 +1902,7 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
                     if (cell.waterDepth == NarakuPiece::WaterDepth::Pond) flags |= NarakuMap::CellAttributeWaterPond;
                     if (cell.waterDepth == NarakuPiece::WaterDepth::Lake) flags |= NarakuMap::CellAttributeWaterLake | NarakuMap::CellAttributeBlocked;
                 }
+
                 layer.cellAttributeFlags[globalCell] = flags;
                 layer.cellGroundTextureIds[globalCell] = groundTextureId;
             }
@@ -1792,6 +1938,7 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
             facility.interactionPoint = facility.center;
             // frontOffset は front オフセットを保持し、関連する処理で状態や値を参照するために使う。
             const float frontOffset = 3.0f;
+
             if (piece.surfaceFacility.facing == NarakuPiece::Direction::North) facility.interactionPoint.y -= frontOffset;
             else if (piece.surfaceFacility.facing == NarakuPiece::Direction::South) facility.interactionPoint.y += frontOffset;
             else if (piece.surfaceFacility.facing == NarakuPiece::Direction::East) facility.interactionPoint.x += frontOffset;
@@ -1800,14 +1947,17 @@ bool SceneNaraku::BuildSurfaceRuntime(bool spawnAtAbyssEntrance)
             m_surfaceFacilities.push_back(facility);
 
             // zが2未満の範囲を順に処理する。各回で layer.cellAttributeFlags[static_cast<std::size_t>(gz * (layer.gridWidth - 1) + gx)]を更新する。
-            for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = 0; z < 2; ++z)
+            // z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int z = 0; z < 2; ++z)
                 // xが2未満の範囲を順に処理する。各回で layer.cellAttributeFlags[static_cast<std::size_t>(gz * (layer.gridWidth - 1) + gx)]を更新する。
-                for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = 0; x < 2; ++x)
+                // x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+                for (int x = 0; x < 2; ++x)
                 {
                     // gx は gxを保持し、配列や一覧の参照位置を指定する。
                     const int gx = offsetX + piece.surfaceFacility.cell.x + x;
                     // gz は gzを保持し、配列や一覧の参照位置を指定する。
                     const int gz = offsetZ + piece.surfaceFacility.cell.z + z;
+
                     if (gx >= 0 && gx < layer.gridWidth - 1 && gz >= 0 && gz < layer.gridHeight - 1)
                         layer.cellAttributeFlags[static_cast<std::size_t>(gz * (layer.gridWidth - 1) + gx)] |= NarakuMap::CellAttributeBlocked;
                 }
@@ -1891,6 +2041,7 @@ void SceneNaraku::UpdateSurface(float dt)
     m_player.previousWorldY = m_player.feetWorldY;
     UpdateMovement(dt);
     m_surfaceWasMoving = Distance(previousPosition, m_player.pos) > 0.0001f;
+
     if (m_player.stamina < GetMaxStamina())
         m_player.stamina = std::min(GetMaxStamina(), m_player.stamina +
             m_debugPlayerParams.staminaRecoverPerSecond * GetStaminaRecoveryMultiplier() * dt);
@@ -1907,11 +2058,13 @@ void SceneNaraku::TryUseLayerGate(int gateIndex)
 
     // & gateを用意する。
     LayerGateState& gate = m_layerGates[gateIndex];
+
     if (gate.disabled)
     {
         ShowCenterNotification(u8"この層間口は使用できない！");
         return;
     }
+
     if (gate.destinationAreaIndex >= 0)
     {
         if (gate.destinationAreaIndex < static_cast<int>(m_areas.size()) && m_areas[gate.destinationAreaIndex].generated)
@@ -1919,6 +2072,7 @@ void SceneNaraku::TryUseLayerGate(int gateIndex)
 #if !defined(NARAKU_EDITOR_BUILD)
             // destinationDepth は 移動先 深度を保持し、条件を満たすか判定するために使う。
             const int destinationDepth = m_areas[static_cast<std::size_t>(gate.destinationAreaIndex)].depth;
+
             if (destinationDepth > GetCurrentDepth() &&
                 destinationDepth > GetRankMaximumDepth(m_adventurerRank) &&
                 !m_uninsuredDescentAcceptedThisDive)
@@ -1931,6 +2085,7 @@ void SceneNaraku::TryUseLayerGate(int gateIndex)
             BeginLayerTransition(gateIndex, gate.destinationAreaIndex);
             return;
         }
+
         SaveCurrentAreaState();
         m_loadingSourceGateIndex = gateIndex;
         m_loadingStep = 0;
@@ -1943,6 +2098,7 @@ void SceneNaraku::TryUseLayerGate(int gateIndex)
         m_mode = Mode::Loading;
         return;
     }
+
     ShowCenterNotification(u8"接続先がありません。");
 }
 
@@ -1959,8 +2115,10 @@ void SceneNaraku::BeginLayerTransition(int sourceGateIndex, int destinationAreaI
     // destinationGateIndex は 移動先 Gate インデックスを保持し、一覧から対象を特定するために使う。
     int destinationGateIndex = -1;
     const std::vector<LayerGateState>& destinationGates = m_areas[destinationAreaIndex].layerGates;
+
     // iがstatic_cast<int>(destinationGates.size())未満の範囲を順に処理する。各回で destination 出入口 インデックスを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < static_cast<int>(destinationGates.size()); ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int i = 0; i < static_cast<int>(destinationGates.size()); ++i)
     {
         if (destinationGates[i].connectionId == m_layerGates[sourceGateIndex].connectionId)
         {
@@ -1968,11 +2126,13 @@ void SceneNaraku::BeginLayerTransition(int sourceGateIndex, int destinationAreaI
             break;
         }
     }
+
     if (destinationGateIndex < 0)
     {
         ShowCenterNotification(u8"層間口の接続情報が不正です。");
         return;
     }
+
     if (m_cookingTarget != CookingTarget::None)
     {
         CancelCooking(u8"層間移動を開始したため調理を中断しました。料理セットの使用回数は戻りません。");
@@ -1983,6 +2143,7 @@ void SceneNaraku::BeginLayerTransition(int sourceGateIndex, int destinationAreaI
     const int sourceDepth = GetCurrentDepth();
     // destinationDepth は 移動先 深度を保持し、条件を満たすか判定するために使う。
     const int destinationDepth = m_areas[static_cast<std::size_t>(destinationAreaIndex)].depth;
+
     if (sourceDepth != destinationDepth)
     {
         BeginDepthDirectionAnimation(destinationDepth);
@@ -1998,10 +2159,12 @@ void SceneNaraku::BeginLayerTransition(int sourceGateIndex, int destinationAreaI
     const LayerGateState& sourceGate = m_layerGates[sourceGateIndex];
     // sourceFloor は FindFloorAt から取得した 元 床。後続処理を続けられるか判定するために使う。
     const FloorRegion* sourceFloor = FindFloorAt(sourceGate.ropePos, sourceGate.depth);
+
     if (sourceFloor != nullptr)
     {
         // feetY は GetGroundWorldY から取得した feet Y座標。後続処理を続けられるか判定するために使う。
         const float feetY = GetGroundWorldY(sourceGate.ropePos, sourceGate.depth, sourceFloor->layerId);
+
         if (!IntersectsEnvironmentCollider(sourceGate.ropePos, feetY, 0.30f, 1.40f))
         {
             m_player.pos = sourceGate.ropePos;
@@ -2010,6 +2173,7 @@ void SceneNaraku::BeginLayerTransition(int sourceGateIndex, int destinationAreaI
             m_player.feetWorldY = m_player.previousWorldY = m_player.peakFeetWorldY = feetY;
         }
     }
+
     m_player.onRope = false;
     SaveCurrentAreaState();
     m_mode = Mode::LayerTransition;
@@ -2019,6 +2183,7 @@ void SceneNaraku::BeginLayerTransition(int sourceGateIndex, int destinationAreaI
 void SceneNaraku::BeginDepthDirectionAnimation(int destinationDepth)
 {
     EndDepthDirectionAnimation();
+
     if (destinationDepth < 1 || destinationDepth > 5) return;
 
     // m_depthDirectionTexturesの要素数分を順に処理する。各回で SAFE_DELETEを処理する。深度 Direction アニメーションを終える。
@@ -2030,12 +2195,14 @@ void SceneNaraku::BeginDepthDirectionAnimation(int destinationDepth)
             << "_ss_" << textureIndex << ".dds";
         // texture は テクスチャを保持し、条件を満たすか判定するために使う。
         Texture* texture = new Texture();
+
         if (FAILED(texture->Create(path.str().c_str())))
         {
             SAFE_DELETE(texture);
             EndDepthDirectionAnimation();
             return;
         }
+
         m_depthDirectionTextures[textureIndex] = texture;
     }
 
@@ -2053,6 +2220,7 @@ void SceneNaraku::EndDepthDirectionAnimation()
     {
         SAFE_DELETE(texture);
     }
+
     m_depthDirectionElapsed = 0.0f;
     m_depthDirectionAccelerated = false;
     m_depthDirectionActive = false;
@@ -2091,6 +2259,7 @@ void SceneNaraku::ReportGenerationFailure(const std::string& summary, const std:
     _mkdir("Assets/Logs");
     // log は ログを保持し、条件を満たすか判定するために使う。
     std::ofstream log("Assets/Logs/naraku_generation_failure.log", std::ios::app);
+
     if (log)
     {
         log << "=== Generation failure ===\n" << m_generationFailureSummary << '\n'
@@ -2119,6 +2288,7 @@ void SceneNaraku::UpdateEditorPreviewGeneration()
         m_generationFailureSummary.clear();
         m_generationFailureDetail.clear();
         m_openGenerationFailurePopup = false;
+
         if (!ResetRun(false))
         {
             m_editorPreviewGenerationFailed = true;
@@ -2178,6 +2348,7 @@ void SceneNaraku::UpdateEditorPreviewGeneration()
     // errorを用意する。
     // error は エラーを保持し、条件を満たすか判定するために使う。
     std::string error;
+
     if (!GeneratePlannedArea(areaIndex, error))
     {
         // summary は summaryを保持し、ReportGenerationFailure に渡すときに使う。
@@ -2200,7 +2371,8 @@ void SceneNaraku::UpdateEditorPreviewGeneration()
 }
 #endif
 
-// Loadingの状態を進める。
+// ロード画面のフレームごとに、行き先の生成と到着位置の確定を進める。
+// 横移動では移動元の状態を退避し、行き先が利用できない場合は探索状態へ戻す。
 void SceneNaraku::UpdateLoading()
 {
 #if defined(NARAKU_EDITOR_BUILD)
@@ -2216,24 +2388,28 @@ void SceneNaraku::UpdateLoading()
         m_loadingProgress = 0.15f;
         return;
     }
+
     if (m_loadingHorizontalDestinationAreaIndex >= 0)
     {
         // destination は 移動先を保持し、配列や一覧の参照位置を指定する。
         const int destination = m_loadingHorizontalDestinationAreaIndex;
+
         if (destination >= static_cast<int>(m_areas.size()))
         {
             m_loadingHorizontalDestinationAreaIndex = -1;
             m_mode = Mode::Explore;
             return;
         }
+
         // source は 元を保持し、条件を満たすか判定するために使う。
         const int source = m_currentAreaIndex;
-        // sourcePlayer は 元 プレイヤーを保持し、関連する処理で状態や値を参照するために使う。
+        // 行き先で着地点が確定しなければ移動元へ戻せるよう、移動開始時のプレイヤー状態を退避する。
         const PlayerState sourcePlayer = m_player;
         // sourceActiveRope は 元 有効 ロープを保持し、関連する処理で状態や値を参照するために使う。
         const int sourceActiveRope = m_activeRope;
         // error は エラーを保持し、条件を満たすか判定するために使う。
         std::string error;
+
         if (!m_areas[static_cast<size_t>(destination)].generated && !GeneratePlannedArea(destination, error))
         {
             if (m_currentAreaIndex != source) ActivateArea(source, false);
@@ -2247,6 +2423,7 @@ void SceneNaraku::UpdateLoading()
             m_mode = Mode::Explore;
             return;
         }
+
         ActivateArea(destination, false);
         constexpr float arrivalInset = 5.0f;
         // reverseDirection は reverse 方向を保持し、GetHorizontalBoundary に渡すときに使う。
@@ -2274,6 +2451,7 @@ void SceneNaraku::UpdateLoading()
             // distance は Distance から取得した 距離。後続処理を続けられるか判定するために使う。
             const float distance = Distance(position, desired);
             const float inset = ((alongZ ? position.y : position.x) - boundary) * inward;
+
             if (inset <= kHorizontalTransitionInset || distance > arrivalInset || distance >= bestDistance ||
                 !CanStandAt(position, layer.layerDepth, layer.id) ||
                 (GetCellAttributeFlagsAt(position, layer.layerDepth, layer.id) & NarakuMap::CellAttributeWaterLake) != 0u ||
@@ -2281,12 +2459,15 @@ void SceneNaraku::UpdateLoading()
             {
                 return;
             }
+
             // exit は exitを保持し、条件を満たすか判定するために使う。
             Vec2 exit = position;
             // exitAxis は exit 軸を保持し、関連する処理で状態や値を参照するために使う。
             const float exitAxis = boundary + inward * (kHorizontalTransitionInset - 0.1f);
+
             if (alongZ) exit.y = exitAxis;
             else exit.x = exitAxis;
+
             if (Distance(ResolveFloorMove(position, exit, layer.layerDepth, 0.30f, 1.40f,
                     nullptr, layer.id), exit) > 0.01f)
                 return;
@@ -2294,6 +2475,7 @@ void SceneNaraku::UpdateLoading()
             arrival = position;
             bestDistance = distance;
         };
+
         // m_runtimeMap.terrainLayersの要素数分を順に処理する。各回で considerArrivalを処理する。
         for (const NarakuMap::TerrainLayer& layer : m_runtimeMap.terrainLayers)
         {
@@ -2306,6 +2488,7 @@ void SceneNaraku::UpdateLoading()
             // nearEdge は nearEdgeを保持し、considerArrival に渡すときに使う。
             const float nearEdge = boundary + inward * (kHorizontalTransitionInset + 0.5f);
             const int lateralCells = (alongZ ? layer.gridWidth : layer.gridHeight) - 1;
+
             // cellがlateralCells未満の範囲を順に処理する。各回で considerArrivalを処理する。
             for (int cell = 0; cell < lateralCells; ++cell)
             {
@@ -2313,12 +2496,14 @@ void SceneNaraku::UpdateLoading()
                 const float lateral = (alongZ ? minX : minZ) + (cell + 0.5f) * layer.cellSize;
                 considerArrival(layer, alongZ ? Vec2{ lateral, nearEdge } : Vec2{ nearEdge, lateral });
             }
+
             // zがlayer.gridHeight - 1未満の範囲を順に処理する。各回で considerArrivalを処理する。
             for (int z = 0; z < layer.gridHeight - 1; ++z)
                 // xがlayer.gridWidth - 1未満の範囲を順に処理する。各回で considerArrivalを処理する。
                 for (int x = 0; x < layer.gridWidth - 1; ++x)
                     considerArrival(layer, { minX + (x + 0.5f) * layer.cellSize, minZ + (z + 0.5f) * layer.cellSize });
         }
+
         if (arrivalLayer == nullptr)
         {
             ActivateArea(source, false);
@@ -2332,6 +2517,7 @@ void SceneNaraku::UpdateLoading()
             ShowCenterNotification(u8"横接続先に安全な足場がありません。");
             return;
         }
+
         m_player.pos = arrival;
         m_player.depth = arrivalLayer->layerDepth;
         m_player.floorLayerId = arrivalLayer->id;
@@ -2348,6 +2534,7 @@ void SceneNaraku::UpdateLoading()
         m_player.lastSafeGroundLayerId = m_player.floorLayerId;
         m_player.hasSafeGroundPos = true;
         AreaState& arrivedArea = m_areas[static_cast<size_t>(destination)];
+
         if (!arrivedArea.firstAreaExpAwarded)
         {
             arrivedArea.firstAreaExpAwarded = true;
@@ -2355,6 +2542,7 @@ void SceneNaraku::UpdateLoading()
             ++m_result.firstAreaCount;
             AwardExp(static_cast<int>(std::round(100.0f * GetDepthExpMultiplier(arrivedArea.depth))));
         }
+
         m_loadingHorizontalDestinationAreaIndex = -1;
         m_loadingHorizontalDirection = -1;
         m_horizontalTransitionLocked = false;
@@ -2365,6 +2553,7 @@ void SceneNaraku::UpdateLoading()
         SaveProgress();
         return;
     }
+
     if (m_loadingStep != 1 || m_currentAreaIndex < 0 ||
         m_loadingSourceGateIndex < 0 || m_loadingSourceGateIndex >= static_cast<int>(m_layerGates.size()))
     {
@@ -2379,6 +2568,7 @@ void SceneNaraku::UpdateLoading()
     const int sourceGateIndex = m_loadingSourceGateIndex;
     // destinationAreaIndex は 移動先 エリア インデックスを保持し、配列や一覧の参照位置を指定する。
     const int destinationAreaIndex = m_layerGates[sourceGateIndex].destinationAreaIndex;
+
     if (destinationAreaIndex < 0 || destinationAreaIndex >= static_cast<int>(m_areas.size()))
     {
         m_mode = Mode::Explore;
@@ -2386,6 +2576,7 @@ void SceneNaraku::UpdateLoading()
         ShowCenterNotification(u8"接続先がありません。詳細を表示します。");
         return;
     }
+
     // error は エラーを保持し、条件を満たすか判定するために使う。
     std::string error;
     m_loadingProgress = 0.45f;
@@ -2394,6 +2585,7 @@ void SceneNaraku::UpdateLoading()
     loadingStatus << u8"生成中: 第" << destinationArea.depth << u8"層 "
         << GetSublayerName(destinationArea.sublayer) << u8" エリア" << destinationArea.areaNumber;
     m_loadingStatus = loadingStatus.str();
+
     if (!GeneratePlannedArea(destinationAreaIndex, error))
     {
         ActivateArea(parentAreaIndex, false);
@@ -2410,6 +2602,7 @@ void SceneNaraku::UpdateLoading()
         ShowCenterNotification(u8"接続先の生成に失敗しました。詳細を表示します。");
         return;
     }
+
     ActivateArea(parentAreaIndex, false);
     m_layerGates[sourceGateIndex].previewReady = true;
     m_discoveredGateArea = parentAreaIndex;
@@ -2434,10 +2627,12 @@ void SceneNaraku::UpdateLayerTransition(float dt)
     if (m_layerTransitionAscending)
     {
         m_player.upperLoad += kLayerTransitionHeight * dt / kLayerTransitionDuration;
+
         if (m_player.upperLoad >= kUpperLoadLimit)
         {
             TriggerUpperLoad();
             m_player.upperLoad = 0.0f;
+
             if (m_mode != Mode::LayerTransition) return;
         }
     }
@@ -2445,10 +2640,12 @@ void SceneNaraku::UpdateLayerTransition(float dt)
     // fade 開始 進行状況を用意する。
     // fadeStartProgress は fade 開始 進捗を保持し、条件を満たすか判定するために使う。
     const float fadeStartProgress = 1.0f - kScreenFadeDuration / kLayerTransitionDuration;
+
     if (m_screenFadePhase == ScreenFadePhase::None && m_layerTransitionProgress >= fadeStartProgress)
     {
         BeginScreenFade(ScreenFadeAction::LayerTransition);
     }
+
     if (m_screenFadePhase != ScreenFadePhase::None) UpdateScreenFade(dt);
 }
 
@@ -2467,14 +2664,17 @@ void SceneNaraku::UpdateScreenFade(float dt)
     if (m_screenFadePhase == ScreenFadePhase::None) return;
     // delta は 差分を保持し、関連する処理で状態や値を参照するために使う。
     const float delta = dt / kScreenFadeDuration;
+
     if (m_screenFadePhase == ScreenFadePhase::FadeOut)
     {
         m_screenFadeAlpha = std::min(1.0f, m_screenFadeAlpha + delta);
+
         if (m_screenFadeAlpha < 1.0f) return;
 
         // 操作を用意する。
         // action は 操作を保持し、条件を満たすか判定するために使う。
         const ScreenFadeAction action = m_screenFadeAction;
+
         if (action == ScreenFadeAction::StartDive) CompleteStartDive();
         else if (action == ScreenFadeAction::LayerTransition) CompleteLayerTransition();
         m_screenFadeAction = ScreenFadeAction::None;
@@ -2484,6 +2684,7 @@ void SceneNaraku::UpdateScreenFade(float dt)
 
     // m_screenFadeAlphaを更新する。
     m_screenFadeAlpha = std::max(0.0f, m_screenFadeAlpha - delta);
+
     if (m_screenFadeAlpha <= 0.0f)
     {
         m_screenFadeAlpha = 0.0f;
@@ -2513,11 +2714,13 @@ void SceneNaraku::CompleteLayerTransition()
     // arrivedを用意する。
     // arrived は arrivedのフラグ。条件分岐の切り替えに使う。
     bool arrived = false;
+
     if (validArea && destinationGate >= 0 && destinationGate < static_cast<int>(m_layerGates.size()))
     {
         const LayerGateState& gate = m_layerGates[destinationGate];
         // gateLayerId は gate レイヤー IDを保持し、条件を満たすか判定するために使う。
         int gateLayerId = -1;
+
         // m_runtimeMap.layerGatesの要素数分を順に処理する。各回で 出入口 レイヤー IDを更新する。
         for (const auto& mapGate : m_runtimeMap.layerGates)
         {
@@ -2526,17 +2729,20 @@ void SceneNaraku::CompleteLayerTransition()
             {
                 // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
                 const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, mapGate.layerId);
+
                 if (layerIndex < 0 || m_runtimeMap.terrainLayers[layerIndex].layerDepth != gate.depth) continue;
                 gateLayerId = mapGate.layerId;
                 break;
             }
         }
+
         // { gate.ropePos, gate.loadPos }の要素数分を順に処理する。各回で m_player.posを更新する。m_player.depthを更新する。
         for (const Vec2& position : { gate.ropePos, gate.loadPos })
         {
             if (gateLayerId < 0 || !CanStandAt(position, gate.depth, gateLayerId)) continue;
             // feetY は GetGroundWorldY から取得した feet Y座標。後続処理を続けられるか判定するために使う。
             const float feetY = GetGroundWorldY(position, gate.depth, gateLayerId);
+
             if (IntersectsEnvironmentCollider(position, feetY, 0.30f, 1.40f)) continue;
             m_player.pos = position;
             m_player.depth = m_player.previousDepth = gate.depth;
@@ -2551,6 +2757,7 @@ void SceneNaraku::CompleteLayerTransition()
             break;
         }
     }
+
     if (!arrived)
     {
         if (validArea) ActivateArea(sourceArea, false);
@@ -2558,15 +2765,18 @@ void SceneNaraku::CompleteLayerTransition()
         EndDepthDirectionAnimation();
         ShowCenterNotification(u8"層間出口に安全な足場がありません。");
     }
+
     m_layerTransitionVisualOffset = 0.0f;
     m_transitionSourceGateIndex = -1;
     m_transitionDestinationAreaIndex = -1;
     m_transitionDestinationGateIndex = -1;
     m_mode = Mode::Explore;
+
     if (!arrived) return;
 
     // & arrivedAreaを用意する。
     AreaState& arrivedArea = m_areas[destinationArea];
+
     if (sourceArea >= 0 && sourceArea < static_cast<int>(m_areas.size()) &&
         sourceGate >= 0 && sourceGate < static_cast<int>(m_areas[sourceArea].layerGates.size()))
     {
@@ -2576,6 +2786,7 @@ void SceneNaraku::CompleteLayerTransition()
         const bool firstRoute = !departure.routeDiscovered && !arrival.routeDiscovered;
         departure.routeDiscovered = true;
         arrival.routeDiscovered = true;
+
         if (firstRoute)
         {
             m_discoveredGateArea = destinationArea;
@@ -2584,6 +2795,7 @@ void SceneNaraku::CompleteLayerTransition()
             AwardExp(static_cast<int>(std::round(100.0f * GetDepthExpMultiplier(arrivedArea.depth))));
         }
     }
+
     if (!arrivedArea.firstAreaExpAwarded)
     {
         arrivedArea.firstAreaExpAwarded = true;
@@ -2591,6 +2803,7 @@ void SceneNaraku::CompleteLayerTransition()
         ++m_result.firstAreaCount;
         AwardExp(static_cast<int>(std::round(100.0f * GetDepthExpMultiplier(arrivedArea.depth))));
     }
+
     UpdateImportantQuestArrival();
     SaveProgress();
 }

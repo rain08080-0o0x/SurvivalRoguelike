@@ -51,6 +51,7 @@ float4 main(PS_IN pin, bool frontFace : SV_IsFrontFace) : SV_TARGET
 {
 	// color は float4 から取得した 色。処理結果として呼び出し元に返す。
 	float4 color = float4(1.0f, 1.0f, 1.0f, 1.0f);
+
 	if(objAmbient.a >= 1.0f)
 		color = tex.Sample(samp, pin.uv);
 	// N は Nを保持し、dot に渡すときに使う。
@@ -63,7 +64,8 @@ float4 main(PS_IN pin, bool frontFace : SV_IsFrontFace) : SV_TARGET
 	float3 illumination = lightDiffuse.rgb * dotNL;
 	[unroll]
 	// pointIndexが8未満の範囲を順に処理する。各回で illuminationを更新する。
-	for (/* pointIndex は 地点 インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int pointIndex = 0; pointIndex < 8; ++pointIndex)
+	// pointIndex は 地点 インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int pointIndex = 0; pointIndex < 8; ++pointIndex)
 	{
 		// toPoint は to 地点を保持し、length に渡すときに使う。
 		float3 toPoint = pointPositionRange[pointIndex].xyz - pin.wPos.xyz;
@@ -75,6 +77,7 @@ float4 main(PS_IN pin, bool frontFace : SV_IsFrontFace) : SV_TARGET
 		illumination += pointColorEnabled[pointIndex].rgb * pointColorEnabled[pointIndex].w * pointAttenuation *
 			saturate((dot(N, normalize(toPoint)) + 0.5f) / 1.5f);
 	}
+
 	// fromSpot は fromSpotを保持し、length に渡すときに使う。
 	float3 fromSpot = pin.wPos.xyz - spotPositionRange.xyz;
 	// spotDistance は length から取得した spot 距離。saturate に渡すときに使う。
@@ -95,6 +98,7 @@ float4 main(PS_IN pin, bool frontFace : SV_IsFrontFace) : SV_TARGET
 		max(0.01f, objSpecular.a) * 0.5f) * 0.5f;
 	// atmosphereDistance は length から取得した atmosphere 距離。clip に渡すときに使う。
 	float atmosphereDistance = length(pin.wPos.xyz - atmosphereOriginStart.xyz);
+
 	if (objAmbient.a < 0.0f && atmosphereRange.y > 0.0f) clip(atmosphereRange.y - atmosphereDistance);
 	// atmosphereAmount は saturate から取得した atmosphereAmount。smoothstep に渡すときに使う。
 	float atmosphereAmount = saturate(

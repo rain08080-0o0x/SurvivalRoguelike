@@ -52,6 +52,7 @@ namespace
         picker.lpstrFilter = L"編集プロジェクト (*.json)\0*.json\0\0";
         picker.lpstrDefExt = L"json";
         picker.Flags = OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
+
         if (save ? GetSaveFileNameW(&picker) : GetOpenFileNameW(&picker)) return name;
         return {};
     }
@@ -157,6 +158,7 @@ struct SceneWebTerrainEditor::Impl
             status=u8"一時フォルダーを作成できません。";
             return;
         }
+
         if (!InitializeRenderer()) { status=u8"DirectXのプレビューを初期化できません。"; return; }
         Start(Open,L"-");
     }
@@ -178,12 +180,15 @@ struct SceneWebTerrainEditor::Impl
         if (!Fs::exists(script)) { status=u8"WebTerrainTools が見つかりません。Editorをビルドしてください。"; return false; }
         // log は ログを保持し、CreateFileW に渡すときに使う。
         const auto log = workspace / "node.log";
+
         if (!operation.empty())
         {
             // file は ファイルを保持し、条件を満たすか判定するために使う。
             std::ofstream file(workspace/"operation.json",std::ios::binary);
+
             if (!(file<<operation)) { status=u8"編集内容を保存できません。"; return false; }
         }
+
         // command は commandを保持し、CreateProcessW に渡すときに使う。
         std::wstring command = L"node.exe " + Quote(script.wstring()) +
             (kind==Export ? L" export " : L" preview ") + Quote(workspace.wstring()) +
@@ -196,6 +201,7 @@ struct SceneWebTerrainEditor::Impl
         const HANDLE logHandle=CreateFileW(log.c_str(),GENERIC_WRITE,FILE_SHARE_READ,&inherit,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
         // inputHandle は CreateFileW から取得した 入力 Handle。後続処理を続けられるか判定するために使う。
         const HANDLE inputHandle=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&inherit,OPEN_EXISTING,0,nullptr);
+
         if (logHandle==INVALID_HANDLE_VALUE || inputHandle==INVALID_HANDLE_VALUE)
         {
             if(logHandle!=INVALID_HANDLE_VALUE)CloseHandle(logHandle);
@@ -203,6 +209,7 @@ struct SceneWebTerrainEditor::Impl
             status=u8"子プロセスのログを開けません。";
             return false;
         }
+
         // startup は startupを保持し、CreateProcessW に渡すときに使う。
         STARTUPINFOW startup={};
         startup.cb=sizeof(startup);
@@ -216,6 +223,7 @@ struct SceneWebTerrainEditor::Impl
             nullptr,nullptr,&startup,&info);
         CloseHandle(inputHandle);
         CloseHandle(logHandle);
+
         if(!started) { status=u8"Node.jsを起動できません。node.exe のPATHを確認してください。"; return false; }
         CloseHandle(info.hThread);
         process=info.hProcess;
@@ -230,6 +238,7 @@ struct SceneWebTerrainEditor::Impl
         // file は ファイルを保持し、処理結果として呼び出し元へ返す。
         const auto file=workspace/"input.json";
         std::ofstream output(file,std::ios::binary);
+
         if(!(output<<value))return {};
         return file;
     }
@@ -239,6 +248,7 @@ struct SceneWebTerrainEditor::Impl
     {
         // input は WriteProject から取得した 入力。後続処理を続けられるか判定するために使う。
         const auto input=WriteProject(project);
+
         if(input.empty()) { status=u8"編集データを一時保存できません。"; return; }
         Start(strcmp(key,"roads")==0?RoadEdit:Edit,input,std::string("{\"key\":\"")+key+"\",\"edit\":"+edit+"}");
     }
@@ -255,59 +265,72 @@ struct SceneWebTerrainEditor::Impl
         // completed は completedを保持し、条件を満たすか判定するために使う。
         const auto completed=job;
         job=None;
+
         if(code!=0)
         {
             // log は ログを保持し、assign に渡すときに使う。
             std::ifstream log(workspace/"node.log",std::ios::binary);
             status.assign(std::istreambuf_iterator<char>(log),{});
+
             if(status.empty())status=u8"地形処理に失敗しました。";
             requestedLayer=layer;
             return;
         }
+
         if(completed==Export)
         {
             status=u8"書き出し先: "+exportPath.u8string();
             return;
         }
+
         // binary は binaryを保持し、条件を満たすか判定するために使う。
         std::ifstream binary(workspace/"scene.bin",std::ios::binary|std::ios::ate);
         // byteSize は byte サイズを保持し、条件を満たすか判定するために使う。
         const auto byteSize=static_cast<std::streamoff>(binary.tellg());
+
         if(byteSize<=0 || byteSize>128*1024*1024 || byteSize%sizeof(Vertex))
         {
             status=u8"地形プレビューデータが不正です。";return;
         }
+
         // nextVertices は 次 頂点一覧を保持し、read に渡すときに使う。
         std::vector<Vertex> nextVertices(static_cast<size_t>(byteSize)/sizeof(Vertex));
         binary.seekg(0);
+
         if(!binary.read(reinterpret_cast<char*>(nextVertices.data()),byteSize))return;
         // metadata は metadataを保持し、条件を満たすか判定するために使う。
         std::ifstream metadata(workspace/"scene.txt");
         // count は 件数を保持し、条件を満たすか判定するために使う。
         size_t count;
+
         if(!(metadata>>count) || count>10000)return;
         std::vector<Building> nextBuildings(count);
+
         // nextBuildingsの要素数分を順に処理する。
         for(auto& b:nextBuildings)
             if(!(metadata>>b.id>>b.source>>b.point.x>>b.point.y>>b.point.z>>b.angle))return;
         if(!(metadata>>count) || count>100)return;
         std::vector<Anchor> nextAnchors(count);
+
         // nextAnchorsの要素数分を順に処理する。
         for(auto& a:nextAnchors)
             if(!(metadata>>a.index>>a.layer>>a.point.x>>a.point.y>>a.point.z))return;
         if(!(metadata>>count) || count>300)return;
         std::vector<ObjectAsset> nextAssets(count);
+
         // nextAssetsの要素数分を順に処理する。
         for(auto& asset:nextAssets)
             if(!(metadata>>asset.id>>asset.kind>>std::quoted(asset.label)))return;
         if(!(metadata>>count) || count>300)return;
         std::vector<PlacedObject> nextObjects(count);
+
         // nextObjectsの要素数分を順に処理する。
         for(auto& object:nextObjects)
             if(!(metadata>>object.id>>object.asset>>object.layer>>object.point.x>>object.point.y>>object.point.z>>object.turn))return;
         std::ifstream document(workspace/"next.json",std::ios::binary);
         // nextProject は 次 Projectを保持し、条件を満たすか判定するために使う。
         std::string nextProject((std::istreambuf_iterator<char>(document)),{});
+
         if(nextProject.empty())return;
         // buffer は バッファを保持し、条件を満たすか判定するために使う。
         D3D11_BUFFER_DESC buffer={};
@@ -318,6 +341,7 @@ struct SceneWebTerrainEditor::Impl
         D3D11_SUBRESOURCE_DATA data={nextVertices.data()};
         // nextMesh は 次 メッシュを保持し、条件を満たすか判定するために使う。
         ComPtr<ID3D11Buffer> nextMesh;
+
         if(FAILED(GetDevice()->CreateBuffer(&buffer,&data,&nextMesh))) { status=u8"地形をGPUに読み込めません。"; return; }
         mesh=std::move(nextMesh);
         vertices=std::move(nextVertices);
@@ -326,6 +350,7 @@ struct SceneWebTerrainEditor::Impl
         objectAssets=std::move(nextAssets);
         placedObjects=std::move(nextObjects);
         movingObject=false;
+
         if(!SelectedObject())activeObject.clear();
         if(completed==Open) { history.clear();dirty=false;selection=0;placement=0;activeObject.clear();roadPoints.clear(); }
         if(completed==Edit || completed==RoadEdit)
@@ -333,14 +358,18 @@ struct SceneWebTerrainEditor::Impl
             if(history.size()==40)history.erase(history.begin());
             history.push_back(project);
             dirty=true;
+
             if(completed==RoadEdit)roadPoints.clear();
         }
+
         if(completed==Undo) { history.pop_back();dirty=true;selection=0; }
         if(completed==Layer || completed==Open)
         {
             layer=requestedLayer;selection=0;placement=0;anchorIndex=0;roadPoints.clear();activeObject.clear();ResetCamera();
         }
+
         project=std::move(nextProject);
+
         if(std::none_of(anchors.begin(),anchors.end(),[&](const Anchor& a){return a.index==anchorIndex && AnchorVisible(a);}))
             // anchorsの要素数分を順に処理する。各回で アンカー インデックスを更新する。
             for(const auto& a:anchors)if(AnchorVisible(a)){anchorIndex=a.index;break;}
@@ -375,6 +404,7 @@ struct SceneWebTerrainEditor::Impl
         const float limit=1.55f;
         pitch=(std::max)(-limit,(std::min)(limit,pitch+(fly?-1.f:1.f)*delta.y*.008f));
         UpdateBasis();
+
         if(fly)
         {
             // offset は Subtract から取得した オフセット。後続の計算や参照に使う。
@@ -455,15 +485,18 @@ float4 PS(Output i):SV_TARGET {
             ComPtr<ID3D11Texture2D> tex;
             // device は GetDevice から取得した デバイス。後続処理を続けられるか判定するために使う。
             auto* device=GetDevice();
+
             if(FAILED(device->CreateTexture2D(&desc,nullptr,&tex)) ||
                 FAILED(device->CreateRenderTargetView(tex.Get(),nullptr,&target)) ||
                 FAILED(device->CreateShaderResourceView(tex.Get(),nullptr,&image)))return false;
             desc.Format=DXGI_FORMAT_D32_FLOAT;desc.BindFlags=D3D11_BIND_DEPTH_STENCIL;
             tex.Reset();
+
             if(FAILED(device->CreateTexture2D(&desc,nullptr,&tex)) ||
                 FAILED(device->CreateDepthStencilView(tex.Get(),nullptr,&depth)))return false;
             width=w;height=h;
         }
+
         UpdateBasis();
         // camera は カメラを保持し、UpdateSubresource に渡すときに使う。
         const DirectX::XMFLOAT4 camera[]={{center.x,center.y,center.z,0},{right.x,right.y,right.z,0},
@@ -493,6 +526,7 @@ float4 PS(Output i):SV_TARGET {
         context->Draw(static_cast<UINT>(vertices.size()),0);
         // commands は commandsを保持し、条件を満たすか判定するために使う。
         ComPtr<ID3D11CommandList> commands;
+
         if(FAILED(context->FinishCommandList(FALSE,&commands)))return false;
         GetContext()->ExecuteCommandList(commands.Get(),TRUE);
         return true;
@@ -519,31 +553,39 @@ float4 PS(Output i):SV_TARGET {
         const XMFLOAT3 axisX={right.x+x*scale*outward.x,right.y+x*scale*outward.y,right.z+x*scale*outward.z};
         // axisY は 軸 Y座標を保持し、Dot に渡すときに使う。
         const XMFLOAT3 axisY={up.x+y*scale*outward.x,up.y+y*scale*outward.y,up.z+y*scale*outward.z};
+
         // 継続条件 i+2<vertices.size() を満たす間繰り返す。各回で nearestを更新する。pickを更新する。
-        for(/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t i=0;i+2<vertices.size();i+=3)
+        // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for(size_t i=0;i+2<vertices.size();i+=3)
         {
             const auto& a=vertices[i];
             // selectBuilding は selectBuildingのフラグ。条件分岐の切り替えに使う。
             const bool selectBuilding=tool==Town && !placement;
+
             if(!selectBuilding && (!a.solid || a.building))continue;
             // u は Subtract から取得した u。Dot に渡すときに使う。 v は Subtract から取得した v。Dot に渡すときに使う。
             const auto u=Subtract(vertices[i+1].point,a.point),v=Subtract(vertices[i+2].point,a.point);
+
             if(tool==Road || tool==Checkpoint || tool==Objects || (tool==Town && placement))
             {
                 // n は nを保持し、条件を満たすか判定するために使う。
                 const XMFLOAT3 n={u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
+
                 if(std::fabs(n.y)<std::sqrt(Dot(n,n))*.72f)continue;
             }
+
             // p は Subtract から取得した p。Dot に渡すときに使う。
             const auto p=Subtract(a.point,center);
             // ux は Dot から取得した ux。後続の計算や参照に使う。 uy は Dot から取得した uy。後続の計算や参照に使う。 vx は Dot から取得した vx。後続の計算や参照に使う。 vy は Dot から取得した vy。後続の計算や参照に使う。
             const float ux=Dot(u,axisX),uy=Dot(u,axisY),vx=Dot(v,axisX),vy=Dot(v,axisY);
             // determinant は determinantを保持し、条件を満たすか判定するために使う。
             const float determinant=ux*vy-uy*vx;
+
             if(std::fabs(determinant)<.0001f)continue;
             const float sx=x-Dot(p,axisX),sy=y-Dot(p,axisY);
             // b は bを保持し、条件を満たすか判定するために使う。 c は cを保持し、条件を満たすか判定するために使う。
             const float b=(sx*vy-sy*vx)/determinant,c=(ux*sy-uy*sx)/determinant;
+
             if(b<0 || c<0 || b+c>1)continue;
             // hit は 命中を保持し、Subtract に渡すときに使う。
             const XMFLOAT3 hit={a.point.x+u.x*b+v.x*c,a.point.y+u.y*b+v.y*c,a.point.z+u.z*b+v.z*c};
@@ -551,9 +593,11 @@ float4 PS(Output i):SV_TARGET {
             const float distance=Dot(Subtract(hit,center),outward);
             // depth は 深度を保持し、条件を満たすか判定するために使う。
             const float depth=CameraDistance()-distance;
+
             if(perspective ? depth<.5f || depth>24000.f : std::fabs(distance)>12000.f)continue;
             if(distance>nearest){ nearest=distance;pick=a;pick.point=hit; }
         }
+
         return std::isfinite(nearest);
     }
 
@@ -563,6 +607,7 @@ float4 PS(Output i):SV_TARGET {
         // radius は 半径を保持し、関連する処理で状態や値を参照するために使う。 tolerance は toleranceを保持し、条件を満たすか判定するために使う。
         constexpr float radius=.4f/TerrainScale,tolerance=.45f/TerrainScale;
         const float offsets[][2]={{radius,0},{-radius,0},{0,radius},{0,-radius}};
+
         // offsetsの要素数分を順に処理する。各回で supportedを更新する。
         for(const auto& offset:offsets)
         {
@@ -570,26 +615,33 @@ float4 PS(Output i):SV_TARGET {
             const float x=point.x+offset[0],z=point.z+offset[1];
             // supported は supportedのフラグ。条件分岐の切り替えに使う。
             bool supported=false;
+
             // 継続条件 i+2<vertices.size() を満たす間繰り返す。各回で supportedを更新する。
-            for(/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t i=0;i+2<vertices.size();i+=3)
+            // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for(size_t i=0;i+2<vertices.size();i+=3)
             {
                 if(!vertices[i].solid || vertices[i].building)continue;
                 // a は aを保持し、条件を満たすか判定するために使う。 b は bを保持し、条件を満たすか判定するために使う。 c は cを保持し、条件を満たすか判定するために使う。
                 const auto a=vertices[i].point,b=vertices[i+1].point,c=vertices[i+2].point;
+
                 if(x<(std::min)({a.x,b.x,c.x}) || x>(std::max)({a.x,b.x,c.x}) ||
                     z<(std::min)({a.z,b.z,c.z}) || z>(std::max)({a.z,b.z,c.z}))continue;
                 // den は denを保持し、条件を満たすか判定するために使う。
                 const float den=(b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z);
+
                 if(std::fabs(den)<.0001f)continue;
                 // u は uを保持し、条件を満たすか判定するために使う。
                 const float u=((x-a.x)*(c.z-a.z)-(z-a.z)*(c.x-a.x))/den;
                 // v は vを保持し、条件を満たすか判定するために使う。
                 const float v=((b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x))/den;
+
                 if(u>=0 && v>=0 && u+v<=1 && std::fabs(a.y+u*(b.y-a.y)+v*(c.y-a.y)-point.y)<=tolerance)
                 {supported=true;break;}
             }
+
             if(!supported)return false;
         }
+
         return true;
     }
 
@@ -605,6 +657,7 @@ float4 PS(Output i):SV_TARGET {
         edit << std::setprecision(9) << "{\"id\":\"" << (copy&&house.source!="-"?house.source:house.id)
             << "\",\"op\":\"" << operation << "\",\"angle\":" << angle << ",\"position\":";
         JsonPoint(edit,point);
+
         if(copy)edit << ",\"instance\":\"copy:" << GetCurrentProcessId() << '-' << GetTickCount64() << "\"";
         edit << '}';
         Apply("buildings",edit.str());
@@ -649,12 +702,14 @@ float4 PS(Output i):SV_TARGET {
         ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x+viewport->WorkSize.x-326.f,
             viewport->WorkPos.y+86.f),ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(310.f,425.f),ImGuiCond_FirstUseEver);
+
         if(focusAssets){ImGui::SetNextWindowFocus();focusAssets=false;}
         if(ImGui::Begin("Assets##WebTerrainAssets",&showAssets))
         {
             ImGui::BeginDisabled(process!=nullptr || project.empty());
             ImGui::SeparatorText("Assets");
             assetFilter.Draw(u8"検索",-1);
+
             if(ImGui::BeginChild("ObjectAssets",ImVec2(0,145),ImGuiChildFlags_Borders))
             {
                 // {std::make_pair("enemy",u8"敵"),std::make_pair("mining",u8"採掘"), std::make_pair("fa などの要素数分を順に処理する。各回で TextDisabledを処理する。IDを積む。
@@ -665,62 +720,78 @@ float4 PS(Output i):SV_TARGET {
                         return asset.kind==category.first && assetFilter.PassFilter(asset.label.c_str());
                     }))continue;
                     ImGui::TextDisabled("%s",category.second);
+
                     // オブジェクト Assetsの要素数分を順に処理する。各回で IDを積む。有効 Assetを更新する。
                     for(const auto& asset:objectAssets)
                         if(asset.kind==category.first && assetFilter.PassFilter(asset.label.c_str()))
                         {
                             ImGui::PushID(asset.id.c_str());
+
                             if(ImGui::Selectable(asset.label.c_str(),activeAsset==asset.id))
                             { activeAsset=asset.id;activeObject.clear();movingObject=false;tool=Objects; }
                             ImGui::PopID();
                         }
                 }
             }
+
             ImGui::EndChild();
             // rotations は rotationsを保持し、Combo に渡すときに使う。
             static const char* rotations[]={u8"0°",u8"90°",u8"180°",u8"270°"};
             ImGui::Combo(u8"向き",&objectTurn,rotations,_countof(rotations));
             ImGui::SeparatorText(u8"この層の配置済み");
+
             if(ImGui::BeginChild("PlacedObjects",ImVec2(0,105),ImGuiChildFlags_Borders))
             {
                 // index は インデックスを保持し、条件を満たすか判定するために使う。
                 int index=0;
+
                 // placedObjectsの要素数分を順に処理する。各回で IDを積む。有効 オブジェクトを更新する。
                 for(const auto& object:placedObjects)if(object.layer==layer)
                 {
                     // asset は FindAsset から取得した asset。処理結果として呼び出し元に返す。
                     const auto* asset=FindAsset(object.asset);
+
                     if(!asset)continue;
                     // label は labelを保持し、条件を満たすか判定するために使う。
                     const auto label=std::to_string(++index)+". "+asset->label;
                     ImGui::PushID(object.id.c_str());
+
                     if(ImGui::Selectable(label.c_str(),activeObject==object.id))
                     {activeObject=object.id;objectTurn=object.turn;movingObject=false;}
                     ImGui::PopID();
                 }
+
                 if(!index)ImGui::TextDisabled(u8"配置済みオブジェクトなし");
             }
+
             ImGui::EndChild();
+
             if(const auto* object=SelectedObject())
             {
                 if(ImGui::Button(u8"移動先を選ぶ")){movingObject=true;tool=Objects;}
                 if(ImGui::Button(u8"向きを適用"))
                 { /* updated は updatedを保持し、EditObject に渡すときに使う。 */ auto updated=*object;updated.turn=objectTurn;EditObject(updated); }
                 ImGui::SameLine();
+
                 if(ImGui::Button(u8"削除"))Apply("objects","{\"remove\":true,\"id\":\""+object->id+"\"}");
             }
+
             if(movingObject)ImGui::TextWrapped(u8"移動先の床をクリック。");
             else if(tool==Objects)
             {
                 if(const auto* asset=FindAsset(activeAsset))
                     ImGui::TextWrapped(u8"%s を配置します。床をクリック。",asset->label.c_str());
             }
+
             ImGui::EndDisabled();
         }
+
         ImGui::End();
+
         if(!showAssets)
         {
             movingObject=false;
+
             if(tool==Objects)tool=View;
         }
     }
@@ -731,6 +802,7 @@ float4 PS(Output i):SV_TARGET {
         if(tool==View || process)return;
         // hit は 命中を保持し、条件を満たすか判定するために使う。
         Vertex hit;
+
         if(!Pick(x,y,hit)) { status=u8"編集できる面がありません。"; return; }
         if(tool==Town)
         {
@@ -738,14 +810,17 @@ float4 PS(Output i):SV_TARGET {
             else { selection=int(hit.building);if(selection>0)angle=buildings[selection-1].angle; }
             return;
         }
+
         if(tool==Road)
         {
             if(roadPoints.size()<100){hit.point.y+=grade/TerrainScale;roadPoints.push_back(hit.point);}
             return;
         }
+
         // edit は editを保持し、JsonPoint に渡すときに使う。
         std::ostringstream edit;
         edit<<std::setprecision(9);
+
         if(tool==Objects)
         {
             if(!HasStandingArea(hit.point))
@@ -769,6 +844,7 @@ float4 PS(Output i):SV_TARGET {
             else status=u8"Assets一覧から置くものを選んでください。";
             return;
         }
+
         if(tool==Checkpoint)
         {
             if(!HasStandingArea(hit.point)) { status=u8"中継地点の周囲に立てる床が必要です。";return; }
@@ -778,9 +854,11 @@ float4 PS(Output i):SV_TARGET {
                 edit<<"{\"index\":"<<anchor.index<<",\"position\":";
                 JsonPoint(edit,hit.point);edit<<'}';Apply("checkpoints",edit.str());return;
             }
+
             status=u8"この層には編集できる中継地点がありません。";
             return;
         }
+
         edit<<"{\"mode\":\""<<(tool==Flatten?"flatten":"raise")<<"\",\"radius\":"
             <<brushRadius/TerrainScale<<",\"amount\":"<<(tool==Lower?-strength:strength)/TerrainScale<<",\"center\":";
         JsonPoint(edit,hit.point);edit<<'}';Apply("brushes",edit.str());
@@ -800,15 +878,19 @@ bool SceneWebTerrainEditor::Verify()
     // scene は シーンを保持し、関連する処理で状態や値を参照するために使う。
     SceneWebTerrainEditor scene;
     auto& editor=*scene.m_impl;
+
     if(!editor.process || WaitForSingleObject(editor.process,30000)!=WAIT_OBJECT_0)return false;
     editor.Poll();
+
     if(editor.project.empty() || editor.buildings.empty() || !editor.Render(320,180))return false;
     // count は 件数を保持し、条件を満たすか判定するために使う。
     const auto count=editor.vertices.size();
     editor.requestedLayer=4;
+
     if(!editor.Start(Impl::Layer,editor.WriteProject(editor.project)) ||
         WaitForSingleObject(editor.process,30000)!=WAIT_OBJECT_0)return false;
     editor.Poll();
+
     if(editor.layer!=4 || editor.vertices.size()==count || !editor.Render(320,180))return false;
     if(!editor.FindAsset("charger") || !editor.FindAsset("relic_ore") || !editor.FindAsset("l1_mini_rocks"))return false;
     // finish は finishを保持し、条件を満たすか判定するために使う。
@@ -825,15 +907,19 @@ bool SceneWebTerrainEditor::Verify()
     auto rotated=testObject;
     rotated.turn=2;
     editor.EditObject(rotated);
+
     if(!finish() || editor.placedObjects.size()!=1 || editor.placedObjects.front().turn!=2)return false;
     editor.Apply("objects","{\"remove\":true,\"id\":\"object:verify\"}");
+
     if(!finish() || !editor.placedObjects.empty())return false;
     editor.perspective=false;
+
     if(!editor.Render(320,180))return false;
     editor.center={};editor.right={1,0,0};editor.up={0,1,0};editor.outward={0,0,1};editor.span=100;
     editor.vertices={{{30,-10,80},0,0,1},{{50,-10,80},0,0,1},{{40,10,80},0,0,1}};
     // hit は 命中を保持し、処理結果として呼び出し元へ返す。
     Vertex hit;
+
     if(!editor.Pick(40,0,hit) || std::fabs(hit.point.x-40)>0.01f)return false;
     editor.perspective=true;
     // projected は projectedを保持し、処理結果として呼び出し元へ返す。
@@ -852,44 +938,57 @@ void SceneWebTerrainEditor::Draw()
     ImGui::Begin(u8"Web地形編集",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
         ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImGui::BeginDisabled(e.process!=nullptr);
+
     if(ImGui::Button(u8"ピース編集へ"))
     {
         if(e.dirty)ImGui::OpenPopup(u8"編集中の変更");
         else SceneManager::ChangeScene(SceneManager::SCENE_NARAKU_PIECE_EDITOR);
     }
+
     if(ImGui::BeginPopupModal(u8"編集中の変更",nullptr,ImGuiWindowFlags_AlwaysAutoResize))
     {
         ImGui::TextUnformatted(u8"変更が保存されていません。");
+
         if(ImGui::Button(u8"編集を続ける"))ImGui::CloseCurrentPopup();
         ImGui::SameLine();
+
         if(ImGui::Button(u8"保存せず戻る"))SceneManager::ChangeScene(SceneManager::SCENE_NARAKU_PIECE_EDITOR);
         ImGui::EndPopup();
     }
+
     ImGui::SameLine();
+
     if(ImGui::Button(u8"JSONを開く"))
     {
         if(!e.dirty){/* file は PickJson から取得した ファイル。後続処理を続けられるか判定するために使う。 */ const auto file=PickJson(false);if(!file.empty())e.Start(Impl::Open,file);}
         else e.status=u8"先に編集中の変更を保存してください。";
     }
+
     ImGui::SameLine();
     ImGui::BeginDisabled(e.project.empty());
+
     if(ImGui::Button(u8"編集データを保存"))
     {
         // file は PickJson から取得した ファイル。後続処理を続けられるか判定するために使う。
         const auto file=PickJson(true);
+
         if(!file.empty())
         {
             std::ofstream out(file,std::ios::binary);
             out<<e.project;out.close();
+
             if(out){e.dirty=false;e.status=u8"保存しました。";}
             else e.status=u8"保存できませんでした。";
         }
     }
+
     ImGui::SameLine();
+
     if(ImGui::Button(u8"ゲーム用に書き出す"))
     {
         // file は WriteProject から取得した ファイル。後続処理を続けられるか判定するために使う。
         const auto file=e.WriteProject(e.project);
+
         if(!file.empty())
         {
             // error は エラーを保持し、条件を満たすか判定するために使う。
@@ -900,9 +999,11 @@ void SceneWebTerrainEditor::Draw()
             else e.status=u8"書き出し先を決められませんでした。";
         }
     }
+
     ImGui::EndDisabled();
     ImGui::EndDisabled();
     ImGui::SameLine();
+
     if(ImGui::Button("Assets")){e.showAssets=true;e.focusAssets=true;}
     ImGui::TextWrapped("%s",e.status.c_str());
     ImGui::Separator();
@@ -912,53 +1013,66 @@ void SceneWebTerrainEditor::Draw()
     static const char* layers[]={u8"第1層",u8"第2層",u8"第3層",u8"第4層",u8"第5層"};
     // target は 対象を保持し、条件を満たすか判定するために使う。
     int target=e.layer;
+
     if(ImGui::Combo(u8"階層",&target,layers,5))
     {
         // input は WriteProject から取得した 入力。後続処理を続けられるか判定するために使う。
         const auto input=e.WriteProject(e.project);
+
         if(!input.empty()){e.requestedLayer=target;e.Start(Impl::Layer,input);}
     }
+
     // tools は toolsを保持し、条件を満たすか判定するために使う。
     static const char* tools[]={u8"見る",u8"地形を盛る",u8"地形を削る",u8"地形をならす",u8"道を作る",u8"建物",u8"中継地点",u8"Assetsを配置"};
     // tool は toolを保持し、条件を満たすか判定するために使う。
     int tool=e.tool;
+
     if(ImGui::Combo(u8"編集ツール",&tool,tools,_countof(tools)))
     {
         e.tool=static_cast<Impl::Tool>(tool);e.placement=0;e.movingObject=false;
+
         if(e.tool==Impl::Objects){e.showAssets=true;e.focusAssets=true;}
     }
+
     if(e.tool>=Impl::Raise && e.tool<=Impl::Flatten)
     {
         ImGui::SliderFloat(u8"半径 (m)",&e.brushRadius,.2f,30.f);
+
         if(e.tool!=Impl::Flatten)ImGui::SliderFloat(u8"高さ (m)",&e.strength,.1f,11.f);
     }
+
     if(e.tool==Impl::Road)
     {
         ImGui::SliderFloat(u8"幅 (m)",&e.roadWidth,.4f,9.f);
         ImGui::SliderFloat(u8"高さ補正 (m)",&e.grade,-1.f,3.f);
         ImGui::Text(u8"経由点 %d 個",int(e.roadPoints.size()));
+
         if(ImGui::Button(u8"点を取り消す") && !e.roadPoints.empty())e.roadPoints.pop_back();
         if(ImGui::Button(u8"道を確定") && e.roadPoints.size()>=2)
         {
             // edit は editを保持し、JsonPoint に渡すときに使う。
             std::ostringstream edit;
             edit<<std::setprecision(9)<<"{\"width\":"<<e.roadWidth/TerrainScale<<",\"points\":[";
+
             // e.roadPointsの要素数分を順に処理する。各回で Json 地点を処理する。
             for(size_t i=0;i<e.roadPoints.size();++i){if(i)edit<<',';JsonPoint(edit,e.roadPoints[i]);}
             edit<<"]}";e.Apply("roads",edit.str());
         }
     }
+
     if(e.tool==Impl::Town && e.selection>0 && size_t(e.selection)<=e.buildings.size())
     {
         const auto& building=e.buildings[e.selection-1];
         ImGui::Text(u8"建物 %d",e.selection);
         ImGui::DragFloat(u8"回転 (度)",&e.angle,1,-360,360);
+
         if(ImGui::Button(u8"回転を適用"))e.EditBuilding("move",building.point);
         if(ImGui::Button(u8"移動先を選ぶ"))e.placement=1;
         if(ImGui::Button(u8"複製先を選ぶ"))e.placement=2;
         if(ImGui::Button(u8"削除")){e.EditBuilding("remove",building.point);e.selection=0;}
         if(e.placement)ImGui::TextWrapped(u8"配置先の床をクリック。");
     }
+
     if(e.tool==Impl::Checkpoint)
         // e.anchorsの要素数分を順に処理する。各回で IDを積む。Radio ボタンを処理する。
         for(const auto& a:e.anchors)if(e.AnchorVisible(a))
@@ -971,11 +1085,14 @@ void SceneWebTerrainEditor::Draw()
     {
         // file は WriteProject から取得した ファイル。後続処理を続けられるか判定するために使う。
         const auto file=e.WriteProject(e.history.back());
+
         if(!file.empty())e.Start(Impl::Undo,file);
     }
+
     if(ImGui::Button(u8"視点を戻す"))e.ResetCamera();
     // projection は projectionを保持し、条件を満たすか判定するために使う。
     int projection=e.perspective?0:1;
+
     if(ImGui::Combo(u8"投影",&projection,u8"透視投影\0平行投影\0"))e.perspective=projection==0;
     ImGui::EndDisabled();
     ImGui::TextWrapped(u8"左クリックで編集。Alt＋左で回転、中ドラッグで平行移動、ホイールで拡大縮小。透視投影では右ボタン＋WASD・QEで視点移動。Fで選択建物に寄る。");
@@ -984,12 +1101,14 @@ void SceneWebTerrainEditor::Draw()
     ImGui::BeginChild("TerrainPreview");
     // size は GetContentRegionAvail から取得した サイズ。後続処理を続けられるか判定するために使う。 at は GetCursorScreenPos から取得した at。AddImage に渡すときに使う。
     const ImVec2 size=ImGui::GetContentRegionAvail(), at=ImGui::GetCursorScreenPos();
+
     if(size.x>1 && size.y>1)
     {
         ImGui::InvisibleButton("TerrainCanvas",size,
             ImGuiButtonFlags_MouseButtonLeft|ImGuiButtonFlags_MouseButtonMiddle|ImGuiButtonFlags_MouseButtonRight);
         const auto& io=ImGui::GetIO();
         e.UpdateBasis();
+
         if(ImGui::IsItemHovered() && io.MouseWheel!=0)
             e.span=(std::max)(6.f,(std::min)(3200.f,e.span*std::exp(-io.MouseWheel*.14f)));
         if(ImGui::IsItemClicked(ImGuiMouseButton_Left))
@@ -998,6 +1117,7 @@ void SceneWebTerrainEditor::Draw()
             e.cameraDrag=io.KeyAlt?0:-1;
             e.pressPosition=io.MousePos;
         }
+
         if(ImGui::IsItemClicked(ImGuiMouseButton_Middle))e.cameraDrag=1;
         if(ImGui::IsItemClicked(ImGuiMouseButton_Right))e.cameraDrag=io.KeyAlt?2:(e.perspective?3:4);
         if(e.cameraDrag==0 && ImGui::IsMouseDragging(ImGuiMouseButton_Left))e.Aim(io.MouseDelta,false);
@@ -1008,6 +1128,7 @@ void SceneWebTerrainEditor::Draw()
             e.center.y+=factor*io.MouseDelta.y*e.up.y;
             e.center.z+=factor*(-io.MouseDelta.x*e.right.z+io.MouseDelta.y*e.up.z);
         }
+
         if(ImGui::IsMouseDown(ImGuiMouseButton_Right))
         {
             if(e.cameraDrag==2)
@@ -1026,6 +1147,7 @@ void SceneWebTerrainEditor::Draw()
                 e.center.z+=speed*(strafe*e.right.z-forward*e.outward.z);
             }
         }
+
         if(ImGui::IsMouseReleased(ImGuiMouseButton_Left) || ImGui::IsMouseReleased(ImGuiMouseButton_Middle) ||
             ImGui::IsMouseReleased(ImGuiMouseButton_Right))e.cameraDrag=-1;
         if(ImGui::IsItemHovered() && !io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_F,false) &&
@@ -1042,23 +1164,27 @@ void SceneWebTerrainEditor::Draw()
                 const auto p=Subtract(point,e.center);
                 // depth は 深度を保持し、条件を満たすか判定するために使う。
                 const float depth=e.CameraDistance()-Dot(p,e.outward);
+
                 if(e.perspective && (depth<.5f || depth>24000.f))return false;
                 // scale は 倍率を保持し、ImVec2 に渡すときに使う。
                 const float scale=size.y/(2*e.span)*(e.perspective?e.CameraDistance()/depth:1.f);
                 marker=ImVec2(at.x+size.x*.5f+Dot(p,e.right)*scale,at.y+size.y*.5f-Dot(p,e.up)*scale);
                 return true;
             };
+
             // e.anchorsの要素数分を順に処理する。各回で Circle_Filledを加える。Textを加える。
             for(const auto& a:e.anchors)if(e.AnchorVisible(a))
             {
                 // marker は markerを保持し、条件を満たすか判定するために使う。
                 ImVec2 marker;
+
                 if(!screen(a.point,marker))continue;
                 draw->AddCircleFilled(marker,5,IM_COL32(150,228,255,255));
                 // label は labelを保持し、AddText に渡すときに使う。
                 const auto label=std::string(u8"中継 ")+std::to_string(a.index+1);
                 draw->AddText(ImVec2(marker.x+8,marker.y-12),IM_COL32(190,238,255,255),label.c_str());
             }
+
             // e.placedObjectsの要素数分を順に処理する。各回で Circle_Filledを加える。Circleを加える。
             for(const auto& object:e.placedObjects)if(object.layer==e.layer)
             {
@@ -1066,6 +1192,7 @@ void SceneWebTerrainEditor::Draw()
                 ImVec2 marker;
                 // asset は FindAsset から取得した asset。後続処理を続けられるか判定するために使う。
                 const auto* asset=e.FindAsset(object.asset);
+
                 if(!asset || !screen(object.point,marker))continue;
                 // color は 色を保持し、AddCircleFilled に渡すときに使う。
                 const ImU32 color=asset->kind=="enemy"?IM_COL32(255,171,155,255):
@@ -1080,19 +1207,24 @@ void SceneWebTerrainEditor::Draw()
                 draw->AddText(ImVec2(label.x+1,label.y+1),IM_COL32(21,43,54,255),asset->label.c_str());
                 draw->AddText(label,color,asset->label.c_str());
             }
+
             // e.roadPointsの要素数分を順に処理する。各回で Circle_Filledを加える。線を加える。
             for(size_t i=0;i<e.roadPoints.size();++i)
             {
                 // marker は markerを保持し、条件を満たすか判定するために使う。
                 ImVec2 marker;
+
                 if(!screen(e.roadPoints[i],marker))continue;
                 draw->AddCircleFilled(marker,4,IM_COL32(255,223,162,255));
                 // previous は 直前を保持し、条件を満たすか判定するために使う。
                 ImVec2 previous;
+
                 if(i && screen(e.roadPoints[i-1],previous))draw->AddLine(previous,marker,IM_COL32(255,223,162,255),2);
             }
+
             // dx は dxを保持し、条件を満たすか判定するために使う。 dy は dyを保持し、条件を満たすか判定するために使う。
             const float dx=io.MousePos.x-e.pressPosition.x,dy=io.MousePos.y-e.pressPosition.y;
+
             if(ImGui::IsMouseDown(ImGuiMouseButton_Left) && dx*dx+dy*dy>=16)e.editClick=false;
             if(ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) && e.editClick && dx*dx+dy*dy<16)
                 e.EditAt(((io.MousePos.x-at.x)/size.x*2-1)*e.span*size.x/size.y,
@@ -1100,6 +1232,7 @@ void SceneWebTerrainEditor::Draw()
             if(ImGui::IsMouseReleased(ImGuiMouseButton_Left))e.editClick=false;
         }
     }
+
     ImGui::EndChild();
     ImGui::End();
     e.DrawAssetsWindow();

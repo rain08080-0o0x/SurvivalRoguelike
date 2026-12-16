@@ -18,6 +18,7 @@ namespace
     {
         if (g_backConsumed || IsInputCaptureActive() || IsInputGuarded()) return false;
         ImGuiContext& context = *ImGui::GetCurrentContext();
+
         if (context.ActiveIdPreviousFrame != 0) return false;
         if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) return false;
         if (!IsActionUIBackTrigger()) return false;
@@ -40,14 +41,17 @@ bool NarakuUi::Begin(const char* name, bool* open, ImGuiWindowFlags flags)
 {
     // visible は 表示のフラグ。条件分岐の切り替えに使う。
     const bool visible = ImGui::Begin(name, open, flags);
+
     if (visible && g_focusPending && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
     {
         // window は GetCurrentWindow から取得した ウィンドウ。FocusWindow に渡すときに使う。
         ImGuiWindow* window = ImGui::GetCurrentWindow();
         ImGui::FocusWindow(window, ImGuiFocusRequestFlags_RestoreFocusedChild);
+
         if (ImGui::GetCurrentContext()->NavId == 0) ImGui::NavInitWindow(window, false);
         g_focusPending = false;
     }
+
     return visible;
 }
 
@@ -61,6 +65,7 @@ bool NarakuUi::BeginPopupModal(const char* name, bool* open, ImGuiWindowFlags fl
         ImGui::EndPopup();
         return false;
     }
+
     return true;
 }
 
@@ -84,10 +89,12 @@ bool NarakuUi::BeginTabBar(const char* name, ImGuiTabBarFlags flags)
         const int step = IsActionUITabNextTrigger() ? 1 : IsActionUITabPrevTrigger() ? -1 : 0;
         // bar は barを保持し、配列や一覧の参照位置を指定する。
         ImGuiTabBar* bar = ImGui::GetCurrentContext()->CurrentTabBar;
+
         if (step && bar->Tabs.Size > 1)
         {
             // iがbar->Tabs.Size未満の範囲を順に処理する。各回で タブ Bar Queue Focusを処理する。タブ Consumedを更新する。
-            for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < bar->Tabs.Size; ++i)
+            // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int i = 0; i < bar->Tabs.Size; ++i)
                 if (bar->Tabs[i].ID == bar->SelectedTabId)
                 {
                     ImGui::TabBarQueueFocus(bar, &bar->Tabs[(i + step + bar->Tabs.Size) % bar->Tabs.Size]);
@@ -96,5 +103,6 @@ bool NarakuUi::BeginTabBar(const char* name, ImGuiTabBarFlags flags)
                 }
         }
     }
+
     return true;
 }

@@ -125,6 +125,7 @@ Model::Model()
 	{
 		MakeModelDefaultShader(&m_pDefVS, &m_pDefPS);
 	}
+
 	m_pVS = m_pDefVS;
 	m_pPS = m_pDefPS;
 	++m_shaderRef;
@@ -137,6 +138,7 @@ Model::~Model()
 {
 	Reset();
 	--m_shaderRef;
+
 	if (m_shaderRef <= 0)
 	{
 		delete m_pDefPS;
@@ -151,6 +153,7 @@ void Model::Reset()
 {
 	// meshIt は begin から取得した メッシュ It。後続処理を続けられるか判定するために使う。
 	auto meshIt = m_meshes.begin();
+
 	// 条件 (meshIt != m_meshes.end()) を満たす間繰り返す。各回で 不要になったオブジェクトを解放する。
 	while (meshIt != m_meshes.end())
 	{
@@ -161,6 +164,7 @@ void Model::Reset()
 	// matItを用意する。
 	// matIt は begin から取得した matIt。後続処理を続けられるか判定するために使う。
 	auto matIt = m_materials.begin();
+
 	// 条件 (matIt != m_materials.end()) を満たす間繰り返す。各回で 不要になったオブジェクトを解放する。
 	while (matIt != m_materials.end())
 	{
@@ -193,10 +197,12 @@ namespace
 		if (utf8Str == nullptr || *utf8Str == '\0') return L"";
 		// len は MultiByteToWideChar から取得した len。後続処理を続けられるか判定するために使う。
 		int len = MultiByteToWideChar(CP_UTF8, 0, utf8Str, -1, NULL, 0);
+
 		if (len <= 0) return L"";
 		// wide は wideを保持し、処理結果として呼び出し元へ返す。
 		std::wstring wide(len, L'\0');
 		MultiByteToWideChar(CP_UTF8, 0, utf8Str, -1, &wide[0], len);
+
 		if (!wide.empty() && wide.back() == L'\0') wide.pop_back();
 		return wide;
 	}
@@ -207,10 +213,12 @@ namespace
 		if (wideStr.empty()) return "";
 		// len は WideCharToMultiByte から取得した len。後続処理を続けられるか判定するために使う。
 		int len = WideCharToMultiByte(CP_UTF8, 0, wideStr.c_str(), -1, NULL, 0, NULL, NULL);
+
 		if (len <= 0) return "";
 		// utf8 は utf8を保持し、処理結果として呼び出し元へ返す。
 		std::string utf8(len, '\0');
 		WideCharToMultiByte(CP_UTF8, 0, wideStr.c_str(), -1, &utf8[0], len, NULL, NULL);
+
 		if (!utf8.empty() && utf8.back() == '\0') utf8.pop_back();
 		return utf8;
 	}
@@ -220,11 +228,13 @@ namespace
 	{
 		// required は GetFullPathNameW から取得した required。後続処理を続けられるか判定するために使う。
 		const DWORD required = GetFullPathNameW(path.c_str(), 0, nullptr, nullptr);
+
 		if (required == 0) return path;
 		// absolute は absoluteを保持し、処理結果として呼び出し元へ返す。
 		std::wstring absolute(required, L'\0');
 		// written は GetFullPathNameW から取得した written。後続処理を続けられるか判定するために使う。
 		const DWORD written = GetFullPathNameW(path.c_str(), required, &absolute[0], nullptr);
+
 		if (written == 0 || written >= required) return path;
 		absolute.resize(written);
 		return absolute;
@@ -246,10 +256,12 @@ namespace
 		{
 			// seekOrigin は seek 原点を保持し、処理結果として呼び出し元へ返す。
 			int seekOrigin = SEEK_SET;
+
 			if (origin == aiOrigin_CUR) seekOrigin = SEEK_CUR;
 			else if (origin == aiOrigin_END) seekOrigin = SEEK_END;
 			return _fseeki64(m_file, static_cast<__int64>(offset), seekOrigin) == 0 ? aiReturn_SUCCESS : aiReturn_FAILURE;
 		}
+
 		// Tellを処理する。
 		size_t Tell() const override { return static_cast<size_t>(_ftelli64(m_file)); }
 		// _fseeki64を処理する。
@@ -263,6 +275,7 @@ namespace
 			_fseeki64(m_file, current, SEEK_SET);
 			return static_cast<size_t>(size);
 		}
+
 		// fflushを処理する。
 		void Flush() override { std::fflush(m_file); }
 
@@ -281,6 +294,7 @@ namespace
 			const size_t separator = sourcePath.find_last_of(L"\\/");
 			m_baseDirectory = separator == std::wstring::npos ? L"" : sourcePath.substr(0, separator + 1);
 		}
+
 		// Exists の条件を判定して結果を返す。
 		bool Exists(const char* file) const override
 		{
@@ -288,6 +302,7 @@ namespace
 			const DWORD attributes = GetFileAttributesW(ResolvePath(file).c_str());
 			return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 		}
+
 		// getOsSeparatorを処理する。
 		char getOsSeparator() const override { return '\\'; }
 		// Openを処理する。
@@ -296,9 +311,11 @@ namespace
 			if (mode == nullptr || mode[0] != 'r') return nullptr;
 			// handle は handleを保持し、処理結果として呼び出し元へ返す。
 			FILE* handle = nullptr;
+
 			if (_wfopen_s(&handle, ResolvePath(file).c_str(), L"rb") != 0 || handle == nullptr) return nullptr;
 			return new Utf8FileStream(handle);
 		}
+
 		// 不要になったオブジェクトを解放する。
 		void Close(Assimp::IOStream* file) override { delete file; }
 
@@ -308,10 +325,12 @@ namespace
 		{
 			// path は Utf8ToWideHelper から取得した パス。処理結果として呼び出し元に返す。
 			std::wstring path = Utf8ToWideHelper(file);
+
 			if (path.size() >= 2 && path[1] == L':') return path;
 			if (!path.empty() && (path[0] == L'\\' || path[0] == L'/')) return path;
 			return m_baseDirectory + path;
 		}
+
 		/// m_baseDirectory は m_baseDirectoryを保持し、処理結果として呼び出し元へ返す。
 		std::wstring m_baseDirectory;
 	};
@@ -323,6 +342,7 @@ namespace
 		const std::wstring absolutePath = GetAbsolutePath(Utf8ToWideHelper(file));
 		// absolutePathUtf8 は WideToUtf8Helper から取得した absolute パス Utf8。処理結果として呼び出し元に返す。
 		const std::string absolutePathUtf8 = WideToUtf8Helper(absolutePath);
+
 		if (absolutePathUtf8.empty()) return nullptr;
 		importer.SetIOHandler(new Utf8FileIOSystem(absolutePath));
 		return importer.ReadFile(absolutePathUtf8, flag);
@@ -353,6 +373,7 @@ bool Model::Load(const char* file, float scale, Flip flip)
 
 	// assimpで読み込み
 	const aiScene* pScene = ReadAssimpSceneFromPath(importer, file, flag);
+
 	if (!pScene) {
 #ifdef _DEBUG
 		m_errorStr = importer.GetErrorString();
@@ -368,12 +389,14 @@ bool Model::Load(const char* file, float scale, Flip flip)
 	std::string directory = file;
 	// strIt は begin から取得した strIt。後続処理を続けられるか判定するために使う。
 	auto strIt = directory.begin();
+
 	// 条件 (strIt != directory.end()) を満たす間繰り返す。各回で *strItを更新する。
 	while (strIt != directory.end()) {
 		if (*strIt == '/')
 			*strIt = '\\';
 		++strIt;
 	}
+
 	directory = directory.substr(0, directory.find_last_of('\\') + 1);
 
 	// ノードの作成
@@ -411,6 +434,7 @@ bool Model::LoadStatic(const char* file, float scale, Flip flip)
 
 	// assimpで読み込み
 	const aiScene* pScene = ReadAssimpSceneFromPath(importer, file, flag);
+
 	if (!pScene) {
 #ifdef _DEBUG
 		m_errorStr = importer.GetErrorString();
@@ -426,12 +450,14 @@ bool Model::LoadStatic(const char* file, float scale, Flip flip)
 	std::string directory = file;
 	// strIt は begin から取得した strIt。後続処理を続けられるか判定するために使う。
 	auto strIt = directory.begin();
+
 	// 条件 (strIt != directory.end()) を満たす間繰り返す。各回で *strItを更新する。
 	while (strIt != directory.end()) {
 		if (*strIt == '/')
 			*strIt = '\\';
 		++strIt;
 	}
+
 	directory = directory.substr(0, directory.find_last_of('\\') + 1);
 
 	// ノードの作成
@@ -461,6 +487,7 @@ void Model::Draw(int meshNo)
 
 	// 描画数設定
 	size_t drawNum = m_meshes.size();
+
 	if (meshNo != -1)
 		drawNum = meshNo + 1;
 	else
@@ -473,6 +500,7 @@ void Model::Draw(int meshNo)
 		if (isAutoTexture) {
 			m_pPS->SetTexture(0, m_materials[m_meshes[i].materialID].pTexture);
 		}
+
 		m_meshes[i].pMesh->Draw();
 	}
 }
@@ -488,6 +516,7 @@ const Model::Mesh* Model::GetMesh(unsigned int index)
 	{
 		return &m_meshes[index];
 	}
+
 	return nullptr;
 }
 
@@ -510,6 +539,7 @@ const Model::Material* Model::GetMaterial(unsigned int index)
 	{
 		return &m_materials[index];
 	}
+
 	return nullptr;
 }
 
@@ -532,6 +562,7 @@ DirectX::XMMATRIX Model::GetBone(NodeIndex index)
 	{
 		return m_nodes[index].mat;
 	}
+
 	return DirectX::XMMatrixIdentity();
 }
 
@@ -546,6 +577,7 @@ const Model::Animation* Model::GetAnimation(AnimeNo no)
 	{
 		return &m_animes[no];
 	}
+
 	return nullptr;
 }
 
@@ -567,10 +599,12 @@ Model::AnimeNo Model::AddAnimation(const char* file)
 	int flag = 0;
 	flag |= aiProcess_Triangulate;
 	flag |= aiProcess_FlipUVs;
+
 	if (m_loadFlip == Flip::XFlip)  flag |= aiProcess_MakeLeftHanded;
 
 	// assimpで読み込み
 	const aiScene* pScene = ReadAssimpSceneFromPath(importer, file, flag);
+
 	if (!pScene)
 	{
 #ifdef _DEBUG
@@ -595,15 +629,18 @@ Model::AnimeNo Model::AddAnimation(const char* file)
 
 	// アニメーション設定
 	float animeFrame = static_cast<float>(assimpAnime->mTicksPerSecond);
+
 	if (animeFrame <= 0.0f || assimpAnime->mDuration <= 0.0)
 	{
 		m_animes.pop_back();
 		return ANIME_NONE;
 	}
+
 	anime.totalTime = static_cast<float>(assimpAnime->mDuration )/ animeFrame;
 	anime.channels.resize(assimpAnime->mNumChannels);
 	// channelIt は begin から取得した channelIt。後続処理を続けられるか判定するために使う。
 	Channels::iterator channelIt = anime.channels.begin();
+
 	// 条件 (channelIt != anime.channels.end()) を満たす間繰り返す。各回で channelIt->indexを更新する。insertを処理する。
 	while (channelIt != anime.channels.end())
 	{
@@ -632,6 +669,7 @@ Model::AnimeNo Model::AddAnimation(const char* file)
 		using XMVectorKeys = std::map<float, DirectX::XMVECTOR>;
 		// keys は keysを保持し、条件を満たすか判定するために使う。
 		XMVectorKeys keys[3];
+
 		// 位置
 		for (UINT i = 0; i < assimpChannel->mNumPositionKeys; ++i)
 		{
@@ -640,6 +678,7 @@ Model::AnimeNo Model::AddAnimation(const char* file)
 					DirectX::XMVectorSet(key.mValue.x, key.mValue.y, key.mValue.z, 0.0f)
 			));
 		}
+
 		// 回転
 		for (UINT i = 0; i < assimpChannel->mNumRotationKeys; ++i)
 		{
@@ -647,6 +686,7 @@ Model::AnimeNo Model::AddAnimation(const char* file)
 			keys[1].insert(XMVectorKey(static_cast<float>(key.mTime) / animeFrame,
 				DirectX::XMVectorSet(key.mValue.x, key.mValue.y, key.mValue.z, key.mValue.w)));
 		}
+
 		// 拡縮
 		for (UINT i = 0; i < assimpChannel->mNumScalingKeys; ++i)
 		{
@@ -661,8 +701,10 @@ Model::AnimeNo Model::AddAnimation(const char* file)
 			++channelIt;
 			continue;
 		}
+
 		// 各タイムラインの先頭の参照を設定
 		XMVectorKeys::iterator it[] = {keys[0].begin(), keys[1].begin(), keys[2].begin()};
+
 		// iが3未満の範囲を順に処理する。
 		for (int i = 0; i < 3; ++i)
 		{
@@ -676,8 +718,10 @@ Model::AnimeNo Model::AddAnimation(const char* file)
 		{
 			// 現状の参照位置で一番小さい時間を取得
 			float time = timeline.empty() ? 0.0f : anime.totalTime;
+
 			// iが3未満の範囲を順に処理する。各回で 時間を更新する。
-			for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 3; ++i)
+			// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int i = 0; i < 3; ++i)
 			{
 				if (!timeline.empty() && it[i] != keys[i].end())
 				{
@@ -687,13 +731,16 @@ Model::AnimeNo Model::AddAnimation(const char* file)
 
 			// 時間に基づいて補間値を計算
 			DirectX::XMVECTOR result[3];
+
 			// iが3未満の範囲を順に処理する。各回で result[i]を更新する。it[i]を更新する。
-			for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 3; ++i)
+			// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int i = 0; i < 3; ++i)
 			{
 				// 先頭のキーより小さい時間であれば、先頭の値を設定
 				if (time <= keys[i].begin()->first)
 				{
 					result[i] = keys[i].begin()->second;
+
 					if (it[i] != keys[i].end() && it[i]->first <= time) ++it[i];
 				}
 				// 最終キーより大きい時間であれば、最終の値を設定
@@ -753,11 +800,13 @@ void Model::Step(float tick)
 		CalcAnime(PARAMETRIC0, m_parametric[0]);
 		CalcAnime(PARAMETRIC1, m_parametric[1]);
 	}
+
 	// メインアニメ
 	if (m_playNo != ANIME_NONE && m_playNo != PARAMETRIC_ANIME)
 	{
 		CalcAnime(MAIN, m_playNo);
 	}
+
 	// ブレンドアニメ
 	if (m_blendNo != ANIME_NONE && m_blendNo != PARAMETRIC_ANIME)
 	{
@@ -770,11 +819,13 @@ void Model::Step(float tick)
 	//--- アニメーションの時間更新
 	// メインアニメ
 	UpdateAnime(m_playNo, tick);
+
 	// ブレンドアニメ
 	if (m_blendNo != ANIME_NONE)
 	{
 		UpdateAnime(m_blendNo, tick);
 		m_blendTime += tick;
+
 		if (m_blendTime <= m_blendTime)
 		{
 			// ブレンドアニメの自動終了
@@ -784,6 +835,7 @@ void Model::Step(float tick)
 			m_blendNo = ANIME_NONE;
 		}
 	}
+
 	// パラメトリック
 	if (m_playNo == PARAMETRIC_ANIME || m_blendNo == PARAMETRIC_ANIME)
 	{
@@ -989,6 +1041,7 @@ void Model::DrawBone()
 
 		// 子ノードの描画
 		auto it = m_nodes[idx].children.begin();
+
 		// 条件 (it != m_nodes[idx].children.end()) を満たす間繰り返す。各回で Func 描画 Boneを処理する。
 		while (it != m_nodes[idx].children.end())
 		{
@@ -1016,6 +1069,7 @@ void Model::MakeBoneNodes(const void* ptr)
 		DirectX::XMMATRIX transform = GetMatrixFromAssimpMatrix(assimpNode->mTransformation);
 		// name は 名前を保持し、条件を満たすか判定するために使う。
 		std::string name = assimpNode->mName.data;
+
 		if (name.find("$AssimpFbx") != std::string::npos && assimpNode->mNumChildren == 1)
 		{
 			mat = transform * mat;
@@ -1047,6 +1101,7 @@ void Model::MakeBoneNodes(const void* ptr)
 				m_nodes[nodeIndex].children[i] = FuncAssimpNodeConvert(
 					assimpNode->mChildren[i], nodeIndex, DirectX::XMMatrixIdentity());
 			}
+
 			return nodeIndex;
 		}
 	};
@@ -1061,12 +1116,16 @@ void Model::MakeBoneNodes(const void* ptr)
 		DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f),
 		DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f)
 	};
+
 	// iがMAX_TRANSFORM未満の範囲を順に処理する。各回で resizeを処理する。m_nodeTransform[i][node]を更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < MAX_TRANSFORM; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int i = 0; i < MAX_TRANSFORM; ++i)
 	{
 		m_nodeTransform[i].resize(m_nodes.size(), init);
+
 		// m_nodesの要素数分を順に処理する。各回で m_nodeTransform[i][node]を更新する。
-		for (/* node は nodeを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t node = 0; node < m_nodes.size(); ++node)
+		// node は nodeを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (std::size_t node = 0; node < m_nodes.size(); ++node)
 			m_nodeTransform[i][node] = m_nodes[node].bindTransform;
 	}
 }
@@ -1080,6 +1139,7 @@ void Model::MakeWeight(const void* ptr, int meshIdx)
 	// メッシュに対応するボーンがあるか
 	aiMesh* assimpMesh = pScene->mMeshes[meshIdx];
 	Mesh& mesh = m_meshes[meshIdx];
+
 	if (assimpMesh->HasBones())
 	{
 		// メッシュ内の頂点領域作成
@@ -1096,8 +1156,10 @@ void Model::MakeWeight(const void* ptr, int meshIdx)
 
 		// メッシュに割り当てられているボーン領域確保
 		mesh.bones.resize(assimpMesh->mNumBones);
+
 		// 継続条件 boneIt != mesh.bones.end() を満たす間繰り返す。各回で boneIt->indexを更新する。boneIt->invOffsetを更新する。
-		for (/* boneIt は boneItを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto boneIt = mesh.bones.begin(); boneIt != mesh.bones.end(); ++boneIt)
+		// boneIt は boneItを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (auto boneIt = mesh.bones.begin(); boneIt != mesh.bones.end(); ++boneIt)
 		{
 			// boneIdx は boneIdxを保持し、配列や一覧の参照位置を指定する。
 			UINT boneIdx = static_cast<UINT>(boneIt - mesh.bones.begin());
@@ -1110,6 +1172,7 @@ void Model::MakeWeight(const void* ptr, int meshIdx)
 				[boneName](const Node& val) {
 				return val.name == boneName;
 			});
+
 			// メッシュに割り当てられているボーンが、ノードに存在しない
 			if (nodeIt == m_nodes.end())
 			{
@@ -1130,6 +1193,7 @@ void Model::MakeWeight(const void* ptr, int meshIdx)
 
 			// ウェイトの設定
 			UINT weightNum = assimpBone->mNumWeights;
+
 			// iがweightNum未満の範囲を順に処理する。各回で push_backを処理する。
 			for (UINT i = 0; i < weightNum; ++i)
 			{
@@ -1149,15 +1213,20 @@ void Model::MakeWeight(const void* ptr, int meshIdx)
 				});
 				// ウェイト数4に合わせて正規化
 				float total = 0.0f;
+
 				// jが4未満の範囲を順に処理する。各回で totalを更新する。
-				for (/* j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int j = 0; j < 4; ++j)
+				// j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+				for (int j = 0; j < 4; ++j)
 					total += weights[i][j].weight;
 				// jが4未満の範囲を順に処理する。各回で weights[i][j].weightを更新する。
-				for (/* j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int j = 0; j < 4; ++j)
+				// j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+				for (int j = 0; j < 4; ++j)
 					weights[i][j].weight /= total;
 			}
+
 			// 継続条件 j < weights[i].size() && j < 4 を満たす間繰り返す。各回で mesh.vertices[i].index[j]を更新する。mesh.vertices[i].weight[j]を更新する。
-			for (/* j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int j = 0; j < weights[i].size() && j < 4; ++j)
+			// j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int j = 0; j < weights[i].size() && j < 4; ++j)
 			{
 				mesh.vertices[i].index[j] = weights[i][j].idx;
 				mesh.vertices[i].weight[j] = weights[i][j].weight;
@@ -1184,6 +1253,7 @@ void Model::MakeWeight(const void* ptr, int meshIdx)
 		{
 			// name は 名前を保持し、条件を満たすか判定するために使う。
 			std::string name = m_nodes[parent].name;
+
 			// iがpScene->mNumMeshes未満の範囲を順に処理する。
 			for (UINT i = 0; i < pScene->mNumMeshes; ++i)
 			{
@@ -1192,6 +1262,7 @@ void Model::MakeWeight(const void* ptr, int meshIdx)
 					return FuncFindNode(m_nodes[parent].parent);
 				}
 			}
+
 			return parent;
 		};
 
@@ -1200,8 +1271,10 @@ void Model::MakeWeight(const void* ptr, int meshIdx)
 		Bone bone;
 		bone.index = FuncFindNode(nodeIt->parent);
 		bone.invOffset = DirectX::XMMatrixInverse(nullptr, m_nodes[bone.index].mat);
+
 		// 継続条件 vtxIt != mesh.vertices.end() を満たす間繰り返す。各回で vtxIt->weight[0]を更新する。
-		for (/* vtxIt は vtxItを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto vtxIt = mesh.vertices.begin(); vtxIt != mesh.vertices.end(); ++vtxIt)
+		// vtxIt は vtxItを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (auto vtxIt = mesh.vertices.begin(); vtxIt != mesh.vertices.end(); ++vtxIt)
 		{
 			vtxIt->weight[0] = 1.0f;
 		}
@@ -1249,11 +1322,13 @@ void Model::CalcAnime(AnimeTransform kind, AnimeNo no)
 	Animation& anime = m_animes[no];
 	// channelIt は channelItを保持し、配列や一覧の参照位置を指定する。
 	Channels::iterator channelIt = anime.channels.begin();
+
 	// 条件 (channelIt != anime.channels.end()) を満たす間繰り返す。各回で 変換を更新する。開始 Itを更新する。
 	while (channelIt != anime.channels.end())
 	{
 		// 一致するボーンがなければスキップ
 		Timeline& timeline = channelIt->timeline;
+
 		if (channelIt->index == INDEX_NONE || timeline.empty())
 		{
 			++channelIt;
@@ -1262,6 +1337,7 @@ void Model::CalcAnime(AnimeTransform kind, AnimeNo no)
 
 		//--- 該当ノードの姿勢をアニメーションで更新
 		Transform& transform = m_nodeTransform[kind][channelIt->index];
+
 		if (timeline.size() <= 1)
 		{
 			// キーが一つしかないので値をそのまま使用
@@ -1271,6 +1347,7 @@ void Model::CalcAnime(AnimeTransform kind, AnimeNo no)
 		{
 			// startIt は begin から取得した 開始 It。後続処理を続けられるか判定するために使う。
 			Timeline::iterator startIt = timeline.begin();
+
 			if (anime.nowTime <= startIt->first)
 			{
 				// 先頭キーよりも前の時間なら、先頭の値を使用
@@ -1304,6 +1381,7 @@ void Model::UpdateAnime(AnimeNo no, float tick)
 	// & animeを用意する。
 	Animation& anime = m_animes[no];
 	anime.nowTime += anime.speed * tick;
+
 	if (anime.isLoop)
 	{
 		// 条件 (anime.nowTime >= anime.totalTime) を満たす間繰り返す。各回で anime.nowTimeを更新する。
@@ -1318,19 +1396,23 @@ void Model::CalcBones(NodeIndex index, const DirectX::XMMATRIX parent)
 {
 	//--- アニメーションごとのパラメータを合成
 	Transform transform;
+
 	// パラメトリック
 	if (m_playNo == PARAMETRIC_ANIME || m_blendNo == PARAMETRIC_ANIME)
 	{
 		LerpTransform(&transform, m_nodeTransform[PARAMETRIC0][index], m_nodeTransform[PARAMETRIC1][index], m_parametricBlend);
+
 		if (m_playNo == PARAMETRIC_ANIME)
 		{
 			m_nodeTransform[MAIN][index] = transform;
 		}
+
 		if (m_blendNo == PARAMETRIC_ANIME)
 		{
 			m_nodeTransform[BLEND][index] = transform;
 		}
 	}
+
 	// ブレンドアニメ
 	if (m_blendNo != ANIME_NONE)
 	{
@@ -1354,6 +1436,7 @@ void Model::CalcBones(NodeIndex index, const DirectX::XMMATRIX parent)
 
 	// 子要素の姿勢を更新
 	Children::iterator it = node.children.begin();
+
 	// 条件 (it != node.children.end()) を満たす間繰り返す。各回で Bonesを算出する。
 	while (it != node.children.end())
 	{
@@ -1371,14 +1454,16 @@ void Model::LerpTransform(Transform* pOut, const Transform& a, const Transform& 
 		{ DirectX::XMLoadFloat4(&a.quaternion),	DirectX::XMLoadFloat4(&b.quaternion) },
 		{ DirectX::XMLoadFloat3(&a.scale),		DirectX::XMLoadFloat3(&b.scale) },
 	};
+
 	// iが3未満の範囲を順に処理する。各回で vec[i][0]を更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 3; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int i = 0; i < 3; ++i)
 	{
 		vec[i][0] = i == 1 ? DirectX::XMQuaternionSlerp(vec[i][0], vec[i][1], rate)
 			: DirectX::XMVectorLerp(vec[i][0], vec[i][1], rate);
 	}
+
 	DirectX::XMStoreFloat3(&pOut->translate, vec[0][0]);
 	DirectX::XMStoreFloat4(&pOut->quaternion, vec[1][0]);
 	DirectX::XMStoreFloat3(&pOut->scale, vec[2][0]);
 }
-

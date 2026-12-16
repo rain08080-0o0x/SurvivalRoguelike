@@ -23,6 +23,7 @@ SceneNaraku& NarakuGameSession::GetRuntime()
     {
         m_runtime = new SceneNaraku();
     }
+
     return *m_runtime;
 }
 
@@ -92,6 +93,7 @@ void NarakuGameSession::Shutdown()
 {
     delete m_runtime;
     m_runtime = nullptr;
+
     if (m_loadingRuntime != nullptr) m_loadingRuntime->m_progressReady = false;
     delete m_loadingRuntime;
     m_loadingRuntime = nullptr;

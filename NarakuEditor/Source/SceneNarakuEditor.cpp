@@ -110,6 +110,7 @@ namespace
     void SetMenuRadioState(HMENU menuBar, UINT commandId, const UINT* commandIds, int count)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // iがcount未満の範囲を順に処理する。各回で メニュー Check 状態を設定する。
         for (int i = 0; i < count; ++i)
         {
@@ -124,6 +125,7 @@ namespace
     std::wstring GetDirectoryPart(const wchar_t* path)
     {
         EDITOR_PROFILE_FUNCTION();
+
         if (path == nullptr || path[0] == L'\0')
         {
             return {};
@@ -172,6 +174,7 @@ void SceneNarakuEditor::ShowGeneratedPreviewWindow()
 bool SceneNarakuEditor::HandleNativeMenuCommand(unsigned int commandId)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // (commandId) に応じて メニュー 保存 マップ と メニュー 保存 マップ As と メニュー Open マップ と メニュー Create New マップ と メニュー Publish Maps などの処理を振り分ける。
     switch (commandId)
     {
@@ -195,6 +198,7 @@ bool SceneNarakuEditor::HandleNativeMenuCommand(unsigned int commandId)
         AppendOperationLog(m_lastIoMessage);
         return true;
     }
+
     case MenuRestorePublishedMaps:
     {
         // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
@@ -203,6 +207,7 @@ bool SceneNarakuEditor::HandleNativeMenuCommand(unsigned int commandId)
         AppendOperationLog(m_lastIoMessage);
         return true;
     }
+
     case MenuToggleGeneratedPreview:
         m_showGeneratedPreviewWindow = !m_showGeneratedPreviewWindow;
         return true;
@@ -358,6 +363,7 @@ bool SceneNarakuEditor::HandleNativeMenuCommand(unsigned int commandId)
 void SceneNarakuEditor::SyncNativeMenuState(HMENU menuBar) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (menuBar == nullptr)
     {
         return;
@@ -400,6 +406,7 @@ void SceneNarakuEditor::SyncNativeMenuState(HMENU menuBar) const
     };
     // selectedAlphaId は 選択 Alpha IDを保持し、SetMenuRadioState に渡すときに使う。
     UINT selectedAlphaId = MenuFrontAlpha030;
+
     if (m_frontLayerAlpha <= 0.22f) selectedAlphaId = MenuFrontAlpha015;
     else if (m_frontLayerAlpha <= 0.40f) selectedAlphaId = MenuFrontAlpha030;
     else if (m_frontLayerAlpha <= 0.62f) selectedAlphaId = MenuFrontAlpha050;
@@ -420,6 +427,7 @@ void SceneNarakuEditor::SyncNativeMenuState(HMENU menuBar) const
     };
     // selectedLimitId は 選択 上限 IDを保持し、SetMenuRadioState に渡すときに使う。
     UINT selectedLimitId = MenuDetailedLimit128;
+
     if (m_detailedFloorPreviewCellLimit <= 128) selectedLimitId = MenuDetailedLimit128;
     else if (m_detailedFloorPreviewCellLimit <= 256) selectedLimitId = MenuDetailedLimit256;
     else if (m_detailedFloorPreviewCellLimit <= 512) selectedLimitId = MenuDetailedLimit512;
@@ -548,6 +556,7 @@ void SceneNarakuEditor::UpdateCamera(float dt)
     // mouseWheelDeltaを用意する。
     // mouseWheelDelta は GetMouseWheelDelta から取得した mouse Wheel 差分。後続処理を続けられるか判定するために使う。
     const float mouseWheelDelta = GetMouseWheelDelta();
+
     if (allowMouseCamera && mouseWheelDelta != 0.0f)
     {
         m_cameraDistance -= mouseWheelDelta * std::max(1.0f, m_cameraDistance * 0.10f);
@@ -574,25 +583,30 @@ void SceneNarakuEditor::UpdateCamera(float dt)
             m_cameraTarget.x -= forwardX * moveSpeed;
             m_cameraTarget.z -= forwardZ * moveSpeed;
         }
+
         if (IsRawKeyPress('S'))
         {
             m_cameraTarget.x += forwardX * moveSpeed;
             m_cameraTarget.z += forwardZ * moveSpeed;
         }
+
         if (IsRawKeyPress('D'))
         {
             m_cameraTarget.x += rightX * moveSpeed;
             m_cameraTarget.z += rightZ * moveSpeed;
         }
+
         if (IsRawKeyPress('A'))
         {
             m_cameraTarget.x -= rightX * moveSpeed;
             m_cameraTarget.z -= rightZ * moveSpeed;
         }
+
         if (IsRawKeyPress('E'))
         {
             m_cameraTarget.y += moveSpeed;
         }
+
         if (IsRawKeyPress('Q'))
         {
             m_cameraTarget.y -= moveSpeed;
@@ -635,11 +649,13 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
         if (m_marqueeSelecting)
         {
             m_marqueeEnd = mousePos;
+
             if (!IsMouseLeftPress())
             {
                 ApplyMarqueeSelection();
                 m_marqueeSelecting = false;
             }
+
             return;
         }
 
@@ -670,6 +686,7 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
                 rope.bottomXZ.z += rope.topXZ.z - previousTop.z;
                 return;
             }
+
             m_draggingRopePosition = false;
         }
     }
@@ -686,6 +703,7 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
                 DragPointOnLayerPlane(m_mapData.miningPoints[m_selectedMiningPoint].xz, m_mapData.miningPoints[m_selectedMiningPoint].layerId);
                 return;
             }
+
             m_draggingMiningPointPosition = false;
         }
     }
@@ -701,6 +719,7 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
                 return;
             }
         }
+
         m_draggingLayerPointPosition = false;
     }
 
@@ -755,18 +774,22 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
             m_draggingLayerPointPosition = true;
             m_armLayerPointPlacement = false;
             DragPointOnLayerPlane(point->xz, point->layerId);
+
             if (m_autoFocusSelection)
             {
                 FocusSelection();
             }
+
             return;
         }
+
         m_armLayerPointPlacement = false;
     }
 
     // picked レイヤー 地点を用意する。
     // pickedLayerPoint は picked レイヤー 地点を保持し、条件を満たすか判定するために使う。
     LayerPointSelectionTarget pickedLayerPoint = LayerPointSelectionTarget::None;
+
     if (PickLayerPoint(mousePos, pickedLayerPoint))
     {
         if (pickedLayerPoint == m_selectedLayerPoint)
@@ -784,10 +807,12 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
         // 選択済み レイヤー 地点を更新する。
         m_selectedLayerPoint = pickedLayerPoint;
         m_armLayerPointPlacement = false;
+
         if (m_autoFocusSelection)
         {
             FocusSelection();
         }
+
         return;
     }
 
@@ -821,12 +846,14 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
             int gridX = -1;
             // gridZ は grid Z座標を保持し、条件を満たすか判定するために使う。
             int gridZ = -1;
+
             if (PickTerrainVertex(mousePos, gridX, gridZ))
             {
                 if (!ctrlPressed)
                 {
                     ClearMultiSelection();
                 }
+
                 m_selectedLayerPoint = LayerPointSelectionTarget::None;
                 m_armLayerPointPlacement = false;
                 m_selectedVertex.layerIndex = m_selectedLayer;
@@ -836,6 +863,7 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
                 m_selectedCell.cellX = ClampValue(gridX, 0, std::max(0, m_mapData.terrainLayers[m_selectedLayer].gridWidth - 2));
                 m_selectedCell.cellZ = ClampValue(gridZ, 0, std::max(0, m_mapData.terrainLayers[m_selectedLayer].gridHeight - 2));
                 AddSelectedVertex(m_selectedLayer, gridX, gridZ);
+
                 if (m_autoFocusSelection)
                 {
                     FocusSelection();
@@ -848,12 +876,14 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
             int cellX = -1;
             // cellZ は セル Z座標を保持し、条件を満たすか判定するために使う。
             int cellZ = -1;
+
             if (PickTerrainCell(mousePos, cellX, cellZ))
             {
                 if (!ctrlPressed)
                 {
                     ClearMultiSelection();
                 }
+
                 m_selectedLayerPoint = LayerPointSelectionTarget::None;
                 m_armLayerPointPlacement = false;
                 m_selectedCell.layerIndex = m_selectedLayer;
@@ -863,12 +893,14 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
                 m_selectedVertex.gridX = cellX;
                 m_selectedVertex.gridZ = cellZ;
                 AddSelectedCell(m_selectedLayer, cellX, cellZ);
+
                 if (m_autoFocusSelection)
                 {
                     FocusSelection();
                 }
             }
         }
+
         return;
     }
 
@@ -877,19 +909,23 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
     {
         // pickedRope は PickRope から取得した picked ロープ。後続処理を続けられるか判定するために使う。
         const int pickedRope = PickRope(mousePos);
+
         if (pickedRope >= 0)
         {
             m_editMode = EditMode::Rope;
+
             if (shiftPressed)
             {
                 AddSelectedRope(pickedRope);
                 m_selectedRope = pickedRope;
                 m_selectedLayerPoint = LayerPointSelectionTarget::None;
                 m_armLayerPointPlacement = false;
+
                 if (m_autoFocusSelection)
                 {
                     FocusSelection();
                 }
+
                 return;
             }
 
@@ -900,6 +936,7 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
                 {
                     AddSelectedRope(m_selectedRope);
                 }
+
                 PushUndoSnapshot();
                 m_draggingRopePosition = true;
                 NarakuMap::RopePoint& rope = m_mapData.ropes[m_selectedRope];
@@ -917,11 +954,13 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
             m_selectedRope = pickedRope;
             m_selectedLayerPoint = LayerPointSelectionTarget::None;
             m_armLayerPointPlacement = false;
+
             if (m_autoFocusSelection)
             {
                 FocusSelection();
             }
         }
+
         return;
     }
 
@@ -930,19 +969,23 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
     {
         // pickedPoint は PickMiningPoint から取得した picked 地点。後続処理を続けられるか判定するために使う。
         const int pickedPoint = PickMiningPoint(mousePos);
+
         if (pickedPoint >= 0)
         {
             m_editMode = EditMode::MiningPoint;
+
             if (shiftPressed)
             {
                 AddSelectedMiningPoint(pickedPoint);
                 m_selectedMiningPoint = pickedPoint;
                 m_selectedLayerPoint = LayerPointSelectionTarget::None;
                 m_armLayerPointPlacement = false;
+
                 if (m_autoFocusSelection)
                 {
                     FocusSelection();
                 }
+
                 return;
             }
 
@@ -953,6 +996,7 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
                 {
                     AddSelectedMiningPoint(m_selectedMiningPoint);
                 }
+
                 PushUndoSnapshot();
                 m_draggingMiningPointPosition = true;
                 DragPointOnLayerPlane(m_mapData.miningPoints[m_selectedMiningPoint].xz, m_mapData.miningPoints[m_selectedMiningPoint].layerId);
@@ -965,6 +1009,7 @@ void SceneNarakuEditor::UpdateSelectionAndEditing()
             m_selectedMiningPoint = pickedPoint;
             m_selectedLayerPoint = LayerPointSelectionTarget::None;
             m_armLayerPointPlacement = false;
+
             if (m_autoFocusSelection)
             {
                 FocusSelection();
@@ -984,6 +1029,7 @@ void SceneNarakuEditor::FocusSelection()
     {
         // point は GetSelectedLayerPoint から取得した 地点。後続処理を続けられるか判定するために使う。
         const NarakuMap::LayerPoint* point = GetSelectedLayerPoint();
+
         if (point != nullptr)
         {
             // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
@@ -1083,6 +1129,7 @@ std::wstring SceneNarakuEditor::MakeUniqueUntitledMapPath() const
     const std::wstring baseDirectory = GetDirectoryPart(NarakuMap::GetDefaultMapPath());
     // absoluteBaseDirectory は GetDirectoryPart から取得した absoluteBaseDirectory。後続の計算や参照に使う。
     const std::wstring absoluteBaseDirectory = GetDirectoryPart(NarakuMap::ResolveMapPathForFileSystem(NarakuMap::GetDefaultMapPath()).c_str());
+
     if (baseDirectory.empty())
     {
         return L"Untitled_01.json";
@@ -1098,6 +1145,7 @@ std::wstring SceneNarakuEditor::MakeUniqueUntitledMapPath() const
         const std::wstring candidate = baseDirectory + L"\\" + fileName;
         // absoluteCandidate は absoluteCandidateを保持し、条件を満たすか判定するために使う。
         const std::wstring absoluteCandidate = absoluteBaseDirectory + L"\\" + fileName;
+
         if (GetFileAttributesW(absoluteCandidate.c_str()) == INVALID_FILE_ATTRIBUTES)
         {
             return candidate;
@@ -1117,6 +1165,7 @@ bool SceneNarakuEditor::PromptMapPath(bool saveDialog, std::wstring& outPath) co
     wchar_t filePath[MAX_PATH] = {};
     // currentPath は GetCurrentMapPath から取得した 現在 パス。後続処理を続けられるか判定するために使う。
     const wchar_t* currentPath = NarakuMap::GetCurrentMapPath();
+
     if (currentPath != nullptr && currentPath[0] != L'\0')
     {
         // absoluteCurrentPath は ResolveMapPathForFileSystem から取得した absolute 現在 パス。wcsncpy_s に渡すときに使う。
@@ -1146,6 +1195,7 @@ bool SceneNarakuEditor::PromptMapPath(bool saveDialog, std::wstring& outPath) co
     // dialog 結果を用意する。
     // dialogResult は dialog 結果を保持し、条件を満たすか判定するために使う。
     const BOOL dialogResult = saveDialog ? GetSaveFileNameW(&ofn) : GetOpenFileNameW(&ofn);
+
     if (!dialogResult)
     {
         return false;
@@ -1165,6 +1215,7 @@ bool SceneNarakuEditor::SaveCurrentMap()
     std::string errorMessage;
     // savePath は GetCurrentMapPath から取得した 保存 パス。後続処理を続けられるか判定するために使う。
     const wchar_t* savePath = NarakuMap::GetCurrentMapPath();
+
     if (NarakuMap::SaveMap(savePath, m_mapData, &errorMessage))
     {
         m_lastIoMessage = u8"保存しました: " + WideToUtf8(savePath);
@@ -1185,6 +1236,7 @@ bool SceneNarakuEditor::SaveCurrentMapAs()
     EDITOR_PROFILE_FUNCTION();
     // selectedPath は 選択 パスを保持し、条件を満たすか判定するために使う。
     std::wstring selectedPath;
+
     if (!PromptMapPath(true, selectedPath))
     {
         m_lastIoMessage = u8"別名保存をキャンセルしました";
@@ -1198,11 +1250,13 @@ bool SceneNarakuEditor::SaveCurrentMapAs()
     NarakuMap::SetCurrentMapPath(selectedPath.c_str());
     // resolvedCurrentPath は ResolveMapPathForFileSystem から取得した resolved 現在 パス。後続処理を続けられるか判定するために使う。
     const std::wstring resolvedCurrentPath = NarakuMap::ResolveMapPathForFileSystem(NarakuMap::GetCurrentMapPath());
+
     if (_wcsicmp(selectedPathBefore.c_str(), resolvedCurrentPath.c_str()) != 0)
     {
         m_lastIoMessage = u8"保存先を Assets/Maps 配下へ正規化しました: " + WideToUtf8(NarakuMap::GetCurrentMapPath());
         AppendOperationLog(m_lastIoMessage);
     }
+
     return SaveCurrentMap();
 }
 
@@ -1213,6 +1267,7 @@ bool SceneNarakuEditor::LoadCurrentMap()
     EDITOR_PROFILE_FUNCTION();
     // errorMessage は エラー Messageを保持し、条件を満たすか判定するために使う。
     std::string errorMessage;
+
     if (NarakuMap::LoadMap(NarakuMap::GetCurrentMapPath(), m_mapData, &errorMessage))
     {
         EnsureSelectionValid();
@@ -1226,6 +1281,7 @@ bool SceneNarakuEditor::LoadCurrentMap()
 
     // マップ データを更新する。
     m_mapData = NarakuMap::CreateDefaultMap();
+
     // m_mapData.terrainLayersの要素数分を順に処理する。各回で Ensure レイヤー Heightsを処理する。Ensure レイヤー 頂点 Enabledを処理する。
     for (NarakuMap::TerrainLayer& layer : m_mapData.terrainLayers)
     {
@@ -1237,6 +1293,7 @@ bool SceneNarakuEditor::LoadCurrentMap()
     // 保存 Errorを用意する。
     // saveError は 保存 エラーを保持し、条件を満たすか判定するために使う。
     std::string saveError;
+
     if (NarakuMap::SaveMap(NarakuMap::GetCurrentMapPath(), m_mapData, &saveError))
     {
         EnsureSelectionValid();
@@ -1261,6 +1318,7 @@ bool SceneNarakuEditor::OpenMapByDialog()
     EDITOR_PROFILE_FUNCTION();
     // selectedPath は 選択 パスを保持し、条件を満たすか判定するために使う。
     std::wstring selectedPath;
+
     if (!PromptMapPath(false, selectedPath))
     {
         m_lastIoMessage = u8"読込をキャンセルしました";
@@ -1274,17 +1332,21 @@ bool SceneNarakuEditor::OpenMapByDialog()
     NarakuMap::SetCurrentMapPath(selectedPath.c_str());
     // resolvedCurrentPath は ResolveMapPathForFileSystem から取得した resolved 現在 パス。後続処理を続けられるか判定するために使う。
     const std::wstring resolvedCurrentPath = NarakuMap::ResolveMapPathForFileSystem(NarakuMap::GetCurrentMapPath());
+
     if (_wcsicmp(selectedPathBefore.c_str(), resolvedCurrentPath.c_str()) != 0)
     {
         m_lastIoMessage = u8"読込先を Assets/Maps 配下へ正規化しました: " + WideToUtf8(NarakuMap::GetCurrentMapPath());
         AppendOperationLog(m_lastIoMessage);
     }
+
     // loaded は loadedのフラグ。条件分岐の切り替えに使う。
     const bool loaded = LoadCurrentMap();
+
     if (loaded)
     {
         FocusSelection();
     }
+
     return loaded;
 }
 
@@ -1295,6 +1357,7 @@ void SceneNarakuEditor::CreateNewMap()
     EDITOR_PROFILE_FUNCTION();
     NarakuMap::SetCurrentMapPath(MakeUniqueUntitledMapPath().c_str());
     m_mapData = NarakuMap::CreateDefaultMap();
+
     // m_mapData.terrainLayersの要素数分を順に処理する。各回で Ensure レイヤー Heightsを処理する。Ensure レイヤー 頂点 Enabledを処理する。
     for (NarakuMap::TerrainLayer& layer : m_mapData.terrainLayers)
     {
@@ -1318,6 +1381,7 @@ void SceneNarakuEditor::CreateNewMap()
 void SceneNarakuEditor::EnsureSelectionValid()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_mapData.terrainLayers.empty())
     {
         m_selectedLayer = -1;
@@ -1342,10 +1406,12 @@ void SceneNarakuEditor::EnsureSelectionValid()
     // fallback レイヤー IDを用意する。
     // fallbackLayerId は fallback レイヤー IDを保持し、関連する処理で状態や値を参照するために使う。
     const int fallbackLayerId = m_mapData.terrainLayers[m_selectedLayer].id;
+
     if (NarakuMap::FindLayerIndexById(m_mapData, m_mapData.playerStartPoint.layerId) < 0)
     {
         m_mapData.playerStartPoint.layerId = fallbackLayerId;
     }
+
     if (NarakuMap::FindLayerIndexById(m_mapData, m_mapData.returnPoint.layerId) < 0)
     {
         m_mapData.returnPoint.layerId = fallbackLayerId;
@@ -1401,6 +1467,7 @@ void SceneNarakuEditor::EnsureSelectionValid()
 
     // & currentLayerを用意する。
     NarakuMap::TerrainLayer& currentLayer = m_mapData.terrainLayers[m_selectedLayer];
+
     if (m_selectedVertex.layerIndex < 0 ||
         m_selectedVertex.layerIndex >= ToInt(m_mapData.terrainLayers.size()))
     {
@@ -1414,15 +1481,19 @@ void SceneNarakuEditor::EnsureSelectionValid()
     {
         m_selectedVertex.gridX = ClampValue(m_selectedVertex.gridX, 0, std::max(0, currentLayer.gridWidth - 1));
         m_selectedVertex.gridZ = ClampValue(m_selectedVertex.gridZ, 0, std::max(0, currentLayer.gridHeight - 1));
+
         if (!NarakuMap::IsVertexEnabled(currentLayer, m_selectedVertex.gridX, m_selectedVertex.gridZ))
         {
             // foundEnabledVertex は found 有効 頂点のフラグ。対象の状態を表すために使う。
             bool foundEnabledVertex = false;
+
             // 継続条件 gridZ < currentLayer.gridHeight && !foundEnabledVertex を満たす間繰り返す。各回で m_selectedVertex.gridXを更新する。m_selectedVertex.gridZを更新する。
-            for (/* gridZ は grid Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int gridZ = 0; gridZ < currentLayer.gridHeight && !foundEnabledVertex; ++gridZ)
+            // gridZ は grid Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int gridZ = 0; gridZ < currentLayer.gridHeight && !foundEnabledVertex; ++gridZ)
             {
                 // gridXがcurrentLayer.gridWidth未満の範囲を順に処理する。各回で m_selectedVertex.gridXを更新する。m_selectedVertex.gridZを更新する。
-                for (/* gridX は grid X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int gridX = 0; gridX < currentLayer.gridWidth; ++gridX)
+                // gridX は grid X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+                for (int gridX = 0; gridX < currentLayer.gridWidth; ++gridX)
                 {
                     if (!NarakuMap::IsVertexEnabled(currentLayer, gridX, gridZ))
                     {
@@ -1466,6 +1537,7 @@ void SceneNarakuEditor::EnsureSelectionValid()
                 {
                     return true;
                 }
+
                 const NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[selection.layerIndex];
                 return selection.gridX < 0 || selection.gridX >= layer.gridWidth || selection.gridZ < 0 || selection.gridZ >= layer.gridHeight ||
                     !NarakuMap::IsVertexEnabled(layer, selection.gridX, selection.gridZ);
@@ -1483,6 +1555,7 @@ void SceneNarakuEditor::EnsureSelectionValid()
                 {
                     return true;
                 }
+
                 const NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[selection.layerIndex];
                 return selection.cellX < 0 || selection.cellX >= std::max(0, layer.gridWidth - 1) ||
                     selection.cellZ < 0 || selection.cellZ >= std::max(0, layer.gridHeight - 1);
@@ -1594,6 +1667,7 @@ void SceneNarakuEditor::DrawWorld()
 void SceneNarakuEditor::DrawEditorUi()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_showMapWindow)
     {
         DrawMapWindow();
@@ -1662,6 +1736,7 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
 {
     EDITOR_PROFILE_WINDOW(u8"15段階生成プレビュー");
     ImGui::SetNextWindowSize(ImVec2(430.0f, 330.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"15段階生成プレビュー", &m_showGeneratedPreviewWindow))
     {
         ImGui::End();
@@ -1678,12 +1753,15 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
     ImGui::Combo(u8"開始段階", &m_generatedPreviewSublayer, sublayers, 3);
     ImGui::SliderInt(u8"開始エリア番号", &m_generatedPreviewArea, 1, 4);
     ImGui::Checkbox(u8"開始・帰還地点のあるエリアでスポーン", &m_generatedPreviewSpawnAtReturnArea);
+
     if (m_generatedPreviewSpawnAtReturnArea)
     {
         ImGui::TextDisabled(u8"開始深度・段階・エリア番号の指定より優先されます。");
     }
+
     // areaModes は エリア Modesを保持し、条件を満たすか判定するために使う。
     const char* areaModes[] = { u8"ゲーム抽選（2または4）", "2", "4" };
+
     if (ImGui::BeginChild("PreviewAreaCounts", ImVec2(0.0f, 120.0f), true))
     {
         // stageが15未満の範囲を順に処理する。各回で IDを積む。Next アイテム 幅を設定する。
@@ -1696,6 +1774,7 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
             int& storedCount = m_generatedPreviewAreaCounts[static_cast<std::size_t>(stage)];
             // displayMode は display モードを保持し、条件を満たすか判定するために使う。
             int displayMode = storedCount == 2 ? 1 : (storedCount == 4 ? 2 : 0);
+
             if (ImGui::Combo("##count", &displayMode, areaModes, 3))
                 storedCount = displayMode == 1 ? 2 : (displayMode == 2 ? 4 : 0);
             ImGui::SameLine();
@@ -1703,6 +1782,7 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
             ImGui::PopID();
         }
     }
+
     ImGui::EndChild();
     ImGui::Separator();
 
@@ -1713,18 +1793,22 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
         const int selectedStage = (m_generatedPreviewDepth - 1) * 3 + m_generatedPreviewSublayer;
         // selectedAreaMode は 選択 エリア モードを保持し、条件を満たすか判定するために使う。
         const int selectedAreaMode = m_generatedPreviewAreaCounts[static_cast<std::size_t>(selectedStage)];
+
         if (selectedAreaMode > 0)
         {
             m_generatedPreviewArea = std::min(m_generatedPreviewArea, selectedAreaMode);
         }
+
         if (!m_generatedPreviewSeedFixed)
         {
             m_generatedPreviewSeed =
                 (static_cast<unsigned long long>(std::time(nullptr)) << 32) ^
                 static_cast<unsigned long long>(std::clock());
         }
+
         // config は configを保持し、条件を満たすか判定するために使う。
         std::ofstream config("Assets/Config/naraku_editor_preview.cfg", std::ios::trunc);
+
         if (!config)
         {
             m_lastIoMessage = u8"生成プレビュー設定を保存できません。";
@@ -1736,23 +1820,28 @@ void SceneNarakuEditor::DrawGeneratedPreviewWindow()
             config << "sublayer=" << m_generatedPreviewSublayer << '\n';
             config << "area=" << m_generatedPreviewArea << '\n';
             config << "spawnAtReturnArea=" << (m_generatedPreviewSpawnAtReturnArea ? 1 : 0) << '\n';
+
             // stageが15未満の範囲を順に処理する。
             for (int stage = 0; stage < 15; ++stage)
             {
                 config << "areaCount" << stage << '=' <<
                     m_generatedPreviewAreaCounts[static_cast<std::size_t>(stage)] << '\n';
             }
+
             config.close();
             TryLaunchPlaytest();
         }
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button(u8"シードをコピー"))
     {
         // seed は to_string から取得した seed。SetClipboardText に渡すときに使う。
         const std::string seed = std::to_string(m_generatedPreviewSeed);
         ImGui::SetClipboardText(seed.c_str());
     }
+
     ImGui::TextWrapped(u8"歩行確認中は敵が停止し、採掘・各資源消費・死亡・本番セーブ更新を無効化します。");
     ImGui::End();
 }
@@ -1765,6 +1854,7 @@ void SceneNarakuEditor::DrawMapWindow()
     EDITOR_PROFILE_WINDOW(u8"奈落塔地形エディタ");
     ImGui::SetNextWindowPos(ImVec2(20.0f, 20.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(420.0f, 420.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"奈落塔地形エディタ", &m_showMapWindow))
     {
         ImGui::End();
@@ -1818,13 +1908,16 @@ void SceneNarakuEditor::DrawMapWindow()
         ImGui::PushID(label);
         ImGui::Separator();
         ImGui::TextUnformatted(label);
+
         if (ImGui::Button(u8"選択してフォーカス", ImVec2(140.0f, 0.0f)))
         {
             m_selectedLayerPoint = target;
             m_armLayerPointPlacement = false;
             FocusSelection();
         }
+
         ImGui::SameLine();
+
         if (ImGui::Button(u8"3D配置", ImVec2(96.0f, 0.0f)))
         {
             m_selectedLayerPoint = target;
@@ -1837,10 +1930,12 @@ void SceneNarakuEditor::DrawMapWindow()
         // tempXZを用意する。
         // tempXZ は tempXZを保持し、条件を満たすか判定するために使う。
         NarakuMap::Vec2 tempXZ = point.xz;
+
         if (ImGui::InputFloat2(u8"位置XZ", &tempXZ.x, "%.2f"))
         {
             PushUndoSnapshot();
             point.xz = tempXZ;
+
             if (m_enablePositionSnap)
             {
                 ApplySnapToPoint(point.xz, point.layerId, m_snapToCellCenter);
@@ -1850,6 +1945,7 @@ void SceneNarakuEditor::DrawMapWindow()
         // プレビュー レイヤー Labelを用意する。
         // previewLayerLabel は to_string から取得した preview レイヤー Label。後続処理を続けられるか判定するために使う。
         const std::string previewLayerLabel = std::to_string(point.layerId);
+
         if (ImGui::BeginCombo(u8"所属レイヤー", previewLayerLabel.c_str()))
         {
             // m_mapData.terrainLayersの要素数分を順に処理する。各回で Undo_Snapshotを積む。point.layerIdを更新する。
@@ -1859,22 +1955,27 @@ void SceneNarakuEditor::DrawMapWindow()
                 const bool selected = (point.layerId == layer.id);
                 // comboLabel は comboLabelを保持し、条件を満たすか判定するために使う。
                 const std::string comboLabel = "Layer " + std::to_string(layer.id);
+
                 if (ImGui::Selectable(comboLabel.c_str(), selected))
                 {
                     PushUndoSnapshot();
                     point.layerId = layer.id;
+
                     if (m_enablePositionSnap)
                     {
                         ApplySnapToPoint(point.xz, point.layerId, m_snapToCellCenter);
                     }
                 }
+
                 if (selected)
                 {
                     ImGui::SetItemDefaultFocus();
                 }
             }
+
             ImGui::EndCombo();
         }
+
         ImGui::PopID();
     };
 
@@ -1888,6 +1989,7 @@ void SceneNarakuEditor::DrawMapWindow()
     // auto Fall 開始 高さを用意する。
     // autoFallStartHeight は auto Fall 開始 高さを保持し、条件を満たすか判定するために使う。
     float autoFallStartHeight = m_mapData.autoFallStartHeight;
+
     if (ImGui::SliderFloat(u8"自動落下開始高さ", &autoFallStartHeight, 0.10f, 3.00f, "%.2fm"))
     {
         PushUndoSnapshot();
@@ -1897,6 +1999,7 @@ void SceneNarakuEditor::DrawMapWindow()
     // & issuesを用意する。
     const std::vector<NarakuMap::ValidationIssue>& issues = GetValidationIssues();
     ImGui::Text(u8"検証結果: %d件", static_cast<int>(issues.size()));
+
     // issuesの要素数分を順に処理する。各回で TextColoredを処理する。
     for (const NarakuMap::ValidationIssue& issue : issues)
     {
@@ -1912,7 +2015,9 @@ void SceneNarakuEditor::DrawMapWindow()
     {
         SnapCameraToTopView();
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button(u8"プレイテスト起動", ImVec2(180.0f, 0.0f)))
     {
         TryLaunchPlaytest();
@@ -1930,6 +2035,7 @@ void SceneNarakuEditor::DrawDisplaySettingsWindow()
     EDITOR_PROFILE_WINDOW(u8"表示設定");
     ImGui::SetNextWindowPos(ImVec2(460.0f, 300.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(360.0f, 180.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"表示設定", &m_showDisplaySettingsWindow))
     {
         ImGui::End();
@@ -1955,6 +2061,7 @@ void SceneNarakuEditor::DrawLayerWindow()
     EDITOR_PROFILE_WINDOW(u8"レイヤー");
     ImGui::SetNextWindowPos(ImVec2(20.0f, 452.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(420.0f, 520.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"レイヤー", &m_showLayerWindow))
     {
         ImGui::End();
@@ -1975,6 +2082,7 @@ void SceneNarakuEditor::DrawLayerWindow()
 
     // Same 線を処理する。
     ImGui::SameLine();
+
     if (ImGui::Button(u8"選択レイヤー削除", ImVec2(150.0f, 0.0f)) && m_mapData.terrainLayers.size() > 1)
     {
         PushUndoSnapshot();
@@ -2007,6 +2115,7 @@ void SceneNarakuEditor::DrawLayerWindow()
             m_mapData.playerStartPoint.layerId = m_mapData.terrainLayers.front().id;
             m_mapData.playerStartPoint.xz = { 0.0f, 0.0f };
         }
+
         if (m_mapData.returnPoint.layerId == removeLayerId)
         {
             m_mapData.returnPoint.layerId = m_mapData.terrainLayers.front().id;
@@ -2022,8 +2131,10 @@ void SceneNarakuEditor::DrawLayerWindow()
 
     // Separatorを処理する。
     ImGui::Separator();
+
     // iがToInt(m_mapData.terrainLayers.size())未満の範囲を順に処理する。各回で snprintfを処理する。選択済み レイヤーを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < ToInt(m_mapData.terrainLayers.size()); ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int i = 0; i < ToInt(m_mapData.terrainLayers.size()); ++i)
     {
         const NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[i];
         // label は labelを保持し、条件を満たすか判定するために使う。
@@ -2072,14 +2183,17 @@ void SceneNarakuEditor::DrawLayerWindow()
     // 可視を用意する。
     // visible は 表示のフラグ。条件分岐の切り替えに使う。
     bool visible = layer.visible;
+
     if (ImGui::Checkbox(u8"表示", &visible))
     {
         PushUndoSnapshot();
         layer.visible = visible;
     }
+
     ImGui::SameLine();
     // locked は lockedのフラグ。条件分岐の切り替えに使う。
     bool locked = layer.locked;
+
     if (ImGui::Checkbox(u8"編集ロック", &locked))
     {
         PushUndoSnapshot();
@@ -2092,6 +2206,7 @@ void SceneNarakuEditor::DrawLayerWindow()
     // レイヤー IDを用意する。
     // layerId は レイヤー IDを保持し、処理結果として呼び出し元へ返す。
     int layerId = layer.id;
+
     if (ImGui::InputInt(u8"ID", &layerId))
     {
         PushUndoSnapshot();
@@ -2101,6 +2216,7 @@ void SceneNarakuEditor::DrawLayerWindow()
     // 中心を用意する。
     // center は 中心を保持し、条件を満たすか判定するために使う。
     NarakuMap::Vec2 center = layer.center;
+
     if (ImGui::InputFloat2(u8"中心XZ", &center.x, "%.2f"))
     {
         PushUndoSnapshot();
@@ -2110,6 +2226,7 @@ void SceneNarakuEditor::DrawLayerWindow()
     // レイヤー 深度を用意する。
     // layerDepth は レイヤー 深度を保持し、条件を満たすか判定するために使う。
     float layerDepth = layer.layerDepth;
+
     if (ImGui::InputFloat(u8"層深度", &layerDepth, 0.1f, 1.0f, "%.2f"))
     {
         PushUndoSnapshot();
@@ -2119,6 +2236,7 @@ void SceneNarakuEditor::DrawLayerWindow()
     // grid 幅を用意する。
     // gridWidth は grid 幅を保持し、条件を満たすか判定するために使う。
     int gridWidth = layer.gridWidth;
+
     if (ImGui::InputInt(u8"Grid Width", &gridWidth))
     {
         PushUndoSnapshot();
@@ -2131,6 +2249,7 @@ void SceneNarakuEditor::DrawLayerWindow()
     // grid 高さを用意する。
     // gridHeight は grid 高さを保持し、条件を満たすか判定するために使う。
     int gridHeight = layer.gridHeight;
+
     if (ImGui::InputInt(u8"Grid Height", &gridHeight))
     {
         PushUndoSnapshot();
@@ -2143,6 +2262,7 @@ void SceneNarakuEditor::DrawLayerWindow()
     // セル サイズを用意する。
     // cellSize は セル サイズを保持し、条件を満たすか判定するために使う。
     float cellSize = layer.cellSize;
+
     if (ImGui::InputFloat(u8"Cell Size", &cellSize, 0.1f, 1.0f, "%.2f"))
     {
         PushUndoSnapshot();
@@ -2160,13 +2280,16 @@ void SceneNarakuEditor::DrawLayerWindow()
     // テクスチャ IDを用意する。
     // textureId は ClampValue から取得した テクスチャ ID。後続処理を続けられるか判定するために使う。
     int textureId = ClampValue(layer.groundTextureId, 0, 3);
+
     if (ImGui::BeginCombo(u8"地面テクスチャ", GetGroundTextureLabel(textureId)))
     {
         // iが4未満の範囲を順に処理する。各回で Undo_Snapshotを積む。テクスチャ IDを更新する。
-        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 4; ++i)
+        // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int i = 0; i < 4; ++i)
         {
             // selected は 選択のフラグ。条件分岐の切り替えに使う。
             const bool selected = (textureId == i);
+
             if (ImGui::Selectable(GetGroundTextureLabel(i), selected))
             {
                 PushUndoSnapshot();
@@ -2175,22 +2298,27 @@ void SceneNarakuEditor::DrawLayerWindow()
                 NarakuMap::EnsureLayerCellGroundTextures(layer);
                 std::fill(layer.cellGroundTextureIds.begin(), layer.cellGroundTextureIds.end(), textureId);
             }
+
             if (selected)
             {
                 ImGui::SetItemDefaultFocus();
             }
         }
+
         ImGui::EndCombo();
     }
+
     layer.groundTextureId = textureId;
 
     // Separatorを処理する。
     ImGui::Separator();
+
     if (m_terrainEditTarget == TerrainEditTarget::Vertex)
     {
         ImGui::Text(u8"選択頂点: (%d, %d)", m_selectedVertex.gridX, m_selectedVertex.gridZ);
         // vertexHeight は GetVertexHeight から取得した 頂点 高さ。後続処理を続けられるか判定するために使う。
         float vertexHeight = NarakuMap::GetVertexHeight(layer, m_selectedVertex.gridX, m_selectedVertex.gridZ);
+
         if (ImGui::InputFloat(u8"頂点高さY", &vertexHeight, 0.05f, 0.25f, "%.2f"))
         {
             PushUndoSnapshot();
@@ -2199,9 +2327,11 @@ void SceneNarakuEditor::DrawLayerWindow()
 
         // Textを処理する。
         ImGui::Text(u8"複数選択頂点数: %d", m_multiSelectedVertices.empty() ? 1 : ToInt(m_multiSelectedVertices.size()));
+
         if (ImGui::Button(u8"頂点を0に戻す", ImVec2(110.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             if (m_multiSelectedVertices.empty())
             {
                 NarakuMap::SetVertexHeight(layer, m_selectedVertex.gridX, m_selectedVertex.gridZ, 0.0f);
@@ -2219,30 +2349,39 @@ void SceneNarakuEditor::DrawLayerWindow()
                 }
             }
         }
+
         ImGui::SameLine();
+
         if (ImGui::Button(u8"選択頂点を+0.25m", ImVec2(140.0f, 0.0f)))
         {
             PushUndoSnapshot();
             ApplyHeightDeltaToSelectedVertices(0.25f);
         }
+
         ImGui::SameLine();
+
         if (ImGui::Button(u8"選択頂点を-0.25m", ImVec2(140.0f, 0.0f)))
         {
             PushUndoSnapshot();
             ApplyHeightDeltaToSelectedVertices(-0.25f);
         }
+
         if (ImGui::Button(u8"選択頂点削除", ImVec2(140.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             if (!DeleteSelectedTerrainVertices() && !m_undoStack.empty())
             {
                 m_undoStack.pop_back();
             }
         }
+
         ImGui::SameLine();
+
         if (ImGui::Button(u8"無効頂点を復活", ImVec2(140.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             if (!RestoreSelectedTerrainGeometry() && !m_undoStack.empty())
             {
                 m_undoStack.pop_back();
@@ -2262,6 +2401,7 @@ void SceneNarakuEditor::DrawLayerWindow()
         // セル Average 高さを用意する。
         // cellAverageHeight は GetSelectedCellAverageHeight から取得した セル Average 高さ。後続処理を続けられるか判定するために使う。
         float cellAverageHeight = GetSelectedCellAverageHeight(layer);
+
         if (ImGui::InputFloat(u8"面平均高さY", &cellAverageHeight, 0.05f, 0.25f, "%.2f"))
         {
             PushUndoSnapshot();
@@ -2276,24 +2416,31 @@ void SceneNarakuEditor::DrawLayerWindow()
             PushUndoSnapshot();
             ApplyHeightDeltaToSelectedCells(0.25f);
         }
+
         ImGui::SameLine();
+
         if (ImGui::Button(u8"面を-0.25m", ImVec2(110.0f, 0.0f)))
         {
             PushUndoSnapshot();
             ApplyHeightDeltaToSelectedCells(-0.25f);
         }
+
         ImGui::SameLine();
+
         if (ImGui::Button(u8"選択面削除", ImVec2(110.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             if (!DeleteSelectedTerrainCells() && !m_undoStack.empty())
             {
                 m_undoStack.pop_back();
             }
         }
+
         if (ImGui::Button(u8"選択面を復活", ImVec2(110.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             if (!RestoreSelectedTerrainGeometry() && !m_undoStack.empty())
             {
                 m_undoStack.pop_back();
@@ -2319,10 +2466,12 @@ void SceneNarakuEditor::DrawLayerWindow()
 
         // TextUnformattedを処理する。
         ImGui::TextUnformatted(u8"セル属性");
+
         if (removed)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.25f, 1.0f), u8"このセルは削除済みです");
         }
+
         // cellFlagsChanged は セル フラグ Changedのフラグ。条件分岐の切り替えに使う。
         bool cellFlagsChanged = false;
         cellFlagsChanged |= ImGui::Checkbox(u8"歩行不可", &blocked);
@@ -2336,6 +2485,7 @@ void SceneNarakuEditor::DrawLayerWindow()
         // new フラグを用意する。
         // newFlags は new フラグを保持し、SetCellAttributeFlags に渡すときに使う。
         std::uint32_t newFlags = NarakuMap::CellAttributeNone;
+
         if (blocked) newFlags |= NarakuMap::CellAttributeBlocked;
         if (cliffEdge) newFlags |= NarakuMap::CellAttributeCliffEdge;
         if (dropAllowed) newFlags |= NarakuMap::CellAttributeDropAllowed;
@@ -2346,6 +2496,7 @@ void SceneNarakuEditor::DrawLayerWindow()
         {
             PushUndoSnapshot();
         }
+
         if (m_multiSelectedCells.empty())
         {
             NarakuMap::SetCellAttributeFlags(layer, cellX, cellZ, newFlags);
@@ -2366,11 +2517,13 @@ void SceneNarakuEditor::DrawLayerWindow()
 
     // Same 線を処理する。
     ImGui::SameLine();
+
     if (ImGui::Button(u8"全頂点を0に戻す", ImVec2(130.0f, 0.0f)))
     {
         PushUndoSnapshot();
         std::fill(layer.heights.begin(), layer.heights.end(), 0.0f);
     }
+
     ImGui::EndDisabled();
 
     // Endを処理する。
@@ -2385,6 +2538,7 @@ void SceneNarakuEditor::DrawRopeWindow()
     EDITOR_PROFILE_WINDOW(u8"ロープ");
     ImGui::SetNextWindowPos(ImVec2(900.0f, 20.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(360.0f, 320.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"ロープ", &m_showRopeWindow))
     {
         ImGui::End();
@@ -2403,7 +2557,9 @@ void SceneNarakuEditor::DrawRopeWindow()
         AppendOperationLog(u8"ロープを追加しました。");
         FocusSelection();
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button(u8"選択ロープ削除", ImVec2(130.0f, 0.0f)))
     {
         PushUndoSnapshot();
@@ -2412,8 +2568,10 @@ void SceneNarakuEditor::DrawRopeWindow()
 
     // Separatorを処理する。
     ImGui::Separator();
+
     // iがToInt(m_mapData.ropes.size())未満の範囲を順に処理する。各回で snprintfを処理する。edit モードを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < ToInt(m_mapData.ropes.size()); ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int i = 0; i < ToInt(m_mapData.ropes.size()); ++i)
     {
         const NarakuMap::RopePoint& rope = m_mapData.ropes[i];
         // label は labelを保持し、条件を満たすか判定するために使う。
@@ -2421,9 +2579,11 @@ void SceneNarakuEditor::DrawRopeWindow()
         std::snprintf(label, sizeof(label), u8"Rope %d (Top %d / Bottom %d)", i, rope.topLayerId, rope.bottomLayerId);
         // selected は 選択のフラグ。条件分岐の切り替えに使う。
         const bool selected = IsRopeMultiSelected(i) || m_selectedRope == i;
+
         if (ImGui::Selectable(label, selected))
         {
             m_editMode = EditMode::Rope;
+
             if (ImGui::GetIO().KeyShift)
             {
                 AddSelectedRope(i);
@@ -2433,6 +2593,7 @@ void SceneNarakuEditor::DrawRopeWindow()
                 ClearMultiSelection();
                 AddSelectedRope(i);
             }
+
             m_selectedRope = i;
             FocusSelection();
         }
@@ -2457,10 +2618,12 @@ void SceneNarakuEditor::DrawRopeWindow()
     NarakuMap::RopePoint& rope = m_mapData.ropes[m_selectedRope];
     // topXZ は topXZを保持し、条件を満たすか判定するために使う。
     NarakuMap::Vec2 topXZ = rope.topXZ;
+
     if (ImGui::InputFloat2(u8"上端位置XZ", &topXZ.x, "%.2f"))
     {
         PushUndoSnapshot();
         rope.topXZ = topXZ;
+
         if (m_enablePositionSnap)
         {
             ApplySnapToPoint(rope.topXZ, rope.topLayerId, m_snapToCellCenter);
@@ -2470,10 +2633,12 @@ void SceneNarakuEditor::DrawRopeWindow()
     // bottomXZを用意する。
     // bottomXZ は bottomXZを保持し、条件を満たすか判定するために使う。
     NarakuMap::Vec2 bottomXZ = rope.bottomXZ;
+
     if (ImGui::InputFloat2(u8"下端位置XZ", &bottomXZ.x, "%.2f"))
     {
         PushUndoSnapshot();
         rope.bottomXZ = bottomXZ;
+
         if (m_enablePositionSnap)
         {
             ApplySnapToPoint(rope.bottomXZ, rope.bottomLayerId, m_snapToCellCenter);
@@ -2490,20 +2655,24 @@ void SceneNarakuEditor::DrawRopeWindow()
             const bool selected = (rope.topLayerId == layer.id);
             // label は labelを保持し、条件を満たすか判定するために使う。
             const std::string label = "Layer " + std::to_string(layer.id);
+
             if (ImGui::Selectable(label.c_str(), selected))
             {
                 PushUndoSnapshot();
                 rope.topLayerId = layer.id;
+
                 if (m_enablePositionSnap)
                 {
                     ApplySnapToPoint(rope.topXZ, rope.topLayerId, m_snapToCellCenter);
                 }
             }
+
             if (selected)
             {
                 ImGui::SetItemDefaultFocus();
             }
         }
+
         ImGui::EndCombo();
     }
 
@@ -2517,20 +2686,24 @@ void SceneNarakuEditor::DrawRopeWindow()
             const bool selected = (rope.bottomLayerId == layer.id);
             // label は labelを保持し、条件を満たすか判定するために使う。
             const std::string label = "Layer " + std::to_string(layer.id);
+
             if (ImGui::Selectable(label.c_str(), selected))
             {
                 PushUndoSnapshot();
                 rope.bottomLayerId = layer.id;
+
                 if (m_enablePositionSnap)
                 {
                     ApplySnapToPoint(rope.bottomXZ, rope.bottomLayerId, m_snapToCellCenter);
                 }
             }
+
             if (selected)
             {
                 ImGui::SetItemDefaultFocus();
             }
         }
+
         ImGui::EndCombo();
     }
 
@@ -2539,9 +2712,11 @@ void SceneNarakuEditor::DrawRopeWindow()
     {
         ImGui::Separator();
         ImGui::TextUnformatted(u8"複数選択一括反映");
+
         if (ImGui::Button(u8"主選択の上下端位置を一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み Ropesの要素数分を順に処理する。各回で m_mapData.ropes[ropeIndex].topXZを更新する。m_mapData.ropes[ropeIndex].bottomXZを更新する。
             for (const int ropeIndex : m_multiSelectedRopes)
             {
@@ -2549,8 +2724,10 @@ void SceneNarakuEditor::DrawRopeWindow()
                 {
                     continue;
                 }
+
                 m_mapData.ropes[ropeIndex].topXZ = rope.topXZ;
                 m_mapData.ropes[ropeIndex].bottomXZ = rope.bottomXZ;
+
                 if (m_enablePositionSnap)
                 {
                     ApplySnapToPoint(m_mapData.ropes[ropeIndex].topXZ, m_mapData.ropes[ropeIndex].topLayerId, m_snapToCellCenter);
@@ -2558,9 +2735,11 @@ void SceneNarakuEditor::DrawRopeWindow()
                 }
             }
         }
+
         if (ImGui::Button(u8"主選択の上層レイヤーを一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み Ropesの要素数分を順に処理する。各回で m_mapData.ropes[ropeIndex].topLayerIdを更新する。Snap To 地点を反映する。
             for (const int ropeIndex : m_multiSelectedRopes)
             {
@@ -2568,16 +2747,20 @@ void SceneNarakuEditor::DrawRopeWindow()
                 {
                     continue;
                 }
+
                 m_mapData.ropes[ropeIndex].topLayerId = rope.topLayerId;
+
                 if (m_enablePositionSnap)
                 {
                     ApplySnapToPoint(m_mapData.ropes[ropeIndex].topXZ, m_mapData.ropes[ropeIndex].topLayerId, m_snapToCellCenter);
                 }
             }
         }
+
         if (ImGui::Button(u8"主選択の下層レイヤーを一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み Ropesの要素数分を順に処理する。各回で m_mapData.ropes[ropeIndex].bottomLayerIdを更新する。Snap To 地点を反映する。
             for (const int ropeIndex : m_multiSelectedRopes)
             {
@@ -2585,7 +2768,9 @@ void SceneNarakuEditor::DrawRopeWindow()
                 {
                     continue;
                 }
+
                 m_mapData.ropes[ropeIndex].bottomLayerId = rope.bottomLayerId;
+
                 if (m_enablePositionSnap)
                 {
                     ApplySnapToPoint(m_mapData.ropes[ropeIndex].bottomXZ, m_mapData.ropes[ropeIndex].bottomLayerId, m_snapToCellCenter);
@@ -2606,6 +2791,7 @@ void SceneNarakuEditor::DrawMiningWindow()
     EDITOR_PROFILE_WINDOW(u8"採掘ポイント");
     ImGui::SetNextWindowPos(ImVec2(900.0f, 352.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(380.0f, 380.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"採掘ポイント", &m_showMiningWindow))
     {
         ImGui::End();
@@ -2624,7 +2810,9 @@ void SceneNarakuEditor::DrawMiningWindow()
         AppendOperationLog(u8"採掘ポイントを追加しました。");
         FocusSelection();
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button(u8"選択ポイント削除", ImVec2(130.0f, 0.0f)))
     {
         PushUndoSnapshot();
@@ -2633,8 +2821,10 @@ void SceneNarakuEditor::DrawMiningWindow()
 
     // Separatorを処理する。
     ImGui::Separator();
+
     // iがToInt(m_mapData.miningPoints.size())未満の範囲を順に処理する。各回で snprintfを処理する。edit モードを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < ToInt(m_mapData.miningPoints.size()); ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int i = 0; i < ToInt(m_mapData.miningPoints.size()); ++i)
     {
         const NarakuMap::MiningPoint& point = m_mapData.miningPoints[i];
         // label は labelを保持し、条件を満たすか判定するために使う。
@@ -2642,9 +2832,11 @@ void SceneNarakuEditor::DrawMiningWindow()
         std::snprintf(label, sizeof(label), u8"Point %d (Layer %d / Type %d)%s", i, point.layerId, point.visualType, point.enabled ? "" : " [Disabled]");
         // selected は 選択のフラグ。条件分岐の切り替えに使う。
         const bool selected = IsMiningPointMultiSelected(i) || m_selectedMiningPoint == i;
+
         if (ImGui::Selectable(label, selected))
         {
             m_editMode = EditMode::MiningPoint;
+
             if (ImGui::GetIO().KeyShift)
             {
                 AddSelectedMiningPoint(i);
@@ -2654,6 +2846,7 @@ void SceneNarakuEditor::DrawMiningWindow()
                 ClearMultiSelection();
                 AddSelectedMiningPoint(i);
             }
+
             m_selectedMiningPoint = i;
             FocusSelection();
         }
@@ -2678,10 +2871,12 @@ void SceneNarakuEditor::DrawMiningWindow()
     NarakuMap::MiningPoint& point = m_mapData.miningPoints[m_selectedMiningPoint];
     // pointXZ は 地点 XZを保持し、条件を満たすか判定するために使う。
     NarakuMap::Vec2 pointXZ = point.xz;
+
     if (ImGui::InputFloat2(u8"位置XZ", &pointXZ.x, "%.2f"))
     {
         PushUndoSnapshot();
         point.xz = pointXZ;
+
         if (m_enablePositionSnap)
         {
             ApplySnapToPoint(point.xz, point.layerId, m_snapToCellCenter);
@@ -2691,16 +2886,19 @@ void SceneNarakuEditor::DrawMiningWindow()
     // visualTypeを用意する。
     // visualType は visualTypeを保持し、条件を満たすか判定するために使う。
     int visualType = point.visualType;
+
     if (ImGui::InputInt(u8"見た目種別", &visualType))
     {
         PushUndoSnapshot();
         point.visualType = ClampValue(visualType, 0, 3);
     }
+
     point.visualType = ClampValue(point.visualType, 0, 3);
 
     // discoveredを用意する。
     // discovered は discoveredのフラグ。条件分岐の切り替えに使う。
     bool discovered = point.discovered;
+
     if (ImGui::Checkbox(u8"初期発見済み", &discovered))
     {
         PushUndoSnapshot();
@@ -2710,14 +2908,17 @@ void SceneNarakuEditor::DrawMiningWindow()
     // enabledを用意する。
     // enabled は 有効のフラグ。条件分岐の切り替えに使う。
     bool enabled = point.enabled;
+
     if (ImGui::Checkbox(u8"有効", &enabled))
     {
         PushUndoSnapshot();
         point.enabled = enabled;
     }
+
     ImGui::SameLine();
     // respawnCandidate は respawnCandidateのフラグ。条件分岐の切り替えに使う。
     bool respawnCandidate = point.respawnCandidate;
+
     if (ImGui::Checkbox(u8"再出現候補", &respawnCandidate))
     {
         PushUndoSnapshot();
@@ -2728,6 +2929,7 @@ void SceneNarakuEditor::DrawMiningWindow()
     // relicNameBuffer は relic 名前 バッファを保持し、条件を満たすか判定するために使う。
     char relicNameBuffer[128] = {};
     std::snprintf(relicNameBuffer, sizeof(relicNameBuffer), "%s", point.relicName.c_str());
+
     if (ImGui::InputText(u8"旧器名", relicNameBuffer, sizeof(relicNameBuffer)))
     {
         PushUndoSnapshot();
@@ -2744,20 +2946,24 @@ void SceneNarakuEditor::DrawMiningWindow()
             const bool selected = (point.layerId == layer.id);
             // label は labelを保持し、条件を満たすか判定するために使う。
             const std::string label = "Layer " + std::to_string(layer.id);
+
             if (ImGui::Selectable(label.c_str(), selected))
             {
                 PushUndoSnapshot();
                 point.layerId = layer.id;
+
                 if (m_enablePositionSnap)
                 {
                     ApplySnapToPoint(point.xz, point.layerId, m_snapToCellCenter);
                 }
             }
+
             if (selected)
             {
                 ImGui::SetItemDefaultFocus();
             }
         }
+
         ImGui::EndCombo();
     }
 
@@ -2766,9 +2972,11 @@ void SceneNarakuEditor::DrawMiningWindow()
     {
         ImGui::Separator();
         ImGui::TextUnformatted(u8"複数選択一括反映");
+
         if (ImGui::Button(u8"位置XZを一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み 採掘 Pointsの要素数分を順に処理する。各回で m_mapData.miningPoints[pointIndex].xzを更新する。Snap To 地点を反映する。
             for (const int pointIndex : m_multiSelectedMiningPoints)
             {
@@ -2776,16 +2984,20 @@ void SceneNarakuEditor::DrawMiningWindow()
                 {
                     continue;
                 }
+
                 m_mapData.miningPoints[pointIndex].xz = point.xz;
+
                 if (m_enablePositionSnap)
                 {
                     ApplySnapToPoint(m_mapData.miningPoints[pointIndex].xz, m_mapData.miningPoints[pointIndex].layerId, m_snapToCellCenter);
                 }
             }
         }
+
         if (ImGui::Button(u8"見た目種別を一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み 採掘 Pointsの要素数分を順に処理する。各回で m_mapData.miningPoints[pointIndex].visualTypeを更新する。
             for (const int pointIndex : m_multiSelectedMiningPoints)
             {
@@ -2793,12 +3005,15 @@ void SceneNarakuEditor::DrawMiningWindow()
                 {
                     continue;
                 }
+
                 m_mapData.miningPoints[pointIndex].visualType = point.visualType;
             }
         }
+
         if (ImGui::Button(u8"初期発見済みを一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み 採掘 Pointsの要素数分を順に処理する。各回で m_mapData.miningPoints[pointIndex].discoveredを更新する。
             for (const int pointIndex : m_multiSelectedMiningPoints)
             {
@@ -2806,12 +3021,15 @@ void SceneNarakuEditor::DrawMiningWindow()
                 {
                     continue;
                 }
+
                 m_mapData.miningPoints[pointIndex].discovered = point.discovered;
             }
         }
+
         if (ImGui::Button(u8"有効 / 再出現候補を一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み 採掘 Pointsの要素数分を順に処理する。各回で m_mapData.miningPoints[pointIndex].enabledを更新する。m_mapData.miningPoints[pointIndex].respawnCandidateを更新する。
             for (const int pointIndex : m_multiSelectedMiningPoints)
             {
@@ -2819,13 +3037,16 @@ void SceneNarakuEditor::DrawMiningWindow()
                 {
                     continue;
                 }
+
                 m_mapData.miningPoints[pointIndex].enabled = point.enabled;
                 m_mapData.miningPoints[pointIndex].respawnCandidate = point.respawnCandidate;
             }
         }
+
         if (ImGui::Button(u8"旧器名を一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み 採掘 Pointsの要素数分を順に処理する。各回で m_mapData.miningPoints[pointIndex].relicNameを更新する。
             for (const int pointIndex : m_multiSelectedMiningPoints)
             {
@@ -2833,12 +3054,15 @@ void SceneNarakuEditor::DrawMiningWindow()
                 {
                     continue;
                 }
+
                 m_mapData.miningPoints[pointIndex].relicName = point.relicName;
             }
         }
+
         if (ImGui::Button(u8"所属レイヤーを一括反映", ImVec2(-1.0f, 0.0f)))
         {
             PushUndoSnapshot();
+
             // multi 選択済み 採掘 Pointsの要素数分を順に処理する。各回で m_mapData.miningPoints[pointIndex].layerIdを更新する。Snap To 地点を反映する。
             for (const int pointIndex : m_multiSelectedMiningPoints)
             {
@@ -2846,7 +3070,9 @@ void SceneNarakuEditor::DrawMiningWindow()
                 {
                     continue;
                 }
+
                 m_mapData.miningPoints[pointIndex].layerId = point.layerId;
+
                 if (m_enablePositionSnap)
                 {
                     ApplySnapToPoint(m_mapData.miningPoints[pointIndex].xz, m_mapData.miningPoints[pointIndex].layerId, m_snapToCellCenter);
@@ -2867,11 +3093,13 @@ void SceneNarakuEditor::DrawHelpWindow()
     EDITOR_PROFILE_WINDOW(u8"操作説明");
     ImGui::SetNextWindowPos(ImVec2(390.0f, 560.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(560.0f, 170.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"操作説明", &m_showHelpWindow))
     {
         ImGui::End();
         return;
     }
+
     ImGui::Text(u8"Alt + 左ドラッグ: Orbit");
     ImGui::Text(u8"中ドラッグ: Pan");
     ImGui::Text(u8"ホイール: Zoom");
@@ -2890,11 +3118,13 @@ void SceneNarakuEditor::DrawFeatureWindow()
     EDITOR_PROFILE_WINDOW(u8"機能紹介");
     ImGui::SetNextWindowPos(ImVec2(390.0f, 20.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(280.0f, 260.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"機能紹介", &m_showFeatureWindow))
     {
         ImGui::End();
         return;
     }
+
     ImGui::TextUnformatted(u8"地形");
     ImGui::BulletText(u8"頂点 / 面の高さ編集");
     ImGui::BulletText(u8"面削除と面復活");
@@ -2924,6 +3154,7 @@ void SceneNarakuEditor::DrawInspectorWindow()
     EDITOR_PROFILE_WINDOW(u8"インスペクタ");
     ImGui::SetNextWindowPos(ImVec2(1288.0f, 20.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(300.0f, 280.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"インスペクタ", &m_showInspectorWindow))
     {
         ImGui::End();
@@ -2958,9 +3189,11 @@ void SceneNarakuEditor::DrawInspectorWindow()
             ImGui::Text(u8"主選択セル: L%d (%d, %d)", m_selectedCell.layerIndex, m_selectedCell.cellX, m_selectedCell.cellZ);
             ImGui::Text(u8"複数選択セル数: %d", cellCount);
         }
+
         if (ImGui::Button(u8"複数選択をクリア", ImVec2(150.0f, 0.0f)))
         {
             ClearMultiSelection();
+
             if (m_terrainEditTarget == TerrainEditTarget::Vertex)
             {
                 AddSelectedVertex(m_selectedVertex.layerIndex, m_selectedVertex.gridX, m_selectedVertex.gridZ);
@@ -2975,9 +3208,11 @@ void SceneNarakuEditor::DrawInspectorWindow()
     {
         ImGui::Text(u8"主選択ロープ: %d", m_selectedRope);
         ImGui::Text(u8"複数選択ロープ数: %d", m_multiSelectedRopes.empty() ? ((m_selectedRope >= 0) ? 1 : 0) : ToInt(m_multiSelectedRopes.size()));
+
         if (ImGui::Button(u8"ロープ複数選択をクリア", ImVec2(170.0f, 0.0f)))
         {
             ClearMultiSelection();
+
             if (m_selectedRope >= 0)
             {
                 AddSelectedRope(m_selectedRope);
@@ -2988,9 +3223,11 @@ void SceneNarakuEditor::DrawInspectorWindow()
     {
         ImGui::Text(u8"主選択採掘ポイント: %d", m_selectedMiningPoint);
         ImGui::Text(u8"複数選択採掘ポイント数: %d", m_multiSelectedMiningPoints.empty() ? ((m_selectedMiningPoint >= 0) ? 1 : 0) : ToInt(m_multiSelectedMiningPoints.size()));
+
         if (ImGui::Button(u8"採掘ポイント複数選択をクリア", ImVec2(210.0f, 0.0f)))
         {
             ClearMultiSelection();
+
             if (m_selectedMiningPoint >= 0)
             {
                 AddSelectedMiningPoint(m_selectedMiningPoint);
@@ -3003,7 +3240,9 @@ void SceneNarakuEditor::DrawInspectorWindow()
     {
         FocusSelection();
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button(u8"プレイテスト起動", ImVec2(120.0f, 0.0f)))
     {
         TryLaunchPlaytest();
@@ -3015,15 +3254,18 @@ void SceneNarakuEditor::DrawInspectorWindow()
     ImGui::Checkbox(u8"床プレビュー", &m_showFloorPreview);
     ImGui::SameLine();
     ImGui::Checkbox(u8"グリッド線", &m_showGridLines);
+
     if (m_showGridLines)
     {
         ImGui::Checkbox(u8"全グリッド線", &m_showFullGridLines);
     }
+
     if (m_showFloorPreview)
     {
         ImGui::Checkbox(u8"高精細床プレビュー", &m_useDetailedFloorPreview);
         ImGui::SliderInt(u8"高精細セル上限", &m_detailedFloorPreviewCellLimit, 64, 4096);
     }
+
     ImGui::Checkbox(u8"ロープ", &m_showRopePreview);
     ImGui::SameLine();
     ImGui::Checkbox(u8"採掘ポイント", &m_showMiningPreview);
@@ -3050,13 +3292,16 @@ void SceneNarakuEditor::DrawOperationLogWindow()
     EDITOR_PROFILE_WINDOW(u8"操作ログ");
     ImGui::SetNextWindowPos(ImVec2(1288.0f, 320.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(300.0f, 320.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"操作ログ", &m_showOperationLogWindow))
     {
         ImGui::End();
         return;
     }
+
     ImGui::Checkbox(u8"末尾へ自動追従", &m_autoScrollOperationLog);
     ImGui::SameLine();
+
     if (ImGui::Button(u8"クリア", ImVec2(70.0f, 0.0f)))
     {
         m_operationLogs.clear();
@@ -3066,15 +3311,18 @@ void SceneNarakuEditor::DrawOperationLogWindow()
     // Separatorを処理する。
     ImGui::Separator();
     ImGui::BeginChild("OperationLogList", ImVec2(0.0f, 0.0f), true);
+
     // m_operationLogsの要素数分を順に処理する。各回で TextWrappedを処理する。
     for (const std::string& logLine : m_operationLogs)
     {
         ImGui::TextWrapped("%s", logLine.c_str());
     }
+
     if (m_autoScrollOperationLog && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 20.0f)
     {
         ImGui::SetScrollHereY(1.0f);
     }
+
     ImGui::EndChild();
     ImGui::End();
 }
@@ -3083,6 +3331,7 @@ void SceneNarakuEditor::DrawOperationLogWindow()
 bool SceneNarakuEditor::TryLaunchPlaytest()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (SaveCurrentMap())
     {
         m_lastIoMessage = u8"保存成功。プレイテストを起動します。";
@@ -3104,6 +3353,7 @@ bool SceneNarakuEditor::TryLaunchPlaytest()
 void SceneNarakuEditor::DrawTransientPopups()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_openIoErrorPopup)
     {
         ImGui::OpenPopup(u8"プレイテスト起動失敗");
@@ -3116,10 +3366,12 @@ void SceneNarakuEditor::DrawTransientPopups()
         EDITOR_PROFILE_WINDOW(u8"プレイテスト起動失敗");
         ImGui::TextWrapped("%s", m_modalErrorMessage.c_str());
         ImGui::Spacing();
+
         if (ImGui::Button(u8"閉じる", ImVec2(120.0f, 0.0f)))
         {
             ImGui::CloseCurrentPopup();
         }
+
         ImGui::EndPopup();
     }
 }
@@ -3129,6 +3381,7 @@ void SceneNarakuEditor::DrawTransientPopups()
 void SceneNarakuEditor::DrawMarqueeOverlay()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (!m_marqueeSelecting)
     {
         return;
@@ -3170,6 +3423,7 @@ void SceneNarakuEditor::DrawVertexGizmo()
     const NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[m_selectedVertex.layerIndex];
     // base は baseを保持し、AddLine に渡すときに使う。
     XMFLOAT3 base = {};
+
     if (m_terrainEditTarget == TerrainEditTarget::Face)
     {
         // cellX は セル X座標を保持し、GetSelectedCellCoords に渡すときに使う。
@@ -3212,6 +3466,7 @@ void SceneNarakuEditor::DrawVertexGizmo()
 void SceneNarakuEditor::DrawTerrainLayer(const NarakuMap::TerrainLayer& layer, int layerIndex)
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (!layer.visible)
     {
         return;
@@ -3238,10 +3493,12 @@ void SceneNarakuEditor::DrawTerrainLayer(const NarakuMap::TerrainLayer& layer, i
     }
 
     // cellZがlayer.gridHeight - 1未満の範囲を順に処理する。各回で 地形 セル プレビューを描画する。a.yを更新する。
-    for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < layer.gridHeight - 1; ++cellZ)
+    // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int cellZ = 0; cellZ < layer.gridHeight - 1; ++cellZ)
     {
         // cellXがlayer.gridWidth - 1未満の範囲を順に処理する。各回で 地形 セル プレビューを描画する。a.yを更新する。
-        for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
+        // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
         {
             if (IsCellRemoved(layer, cellX, cellZ))
             {
@@ -3297,14 +3554,17 @@ void SceneNarakuEditor::DrawTerrainLayer(const NarakuMap::TerrainLayer& layer, i
                 {
                     Geometory::AddLine(a, b, wireColor);
                 }
+
                 if (drawLeftEdge)
                 {
                     Geometory::AddLine(c, a, wireColor);
                 }
+
                 if (drawBottomEdge)
                 {
                     Geometory::AddLine(d, c, wireColor);
                 }
+
                 if (drawRightEdge)
                 {
                     Geometory::AddLine(b, d, wireColor);
@@ -3337,6 +3597,7 @@ void SceneNarakuEditor::DrawTerrainLayer(const NarakuMap::TerrainLayer& layer, i
             {
                 continue;
             }
+
             // pos は GetVertexWorldPosition から取得した 位置。AddLine に渡すときに使う。
             const XMFLOAT3 pos = GetVertexWorldPosition(layer, selection.gridX, selection.gridZ);
             // color は 色を保持し、AddLine に渡すときに使う。
@@ -3360,6 +3621,7 @@ void SceneNarakuEditor::DrawTerrainLayer(const NarakuMap::TerrainLayer& layer, i
             {
                 continue;
             }
+
             // a は GetVertexWorldPosition から取得した a。AddLine に渡すときに使う。
             const XMFLOAT3 a = GetVertexWorldPosition(layer, selection.cellX, selection.cellZ);
             // b は GetVertexWorldPosition から取得した b。AddLine に渡すときに使う。
@@ -3461,6 +3723,7 @@ void SceneNarakuEditor::DrawHoveredVertexHighlight()
     int hoverGridX = -1;
     // hoverGridZ は hover Grid Z座標を保持し、条件を満たすか判定するために使う。
     int hoverGridZ = -1;
+
     if (!PickTerrainVertex(GetMousePosition(), hoverGridX, hoverGridZ))
     {
         return;
@@ -3516,10 +3779,12 @@ void SceneNarakuEditor::DrawStartAndReturnPoints()
     {
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = FindLayerIndexById(point.layerId);
+
         if (layerIndex < 0 || !m_mapData.terrainLayers[layerIndex].visible)
         {
             return;
         }
+
         // depth は 深度を保持し、ToWorldY に渡すときに使う。
         const float depth = m_mapData.terrainLayers[layerIndex].layerDepth;
         // base は baseを保持し、AddLine に渡すときに使う。
@@ -3544,14 +3809,18 @@ void SceneNarakuEditor::DrawStartAndReturnPoints()
 void SceneNarakuEditor::DrawBoundaryOverlay(const NarakuMap::TerrainLayer& layer) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // cellZがlayer.gridHeight - 1未満の範囲を順に処理する。各回で 色を更新する。a.yを更新する。
-    for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < layer.gridHeight - 1; ++cellZ)
+    // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int cellZ = 0; cellZ < layer.gridHeight - 1; ++cellZ)
     {
         // cellXがlayer.gridWidth - 1未満の範囲を順に処理する。各回で 色を更新する。a.yを更新する。
-        for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
+        // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
         {
             // flags は GetCellAttributeFlags から取得した フラグ。後続処理を続けられるか判定するために使う。
             const std::uint32_t flags = NarakuMap::GetCellAttributeFlags(layer, cellX, cellZ);
+
             if (flags == NarakuMap::CellAttributeNone)
             {
                 continue;
@@ -3560,6 +3829,7 @@ void SceneNarakuEditor::DrawBoundaryOverlay(const NarakuMap::TerrainLayer& layer
             // 色を用意する。
             // color は 色を保持し、AddLine に渡すときに使う。
             XMFLOAT4 color = { 0.90f, 0.50f, 0.20f, 0.90f };
+
             if ((flags & NarakuMap::CellAttributeRemoved) != 0u)
             {
                 color = { 0.95f, 0.35f, 0.12f, 0.95f };
@@ -3613,6 +3883,7 @@ void SceneNarakuEditor::DrawRopes()
         const int topIndex = FindLayerIndexById(rope.topLayerId);
         // bottomIndex は bottom インデックスを保持し、配列や一覧の参照位置を指定する。
         const int bottomIndex = FindLayerIndexById(rope.bottomLayerId);
+
         if (topIndex < 0 || bottomIndex < 0)
         {
             continue;
@@ -3631,10 +3902,12 @@ void SceneNarakuEditor::DrawRopes()
         // ロープ 色を用意する。
         // ropeColor は XMFLOAT4 から取得した ロープ 色。AddLine に渡すときに使う。
         XMFLOAT4 ropeColor = XMFLOAT4(0.92f, 0.64f, 0.18f, 1.0f);
+
         if (IsRopeMultiSelected(i))
         {
             ropeColor = XMFLOAT4(0.35f, 0.88f, 1.00f, 1.0f);
         }
+
         if (i == m_selectedRope)
         {
             ropeColor = XMFLOAT4(1.0f, 0.82f, 0.22f, 1.0f);
@@ -3652,12 +3925,14 @@ void SceneNarakuEditor::DrawRopes()
 void SceneNarakuEditor::DrawMiningPoints()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // iがToInt(m_mapData.miningPoints.size())未満の範囲を順に処理する。各回で 色を更新する。デバッグ Box3 Dを描画する。
     for (int i = 0; i < ToInt(m_mapData.miningPoints.size()); ++i)
     {
         const NarakuMap::MiningPoint& point = m_mapData.miningPoints[i];
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = FindLayerIndexById(point.layerId);
+
         if (layerIndex < 0 || !m_mapData.terrainLayers[layerIndex].visible)
         {
             continue;
@@ -3680,10 +3955,12 @@ void SceneNarakuEditor::DrawMiningPoints()
         {
             color = { 0.45f, 0.45f, 0.45f, 1.0f };
         }
+
         if (IsMiningPointMultiSelected(i))
         {
             color = { 0.30f, 0.90f, 1.00f, 1.0f };
         }
+
         if (i == m_selectedMiningPoint)
         {
             color = { 1.00f, 0.36f, 0.22f, 1.0f };
@@ -3842,6 +4119,7 @@ DirectX::XMFLOAT2 SceneNarakuEditor::GetLayerFloorSize(const NarakuMap::TerrainL
 void SceneNarakuEditor::GetSelectedCellCoords(const NarakuMap::TerrainLayer& layer, int& outCellX, int& outCellZ) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_selectedCell.layerIndex == m_selectedLayer)
     {
         outCellX = ClampValue(m_selectedCell.cellX, 0, std::max(0, layer.gridWidth - 2));
@@ -3891,6 +4169,7 @@ void SceneNarakuEditor::ApplyHeightDeltaToCell(NarakuMap::TerrainLayer& layer, i
 void SceneNarakuEditor::ApplyHeightDeltaToSelectedVertices(float deltaHeight)
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_multiSelectedVertices.empty())
     {
         if (m_selectedVertex.layerIndex >= 0 && m_selectedVertex.layerIndex < ToInt(m_mapData.terrainLayers.size()))
@@ -3898,6 +4177,7 @@ void SceneNarakuEditor::ApplyHeightDeltaToSelectedVertices(float deltaHeight)
             NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[m_selectedVertex.layerIndex];
             NarakuMap::SetVertexHeight(layer, m_selectedVertex.gridX, m_selectedVertex.gridZ, NarakuMap::GetVertexHeight(layer, m_selectedVertex.gridX, m_selectedVertex.gridZ) + deltaHeight);
         }
+
         return;
     }
 
@@ -3917,6 +4197,7 @@ void SceneNarakuEditor::ApplyHeightDeltaToSelectedVertices(float deltaHeight)
 void SceneNarakuEditor::ApplyHeightDeltaToSelectedCells(float deltaHeight)
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_multiSelectedCells.empty())
     {
         if (m_selectedCell.layerIndex >= 0 && m_selectedCell.layerIndex < ToInt(m_mapData.terrainLayers.size()))
@@ -3924,6 +4205,7 @@ void SceneNarakuEditor::ApplyHeightDeltaToSelectedCells(float deltaHeight)
             NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[m_selectedCell.layerIndex];
             ApplyHeightDeltaToCell(layer, m_selectedCell.cellX, m_selectedCell.cellZ, deltaHeight);
         }
+
         return;
     }
 
@@ -3954,6 +4236,7 @@ void SceneNarakuEditor::ClearMultiSelection()
 void SceneNarakuEditor::AddSelectedVertex(int layerIndex, int gridX, int gridZ)
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (layerIndex < 0 || layerIndex >= ToInt(m_mapData.terrainLayers.size()))
     {
         return;
@@ -3973,6 +4256,7 @@ void SceneNarakuEditor::AddSelectedVertex(int layerIndex, int gridX, int gridZ)
             return;
         }
     }
+
     m_multiSelectedVertices.push_back({ layerIndex, gridX, gridZ });
 }
 
@@ -3981,6 +4265,7 @@ void SceneNarakuEditor::AddSelectedVertex(int layerIndex, int gridX, int gridZ)
 void SceneNarakuEditor::AddSelectedCell(int layerIndex, int cellX, int cellZ)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // multi 選択済み Cellsの要素数分を順に処理する。
     for (const CellSelection& selection : m_multiSelectedCells)
     {
@@ -3989,6 +4274,7 @@ void SceneNarakuEditor::AddSelectedCell(int layerIndex, int cellX, int cellZ)
             return;
         }
     }
+
     m_multiSelectedCells.push_back({ layerIndex, cellX, cellZ });
 }
 
@@ -3997,6 +4283,7 @@ void SceneNarakuEditor::AddSelectedCell(int layerIndex, int cellX, int cellZ)
 void SceneNarakuEditor::AddSelectedRope(int ropeIndex)
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (ropeIndex < 0 || ropeIndex >= ToInt(m_mapData.ropes.size()))
     {
         return;
@@ -4017,6 +4304,7 @@ void SceneNarakuEditor::AddSelectedRope(int ropeIndex)
 void SceneNarakuEditor::AddSelectedMiningPoint(int pointIndex)
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (pointIndex < 0 || pointIndex >= ToInt(m_mapData.miningPoints.size()))
     {
         return;
@@ -4037,6 +4325,7 @@ void SceneNarakuEditor::AddSelectedMiningPoint(int pointIndex)
 bool SceneNarakuEditor::IsVertexMultiSelected(int layerIndex, int gridX, int gridZ) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // multi 選択済み 頂点一覧の要素数分を順に処理する。
     for (const VertexSelection& selection : m_multiSelectedVertices)
     {
@@ -4045,6 +4334,7 @@ bool SceneNarakuEditor::IsVertexMultiSelected(int layerIndex, int gridX, int gri
             return true;
         }
     }
+
     return false;
 }
 
@@ -4053,6 +4343,7 @@ bool SceneNarakuEditor::IsVertexMultiSelected(int layerIndex, int gridX, int gri
 bool SceneNarakuEditor::IsCellMultiSelected(int layerIndex, int cellX, int cellZ) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // multi 選択済み Cellsの要素数分を順に処理する。
     for (const CellSelection& selection : m_multiSelectedCells)
     {
@@ -4061,6 +4352,7 @@ bool SceneNarakuEditor::IsCellMultiSelected(int layerIndex, int cellX, int cellZ
             return true;
         }
     }
+
     return false;
 }
 
@@ -4095,6 +4387,7 @@ bool SceneNarakuEditor::CanDeleteCell(
     const std::vector<CellSelection>& removingCells) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (cellX < 0 || cellZ < 0 || cellX >= layer.gridWidth - 1 || cellZ >= layer.gridHeight - 1)
     {
         return false;
@@ -4132,6 +4425,7 @@ bool SceneNarakuEditor::CanDeleteCell(
                 return true;
             }
         }
+
         return false;
     };
 
@@ -4146,6 +4440,7 @@ bool SceneNarakuEditor::CanDeleteCell(
 bool SceneNarakuEditor::CanDeleteVertex(const NarakuMap::TerrainLayer& layer, int gridX, int gridZ) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (!NarakuMap::IsVertexEnabled(layer, gridX, gridZ))
     {
         return false;
@@ -4167,6 +4462,7 @@ bool SceneNarakuEditor::CanDeleteVertex(const NarakuMap::TerrainLayer& layer, in
         const int cellX = gridX + adjacentOffsets[offsetIndex][0];
         // cellZ は セル Z座標を保持し、条件を満たすか判定するために使う。
         const int cellZ = gridZ + adjacentOffsets[offsetIndex][1];
+
         if (cellX < 0 || cellZ < 0 || cellX >= layer.gridWidth - 1 || cellZ >= layer.gridHeight - 1)
         {
             continue;
@@ -4218,10 +4514,12 @@ void SceneNarakuEditor::ApplyMarqueeSelection()
             {
                 // screen は screenを保持し、条件を満たすか判定するために使う。
                 XMFLOAT2 screen = {};
+
                 if (!ProjectWorldToScreen(GetVertexWorldPosition(layer, gridX, gridZ), screen))
                 {
                     continue;
                 }
+
                 if (screen.x >= minX && screen.x <= maxX && screen.y >= minY && screen.y <= maxY)
                 {
                     AddSelectedVertex(m_selectedLayer, gridX, gridZ);
@@ -4259,10 +4557,12 @@ void SceneNarakuEditor::ApplyMarqueeSelection()
                     (p00.z + p10.z + p01.z + p11.z) * 0.25f);
                 // screen は screenを保持し、条件を満たすか判定するために使う。
                 XMFLOAT2 screen = {};
+
                 if (!ProjectWorldToScreen(center, screen))
                 {
                     continue;
                 }
+
                 if (screen.x >= minX && screen.x <= maxX && screen.y >= minY && screen.y <= maxY)
                 {
                     AddSelectedCell(m_selectedLayer, cellX, cellZ);
@@ -4292,6 +4592,7 @@ void SceneNarakuEditor::ApplySnapToPoint(NarakuMap::Vec2& pointXZ, int layerId, 
     EDITOR_PROFILE_FUNCTION();
     // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
     const int layerIndex = FindLayerIndexById(layerId);
+
     if (layerIndex < 0 || layerIndex >= ToInt(m_mapData.terrainLayers.size()))
     {
         return;
@@ -4360,6 +4661,7 @@ bool SceneNarakuEditor::ProjectMouseToLayerPlane(POINT mousePos, float layerDept
     const XMVECTOR direction = farPoint - nearPoint;
     // directionY は XMVectorGetY から取得した 方向 Y座標。後続処理を続けられるか判定するために使う。
     const float directionY = XMVectorGetY(direction);
+
     if (std::fabs(directionY) < 0.0001f)
     {
         return false;
@@ -4370,6 +4672,7 @@ bool SceneNarakuEditor::ProjectMouseToLayerPlane(POINT mousePos, float layerDept
     const float planeY = ToWorldY(layerDepth, 0.0f);
     // t は tを保持し、条件を満たすか判定するために使う。
     const float t = (planeY - XMVectorGetY(nearPoint)) / directionY;
+
     if (t < 0.0f)
     {
         return false;
@@ -4390,6 +4693,7 @@ void SceneNarakuEditor::DragPointOnLayerPlane(NarakuMap::Vec2& pointXZ, int laye
     EDITOR_PROFILE_FUNCTION();
     // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
     const int layerIndex = FindLayerIndexById(layerId);
+
     if (layerIndex < 0 || layerIndex >= ToInt(m_mapData.terrainLayers.size()))
     {
         return;
@@ -4398,6 +4702,7 @@ void SceneNarakuEditor::DragPointOnLayerPlane(NarakuMap::Vec2& pointXZ, int laye
     // projected 地点を用意する。
     // projectedPoint は projected 地点を保持し、条件を満たすか判定するために使う。
     NarakuMap::Vec2 projectedPoint = {};
+
     if (!ProjectMouseToLayerPlane(GetMousePosition(), m_mapData.terrainLayers[layerIndex].layerDepth, projectedPoint))
     {
         return;
@@ -4405,6 +4710,7 @@ void SceneNarakuEditor::DragPointOnLayerPlane(NarakuMap::Vec2& pointXZ, int laye
 
     // 地点 XZを更新する。
     pointXZ = projectedPoint;
+
     if (m_enablePositionSnap)
     {
         ApplySnapToPoint(pointXZ, layerId, m_snapToCellCenter);
@@ -4462,10 +4768,12 @@ bool SceneNarakuEditor::PickTerrainVertex(POINT mousePos, int& outGridX, int& ou
     bool found = false;
 
     // gridZがlayer.gridHeight未満の範囲を順に処理する。各回で best 距離を更新する。outGridXを更新する。
-    for (/* gridZ は grid Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int gridZ = 0; gridZ < layer.gridHeight; ++gridZ)
+    // gridZ は grid Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int gridZ = 0; gridZ < layer.gridHeight; ++gridZ)
     {
         // gridXがlayer.gridWidth未満の範囲を順に処理する。各回で best 距離を更新する。outGridXを更新する。
-        for (/* gridX は grid X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int gridX = 0; gridX < layer.gridWidth; ++gridX)
+        // gridX は grid X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int gridX = 0; gridX < layer.gridWidth; ++gridX)
         {
             if (!NarakuMap::IsVertexEnabled(layer, gridX, gridZ))
             {
@@ -4475,6 +4783,7 @@ bool SceneNarakuEditor::PickTerrainVertex(POINT mousePos, int& outGridX, int& ou
             // screenを用意する。
             // screen は screenを保持し、条件を満たすか判定するために使う。
             XMFLOAT2 screen = {};
+
             if (!ProjectWorldToScreen(GetVertexWorldPosition(layer, gridX, gridZ), screen))
             {
                 continue;
@@ -4487,6 +4796,7 @@ bool SceneNarakuEditor::PickTerrainVertex(POINT mousePos, int& outGridX, int& ou
             const float dy = static_cast<float>(mousePos.y) - screen.y;
             // distance は Length2D から取得した 距離。後続処理を続けられるか判定するために使う。
             const float distance = Length2D(dx, dy);
+
             if (distance < bestDistance)
             {
                 bestDistance = distance;
@@ -4506,6 +4816,7 @@ bool SceneNarakuEditor::PickTerrainVertex(POINT mousePos, int& outGridX, int& ou
 bool SceneNarakuEditor::PickTerrainCell(POINT mousePos, int& outCellX, int& outCellZ) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_selectedLayer < 0 || m_selectedLayer >= ToInt(m_mapData.terrainLayers.size()))
     {
         return false;
@@ -4513,6 +4824,7 @@ bool SceneNarakuEditor::PickTerrainCell(POINT mousePos, int& outCellX, int& outC
 
     // & layerを用意する。
     const NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[m_selectedLayer];
+
     if (layer.gridWidth < 2 || layer.gridHeight < 2)
     {
         return false;
@@ -4525,10 +4837,12 @@ bool SceneNarakuEditor::PickTerrainCell(POINT mousePos, int& outCellX, int& outC
     bool found = false;
 
     // cellZがlayer.gridHeight - 1未満の範囲を順に処理する。各回で best 距離を更新する。out セル Xを更新する。
-    for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < layer.gridHeight - 1; ++cellZ)
+    // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int cellZ = 0; cellZ < layer.gridHeight - 1; ++cellZ)
     {
         // cellXがlayer.gridWidth - 1未満の範囲を順に処理する。各回で best 距離を更新する。out セル Xを更新する。
-        for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
+        // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
         {
             // p00 は GetVertexWorldPosition から取得した p00。後続の計算や参照に使う。
             const XMFLOAT3 p00 = GetVertexWorldPosition(layer, cellX, cellZ);
@@ -4547,6 +4861,7 @@ bool SceneNarakuEditor::PickTerrainCell(POINT mousePos, int& outCellX, int& outC
             // screenを用意する。
             // screen は screenを保持し、条件を満たすか判定するために使う。
             XMFLOAT2 screen = {};
+
             if (!ProjectWorldToScreen(center, screen))
             {
                 continue;
@@ -4559,6 +4874,7 @@ bool SceneNarakuEditor::PickTerrainCell(POINT mousePos, int& outCellX, int& outC
             const float dy = static_cast<float>(mousePos.y) - screen.y;
             // distance は Length2D から取得した 距離。後続処理を続けられるか判定するために使う。
             const float distance = Length2D(dx, dy);
+
             if (distance < bestDistance)
             {
                 bestDistance = distance;
@@ -4584,14 +4900,17 @@ int SceneNarakuEditor::PickRope(POINT mousePos) const
     float bestDistance = kPickThresholdPx;
     // bestIndex は best インデックスを保持し、一覧から対象を特定するために使う。
     int bestIndex = -1;
+
     // iがToInt(m_mapData.ropes.size())未満の範囲を順に処理する。各回で best 距離を更新する。best インデックスを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < ToInt(m_mapData.ropes.size()); ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int i = 0; i < ToInt(m_mapData.ropes.size()); ++i)
     {
         const NarakuMap::RopePoint& rope = m_mapData.ropes[i];
         // topIndex は top インデックスを保持し、配列や一覧の参照位置を指定する。
         const int topIndex = FindLayerIndexById(rope.topLayerId);
         // bottomIndex は bottom インデックスを保持し、配列や一覧の参照位置を指定する。
         const int bottomIndex = FindLayerIndexById(rope.bottomLayerId);
+
         if (topIndex < 0 || bottomIndex < 0)
         {
             continue;
@@ -4619,12 +4938,14 @@ int SceneNarakuEditor::PickRope(POINT mousePos) const
         const float dy = static_cast<float>(mousePos.y) - screen.y;
         // distance は Length2D から取得した 距離。後続処理を続けられるか判定するために使う。
         const float distance = Length2D(dx, dy);
+
         if (distance < bestDistance)
         {
             bestDistance = distance;
             bestIndex = i;
         }
     }
+
     return bestIndex;
 }
 
@@ -4639,12 +4960,15 @@ int SceneNarakuEditor::PickMiningPoint(POINT mousePos) const
     float bestDistance = kPickThresholdPx;
     // bestIndex は best インデックスを保持し、一覧から対象を特定するために使う。
     int bestIndex = -1;
+
     // iがToInt(m_mapData.miningPoints.size())未満の範囲を順に処理する。各回で best 距離を更新する。best インデックスを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < ToInt(m_mapData.miningPoints.size()); ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int i = 0; i < ToInt(m_mapData.miningPoints.size()); ++i)
     {
         const NarakuMap::MiningPoint& point = m_mapData.miningPoints[i];
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = FindLayerIndexById(point.layerId);
+
         if (layerIndex < 0)
         {
             continue;
@@ -4655,6 +4979,7 @@ int SceneNarakuEditor::PickMiningPoint(POINT mousePos) const
         XMFLOAT2 screen = {};
         // focusPos は focus 位置を保持し、条件を満たすか判定するために使う。
         const XMFLOAT3 focusPos(point.xz.x, ToWorldY(m_mapData.terrainLayers[layerIndex].layerDepth, 0.4f), point.xz.z);
+
         if (!ProjectWorldToScreen(focusPos, screen))
         {
             continue;
@@ -4667,12 +4992,14 @@ int SceneNarakuEditor::PickMiningPoint(POINT mousePos) const
         const float dy = static_cast<float>(mousePos.y) - screen.y;
         // distance は Length2D から取得した 距離。後続処理を続けられるか判定するために使う。
         const float distance = Length2D(dx, dy);
+
         if (distance < bestDistance)
         {
             bestDistance = distance;
             bestIndex = i;
         }
     }
+
     return bestIndex;
 }
 
@@ -4697,6 +5024,7 @@ bool SceneNarakuEditor::IsMouseNearSelectedVertexHandle(POINT mousePos) const
     const XMFLOAT3 handle = { vertex.x, vertex.y + 2.0f, vertex.z };
     // screen は screenを保持し、条件を満たすか判定するために使う。
     XMFLOAT2 screen = {};
+
     if (!ProjectWorldToScreen(handle, screen))
     {
         return false;
@@ -4715,6 +5043,7 @@ bool SceneNarakuEditor::IsMouseNearSelectedVertexHandle(POINT mousePos) const
 bool SceneNarakuEditor::IsMouseNearSelectedCellHandle(POINT mousePos) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_selectedCell.layerIndex < 0 ||
         m_selectedCell.layerIndex >= ToInt(m_mapData.terrainLayers.size()))
     {
@@ -4723,6 +5052,7 @@ bool SceneNarakuEditor::IsMouseNearSelectedCellHandle(POINT mousePos) const
 
     // & layerを用意する。
     const NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[m_selectedCell.layerIndex];
+
     if (layer.gridWidth < 2 || layer.gridHeight < 2)
     {
         return false;
@@ -4751,6 +5081,7 @@ bool SceneNarakuEditor::IsMouseNearSelectedCellHandle(POINT mousePos) const
     // screenを用意する。
     // screen は screenを保持し、条件を満たすか判定するために使う。
     XMFLOAT2 screen = {};
+
     if (!ProjectWorldToScreen(handle, screen))
     {
         return false;
@@ -4785,6 +5116,7 @@ float SceneNarakuEditor::GetFocusDepth() const
     {
         // bottomIndex は bottom インデックスを保持し、配列や一覧の参照位置を指定する。
         const int bottomIndex = FindLayerIndexById(m_mapData.ropes[m_selectedRope].bottomLayerId);
+
         if (bottomIndex >= 0)
         {
             return m_mapData.terrainLayers[bottomIndex].layerDepth;
@@ -4798,6 +5130,7 @@ float SceneNarakuEditor::GetFocusDepth() const
     {
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = FindLayerIndexById(m_mapData.miningPoints[m_selectedMiningPoint].layerId);
+
         if (layerIndex >= 0)
         {
             return m_mapData.terrainLayers[layerIndex].layerDepth;
@@ -4813,6 +5146,7 @@ float SceneNarakuEditor::GetFocusDepth() const
 float SceneNarakuEditor::GetLayerAlpha(const NarakuMap::TerrainLayer& layer, int layerIndex) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (layerIndex == m_selectedLayer)
     {
         return (layer.layerDepth < GetFocusDepth()) ? m_frontLayerAlpha : 0.32f;
@@ -4863,6 +5197,7 @@ std::string SceneNarakuEditor::WideToUtf8(const wchar_t* text) const
     // requiredを用意する。
     // required は WideCharToMultiByte から取得した required。後続処理を続けられるか判定するために使う。
     const int required = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+
     if (required <= 1)
     {
         return {};
@@ -4880,6 +5215,7 @@ std::string SceneNarakuEditor::WideToUtf8(const wchar_t* text) const
 void SceneNarakuEditor::AppendOperationLog(const std::string& message)
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (message.empty())
     {
         return;
@@ -4887,6 +5223,7 @@ void SceneNarakuEditor::AppendOperationLog(const std::string& message)
 
     // push_backを処理する。
     m_operationLogs.push_back(message);
+
     if (m_operationLogs.size() > 120)
     {
         m_operationLogs.erase(m_operationLogs.begin(), m_operationLogs.begin() + (m_operationLogs.size() - 120));
@@ -4904,11 +5241,13 @@ void SceneNarakuEditor::InvalidateValidationCache()
 const std::vector<NarakuMap::ValidationIssue>& SceneNarakuEditor::GetValidationIssues()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_validationDirty)
     {
         m_cachedValidationIssues = NarakuMap::ValidateMapData(m_mapData);
         m_validationDirty = false;
     }
+
     return m_cachedValidationIssues;
 }
 
@@ -4916,6 +5255,7 @@ const std::vector<NarakuMap::ValidationIssue>& SceneNarakuEditor::GetValidationI
 bool SceneNarakuEditor::ShouldDrawDetailedFloorPreview(const NarakuMap::TerrainLayer& layer, int layerIndex) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (!m_showFloorPreview || !m_useDetailedFloorPreview)
     {
         return false;
@@ -4947,6 +5287,7 @@ int SceneNarakuEditor::FindLayerIndexById(int layerId) const
             return i;
         }
     }
+
     return -1;
 }
 
@@ -4955,6 +5296,7 @@ int SceneNarakuEditor::FindLayerIndexById(int layerId) const
 NarakuMap::LayerPoint* SceneNarakuEditor::GetSelectedLayerPoint()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // (m_selectedLayerPoint) に応じて LayerPointSelectionTarget::PlayerStart と LayerPointSelectionTarget::ReturnPoint と 既定値 などの処理を振り分ける。
     switch (m_selectedLayerPoint)
     {
@@ -4971,6 +5313,7 @@ NarakuMap::LayerPoint* SceneNarakuEditor::GetSelectedLayerPoint()
 const NarakuMap::LayerPoint* SceneNarakuEditor::GetSelectedLayerPoint() const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // (m_selectedLayerPoint) に応じて LayerPointSelectionTarget::PlayerStart と LayerPointSelectionTarget::ReturnPoint と 既定値 などの処理を振り分ける。
     switch (m_selectedLayerPoint)
     {
@@ -4997,6 +5340,7 @@ bool SceneNarakuEditor::PickLayerPoint(POINT mousePos, LayerPointSelectionTarget
     {
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = FindLayerIndexById(point.layerId);
+
         if (layerIndex < 0 || layerIndex >= ToInt(m_mapData.terrainLayers.size()) || !m_mapData.terrainLayers[layerIndex].visible)
         {
             return;
@@ -5009,6 +5353,7 @@ bool SceneNarakuEditor::PickLayerPoint(POINT mousePos, LayerPointSelectionTarget
         const XMFLOAT3 world = { point.xz.x, ToWorldY(depth, 0.35f), point.xz.z };
         // screen は screenを保持し、条件を満たすか判定するために使う。
         XMFLOAT2 screen = {};
+
         if (!ProjectWorldToScreen(world, screen))
         {
             return;
@@ -5017,6 +5362,7 @@ bool SceneNarakuEditor::PickLayerPoint(POINT mousePos, LayerPointSelectionTarget
         // 距離を用意する。
         // distance は Length2D から取得した 距離。後続処理を続けられるか判定するために使う。
         const float distance = Length2D(screen.x - static_cast<float>(mousePos.x), screen.y - static_cast<float>(mousePos.y));
+
         if (distance <= bestDistance)
         {
             bestDistance = distance;
@@ -5061,11 +5407,13 @@ NarakuMap::RopePoint SceneNarakuEditor::CreateNewRope() const
     NarakuMap::RopePoint rope = {};
     rope.topXZ = { 0.0f, 0.0f };
     rope.bottomXZ = { 0.0f, 0.0f };
+
     if (!m_mapData.terrainLayers.empty())
     {
         rope.topLayerId = m_mapData.terrainLayers.front().id;
         rope.bottomLayerId = m_mapData.terrainLayers.back().id;
     }
+
     return rope;
 }
 
@@ -5144,10 +5492,12 @@ void SceneNarakuEditor::PushUndoSnapshot()
 {
     EDITOR_PROFILE_FUNCTION();
     m_undoStack.push_back(MakeSnapshot());
+
     if (m_undoStack.size() > 64)
     {
         m_undoStack.erase(m_undoStack.begin());
     }
+
     m_redoStack.clear();
     InvalidateValidationCache();
 }
@@ -5156,6 +5506,7 @@ void SceneNarakuEditor::PushUndoSnapshot()
 bool SceneNarakuEditor::Undo()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_undoStack.empty())
     {
         return false;
@@ -5177,6 +5528,7 @@ bool SceneNarakuEditor::Undo()
 bool SceneNarakuEditor::Redo()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_redoStack.empty())
     {
         return false;
@@ -5198,6 +5550,7 @@ bool SceneNarakuEditor::Redo()
 bool SceneNarakuEditor::DeleteSelectedTerrainCells()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_selectedLayer < 0 || m_selectedLayer >= ToInt(m_mapData.terrainLayers.size()))
     {
         return false;
@@ -5205,6 +5558,7 @@ bool SceneNarakuEditor::DeleteSelectedTerrainCells()
 
     // & layerを用意する。
     NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[m_selectedLayer];
+
     if (layer.locked)
     {
         m_lastIoMessage = u8"編集ロック中のレイヤーではセル削除できません。";
@@ -5214,6 +5568,7 @@ bool SceneNarakuEditor::DeleteSelectedTerrainCells()
     // removingCellsを用意する。
     // removingCells は removingCellsを保持し、条件を満たすか判定するために使う。
     std::vector<CellSelection> removingCells = m_multiSelectedCells;
+
     if (removingCells.empty())
     {
         removingCells.push_back({ m_selectedLayer, m_selectedCell.cellX, m_selectedCell.cellZ });
@@ -5234,6 +5589,7 @@ bool SceneNarakuEditor::DeleteSelectedTerrainCells()
                 return true;
             }
         }
+
         return false;
     };
 
@@ -5242,8 +5598,10 @@ bool SceneNarakuEditor::DeleteSelectedTerrainCells()
     {
         // removedAnyCell は removed Any セルのフラグ。条件分岐の切り替えに使う。
         bool removedAnyCell = false;
+
         // 継続条件 it != pendingCells.end() を満たす間繰り返す。各回で push_backを処理する。itを更新する。
-        for (/* it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto it = pendingCells.begin(); it != pendingCells.end();)
+        // it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (auto it = pendingCells.begin(); it != pendingCells.end();)
         {
             // isOuterBorder は isOuterBorderのフラグ。条件分岐の切り替えに使う。
             const bool isOuterBorder =
@@ -5299,6 +5657,7 @@ bool SceneNarakuEditor::DeleteSelectedTerrainCells()
 bool SceneNarakuEditor::DeleteSelectedTerrainVertices()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_selectedLayer < 0 || m_selectedLayer >= ToInt(m_mapData.terrainLayers.size()))
     {
         return false;
@@ -5306,6 +5665,7 @@ bool SceneNarakuEditor::DeleteSelectedTerrainVertices()
 
     // & layerを用意する。
     NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[m_selectedLayer];
+
     if (layer.locked)
     {
         m_lastIoMessage = u8"編集ロック中のレイヤーでは頂点削除できません。";
@@ -5315,6 +5675,7 @@ bool SceneNarakuEditor::DeleteSelectedTerrainVertices()
     // removing 頂点一覧を用意する。
     // removingVertices は removing 頂点一覧を保持し、条件を満たすか判定するために使う。
     std::vector<VertexSelection> removingVertices = m_multiSelectedVertices;
+
     if (removingVertices.empty())
     {
         removingVertices.push_back(m_selectedVertex);
@@ -5347,6 +5708,7 @@ bool SceneNarakuEditor::DeleteSelectedTerrainVertices()
 bool SceneNarakuEditor::RestoreSelectedTerrainGeometry()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_selectedLayer < 0 || m_selectedLayer >= ToInt(m_mapData.terrainLayers.size()))
     {
         return false;
@@ -5362,6 +5724,7 @@ bool SceneNarakuEditor::RestoreSelectedTerrainGeometry()
         {
             // flags は GetCellAttributeFlags から取得した フラグ。後続処理を続けられるか判定するために使う。
             const std::uint32_t flags = NarakuMap::GetCellAttributeFlags(targetLayer, targetCellX, targetCellZ);
+
             if ((flags & NarakuMap::CellAttributeRemoved) == 0u)
             {
                 return;
@@ -5413,11 +5776,14 @@ bool SceneNarakuEditor::RestoreSelectedTerrainGeometry()
     NarakuMap::TerrainLayer& layer = m_mapData.terrainLayers[m_selectedLayer];
     // restoredAnyVertex は restored Any 頂点のフラグ。条件分岐の切り替えに使う。
     bool restoredAnyVertex = false;
+
     // gridZがlayer.gridHeight未満の範囲を順に処理する。各回で 頂点 Enabledを設定する。restored Any 頂点を更新する。
-    for (/* gridZ は grid Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int gridZ = 0; gridZ < layer.gridHeight; ++gridZ)
+    // gridZ は grid Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int gridZ = 0; gridZ < layer.gridHeight; ++gridZ)
     {
         // gridXがlayer.gridWidth未満の範囲を順に処理する。各回で 頂点 Enabledを設定する。restored Any 頂点を更新する。
-        for (/* gridX は grid X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int gridX = 0; gridX < layer.gridWidth; ++gridX)
+        // gridX は grid X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int gridX = 0; gridX < layer.gridWidth; ++gridX)
         {
             if (NarakuMap::IsVertexEnabled(layer, gridX, gridZ))
             {
@@ -5448,6 +5814,7 @@ bool SceneNarakuEditor::RestoreSelectedTerrainGeometry()
 bool SceneNarakuEditor::DeleteCurrentSelection()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_editMode == EditMode::Terrain)
     {
         return (m_terrainEditTarget == TerrainEditTarget::Face)
@@ -5460,12 +5827,15 @@ bool SceneNarakuEditor::DeleteCurrentSelection()
     {
         // removeIndices は removeIndicesを保持し、条件を満たすか判定するために使う。
         std::vector<int> removeIndices = m_multiSelectedRopes;
+
         if (removeIndices.empty())
         {
             removeIndices.push_back(m_selectedRope);
         }
+
         std::sort(removeIndices.begin(), removeIndices.end());
         removeIndices.erase(std::unique(removeIndices.begin(), removeIndices.end()), removeIndices.end());
+
         // 継続条件 it != removeIndices.rend() を満たす間繰り返す。各回で eraseを処理する。
         for (auto it = removeIndices.rbegin(); it != removeIndices.rend(); ++it)
         {
@@ -5474,6 +5844,7 @@ bool SceneNarakuEditor::DeleteCurrentSelection()
                 m_mapData.ropes.erase(m_mapData.ropes.begin() + *it);
             }
         }
+
         EnsureSelectionValid();
         AppendOperationLog(u8"選択ロープを削除しました。");
         FocusSelection();
@@ -5485,12 +5856,15 @@ bool SceneNarakuEditor::DeleteCurrentSelection()
     {
         // removeIndices は removeIndicesを保持し、条件を満たすか判定するために使う。
         std::vector<int> removeIndices = m_multiSelectedMiningPoints;
+
         if (removeIndices.empty())
         {
             removeIndices.push_back(m_selectedMiningPoint);
         }
+
         std::sort(removeIndices.begin(), removeIndices.end());
         removeIndices.erase(std::unique(removeIndices.begin(), removeIndices.end()), removeIndices.end());
+
         // 継続条件 it != removeIndices.rend() を満たす間繰り返す。各回で eraseを処理する。
         for (auto it = removeIndices.rbegin(); it != removeIndices.rend(); ++it)
         {
@@ -5499,6 +5873,7 @@ bool SceneNarakuEditor::DeleteCurrentSelection()
                 m_mapData.miningPoints.erase(m_mapData.miningPoints.begin() + *it);
             }
         }
+
         EnsureSelectionValid();
         AppendOperationLog(u8"選択採掘ポイントを削除しました。");
         FocusSelection();
@@ -5522,6 +5897,7 @@ void SceneNarakuEditor::HandleShortcuts()
 {
     EDITOR_PROFILE_FUNCTION();
     ImGuiIO& io = ImGui::GetIO();
+
     if (io.WantTextInput)
     {
         return;
@@ -5530,6 +5906,7 @@ void SceneNarakuEditor::HandleShortcuts()
     // ctrlを用意する。
     // ctrl は ctrlのフラグ。条件分岐の切り替えに使う。
     const bool ctrl = IsRawKeyPress(VK_CONTROL) || IsRawKeyPress(VK_LCONTROL) || IsRawKeyPress(VK_RCONTROL);
+
     if (ctrl && IsRawKeyTrigger('Z'))
     {
         Undo();
@@ -5547,6 +5924,7 @@ void SceneNarakuEditor::HandleShortcuts()
     if (!io.WantCaptureKeyboard && IsRawKeyTrigger(VK_DELETE))
     {
         PushUndoSnapshot();
+
         if (DeleteCurrentSelection())
         {
             if (m_editMode != EditMode::Terrain)

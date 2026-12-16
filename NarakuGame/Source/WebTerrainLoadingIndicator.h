@@ -21,6 +21,7 @@ inline void DrawWebTerrainLoadingIndicator(bool failed = false)
     // center は 中心を保持し、AddCircle に渡すときに使う。
     const ImVec2 center{text.x - 20.0f, text.y + size.y * 0.5f};
     draw->AddCircle(center, 8.0f, IM_COL32(255, 255, 255, 65), 24, 2.0f);
+
     if (!failed)
     {
         // angle は 角度を保持し、PathArcTo に渡すときに使う。

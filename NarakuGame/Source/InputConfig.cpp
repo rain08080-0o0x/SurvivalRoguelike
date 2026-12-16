@@ -90,6 +90,7 @@ int InputConfig::GetBinding(GameAction action, int deviceType) const
 {
     // idx は idxを保持し、配列や一覧の参照位置を指定する。
     const int idx = static_cast<int>(action);
+
     if (idx < 0 || idx >= static_cast<int>(GameAction::Count)) return (deviceType == 2 ? -1 : 0);
 
     // (deviceType) に応じて 0 と 1 と 2 と 既定値 などの処理を振り分ける。
@@ -107,6 +108,7 @@ void InputConfig::SetBinding(GameAction action, int deviceType, int code)
 {
     // idx は idxを保持し、配列や一覧の参照位置を指定する。
     const int idx = static_cast<int>(action);
+
     if (idx < 0 || idx >= static_cast<int>(GameAction::Count)) return;
 
     // (deviceType) に応じて 0 と 1 と 2 などの処理を振り分ける。
@@ -122,11 +124,13 @@ void InputConfig::SetBinding(GameAction action, int deviceType, int code)
 bool InputConfig::LoadFromFile(const char* filepath)
 {
     std::ifstream file(filepath);
+
     if (!file.is_open()) return false;
 
     // 線を用意する。
     // line は lineを保持し、条件を満たすか判定するために使う。
     std::string line;
+
     // 条件 (std::getline(file, line)) を満たす間繰り返す。各回で 値を更新する。m_bindings.rightStickXAxisを更新する。
     while (std::getline(file, line))
     {
@@ -135,6 +139,7 @@ bool InputConfig::LoadFromFile(const char* filepath)
         // eqPosを用意する。
         // eqPos は find から取得した eq 位置。後続処理を続けられるか判定するために使う。
         const size_t eqPos = line.find('=');
+
         if (eqPos == std::string::npos) continue;
 
         // キーを用意する。
@@ -144,6 +149,7 @@ bool InputConfig::LoadFromFile(const char* filepath)
         const std::string valStr = line.substr(eqPos + 1);
         // value は 値を保持し、条件を満たすか判定するために使う。
         int value = 0;
+
         try {
             value = std::stoi(valStr, nullptr, 0); // 16進数(0x)も対応
         } catch (...) {
@@ -160,6 +166,7 @@ bool InputConfig::LoadFromFile(const char* filepath)
         {
             // act は actを保持し、配列や一覧の参照位置を指定する。
             int act = std::stoi(key.substr(4));
+
             if (act >= 0 && act < static_cast<int>(GameAction::Count))
                 m_bindings.kbmBindings[act] = value;
         }
@@ -167,6 +174,7 @@ bool InputConfig::LoadFromFile(const char* filepath)
         {
             // act は actを保持し、配列や一覧の参照位置を指定する。
             int act = std::stoi(key.substr(4));
+
             if (act >= 0 && act < static_cast<int>(GameAction::Count))
                 m_bindings.xinputBindings[act] = value;
         }
@@ -174,11 +182,13 @@ bool InputConfig::LoadFromFile(const char* filepath)
         {
             // act は actを保持し、配列や一覧の参照位置を指定する。
             int act = std::stoi(key.substr(4));
+
             if (act >= 0 && act < static_cast<int>(GameAction::Count))
                 m_bindings.dinputBindings[act] = value;
         }
         } catch (const std::exception&) { continue; }
     }
+
     return true;
 }
 
@@ -186,11 +196,13 @@ bool InputConfig::LoadFromFile(const char* filepath)
 bool InputConfig::SaveToFile(const char* filepath) const
 {
     std::ofstream file(filepath);
+
     if (!file.is_open()) return false;
 
     file << "# Naraku Game Input Configuration\n\n";
 
     file << "[KeyboardMouse]\n";
+
     // iがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。
     for (int i = 0; i < static_cast<int>(GameAction::Count); ++i)
     {
@@ -199,6 +211,7 @@ bool InputConfig::SaveToFile(const char* filepath) const
     }
 
     file << "\n[XInput]\n";
+
     // iがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。
     for (int i = 0; i < static_cast<int>(GameAction::Count); ++i)
     {
@@ -207,6 +220,7 @@ bool InputConfig::SaveToFile(const char* filepath) const
     }
 
     file << "\n[DirectInput]\n";
+
     // iがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。
     for (int i = 0; i < static_cast<int>(GameAction::Count); ++i)
     {
@@ -290,6 +304,7 @@ std::string InputConfig::GetKbmKeyName(int code)
     {
         return std::string(1, static_cast<char>(code));
     }
+
     if (code >= '0' && code <= '9')
     {
         return std::string(1, static_cast<char>(code));
@@ -355,6 +370,7 @@ std::string InputConfig::GetActionPromptText(GameAction action, ActiveInputDevic
 {
     // idx は idxを保持し、配列や一覧の参照位置を指定する。
     const int idx = static_cast<int>(action);
+
     if (idx < 0 || idx >= static_cast<int>(GameAction::Count)) return "";
 
     // 条件 (activeDevice == ActiveInputDevice::KeyboardMouse) を確認する。

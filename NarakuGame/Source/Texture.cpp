@@ -32,6 +32,7 @@ HRESULT Texture::Create(const char* fileName)
 	DirectX::TexMetadata mdata;
 	// image は imageを保持し、LoadFromDDSFile に渡すときに使う。
 	DirectX::ScratchImage image;
+
 	if (strstr(fileName, ".dds"))
 		hr = DirectX::LoadFromDDSFile(wPath, DirectX::DDS_FLAGS_NONE, &mdata, image);
 	else if (strstr(fileName, ".tga"))
@@ -44,11 +45,13 @@ HRESULT Texture::Create(const char* fileName)
 
 	// シェーダリソース生成
 	hr = CreateShaderResourceView(GetDevice(), image.GetImages(), image.GetImageCount(), mdata, &m_pSRV);
+
 	if (SUCCEEDED(hr))
 	{
 		m_width = (UINT)mdata.width;
 		m_height = (UINT)mdata.height;
 	}
+
 	return hr;
 }
 // Createを処理する。
@@ -101,25 +104,30 @@ HRESULT Texture::CreateResource(D3D11_TEXTURE2D_DESC& desc, const void* pData)
 	data.pSysMem = pData;
 	data.SysMemPitch = desc.Width * 4;
 	hr = GetDevice()->CreateTexture2D(&desc, pData ? &data : nullptr, &m_pTex);
+
 	if (FAILED(hr)) { return hr; }
 
 	// 設定
 	D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+
 	// (desc.Format) に応じて 既定値 と DXGI 形式 R32 TYPELESS などの処理を振り分ける。
 	switch (desc.Format)
 	{
 	default:						srvDesc.Format = desc.Format;			break;
 	case DXGI_FORMAT_R32_TYPELESS: 	srvDesc.Format = DXGI_FORMAT_R32_FLOAT;	break;
 	}
+
 	srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
 	srvDesc.Texture2D.MipLevels = 1;
 	// 生成
 	hr = GetDevice()->CreateShaderResourceView(m_pTex, &srvDesc, &m_pSRV);
+
 	if (SUCCEEDED(hr))
 	{
 		m_width = desc.Width;
 		m_height = desc.Height;
 	}
+
 	return hr;
 }
 
@@ -165,6 +173,7 @@ HRESULT RenderTarget::CreateFromScreen()
 	// バックバッファのポインタを取得
 	ID3D11Texture2D* pBackBuffer = NULL;
 	hr = GetSwapChain()->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&m_pTex);
+
 	if (FAILED(hr)) { return hr; }
 
 	// バックバッファへのポインタを指定してレンダーターゲットビューを作成
@@ -173,6 +182,7 @@ HRESULT RenderTarget::CreateFromScreen()
 	rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 	rtvDesc.Texture2D.MipSlice = 0;
 	hr = GetDevice()->CreateRenderTargetView(m_pTex, &rtvDesc, &m_pRTV);
+
 	if (SUCCEEDED(hr))
 	{
 		// desc は descを保持し、GetDesc に渡すときに使う。
@@ -181,6 +191,7 @@ HRESULT RenderTarget::CreateFromScreen()
 		m_width = desc.Width;
 		m_height = desc.Height;
 	}
+
 	return hr;
 }
 // ビューを取得する。
@@ -193,6 +204,7 @@ HRESULT RenderTarget::CreateResource(D3D11_TEXTURE2D_DESC& desc, const void* pDa
 {
 	// テクスチャリソース作成
 	HRESULT hr = Texture::CreateResource(desc, nullptr);
+
 	if (FAILED(hr)) { return hr; }
 
 	// 設定
@@ -246,6 +258,7 @@ HRESULT DepthStencil::CreateResource(D3D11_TEXTURE2D_DESC& desc, const void* pDa
 	desc.BindFlags |= D3D11_BIND_DEPTH_STENCIL;
 	// hr は CreateResource から取得した hr。処理結果として呼び出し元に返す。
 	HRESULT hr = Texture::CreateResource(desc, nullptr);
+
 	if (FAILED(hr)) { return hr; }
 
 	// 設定

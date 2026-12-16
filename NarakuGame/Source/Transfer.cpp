@@ -52,6 +52,7 @@ namespace
 		{
 			return path;
 		}
+
 		// 未指定時だけ既定パスを返します。
 		return kDefaultGameplayTuningPath;
 	}
@@ -64,6 +65,7 @@ namespace
 	{
 		// begin は beginを保持し、配列や一覧の参照位置を指定する。
 		size_t begin = 0;
+
 		// 先頭側の空白を読み飛ばします。
 		while (begin < s.size() && (s[begin] == ' ' || s[begin] == '\t' || s[begin] == '\r' || s[begin] == '\n'))
 		{
@@ -73,6 +75,7 @@ namespace
 		// endを用意する。
 		// end は 終了を保持し、配列や一覧の参照位置を指定する。
 		size_t end = s.size();
+
 		// 末尾側の空白も同様に削ります。
 		while (end > begin && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r' || s[end - 1] == '\n'))
 		{
@@ -95,11 +98,13 @@ namespace
 		char* endPtr = nullptr;
 		// v は strtol から取得した v。処理結果として呼び出し元に返す。
 		const long v = std::strtol(s.c_str(), &endPtr, 10);
+
 		// 数字として 1 文字も読めなかった場合は既定値へ戻します。
 		if (endPtr == s.c_str())
 		{
 			return fallback;
 		}
+
 		return static_cast<int>(v);
 	}
 
@@ -115,11 +120,13 @@ namespace
 		char* endPtr = nullptr;
 		// v は strtof から取得した v。処理結果として呼び出し元に返す。
 		const float v = std::strtof(s.c_str(), &endPtr);
+
 		// 数値解釈できない場合は既定値を維持します。
 		if (endPtr == s.c_str())
 		{
 			return fallback;
 		}
+
 		return v;
 	}
 
@@ -185,6 +192,7 @@ namespace
 	void GetUpgradeStepsForDifficulty(int preset, int& smallStep, int& largeStep)
 	{
 		const auto& gameplay = Transfer::GetInstance().gameplay;
+
 		// 難易度が高いほど、1回あたりの強化量を大きくします。
 		switch (NormalizeDifficultyPresetValue(preset))
 		{
@@ -459,6 +467,7 @@ namespace
 		{
 			return Transfer::RoguelikeUpgrade::OfferNone;
 		}
+
 		return packedOffer / Transfer::RoguelikeUpgrade::kOfferTypeStride;
 	}
 
@@ -469,6 +478,7 @@ namespace
 		{
 			return 0;
 		}
+
 		return (packedOffer % Transfer::RoguelikeUpgrade::kOfferTypeStride) /
 			Transfer::RoguelikeUpgrade::kOfferPrimaryStride;
 	}
@@ -480,6 +490,7 @@ namespace
 		{
 			return 0;
 		}
+
 		return packedOffer % Transfer::RoguelikeUpgrade::kOfferPrimaryStride;
 	}
 
@@ -534,6 +545,7 @@ namespace
 				return true;
 			}
 		}
+
 		return false;
 	}
 
@@ -562,12 +574,14 @@ namespace
 	void RebuildDerivedTraitLevelsInternal(Transfer::RoguelikeUpgrade& roguelike)
 	{
 		// traitTypeがTransfer::RoguelikeUpgrade::TraitTypeCount未満の範囲を順に処理する。各回で weaponContributionを更新する。roguelike.traitLevels[traitType]を更新する。
-		for (/* traitType は traitTypeを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int traitType = 0; traitType < Transfer::RoguelikeUpgrade::TraitTypeCount; ++traitType)
+		// traitType は traitTypeを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int traitType = 0; traitType < Transfer::RoguelikeUpgrade::TraitTypeCount; ++traitType)
 		{
 			// skillContribution は skillContributionを保持し、ClampInt に渡すときに使う。
 			int skillContribution = 0;
 			// enhancementType は enhancementTypeを保持し、配列や一覧の参照位置を指定する。
 			const int enhancementType = GetSkillEnhancementTypeFromTraitType(traitType);
+
 			if (enhancementType >= 0)
 			{
 				// slotIndexがTransfer::RoguelikeUpgrade::kSkillSlotCount未満の範囲を順に処理する。
@@ -575,11 +589,13 @@ namespace
 				{
 					// actionSkillType は 操作 Skill Typeを保持し、配列や一覧の参照位置を指定する。
 					const int actionSkillType = roguelike.loadoutSkills[slotIndex];
+
 					if (actionSkillType <= Transfer::RoguelikeUpgrade::ActionSkillNone ||
 						actionSkillType >= Transfer::RoguelikeUpgrade::ActionSkillTypeCount)
 					{
 						continue;
 					}
+
 					if (roguelike.actionSkillEnhancements[actionSkillType][enhancementType] != 0)
 					{
 						++skillContribution;
@@ -590,8 +606,10 @@ namespace
 			// weaponContributionを用意する。
 			// weaponContribution は weaponContributionを保持し、ClampInt に渡すときに使う。
 			int weaponContribution = 0;
+
 			// Transfer::RoguelikeUpgrade::kWeaponUpgradeTypeCountを上限としてインデックス順に処理する。各回で weaponContributionを更新する。
-			for (/* weaponUpgradeType は weaponUpgradeTypeを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int weaponUpgradeType = 0;
+			// weaponUpgradeType は weaponUpgradeTypeを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int weaponUpgradeType = 0;
 				 weaponUpgradeType < Transfer::RoguelikeUpgrade::kWeaponUpgradeTypeCount;
 				 ++weaponUpgradeType)
 			{
@@ -599,6 +617,7 @@ namespace
 				{
 					continue;
 				}
+
 				if (GetWeaponUpgradeTagType(weaponUpgradeType) == traitType)
 				{
 					weaponContribution = 1;
@@ -621,6 +640,7 @@ namespace
 	{
 		// count は 件数を保持し、処理結果として呼び出し元へ返す。
 		int count = 0;
+
 		// iがTransfer::RoguelikeUpgrade::kWeaponUpgradeTypeCount未満の範囲を順に処理する。
 		for (int i = 0; i < Transfer::RoguelikeUpgrade::kWeaponUpgradeTypeCount; ++i)
 		{
@@ -629,6 +649,7 @@ namespace
 				++count;
 			}
 		}
+
 		return count;
 	}
 
@@ -646,6 +667,7 @@ namespace
 		// 件数を用意する。
 		// count は 件数を保持し、処理結果として呼び出し元へ返す。
 		int count = 0;
+
 		// iがTransfer::RoguelikeUpgrade::kSkillEnhancementTypeCount未満の範囲を順に処理する。
 		for (int i = 0; i < Transfer::RoguelikeUpgrade::kSkillEnhancementTypeCount; ++i)
 		{
@@ -654,6 +676,7 @@ namespace
 				++count;
 			}
 		}
+
 		return count;
 	}
 
@@ -703,10 +726,12 @@ namespace
 		{
 			return false;
 		}
+
 		if (CountOwnedWeaponUpgrades(roguelike) >= 4)
 		{
 			return false;
 		}
+
 		if (roguelike.weaponUpgradeOwned[weaponUpgradeType] != 0)
 		{
 			return false;
@@ -715,6 +740,7 @@ namespace
 		// tagTypeを用意する。
 		// tagType は tagTypeを保持し、配列や一覧の参照位置を指定する。
 		const int tagType = GetWeaponUpgradeTagType(weaponUpgradeType);
+
 		if (tagType >= 0 &&
 			tagType < Transfer::RoguelikeUpgrade::TagTypeCount &&
 			roguelike.disabledTags[tagType] != 0)
@@ -737,19 +763,23 @@ namespace
 		{
 			return false;
 		}
+
 		if (enhancementType < 0 ||
 			enhancementType >= Transfer::RoguelikeUpgrade::kSkillEnhancementTypeCount)
 		{
 			return false;
 		}
+
 		if (!HasLoadoutActionSkill(roguelike, actionSkillType))
 		{
 			return false;
 		}
+
 		if (CountOwnedSkillEnhancements(roguelike, actionSkillType) >= 4)
 		{
 			return false;
 		}
+
 		if (roguelike.actionSkillEnhancements[actionSkillType][enhancementType] != 0)
 		{
 			return false;
@@ -758,6 +788,7 @@ namespace
 		// tagTypeを用意する。
 		// tagType は tagTypeを保持し、配列や一覧の参照位置を指定する。
 		const int tagType = GetSkillEnhancementTagType(enhancementType);
+
 		if (tagType >= 0 &&
 			tagType < Transfer::RoguelikeUpgrade::TagTypeCount &&
 			roguelike.disabledTags[tagType] != 0)
@@ -779,6 +810,7 @@ namespace
 		{
 			return false;
 		}
+
 		if (actionSkillType <= Transfer::RoguelikeUpgrade::ActionSkillNone ||
 			actionSkillType >= Transfer::RoguelikeUpgrade::ActionSkillTypeCount)
 		{
@@ -788,10 +820,12 @@ namespace
 		// 現在 能力を用意する。
 		// currentSkill は 現在 Skillを保持し、条件を満たすか判定するために使う。
 		const int currentSkill = roguelike.loadoutSkills[slotIndex];
+
 		if (currentSkill <= Transfer::RoguelikeUpgrade::ActionSkillNone)
 		{
 			return false;
 		}
+
 		if (currentSkill == actionSkillType)
 		{
 			return false;
@@ -817,6 +851,7 @@ namespace
 		{
 			return false;
 		}
+
 		return roguelike.disabledTags[tagType] == 0;
 	}
 
@@ -827,6 +862,7 @@ namespace
 		{
 			return false;
 		}
+
 		return roguelike.ownedArtifacts[artifactType] == 0;
 	}
 
@@ -886,6 +922,7 @@ namespace
 		{
 			// actionSkillType は 操作 Skill Typeを保持し、条件を満たすか判定するために使う。
 			const int actionSkillType = roguelike.loadoutSkills[slotIndex];
+
 			// Transfer::RoguelikeUpgrade::kSkillEnhancementTypeCountを上限としてインデックス順に処理する。各回で Packed_Offer_Uniqueを加える。
 			for (int enhancementType = 0;
 				 enhancementType < Transfer::RoguelikeUpgrade::kSkillEnhancementTypeCount;
@@ -987,15 +1024,18 @@ namespace
 		if (availableCount <= 0)
 		{
 			// iがkUpgradeOfferCount未満の範囲を順に処理する。各回で offers[i]を更新する。
-			for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < kUpgradeOfferCount; ++i)
+			// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int i = 0; i < kUpgradeOfferCount; ++i)
 			{
 				offers[i] = kUpgradeOfferNone;
 			}
+
 			return;
 		}
 
 		// iがavailableCount未満の範囲を順に処理する。各回で available[i]を更新する。available[j]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < availableCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < availableCount; ++i)
 		{
 			// j は jを保持し、配列や一覧の参照位置を指定する。
 			const int j = RandRangeInt(i, availableCount - 1);
@@ -1005,7 +1045,8 @@ namespace
 		}
 
 		// iがkUpgradeOfferCount未満の範囲を順に処理する。各回で offers[i]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < kUpgradeOfferCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < kUpgradeOfferCount; ++i)
 		{
 			offers[i] = (i < availableCount)
 				? available[i]
@@ -1032,51 +1073,63 @@ namespace
 		case Transfer::RoguelikeUpgrade::SelectionRewardSkill:
 		case Transfer::RoguelikeUpgrade::SelectionShopSkillEnhance:
 			AppendSkillEnhancementOffers(roguelike, available, availableCount, kMaxAvailableOffers);
+
 			if (availableCount <= 0)
 			{
 				AppendWeaponUpgradeOffers(roguelike, available, availableCount, kMaxAvailableOffers);
 			}
+
 			if (availableCount <= 0)
 			{
 				AppendTraitOffers(roguelike, available, availableCount, kMaxAvailableOffers);
 			}
+
 			break;
 
 		case Transfer::RoguelikeUpgrade::SelectionRewardTrait:
 		case Transfer::RoguelikeUpgrade::SelectionShopTrait:
 			AppendTraitOffers(roguelike, available, availableCount, kMaxAvailableOffers);
+
 			if (availableCount <= 0)
 			{
 				AppendWeaponUpgradeOffers(roguelike, available, availableCount, kMaxAvailableOffers);
 			}
+
 			if (availableCount <= 0)
 			{
 				AppendSkillEnhancementOffers(roguelike, available, availableCount, kMaxAvailableOffers);
 			}
+
 			break;
 
 		case Transfer::RoguelikeUpgrade::SelectionRewardTag:
 			AppendTagDisableOffers(roguelike, available, availableCount, kMaxAvailableOffers);
+
 			if (availableCount <= 0)
 			{
 				AppendTraitOffers(roguelike, available, availableCount, kMaxAvailableOffers);
 			}
+
 			break;
 
 		case Transfer::RoguelikeUpgrade::SelectionRewardWeapon:
 			AppendWeaponUpgradeOffers(roguelike, available, availableCount, kMaxAvailableOffers);
+
 			if (availableCount <= 0)
 			{
 				AppendTraitOffers(roguelike, available, availableCount, kMaxAvailableOffers);
 			}
+
 			break;
 
 		case Transfer::RoguelikeUpgrade::SelectionRewardArtifact:
 			AppendArtifactOffers(roguelike, available, availableCount, kMaxAvailableOffers);
+
 			if (availableCount <= 0)
 			{
 				AppendTraitOffers(roguelike, available, availableCount, kMaxAvailableOffers);
 			}
+
 			break;
 
 		case Transfer::RoguelikeUpgrade::SelectionShopSkillChange:
@@ -1093,10 +1146,12 @@ namespace
 
 		default:
 			// iがkUpgradeOfferCount未満の範囲を順に処理する。各回で offers[i]を更新する。
-			for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < kUpgradeOfferCount; ++i)
+			// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int i = 0; i < kUpgradeOfferCount; ++i)
 			{
 				offers[i] = kUpgradeOfferNone;
 			}
+
 			return;
 		}
 
@@ -1120,7 +1175,8 @@ namespace
 		}
 
 		// Transfer::RoguelikeUpgrade::kSkillEnhancementTypeCountを上限としてインデックス順に処理する。各回で roguelike.actionSkillEnhancements[newSkillType][enhancementType]を更新する。roguelike.actionSkillEnhancements[oldSkillType][enhancementType]を更新する。
-		for (/* enhancementType は enhancementTypeを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int enhancementType = 0;
+		// enhancementType は enhancementTypeを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int enhancementType = 0;
 			 enhancementType < Transfer::RoguelikeUpgrade::kSkillEnhancementTypeCount;
 			 ++enhancementType)
 		{
@@ -1150,6 +1206,7 @@ namespace
 			{
 				return false;
 			}
+
 			roguelike.traitNodeLevels[primaryValue] = ClampInt(
 				roguelike.traitNodeLevels[primaryValue] + 1,
 				0,
@@ -1162,6 +1219,7 @@ namespace
 			{
 				return false;
 			}
+
 			roguelike.weaponUpgradeOwned[primaryValue] = 1;
 			RebuildDerivedTraitLevelsInternal(roguelike);
 			return true;
@@ -1171,6 +1229,7 @@ namespace
 			{
 				return false;
 			}
+
 			roguelike.actionSkillEnhancements[primaryValue][secondaryValue] = 1;
 			RebuildDerivedTraitLevelsInternal(roguelike);
 			return true;
@@ -1180,6 +1239,7 @@ namespace
 			{
 				return false;
 			}
+
 			MoveSkillEnhancementsToNewSkill(
 				roguelike,
 				roguelike.loadoutSkills[primaryValue],
@@ -1193,6 +1253,7 @@ namespace
 			{
 				return false;
 			}
+
 			roguelike.disabledTags[primaryValue] = 1;
 			return true;
 
@@ -1201,6 +1262,7 @@ namespace
 			{
 				return false;
 			}
+
 			roguelike.ownedArtifacts[primaryValue] = 1;
 			return true;
 
@@ -1213,7 +1275,8 @@ namespace
 	void ResetStageOptionRow(int row[Transfer::RoguelikeUpgrade::kOfferCount])
 	{
 		// iがTransfer::RoguelikeUpgrade::kOfferCount未満の範囲を順に処理する。各回で row[i]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < Transfer::RoguelikeUpgrade::kOfferCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < Transfer::RoguelikeUpgrade::kOfferCount; ++i)
 		{
 			row[i] = Transfer::RoguelikeUpgrade::RewardUnknown;
 		}
@@ -1245,21 +1308,25 @@ namespace
 		int pool[64]{};
 		// poolCount は pool 件数を保持し、配列や一覧の参照位置を指定する。
 		int poolCount = 0;
+
 		// weightsの要素数分を順に処理する。各回で pool[poolCount++]を更新する。
 		for (const auto& entry : weights)
 		{
 			// rewardType は 報酬 Typeを保持し、条件を満たすか判定するために使う。
 			const int rewardType = entry[0];
 			const int weight = (entry[1] < 0) ? 0 : entry[1];
+
 			// 継続条件 i < weight && poolCount < static_cast<int>(std::size(pool)) を満たす間繰り返す。各回で pool[poolCount++]を更新する。
-			for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < weight && poolCount < static_cast<int>(std::size(pool)); ++i)
+			// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int i = 0; i < weight && poolCount < static_cast<int>(std::size(pool)); ++i)
 			{
 				pool[poolCount++] = rewardType;
 			}
 		}
 
 		// iがpoolCount未満の範囲を順に処理する。各回で pool[i]を更新する。pool[j]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < poolCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < poolCount; ++i)
 		{
 			// j は jを保持し、配列や一覧の参照位置を指定する。
 			const int j = RandRangeInt(i, poolCount - 1);
@@ -1271,15 +1338,19 @@ namespace
 		// unique 件数を用意する。
 		// uniqueCount は unique 件数を保持し、配列や一覧の参照位置を指定する。
 		int uniqueCount = 0;
+
 		// 継続条件 i < poolCount && uniqueCount < optionCount を満たす間繰り返す。各回で existsを更新する。out[uniqueCount++]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < poolCount && uniqueCount < optionCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < poolCount && uniqueCount < optionCount; ++i)
 		{
 			// rewardType は 報酬 Typeを保持し、条件を満たすか判定するために使う。
 			const int rewardType = pool[i];
 			// exists は existsのフラグ。条件分岐の切り替えに使う。
 			bool exists = false;
+
 			// jがuniqueCount未満の範囲を順に処理する。各回で existsを更新する。
-			for (/* j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int j = 0; j < uniqueCount; ++j)
+			// j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int j = 0; j < uniqueCount; ++j)
 			{
 				if (out[j] == rewardType)
 				{
@@ -1287,6 +1358,7 @@ namespace
 					break;
 				}
 			}
+
 			if (!exists)
 			{
 				out[uniqueCount++] = rewardType;
@@ -1301,14 +1373,17 @@ namespace
 			Transfer::RoguelikeUpgrade::RewardWeapon,
 			Transfer::RoguelikeUpgrade::RewardDice
 		};
+
 		// fallbacksの要素数分を順に処理する。各回で existsを更新する。out[uniqueCount++]を更新する。
 		for (int rewardType : fallbacks)
 		{
 			if (uniqueCount >= optionCount) break;
 			// exists は existsのフラグ。条件分岐の切り替えに使う。
 			bool exists = false;
+
 			// jがuniqueCount未満の範囲を順に処理する。各回で existsを更新する。
-			for (/* j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int j = 0; j < uniqueCount; ++j)
+			// j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+			for (int j = 0; j < uniqueCount; ++j)
 			{
 				if (out[j] == rewardType)
 				{
@@ -1316,6 +1391,7 @@ namespace
 					break;
 				}
 			}
+
 			if (!exists)
 			{
 				out[uniqueCount++] = rewardType;
@@ -1435,8 +1511,10 @@ namespace
 			Transfer::RoguelikeUpgrade::BossBalancedMid,
 			Transfer::RoguelikeUpgrade::BossSwiftDebuff
 		};
+
 		// iが4未満の範囲を順に処理する。各回で bossPool[i]を更新する。bossPool[j]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 4; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < 4; ++i)
 		{
 			// j は jを保持し、配列や一覧の参照位置を指定する。
 			const int j = RandRangeInt(i, 3);
@@ -1444,11 +1522,14 @@ namespace
 			bossPool[i] = bossPool[j];
 			bossPool[j] = tmp;
 		}
+
 		// iがTransfer::RoguelikeUpgrade::kRegularBossSlotCount未満の範囲を順に処理する。各回で roguelike.regularBossOrder[i]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < Transfer::RoguelikeUpgrade::kRegularBossSlotCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < Transfer::RoguelikeUpgrade::kRegularBossSlotCount; ++i)
 		{
 			roguelike.regularBossOrder[i] = bossPool[i];
 		}
+
 		roguelike.finalBossType = Transfer::RoguelikeUpgrade::BossFinalBarrage;
 
 		// roguelike.currentStageIndexを更新する。
@@ -1525,6 +1606,7 @@ namespace
 				   HasEmptySkillSlot(skillSlot1, skillSlot2) &&
 				   !HasSkillType(skillSlot1, skillSlot2, skillType);
 		}
+
 		default:
 			return false;
 		}
@@ -1548,8 +1630,10 @@ namespace
 		int available[kUpgradeTypeCount]{};
 		// availableCount は available 件数を保持し、配列や一覧の参照位置を指定する。
 		int availableCount = 0;
+
 		// tがkUpgradeTypeCount未満の範囲を順に処理する。各回で available[availableCount++]を更新する。
-		for (/* t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int t = 0; t < kUpgradeTypeCount; ++t)
+		// t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int t = 0; t < kUpgradeTypeCount; ++t)
 		{
 			// 上限に達していない候補だけ抽出します。
 			if (IsUpgradeTypeAvailable(t, attackPowerLevel, attackSpeedLevel, evadeCooldownLevel, skillSlot1, skillSlot2))
@@ -1566,6 +1650,7 @@ namespace
 			{
 				offers[i] = kUpgradeOfferNone;
 			}
+
 			return;
 		}
 
@@ -1638,11 +1723,13 @@ namespace
 		{
 			// skillType は UpgradeTypeToSkillType から取得した skillType。後続処理を続けられるか判定するために使う。
 			const int skillType = UpgradeTypeToSkillType(upgradeType);
+
 			if (skillType == Transfer::RoguelikeUpgrade::SkillNone ||
 				HasSkillType(skillSlot1, skillSlot2, skillType))
 			{
 				break;
 			}
+
 			if (skillSlot1 == Transfer::RoguelikeUpgrade::SkillNone)
 			{
 				skillSlot1 = skillType;
@@ -1651,8 +1738,10 @@ namespace
 			{
 				skillSlot2 = skillType;
 			}
+
 			break;
 		}
+
 		default:
 			break;
 		}
@@ -1662,7 +1751,8 @@ namespace
 	void ResetOffers(int offers[kUpgradeOfferCount])
 	{
 		// iがkUpgradeOfferCount未満の範囲を順に処理する。各回で offers[i]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < kUpgradeOfferCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < kUpgradeOfferCount; ++i)
 		{
 			offers[i] = kUpgradeOfferNone;
 		}
@@ -1679,6 +1769,7 @@ namespace
 				return true;
 			}
 		}
+
 		return false;
 	}
 
@@ -1712,14 +1803,17 @@ namespace
 	{
 		// progress は 進捗を保持し、処理結果として呼び出し元へ返す。
 		const float progress = static_cast<float>((progressValue < 0) ? 0 : progressValue);
+
 		if (progress <= 20.0f)
 		{
 			return 1.0f + (scaleAt20 - 1.0f) * (progress / 20.0f);
 		}
+
 		if (progress <= 40.0f)
 		{
 			return scaleAt20 + (scaleAt40 - scaleAt20) * ((progress - 20.0f) / 20.0f);
 		}
+
 		if (progress <= 60.0f)
 		{
 			return scaleAt40 + (scaleAt60 - scaleAt40) * ((progress - 40.0f) / 20.0f);
@@ -1803,6 +1897,7 @@ namespace
 				   HasEmptySkillSlot(roguelike.skillSlot1, roguelike.skillSlot2) &&
 				   !HasSkillType(roguelike.skillSlot1, roguelike.skillSlot2, skillType);
 		}
+
 		default:
 			break;
 		}
@@ -1878,7 +1973,8 @@ namespace
 		}
 
 		// iがavailableCount未満の範囲を順に処理する。各回で available[i]を更新する。available[j]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < availableCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < availableCount; ++i)
 		{
 			// j は jを保持し、配列や一覧の参照位置を指定する。
 			const int j = RandRangeInt(i, availableCount - 1);
@@ -1888,7 +1984,8 @@ namespace
 		}
 
 		// iがkUpgradeOfferCount未満の範囲を順に処理する。各回で offers[i]を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < kUpgradeOfferCount; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < kUpgradeOfferCount; ++i)
 		{
 			if (i < availableCount)
 			{
@@ -1908,8 +2005,10 @@ namespace
 		int available[kUpgradeTypeCount]{};
 		// availableCount は available 件数を保持し、配列や一覧の参照位置を指定する。
 		int availableCount = 0;
+
 		// = Transfer::RoguelikeUpgrade::UpgradeEvadeCooldownLargeを上限としてインデックス順に処理する。各回で available[availableCount++]を更新する。
-		for (/* t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int t = Transfer::RoguelikeUpgrade::UpgradeAttackPower;
+		// t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int t = Transfer::RoguelikeUpgrade::UpgradeAttackPower;
 			 t <= Transfer::RoguelikeUpgrade::UpgradeEvadeCooldownLarge;
 			 ++t)
 		{
@@ -1918,6 +2017,7 @@ namespace
 				available[availableCount++] = t;
 			}
 		}
+
 		FillOfferArrayFromAvailable(offers, available, availableCount);
 	}
 
@@ -1928,8 +2028,10 @@ namespace
 		int available[kUpgradeTypeCount]{};
 		// availableCount は available 件数を保持し、配列や一覧の参照位置を指定する。
 		int availableCount = 0;
+
 		// Transfer::RoguelikeUpgrade::UpgradeTypeCountを上限としてインデックス順に処理する。各回で available[availableCount++]を更新する。
-		for (/* t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int t = Transfer::RoguelikeUpgrade::UpgradeSkillShot;
+		// t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int t = Transfer::RoguelikeUpgrade::UpgradeSkillShot;
 			 t < Transfer::RoguelikeUpgrade::UpgradeTypeCount;
 			 ++t)
 		{
@@ -1938,6 +2040,7 @@ namespace
 				available[availableCount++] = t;
 			}
 		}
+
 		FillOfferArrayFromAvailable(offers, available, availableCount);
 	}
 
@@ -1948,8 +2051,10 @@ namespace
 		int available[kUpgradeTypeCount]{};
 		// availableCount は available 件数を保持し、配列や一覧の参照位置を指定する。
 		int availableCount = 0;
+
 		// Transfer::RoguelikeUpgrade::UpgradeTypeCountを上限としてインデックス順に処理する。各回で available[availableCount++]を更新する。
-		for (/* t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int t = Transfer::RoguelikeUpgrade::UpgradeAttackPower;
+		// t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int t = Transfer::RoguelikeUpgrade::UpgradeAttackPower;
 			 t < Transfer::RoguelikeUpgrade::UpgradeTypeCount;
 			 ++t)
 		{
@@ -1958,6 +2063,7 @@ namespace
 				available[availableCount++] = t;
 			}
 		}
+
 		FillOfferArrayFromAvailable(offers, available, availableCount);
 	}
 
@@ -1968,8 +2074,10 @@ namespace
 		int available[kUpgradeTypeCount]{};
 		// availableCount は available 件数を保持し、配列や一覧の参照位置を指定する。
 		int availableCount = 0;
+
 		// Transfer::RoguelikeUpgrade::UpgradeTypeCountを上限としてインデックス順に処理する。各回で available[availableCount++]を更新する。
-		for (/* t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int t = Transfer::RoguelikeUpgrade::UpgradeAttackPower;
+		// t は tを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int t = Transfer::RoguelikeUpgrade::UpgradeAttackPower;
 			 t < Transfer::RoguelikeUpgrade::UpgradeTypeCount;
 			 ++t)
 		{
@@ -1978,6 +2086,7 @@ namespace
 				available[availableCount++] = t;
 			}
 		}
+
 		FillOfferArrayFromAvailable(offers, available, availableCount);
 	}
 
@@ -2022,11 +2131,13 @@ namespace
 		{
 			// skillType は UpgradeTypeToSkillType から取得した skillType。後続処理を続けられるか判定するために使う。
 			const int skillType = UpgradeTypeToSkillType(upgradeType);
+
 			if (skillType == Transfer::RoguelikeUpgrade::SkillNone ||
 				HasSkillType(roguelike.skillSlot1, roguelike.skillSlot2, skillType))
 			{
 				break;
 			}
+
 			if (roguelike.skillSlot1 == Transfer::RoguelikeUpgrade::SkillNone)
 			{
 				roguelike.skillSlot1 = skillType;
@@ -2035,8 +2146,10 @@ namespace
 			{
 				roguelike.skillSlot2 = skillType;
 			}
+
 			break;
 		}
+
 		case Transfer::RoguelikeUpgrade::UpgradeSkillShotRange:
 		case Transfer::RoguelikeUpgrade::UpgradeSkillShotPower:
 		case Transfer::RoguelikeUpgrade::UpgradeSkillShotCooldown:
@@ -2049,12 +2162,15 @@ namespace
 		{
 			// levelPtr は GetSkillUpgradeLevelPtr から取得した levelPtr。後続処理を続けられるか判定するために使う。
 			int* levelPtr = GetSkillUpgradeLevelPtr(roguelike, upgradeType);
+
 			if (levelPtr)
 			{
 				*levelPtr = ClampInt(*levelPtr + 1, 0, kSkillUpgradeTierMax);
 			}
+
 			break;
 		}
+
 		default:
 			break;
 		}
@@ -2082,10 +2198,12 @@ void Transfer::ResetRoguelikeUpgrade()
 	roguelike.rerollMaxPerStage = 0;
 	roguelike.rerollRemain = kInitialRunRerollCount;
 	roguelike.reviveMax = ClampInt(roguelike.reviveMax, 0, 99);
+
 	if (roguelike.reviveMax <= 0)
 	{
 		roguelike.reviveMax = kDefaultRunReviveCount;
 	}
+
 	roguelike.reviveRemain = roguelike.reviveMax;
 
 	// 既定 最大 HPを用意する。
@@ -2117,6 +2235,7 @@ void Transfer::ApplyDifficultyPreset(int preset)
 {
 	// normalizedPreset は NormalizeDifficultyPresetValue から取得した normalizedPreset。後続処理を続けられるか判定するために使う。
 	const int normalizedPreset = NormalizeDifficultyPresetValue(preset);
+
 	// 難易度ごとに敵数、Wave 数、敵性能の基準値を切り替えます。
 	switch (normalizedPreset)
 	{
@@ -2283,6 +2402,7 @@ bool Transfer::RerollUpgradeSelection()
 	// 選択待ちでなければ、そもそも再抽選する候補がありません。
 	if (roguelike.selectionPending == 0) return false;
 	RefreshUpgradeSelectionState();
+
 	if (!HasAnyOffer(roguelike.offers)) return false;
 	// 残回数が無い場合も再抽選できません。
 	if (roguelike.rerollRemain <= 0) return false;
@@ -2328,6 +2448,7 @@ bool Transfer::ApplyUpgradeSelection(int offerIndex)
 	// 選択待ちでない状態では適用しません。
 	if (roguelike.selectionPending == 0) return false;
 	RefreshUpgradeSelectionState();
+
 	if (!HasAnyOffer(roguelike.offers)) return false;
 	// 候補範囲外の番号は無効です。
 	if (offerIndex < 0 || offerIndex >= RoguelikeUpgrade::kOfferCount) return false;
@@ -2335,10 +2456,12 @@ bool Transfer::ApplyUpgradeSelection(int offerIndex)
 	// 選択済み Typeを用意する。
 	// selectedType は 選択 Typeを保持し、条件を満たすか判定するために使う。
 	const int selectedType = roguelike.offers[offerIndex];
+
 	// 候補が空か壊れている場合は適用しません。
 	if (selectedType < 0) return false;
 	if (!ApplyPackedOffer(roguelike, selectedType)) return false;
 	roguelike.lastUpgradeType = selectedType;
+
 	if (roguelike.selectionRoundsRemaining > 0)
 	{
 		--roguelike.selectionRoundsRemaining;
@@ -2355,6 +2478,7 @@ bool Transfer::ApplyUpgradeSelection(int offerIndex)
 	{
 		FinishUpgradeSelection();
 	}
+
 	return true;
 }
 
@@ -2368,6 +2492,7 @@ bool Transfer::RefreshUpgradeSelectionState()
 
 	// roguelike.selectionPhaseを更新する。
 	roguelike.selectionPhase = NormalizeSelectionPhaseValue(roguelike.selectionPhase);
+
 	if (roguelike.selectionPhase == RoguelikeUpgrade::SelectionNone)
 	{
 		roguelike.selectionPhase = RoguelikeUpgrade::SelectionMixed;
@@ -2462,6 +2587,7 @@ int Transfer::GetRunStageOptionCount(int stageIndex) const
 bool Transfer::BeginNextStageSelection()
 {
 	FinishUpgradeSelection();
+
 	if (roguelike.currentStageIndex >= RoguelikeUpgrade::kRunStageCount - 1)
 	{
 		roguelike.intermissionMode = RoguelikeUpgrade::IntermissionNone;
@@ -2496,6 +2622,7 @@ bool Transfer::SelectNextStage(int optionIndex)
 {
 	// nextStageIndex は 次 ステージ インデックスを保持し、配列や一覧の参照位置を指定する。
 	const int nextStageIndex = roguelike.currentStageIndex + 1;
+
 	if (nextStageIndex < 0 || nextStageIndex >= RoguelikeUpgrade::kRunStageCount)
 	{
 		return false;
@@ -2515,6 +2642,7 @@ bool Transfer::SelectNextStage(int optionIndex)
 	{
 		return false;
 	}
+
 	if (optionIndex < 0 || optionIndex >= optionCount)
 	{
 		return false;
@@ -2526,6 +2654,7 @@ bool Transfer::SelectNextStage(int optionIndex)
 	roguelike.currentStageIndex = nextStageIndex;
 	roguelike.currentStageType = GetRunStageTypeAt(nextStageIndex);
 	roguelike.shopPurchaseCount = 0;
+
 	// (roguelike.currentStageType) に応じて RoguelikeUpgrade::StageShop と RoguelikeUpgrade::StageRest と 既定値 などの処理を振り分ける。
 	switch (roguelike.currentStageType)
 	{
@@ -2557,6 +2686,7 @@ bool Transfer::ContinueFromCurrentNonCombatStage()
 {
 	// currentStageType は GetCurrentRunStageType から取得した 現在 ステージ Type。後続処理を続けられるか判定するために使う。
 	const int currentStageType = GetCurrentRunStageType();
+
 	if (currentStageType != RoguelikeUpgrade::StageShop &&
 		currentStageType != RoguelikeUpgrade::StageRest)
 	{
@@ -2565,6 +2695,7 @@ bool Transfer::ContinueFromCurrentNonCombatStage()
 
 	// roguelike.shopPurchaseCountを更新する。
 	roguelike.shopPurchaseCount = 0;
+
 	if (roguelike.currentStageIndex >= RoguelikeUpgrade::kRunStageCount - 1)
 	{
 		roguelike.intermissionMode = RoguelikeUpgrade::IntermissionNone;
@@ -2633,6 +2764,7 @@ bool Transfer::TryConsumePlayerRevive()
 	{
 		return false;
 	}
+
 	if (player.maxHp <= 0.0f)
 	{
 		player.maxHp = kDefaultPlayerMaxHp;
@@ -2694,6 +2826,7 @@ bool Transfer::PurchaseRandomUpgrade(int selectionPhase, int cost)
 	// normalizedPhaseを用意する。
 	// normalizedPhase は NormalizeSelectionPhaseValue から取得した normalizedPhase。後続処理を続けられるか判定するために使う。
 	const int normalizedPhase = NormalizeSelectionPhaseValue(selectionPhase);
+
 	if (normalizedPhase == RoguelikeUpgrade::SelectionNone)
 	{
 		return false;
@@ -2702,6 +2835,7 @@ bool Transfer::PurchaseRandomUpgrade(int selectionPhase, int cost)
 	// offers[RoguelikeUpgrade::kOfferCount]を用意する。
 	// offers は offersを保持し、条件を満たすか判定するために使う。
 	int offers[RoguelikeUpgrade::kOfferCount]{};
+
 	if (!GenerateOffersForSelectionPhase(normalizedPhase, offers))
 	{
 		return false;
@@ -2807,10 +2941,12 @@ float Transfer::GetOrbitDamageScaleByCountLevel(int level) const
 {
 	// clampedLevel は ClampInt から取得した clampedLevel。後続処理を続けられるか判定するために使う。
 	const int clampedLevel = ClampInt(level, 0, GetSkillUpgradeLevelMax());
+
 	if (clampedLevel <= 5)
 	{
 		return 1.0f;
 	}
+
 	// overflowT は overflowTを保持し、処理結果として呼び出し元へ返す。
 	const float overflowT = static_cast<float>(clampedLevel - 5) / 5.0f;
 	return 1.0f + 0.5f * overflowT;
@@ -2905,10 +3041,12 @@ float Transfer::GetEnemyAttackScaleByUpgradeProgress() const
 {
 	// progressTier は 進捗 Tierを保持し、処理結果として呼び出し元へ返す。
 	const int progressTier = GetTotalUpgradeProgressValue(roguelike) / 10;
+
 	if (progressTier < 0)
 	{
 		return 1.0f;
 	}
+
 	return 1.0f + 0.10f * static_cast<float>(progressTier);
 }
 
@@ -2990,11 +3128,13 @@ bool Transfer::LoadGameplayTuning(const char* path)
 			kMirrorGameplayTuningPath,
 			kUpstreamMirrorGameplayTuningPath
 		};
+
 		// fallbackPathsの要素数分を順に処理する。各回で clearを処理する。openを処理する。
 		for (const char* fallback : fallbackPaths)
 		{
 			ifs.clear();
 			ifs.open(fallback);
+
 			if (ifs.is_open())
 			{
 				resolvedPath = fallback;
@@ -3025,17 +3165,20 @@ bool Transfer::LoadGameplayTuning(const char* path)
 	// 線を用意する。
 	// line は lineを保持し、条件を満たすか判定するために使う。
 	std::string line;
+
 	// 条件 (std::getline(ifs, line)) を満たす間繰り返す。各回で Trimを処理する。loadedInput.moveUpを更新する。
 	while (std::getline(ifs, line))
 	{
 		// 空行とコメント行は設定値ではないので無視します。
 		Trim(line);
+
 		if (line.empty()) continue;
 		if (line[0] == '#') continue;
 
 		// sepを用意する。
 		// sep は find から取得した sep。後続処理を続けられるか判定するために使う。
 		const size_t sep = line.find('=');
+
 		if (sep == std::string::npos) continue;
 
 		// キーを用意する。
@@ -3045,6 +3188,7 @@ bool Transfer::LoadGameplayTuning(const char* path)
 		std::string value = line.substr(sep + 1);
 		Trim(key);
 		Trim(value);
+
 		if (key.empty() || value.empty()) continue;
 
 		// 条件 (key == "bindMoveUp") を確認する。
@@ -3098,6 +3242,7 @@ bool Transfer::LoadGameplayTuning(const char* path)
 
 		// キー名に応じて、対象項目だけを個別に復元します。
 		bool matchedKey = true;
+
 		if (key == "enemyCount") loaded.enemyCount = ToInt(value, loaded.enemyCount);
 		else if (key == "waveMax") loaded.waveMax = ToInt(value, loaded.waveMax);
 		else if (key == "waveEnemyAddPerWave") loaded.waveEnemyAddPerWave = ToInt(value, loaded.waveEnemyAddPerWave);
@@ -3235,6 +3380,7 @@ bool Transfer::LoadGameplayTuning(const char* path)
 
 	// 読み込んだ値はここで全体的にクランプし、壊れた設定を防ぎます。
 	loaded.screenShakeHitThreshold = ClampInt(loaded.screenShakeHitThreshold, 1, 16);
+
 	if (loaded.groundTileSize < 0.5f) loaded.groundTileSize = 0.5f;
 	if (loaded.groundTileSize > 10.0f) loaded.groundTileSize = 10.0f;
 	if (loaded.cameraIntroDuration < 0.10f) loaded.cameraIntroDuration = 0.10f;
@@ -3261,6 +3407,7 @@ bool Transfer::LoadGameplayTuning(const char* path)
 	if (loaded.bossSizeAreaScale < 4.0f) loaded.bossSizeAreaScale = 4.0f;
 	if (loaded.bossSizeAreaScale > 12.0f) loaded.bossSizeAreaScale = 12.0f;
 	loaded.bossMaxHp = ClampInt(loaded.bossMaxHp, 1, 9999);
+
 	if (loaded.bossHitShakeDuration < 0.0f) loaded.bossHitShakeDuration = 0.0f;
 	if (loaded.bossHitShakeDuration > 1.0f) loaded.bossHitShakeDuration = 1.0f;
 	if (loaded.bossHitShakeAmplitude < 0.0f) loaded.bossHitShakeAmplitude = 0.0f;
@@ -3290,18 +3437,22 @@ bool Transfer::LoadGameplayTuning(const char* path)
 	if (loaded.bossDashWideWidthRate < 0.10f) loaded.bossDashWideWidthRate = 0.10f;
 	if (loaded.bossDashWideWidthRate > 1.00f) loaded.bossDashWideWidthRate = 1.00f;
 	loaded.bossRandomRainCount = ClampInt(loaded.bossRandomRainCount, 1, 16);
+
 	if (loaded.bossRandomRainTelegraph < 0.10f) loaded.bossRandomRainTelegraph = 0.10f;
 	if (loaded.bossRandomRainRadiusScale < 0.25f) loaded.bossRandomRainRadiusScale = 0.25f;
 	loaded.bossSummonMin = ClampInt(loaded.bossSummonMin, 1, 32);
 	loaded.bossSummonMax = ClampInt(loaded.bossSummonMax, 1, 32);
+
 	if (loaded.bossSummonMax < loaded.bossSummonMin) loaded.bossSummonMax = loaded.bossSummonMin;
 	if (loaded.bossSummonTelegraph < 0.10f) loaded.bossSummonTelegraph = 0.10f;
 	loaded.bossTrackingDropCount = ClampInt(loaded.bossTrackingDropCount, 1, 16);
+
 	if (loaded.bossTrackingDropTelegraph < 0.10f) loaded.bossTrackingDropTelegraph = 0.10f;
 	if (loaded.bossTrackingDropRadiusScale < 0.5f) loaded.bossTrackingDropRadiusScale = 0.5f;
 	if (loaded.bossUltimateCrossTelegraph < 0.10f) loaded.bossUltimateCrossTelegraph = 0.10f;
 	if (loaded.bossUltimateCrossLaneScale < 0.25f) loaded.bossUltimateCrossLaneScale = 0.25f;
 	loaded.bossUltimateStompCount = ClampInt(loaded.bossUltimateStompCount, 1, 16);
+
 	if (loaded.bossUltimateStompTelegraph < 0.10f) loaded.bossUltimateStompTelegraph = 0.10f;
 	if (loaded.bossUltimateStompRepeatTelegraph < 0.10f) loaded.bossUltimateStompRepeatTelegraph = 0.10f;
 	if (loaded.bossUltimateStompRadiusScale < 0.5f) loaded.bossUltimateStompRadiusScale = 0.5f;
@@ -3351,11 +3502,13 @@ bool Transfer::LoadGameplayTuning(const char* path)
 	loadedRogue.skillOrbitRangeLevel = ClampInt(loadedRogue.skillOrbitRangeLevel, 0, RoguelikeUpgrade::kLevelMax);
 	loadedRogue.skillOrbitCooldownLevel = ClampInt(loadedRogue.skillOrbitCooldownLevel, 0, RoguelikeUpgrade::kLevelMax);
 	loadedRogue.skillOrbitCountLevel = ClampInt(loadedRogue.skillOrbitCountLevel, 0, RoguelikeUpgrade::kLevelMax);
+
 	if (loadedRogue.skillSlot2 != RoguelikeUpgrade::SkillNone &&
 		loadedRogue.skillSlot2 == loadedRogue.skillSlot1)
 	{
 		loadedRogue.skillSlot2 = RoguelikeUpgrade::SkillNone;
 	}
+
 	loadedRogue.rerollMaxPerStage = ClampInt(loadedRogue.rerollMaxPerStage, 0, 9);
 	loadedRogue.rerollRemain = 0;
 	loadedRogue.selectionPending = 0;
@@ -3369,6 +3522,7 @@ bool Transfer::LoadGameplayTuning(const char* path)
 		{
 			return fallback;
 		}
+
 		return value;
 	};
 	loadedInput.moveUp = sanitizeBinding(loadedInput.moveUp, InputConfig{}.moveUp);
@@ -3392,6 +3546,7 @@ bool Transfer::LoadGameplayTuning(const char* path)
 		{
 			return fallback;
 		}
+
 		return value;
 	};
 	loadedInput.xinputConfirm = sanitizeXInputBinding(loadedInput.xinputConfirm, InputConfig{}.xinputConfirm);
@@ -3434,6 +3589,7 @@ bool Transfer::SaveGameplayTuning(const char* path) const
 	auto writeToPath = [&](const char* targetPath) -> bool
 	{
 		std::ofstream ofs(targetPath, std::ios::trunc);
+
 		if (!ofs.is_open())
 		{
 			return false;
@@ -3626,6 +3782,7 @@ bool Transfer::SaveGameplayTuning(const char* path) const
 		kMirrorGameplayTuningPath,
 		kUpstreamMirrorGameplayTuningPath
 	};
+
 	// syncPathsの要素数分を順に処理する。各回で anySavedを更新する。
 	for (const char* syncPath : syncPaths)
 	{
@@ -3634,5 +3791,6 @@ bool Transfer::SaveGameplayTuning(const char* path) const
 			anySaved = true;
 		}
 	}
+
 	return anySaved;
 }

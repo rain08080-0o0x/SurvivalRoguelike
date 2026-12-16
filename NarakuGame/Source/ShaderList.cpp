@@ -29,11 +29,13 @@ void ShaderList::Init()
 	// matを用意する。
 	// mat は matを保持し、XMStoreFloat4x4 に渡すときに使う。
 	DirectX::XMFLOAT4X4 mat[250];
+
 	// iが250未満の範囲を順に処理する。各回で XMStoreFloat4x4を処理する。
 	for (int i = 0; i < 250; ++i)
 	{
 		DirectX::XMStoreFloat4x4(&mat[i], DirectX::XMMatrixIdentity());
 	}
+
 	SetWVP(mat);
 	SetBones(mat);
 
@@ -55,7 +57,8 @@ void ShaderList::Init()
 void ShaderList::Uninit()
 {
 	// iがVS_KIND_MAX未満の範囲を順に処理する。各回で 不要になったオブジェクトを解放する。m_pVS[i]を更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < VS_KIND_MAX; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int i = 0; i < VS_KIND_MAX; ++i)
 	{
 		if (m_pVS[i])
 		{
@@ -63,8 +66,10 @@ void ShaderList::Uninit()
 			m_pVS[i] = nullptr;
 		}
 	}
+
 	// iがPS_KIND_MAX未満の範囲を順に処理する。各回で 不要になったオブジェクトを解放する。m_pPS[i]を更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < PS_KIND_MAX; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int i = 0; i < PS_KIND_MAX; ++i)
 	{
 		if (m_pPS[i])
 		{
@@ -109,6 +114,7 @@ void ShaderList::SetMaterial(const Model::Material& material, bool useVertexColo
 		material.specular
 	};
 	param[1].w = useVertexColor ? -1.0f : (material.pTexture ? 1.0f : 0.0f);
+
 	// iがPS_KIND_MAX未満の範囲を順に処理する。各回で テクスチャを設定する。バッファを書き出す。
 	for (int i = 0; i < PS_KIND_MAX; ++i)
 	{
@@ -131,6 +137,7 @@ void ShaderList::SetLight(DirectX::XMFLOAT4 color, DirectX::XMFLOAT3 dir)
 	extended.directionalColor = param[0];
 	extended.directionalDirection = param[1];
 	m_pPS[PS_LAMBERT]->WriteBuffer(1, &extended);
+
 	// iがPS_KIND_MAX未満の範囲を順に処理する。各回で バッファを書き出す。
 	for (int i = PS_SPECULAR; i < PS_KIND_MAX; ++i)
 	{

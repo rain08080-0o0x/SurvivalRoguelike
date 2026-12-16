@@ -38,11 +38,13 @@ namespace
         EDITOR_PROFILE_FUNCTION();
         // window は GetActiveWindow から取得した ウィンドウ。処理結果として呼び出し元に返す。
         HWND window = ::GetActiveWindow();
+
         // 条件に該当する場合は、`window` の状態を更新します。
         if (window == nullptr)
         {
             window = ::GetForegroundWindow();
         }
+
         return window;
     }
 
@@ -82,6 +84,7 @@ namespace
         EDITOR_PROFILE_FUNCTION();
         // dotPos は find_last_of から取得した dot 位置。後続処理を続けられるか判定するために使う。
         const size_t dotPos = path.find_last_of(L'.');
+
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (dotPos == std::wstring::npos)
         {
@@ -104,6 +107,7 @@ namespace
     std::wstring EnsureJsonFileName(std::wstring fileName)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (fileName.empty())
         {
@@ -115,6 +119,7 @@ namespace
         {
             fileName += L".json";
         }
+
         return fileName;
     }
 
@@ -128,6 +133,7 @@ namespace
         EDITOR_PROFILE_FUNCTION();
         // kInvalidChars は kInvalidCharsを保持し、条件を満たすか判定するために使う。
         static const wchar_t* kInvalidChars = L"\\/:*?\"<>|";
+
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (fileName.empty())
         {
@@ -225,6 +231,7 @@ namespace
     bool IsAbsoluteWindowsPath(const std::wstring& path)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (path.size() >= 2 && std::iswalpha(path[0]) && path[1] == L':')
         {
@@ -245,10 +252,12 @@ namespace
         EDITOR_PROFILE_FUNCTION();
         // currentDirectory は 現在 Directoryを保持し、処理結果として呼び出し元へ返す。
         wchar_t currentDirectory[MAX_PATH] = {};
+
         if (::GetCurrentDirectoryW(MAX_PATH, currentDirectory) == 0)
         {
             return L".";
         }
+
         return NormalizePathSeparators(currentDirectory);
     }
 
@@ -260,6 +269,7 @@ namespace
     bool EnsureDirectoryExists(const std::wstring& directoryPath)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (directoryPath.empty())
         {
@@ -270,6 +280,7 @@ namespace
         // normalizedPath は NormalizePathSeparators から取得した normalized パス。処理結果として呼び出し元に返す。
         std::wstring normalizedPath = NormalizePathSeparators(directoryPath);
         std::replace(normalizedPath.begin(), normalizedPath.end(), L'/', L'\\');
+
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (PathExists(normalizedPath))
         {
@@ -279,6 +290,7 @@ namespace
         // 開始 インデックスを用意する。
         // startIndex は 開始 インデックスを保持し、一覧から対象を特定するために使う。
         size_t startIndex = 0;
+
         // 条件に該当する場合は、`startIndex` の状態を更新します。
         if (normalizedPath.size() >= 2 && normalizedPath[1] == L':')
         {
@@ -288,17 +300,21 @@ namespace
         else if (normalizedPath.size() >= 2 && normalizedPath[0] == L'\\' && normalizedPath[1] == L'\\')
         {
             startIndex = normalizedPath.find(L'\\', 2);
+
             // 条件に該当する場合は、現在の処理をここで終了します。
             if (startIndex == std::wstring::npos)
             {
                 return false;
             }
+
             startIndex = normalizedPath.find(L'\\', startIndex + 1);
+
             // 条件に該当する場合は、現在の処理をここで終了します。
             if (startIndex == std::wstring::npos)
             {
                 return false;
             }
+
             ++startIndex;
         }
 
@@ -319,6 +335,7 @@ namespace
                 {
                     // error は GetLastError から取得した エラー。後続処理を続けられるか判定するために使う。
                     const DWORD error = ::GetLastError();
+
                     // 条件に該当する場合は、現在の処理をここで終了します。
                     if (error != ERROR_ALREADY_EXISTS)
                     {
@@ -332,6 +349,7 @@ namespace
             {
                 break;
             }
+
             startIndex = separatorIndex + 1;
         }
 
@@ -620,6 +638,7 @@ namespace
     int ToStageRoleIndex(NarakuPiece::StageRole role)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 値の種類に対応する処理を選択します。
         switch (role)
         {
@@ -644,6 +663,7 @@ namespace
     NarakuPiece::StageRole FromStageRoleIndex(int index)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 値の種類に対応する処理を選択します。
         switch (index)
         {
@@ -667,6 +687,7 @@ namespace
     int ToStageCategoryIndex(NarakuPiece::StageCategory category)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 値の種類に対応する処理を選択します。
         switch (category)
         {
@@ -697,6 +718,7 @@ namespace
     NarakuPiece::StageCategory FromStageCategoryIndex(int index)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 値の種類に対応する処理を選択します。
         switch (index)
         {
@@ -726,6 +748,7 @@ namespace
     const char* GetSeverityLabel(NarakuPiece::ValidationIssue::Severity severity)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 値の種類に対応する処理を選択します。
         switch (severity)
         {
@@ -748,6 +771,7 @@ namespace
     int ToDirectionIndex(NarakuPiece::Direction direction)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 値の種類に対応する処理を選択します。
         switch (direction)
         {
@@ -772,6 +796,7 @@ namespace
     NarakuPiece::Direction FromDirectionIndex(int index)
     {
         EDITOR_PROFILE_FUNCTION();
+
         // 値の種類に対応する処理を選択します。
         switch (index)
         {

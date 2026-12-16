@@ -14,10 +14,12 @@ void SceneNaraku::DrawTransitionSaveError()
     ImGui::SetNextWindowSize(ImVec2(440.0f, 180.0f), ImGuiCond_Always);
     NarakuUi::Begin(u8"保存失敗", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
     ImGui::TextWrapped(u8"Scene切替前の保存に失敗しました。現在のSceneを維持しています。");
+
     if (ImGui::Button(u8"保存を再試行", ImVec2(160.0f, 0.0f)) && SaveProgress())
     {
         m_mode = m_pendingModeAfterSave;
     }
+
     ImGui::End();
 }
 
@@ -30,11 +32,13 @@ void SceneNaraku::DrawResult()
     if (m_webTerrainTrial)
     {
         ImGui::TextWrapped("%s", m_result.reason.c_str());
+
         if (ImGui::Button(u8"タイトルへ戻る"))
             SceneManager::ChangeScene(SceneManager::SCENE_TITLE);
         ImGui::End();
         return;
     }
+
     ImGui::Text(u8"結果: %s", m_result.reason.c_str());
     ImGui::Text(u8"最大到達深度: 第%d層", m_result.maxDepth);
     ImGui::Text(u8"採掘した遺物: %d", m_result.minedCount);
@@ -54,8 +58,10 @@ void SceneNaraku::DrawResult()
         int defeatReward = 0;
         // stayReward は stay 報酬を保持し、Text に渡すときに使う。
         int stayReward = 0;
+
         // iが5未満の範囲を順に処理する。各回で 採掘 報酬を更新する。defeat 報酬を更新する。
-        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 5; ++i)
+        // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int i = 0; i < 5; ++i)
         {
             // depth は 深度を保持し、GetDepthRewardMultiplier に渡すときに使う。
             const int depth = i + 1;
@@ -63,9 +69,11 @@ void SceneNaraku::DrawResult()
             defeatReward += static_cast<int>(std::llround((m_result.chargerKillsByDepth[i] * 10.0 + m_result.territoryKillsByDepth[i] * 20.0) * GetDepthRewardMultiplier(depth)));
             stayReward += static_cast<int>(std::llround(std::min(300.0f, m_result.staySecondsByDepth[i]) * GetDepthStayRewardMultiplier(depth)));
         }
+
         ImGui::Text(u8"内訳 採掘:%dG / 撃破:%dG / 滞在:%dG", miningReward, defeatReward, stayReward);
         ImGui::Text(u8"内訳 初到達:%dG / 新種:%dG", m_result.firstAreaCount * 150, m_result.newRelicTypeCount * 150);
         ImGui::Text(u8"探索報酬: %dG", m_result.explorationReward);
+
         if (m_result.uniqueReward > 0) ImGui::Text(u8"欲望の揺籃 持ち帰り報酬: %dG", m_result.uniqueReward);
         ImGui::Text(u8"遺物の売却見込額: %dG", m_result.saleAmount);
         ImGui::Separator();
@@ -77,6 +85,7 @@ void SceneNaraku::DrawResult()
                 [](const PromotionQuestRecord& quest) { return quest.status == PromotionQuestStatus::Complete; });
         // rankIndex は rank インデックスを保持し、配列や一覧の参照位置を指定する。
         const auto rankIndex = static_cast<std::size_t>(m_adventurerRank);
+
         if (reportReady)
             ImGui::TextWrapped(u8"受注受付で達成したクエストの報酬を受け取れます。");
         else if (rankIndex < m_promotionQuests.size() &&
@@ -91,6 +100,7 @@ void SceneNaraku::DrawResult()
         if (m_result.saleAmount > 0)
             ImGui::TextWrapped(u8"持ち帰った遺物は商店で売却できます。");
         ImGui::Spacing();
+
         if (ImGui::Button(u8"地上へ戻る", ImVec2(160.0f, 0.0f))) EnterSurface(true);
     }
     else
@@ -106,11 +116,13 @@ void SceneNaraku::DrawResult()
             ImGui::Text(u8"%sの保険対象内です（死亡地点: 第%d層）。",
                 GetRankName(m_adventurerRank), m_deathRecoveryDepth);
             ImGui::Text(u8"回収費: %dG / 所持金: %dG", m_deathRecoveryFee, m_money);
+
             if (m_money < m_deathRecoveryFee)
             {
                 ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.20f, 1.0f),
                     u8"不足分%dGは借金へ加算されます。", m_deathRecoveryFee - m_money);
             }
+
             ImGui::Text(u8"食料: %d / 加熱食料: %d / 水筒: %d / 料理セット: %d",
                 m_pendingDeathRecoveryFood, m_pendingDeathRecoveryHeatedFood,
                 static_cast<int>(m_pendingDeathRecoveryBottles.size()),
@@ -118,10 +130,12 @@ void SceneNaraku::DrawResult()
 
             // Childを開始する。
             ImGui::BeginChild("DeathRecoveryItems", ImVec2(0.0f, 180.0f), true);
+
             // m_pendingDeathRecoveryRelicsの要素数分を順に処理する。各回で Textを処理する。
             for (std::size_t index = 0; index < m_pendingDeathRecoveryRelics.size(); ++index)
             {
                 const RelicItem& item = m_pendingDeathRecoveryRelics[index];
+
                 if (item.maxUses > 0)
                 {
                     ImGui::Text(u8"%d. %s  %s  使用回数%d/%d", static_cast<int>(index + 1),
@@ -134,6 +148,7 @@ void SceneNaraku::DrawResult()
                         GetRelicDisplayName(item), item.broken ? u8"破損" : u8"正常");
                 }
             }
+
             // m_pendingDeathRecoveryBottlesの要素数分を順に処理する。各回で Textを処理する。
             for (std::size_t index = 0; index < m_pendingDeathRecoveryBottles.size(); ++index)
             {
@@ -141,12 +156,14 @@ void SceneNaraku::DrawResult()
                 ImGui::Text(u8"水筒%d  水量%.0f/100  水質:%s", static_cast<int>(index + 1),
                     bottle.amount, GetWaterQualityName(bottle.quality));
             }
+
             // m_pendingDeathRecoveryCookingKitsの要素数分を順に処理する。各回で Textを処理する。
             for (std::size_t index = 0; index < m_pendingDeathRecoveryCookingKits.size(); ++index)
             {
                 ImGui::Text(u8"料理セット%d  残り%d/5回", static_cast<int>(index + 1),
                     m_pendingDeathRecoveryCookingKits[index].remainingUses);
             }
+
             ImGui::EndChild();
 
             // 条件 (!m_deathRecoveryDiscardConfirm) を確認する。
@@ -154,6 +171,7 @@ void SceneNaraku::DrawResult()
             {
                 if (ImGui::Button(u8"回収する", ImVec2(150.0f, 0.0f))) ResolveDeathRecovery(true);
                 ImGui::SameLine();
+
                 if (ImGui::Button(u8"回収せず破棄", ImVec2(150.0f, 0.0f)))
                     m_deathRecoveryDiscardConfirm = true;
             }
@@ -163,6 +181,7 @@ void SceneNaraku::DrawResult()
                     u8"回収しない荷物は永久に失われます。");
                 if (ImGui::Button(u8"永久に破棄する", ImVec2(150.0f, 0.0f))) ResolveDeathRecovery(false);
                 ImGui::SameLine();
+
                 if (NarakuUi::BackButton(u8"戻る", ImVec2(150.0f, 0.0f)))
                     m_deathRecoveryDiscardConfirm = false;
             }
@@ -182,12 +201,15 @@ void SceneNaraku::DrawResult()
 
         // Disabledを開始する。
         ImGui::BeginDisabled(m_deathRecoveryPending);
+
         if (ImGui::Button(u8"自宅へ"))
         {
             EnterSurface(false);
             m_mode = Mode::Home;
         }
+
         ImGui::EndDisabled();
     }
+
     ImGui::End();
 }

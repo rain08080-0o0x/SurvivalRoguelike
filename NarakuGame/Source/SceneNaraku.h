@@ -153,10 +153,12 @@ private:
         /** @brief 精神力です。上昇負荷の発症で減少します。 */
         float mental = 100.0f;
 
-        /** @brief スタミナです。走り、ロープ、攻撃、採掘、ステップ、ジャンプで消費します。 */
+        /** @brief 現在スタミナ。走行・攻撃・採掘・ステップ・ジャンプと、ロープや壁の昇降で消費する。
+         *  装備や空腹で変わる上限は GetMaxStamina で計算する。 */
         float stamina = 100.0f;
 
-        /** @brief 上昇負荷の内部ゲージです。20m分溜まると現在層の上昇負荷が発症します。 */
+        /** @brief 現在残っている上昇負荷の量。発症した上昇分を加算し、上っていない間は時間で減らす。
+         *  20をゲージ表示と効果計算の基準に使う。20を超えても内部の値は保持する。 */
         float upperLoad = 0.0f;
 
         /** @brief 攻撃行動の残り時間です。0より大きい間は攻撃中です。 */
@@ -469,11 +471,15 @@ private:
 
     struct PromotionQuestRecord
     {
+        /// 未解放から合格までの状態。受注と報告の可否、および翌週の再受注を制御する。
         PromotionQuestStatus status = PromotionQuestStatus::Locked;
+
+        /// 受注時点で次に割り当てる取得番号。これより古い番号の旧器は試験の対象外。
         std::uint64_t acceptedAcquisitionOrder = 0;
-        /// cashRelicProgress は cash Relic 進捗を保持し、関連する処理で状態や値を参照するために使う。
+
+        /// 帰還時に対象深度と取得番号が一致した換金用旧器の数。表示のため必要数までに収める。
         int cashRelicProgress = 0;
-        /// upgradeRelicProgress は upgrade Relic 進捗を保持し、関連する処理で状態や値を参照するために使う。
+        /// 通常潜行で試験対象になった強化系旧器の数。Web地形試作の必要数はゼロ。
         int upgradeRelicProgress = 0;
     };
 

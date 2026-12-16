@@ -119,23 +119,34 @@ HRESULT InitDirectX(HWND hWnd, UINT width, UINT height, bool fullscreen)
 		SAFE_RELEASE(g_pContext);
 		SAFE_RELEASE(g_pDevice);
 		SAFE_RELEASE(g_pSwapChain);
+		// NULL は ディスプレイデバイスのアダプタ（NULLの場合最初に見つかったアダプタ）。
+		// type は デバイスドライバのタイプ。
+		// NULL は ソフトウェアラスタライザを使用する場合に指定する。
+		// flags は デバイスフラグ。
+		// featureLevels は 機能レベル。
+		// numFeatureLevels は 機能レベル数。
+		// &sd は スワップチェインの設定。
+		// &g_pSwapChain は IDXGISwapChainインタフェース。
+		// &g_pDevice は ID3D11Deviceインタフェース。
+		// &featureLevel は サポートされている機能レベル。
 		return D3D11CreateDeviceAndSwapChain(
-			NULL,					// ディスプレイデバイスのアダプタ（NULLの場合最初に見つかったアダプタ）
-			type,					// デバイスドライバのタイプ
-			NULL,					// ソフトウェアラスタライザを使用する場合に指定する
-			flags,					// デバイスフラグ
-			featureLevels,			// 機能レベル
-			numFeatureLevels,		// 機能レベル数
-			D3D11_SDK_VERSION,		//
-			&sd,					// スワップチェインの設定
-			&g_pSwapChain,			// IDXGISwapChainインタフェース
-			&g_pDevice,				// ID3D11Deviceインタフェース
-			&featureLevel,			// サポートされている機能レベル
+			NULL,
+			type,
+			NULL,
+			flags,
+			featureLevels,
+			numFeatureLevels,
+			D3D11_SDK_VERSION,
+			&sd,
+			&g_pSwapChain,
+			&g_pDevice,
+			&featureLevel,
 			&g_pContext);			// デバイスコンテキスト
 	};
 
 	// driverTypeIndexがnumDriverTypes未満の範囲を順に処理する。各回で driverTypeを更新する。hrを更新する。
-	for (/* driverTypeIndex は driver Type インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ UINT driverTypeIndex = 0; driverTypeIndex < numDriverTypes; ++driverTypeIndex)
+	// driverTypeIndex は driver Type インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (UINT driverTypeIndex = 0; driverTypeIndex < numDriverTypes; ++driverTypeIndex)
 	{
 		driverType = driverTypes[driverTypeIndex];
 		hr = tryCreateDeviceAndSwapChain(createDeviceFlags, driverType);
@@ -149,15 +160,18 @@ HRESULT InitDirectX(HWND hWnd, UINT width, UINT height, bool fullscreen)
 			break;
 		}
 	}
+
 	if (FAILED(hr)) {
 		return hr;
 	}
 
 	//--- レンダーターゲット設定
 	g_pRTV = new RenderTarget();
+
 	if (FAILED(hr = g_pRTV->CreateFromScreen()))
 		return hr;
 	g_pDSV = new DepthStencil();
+
 	if (FAILED(hr = g_pDSV->Create(g_pRTV->GetWidth(), g_pRTV->GetHeight(), false)))
 		return hr;
 	SetRenderTargets(1, &g_pRTV, g_pDSV);
@@ -171,13 +185,17 @@ HRESULT InitDirectX(HWND hWnd, UINT width, UINT height, bool fullscreen)
 	};
 	rasterizer.FillMode = D3D11_FILL_SOLID;
 	rasterizer.FrontCounterClockwise = false;
+
 	// iが3未満の範囲を順に処理する。各回で rasterizer.CullModeを更新する。hrを更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 3; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int i = 0; i < 3; ++i)
 	{
 		rasterizer.CullMode = cull[i];
 		hr = g_pDevice->CreateRasterizerState(&rasterizer, &g_pRasterizerState[i]);
+
 		if (FAILED(hr)) { return hr; }
 	}
+
 	SetCullingMode(D3D11_CULL_BACK);
 
 	//--- 深度テスト
@@ -226,14 +244,18 @@ HRESULT InitDirectX(HWND hWnd, UINT width, UINT height, bool fullscreen)
 		{D3D11_BLEND_ZERO, D3D11_BLEND_INV_SRC_COLOR},
 		{D3D11_BLEND_INV_DEST_COLOR, D3D11_BLEND_ONE},
 	};
+
 	// iがBLEND_MAX未満の範囲を順に処理する。各回で blendDesc.RenderTarget[0].SrcBlendを更新する。blendDesc.RenderTarget[0].DestBlendを更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < BLEND_MAX; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int i = 0; i < BLEND_MAX; ++i)
 	{
 		blendDesc.RenderTarget[0].SrcBlend = blend[i][0];
 		blendDesc.RenderTarget[0].DestBlend = blend[i][1];
 		hr = g_pDevice->CreateBlendState(&blendDesc, &g_pBlendState[i]);
+
 		if (FAILED(hr)) { return hr; }
 	}
+
 	SetBlendMode(BLEND_ALPHA);
 
 	// サンプラー
@@ -245,13 +267,17 @@ HRESULT InitDirectX(HWND hWnd, UINT width, UINT height, bool fullscreen)
 	samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
 	samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
 	samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+
 	// iがSAMPLER_MAX未満の範囲を順に処理する。各回で samplerDesc.Filterを更新する。hrを更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < SAMPLER_MAX; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int i = 0; i < SAMPLER_MAX; ++i)
 	{
 		samplerDesc.Filter = filter[i];
 		hr = g_pDevice->CreateSamplerState(&samplerDesc, &g_pSamplerState[i]);
+
 		if (FAILED(hr)) { return hr; }
 	}
+
 	SetSamplerState(SAMPLER_LINEAR);
 
 	// Im_Guiを初期化する。
@@ -286,6 +312,7 @@ void UninitDirectX()
 	if(g_pContext)
 		g_pContext->ClearState();
 	SAFE_RELEASE(g_pContext);
+
 	if(g_pSwapChain)
 		g_pSwapChain->SetFullscreenState(false, NULL);
 	SAFE_RELEASE(g_pSwapChain);
@@ -315,6 +342,7 @@ void EndDrawDirectX()
 		ImGui::RenderPlatformWindowsDefault();
 		SetRenderTargets(1, &g_pRTV, g_pDSV);
 	}
+
 	g_pSwapChain->Present(1, 0);
 }
 
@@ -334,13 +362,16 @@ void OnResizeDirectX(UINT width, UINT height)
 	SAFE_DELETE(g_pRTV);
 
 	// スワップチェインのバッファサイズ変更
+	// 0 は バッファ数そのまま。
+	// DXGI_FORMAT_UNKNOWN は 既存のフォーマットを維持。
 	HRESULT hr = g_pSwapChain->ResizeBuffers(
-		0,                      // バッファ数そのまま
+		0,
 		width,
 		height,
-		DXGI_FORMAT_UNKNOWN,    // 既存のフォーマットを維持
+		DXGI_FORMAT_UNKNOWN,
 		0
 	);
+
 	if (FAILED(hr))
 	{
 		// 必要ならログ出力など
@@ -349,6 +380,7 @@ void OnResizeDirectX(UINT width, UINT height)
 
 	// 新しいバックバッファからRTV再作成
 	g_pRTV = new RenderTarget();
+
 	if (FAILED(g_pRTV->CreateFromScreen()))
 	{
 		SAFE_DELETE(g_pRTV);
@@ -357,6 +389,7 @@ void OnResizeDirectX(UINT width, UINT height)
 
 	// 新しいサイズでDSV再作成
 	g_pDSV = new DepthStencil();
+
 	if (FAILED(g_pDSV->Create(g_pRTV->GetWidth(), g_pRTV->GetHeight(), false)))
 	{
 		SAFE_DELETE(g_pDSV);
@@ -376,7 +409,8 @@ void SetRenderTargets(UINT num, RenderTarget** ppViews, DepthStencil* pView)
 	// 条件 (num > 4) を確認する。
 	if (num > 4) num = 4;
 	// iがnum未満の範囲を順に処理する。各回で rtvs[i]を更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ UINT i = 0; i < num; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (UINT i = 0; i < num; ++i)
 		rtvs[i] = ppViews[i]->GetView();
 	g_pContext->OMSetRenderTargets(num, rtvs, pView ? pView->GetView() : nullptr);
 
@@ -462,6 +496,7 @@ void InitImGui(HWND hWnd)
 #if !defined(NARAKU_GAME_BUILD)
 	// localFont は GetFileAttributesW から取得した localFont。後続処理を続けられるか判定するために使う。
 	const DWORD localFont = GetFileAttributesW(L"Assets/Fonts/meiryob.ttc");
+
 	if (localFont != INVALID_FILE_ATTRIBUTES && (localFont & FILE_ATTRIBUTE_DIRECTORY) == 0)
 		font = io.Fonts->AddFontFromFileTTF("Assets/Fonts/meiryob.ttc", fontSize, nullptr, io.Fonts->GetGlyphRangesJapanese());
 #endif
@@ -469,10 +504,12 @@ void InitImGui(HWND hWnd)
 	wchar_t windowsDirectory[MAX_PATH] = {};
 	// directoryLength は GetWindowsDirectoryW から取得した directory 長さ。後続処理を続けられるか判定するために使う。
 	const UINT directoryLength = GetWindowsDirectoryW(windowsDirectory, MAX_PATH);
+
 	if (font == nullptr && directoryLength > 0 && directoryLength < MAX_PATH)
 	{
 		const std::wstring fontDirectory = std::wstring(windowsDirectory) + L"\\Fonts\\";
 		const wchar_t* fontFiles[] = { L"meiryob.ttc", L"meiryo.ttc", L"YuGothM.ttc", L"msgothic.ttc" };
+
 		// fontFilesの要素数分を順に処理する。各回で fontを更新する。
 		for (const wchar_t* file : fontFiles)
 		{
@@ -480,18 +517,23 @@ void InitImGui(HWND hWnd)
 			const std::wstring path = fontDirectory + file;
 			// attributes は GetFileAttributesW から取得した attributes。後続処理を続けられるか判定するために使う。
 			const DWORD attributes = GetFileAttributesW(path.c_str());
+
 			if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
 			// pathUtf8 は パス Utf8を保持し、条件を満たすか判定するために使う。
 			char pathUtf8[MAX_PATH * 4] = {};
+
 			if (WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, pathUtf8,
 				static_cast<int>(sizeof(pathUtf8)), nullptr, nullptr) == 0) continue;
 			font = io.Fonts->AddFontFromFileTTF(pathUtf8, fontSize, nullptr, io.Fonts->GetGlyphRangesJapanese());
+
 			if (font != nullptr) break;
 		}
 	}
+
 	if (font == nullptr) {
 		io.Fonts->AddFontDefault();
 	}
+
 	g_ImGuiInitialized = true;
 }
 
@@ -521,6 +563,7 @@ void BeginImGuiFrame()
     // Feed Im Gui Gamepad 入力を処理する。
     FeedImGuiGamepadInput();
     ImGuiIO& io = ImGui::GetIO();
+
     if (IsInputCaptureActive()) io.ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
     else io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
 
@@ -535,4 +578,3 @@ void RenderImGuiDrawData()
 	ImGui::Render();
 	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 }
-

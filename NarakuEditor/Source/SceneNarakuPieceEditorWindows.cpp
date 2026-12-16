@@ -33,6 +33,7 @@ void SceneNarakuPieceEditor::DrawEditorWindow()
     EDITOR_PROFILE_WINDOW(u8"奈落塔ピースエディタ");
     ImGui::SetNextWindowPos(ImVec2(16.0f, 16.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(360.0f, 260.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`m_previewImageSize` の状態を更新します。
     if (!ImGui::Begin(u8"奈落塔ピースエディタ"))
     {
@@ -52,37 +53,45 @@ void SceneNarakuPieceEditor::DrawEditorWindow()
     const bool canUndo = m_history.CanUndo();
     // canRedo は canRedoのフラグ。条件分岐の切り替えに使う。
     const bool canRedo = m_history.CanRedo();
+
     // 条件に該当する場合は、`ImGui::BeginDisabled` の処理を実行します。
     if (!canUndo)
     {
         ImGui::BeginDisabled();
     }
+
     // 条件に該当する場合は、`UndoEdit` の処理を実行します。
     if (ImGui::Button(u8"元に戻す"))
     {
         UndoEdit();
     }
+
     // 条件に該当する場合は、`ImGui::EndDisabled` の処理を実行します。
     if (!canUndo)
     {
         ImGui::EndDisabled();
     }
+
     ImGui::SameLine();
+
     // 条件に該当する場合は、`ImGui::BeginDisabled` の処理を実行します。
     if (!canRedo)
     {
         ImGui::BeginDisabled();
     }
+
     // 条件に該当する場合は、`RedoEdit` の処理を実行します。
     if (ImGui::Button(u8"やり直す"))
     {
         RedoEdit();
     }
+
     // 条件に該当する場合は、`ImGui::EndDisabled` の処理を実行します。
     if (!canRedo)
     {
         ImGui::EndDisabled();
     }
+
     ImGui::SameLine();
     ImGui::Text("%s %d / %d", u8"履歴",
         static_cast<int>(m_history.GetUndoCount()),
@@ -95,6 +104,7 @@ void SceneNarakuPieceEditor::DrawEditorWindow()
     ImGui::DragFloat(u8"距離", &m_cameraDistance, 0.1f, kMinCameraDistance, kMaxCameraDistance, "%.2f");
     ImGui::DragFloat3(u8"注視点", &m_cameraTarget.x, 0.05f);
     ImGui::Checkbox(u8"Y反転", &m_invertOrbitY);
+
     // 条件に該当する場合は、`ResetCamera` の処理を実行します。
     if (ImGui::Button(u8"カメラリセット"))
     {
@@ -126,6 +136,7 @@ void SceneNarakuPieceEditor::DrawEditorWindow()
 void SceneNarakuPieceEditor::DrawPieceBasicWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showPieceBasicWindow)
     {
@@ -136,6 +147,7 @@ void SceneNarakuPieceEditor::DrawPieceBasicWindow()
     EDITOR_PROFILE_WINDOW(u8"基本情報");
     ImGui::SetNextWindowPos(ImVec2(16.0f, 292.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(360.0f, 300.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`m_previewImageSize` の状態を更新します。
     if (!ImGui::Begin(u8"基本情報", &m_showPieceBasicWindow))
     {
@@ -150,11 +162,13 @@ void SceneNarakuPieceEditor::DrawPieceBasicWindow()
     std::snprintf(idBuffer, sizeof(idBuffer), "%s", m_piece.id.c_str());
     // idChanged は ID Changedのフラグ。条件分岐の切り替えに使う。
     const bool idChanged = ImGui::InputText(u8"ID", idBuffer, sizeof(idBuffer));
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::IsItemActivated())
     {
         PushUndoSnapshot();
     }
+
     // 条件に該当する場合は、`m_piece.id` の状態を更新します。
     if (idChanged)
     {
@@ -168,11 +182,13 @@ void SceneNarakuPieceEditor::DrawPieceBasicWindow()
     std::snprintf(displayNameBuffer, sizeof(displayNameBuffer), "%s", m_piece.displayName.c_str());
     // displayNameChanged は display 名前 Changedのフラグ。条件分岐の切り替えに使う。
     const bool displayNameChanged = ImGui::InputText(u8"表示名", displayNameBuffer, sizeof(displayNameBuffer));
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::IsItemActivated())
     {
         PushUndoSnapshot();
     }
+
     // 条件に該当する場合は、`m_piece.displayName` の状態を更新します。
     if (displayNameChanged)
     {
@@ -185,6 +201,7 @@ void SceneNarakuPieceEditor::DrawPieceBasicWindow()
     ImGui::BeginDisabled(m_piece.isSurface);
     // abyssLayer は ClampInt から取得した abyss レイヤー。後続処理を続けられるか判定するために使う。
     int abyssLayer = ClampInt(m_piece.abyssLayer, 0, 7);
+
     if (ImGui::Combo(u8"奈落階層", &abyssLayer, kAbyssLayerLabels, IM_ARRAYSIZE(kAbyssLayerLabels)))
     {
         PushUndoSnapshot();
@@ -195,27 +212,32 @@ void SceneNarakuPieceEditor::DrawPieceBasicWindow()
     // sublayerTagを用意する。
     // sublayerTag は sublayerTagを保持し、条件を満たすか判定するために使う。
     int sublayerTag = static_cast<int>(m_piece.sublayerTag);
+
     if (ImGui::Combo(u8"上中下層タグ", &sublayerTag, kSublayerTagLabels, IM_ARRAYSIZE(kSublayerTagLabels)))
     {
         PushUndoSnapshot();
         m_piece.sublayerTag = static_cast<NarakuPiece::SublayerTag>(sublayerTag);
         MarkPieceDirty();
     }
+
     ImGui::EndDisabled();
 
     // レイヤー Transition Roleを用意する。
     // layerTransitionRole は レイヤー Transition Roleを保持し、条件を満たすか判定するために使う。
     int layerTransitionRole = static_cast<int>(m_piece.layerTransition.role);
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::Combo(u8"層間口役割", &layerTransitionRole, kLayerTransitionRoleLabels, IM_ARRAYSIZE(kLayerTransitionRoleLabels)))
     {
         PushUndoSnapshot();
         m_piece.layerTransition.role = static_cast<NarakuPiece::LayerTransitionRole>(layerTransitionRole);
+
         // 条件に該当する場合は、`m_piece.layerTransition.loadPointEnabled` の状態を更新します。
         if (m_piece.layerTransition.role != NarakuPiece::LayerTransitionRole::Exit)
         {
             m_piece.layerTransition.loadPointEnabled = false;
         }
+
         MarkPieceDirty();
     }
 
@@ -226,6 +248,7 @@ void SceneNarakuPieceEditor::DrawPieceBasicWindow()
     // edit モード インデックスを用意する。
     // editModeIndex は edit モード インデックスを保持し、一覧から対象を特定するために使う。
     int editModeIndex = static_cast<int>(m_editMode);
+
     // 条件に該当する場合は、`m_editMode` の状態を更新します。
     if (ImGui::Combo(u8"編集モード", &editModeIndex, kEditModeLabels, IM_ARRAYSIZE(kEditModeLabels)))
     {
@@ -242,6 +265,7 @@ void SceneNarakuPieceEditor::DrawPieceBasicWindow()
     {
         // terrainSelectionModeIndex は 地形 Selection モード インデックスを保持し、一覧から対象を特定するために使う。
         int terrainSelectionModeIndex = static_cast<int>(m_terrainSelectionMode);
+
         // 条件に該当する場合は、`m_terrainSelectionMode` の状態を更新します。
         if (ImGui::Combo(u8"地形選択", &terrainSelectionModeIndex, kTerrainSelectionModeLabels, IM_ARRAYSIZE(kTerrainSelectionModeLabels)))
         {
@@ -258,6 +282,7 @@ void SceneNarakuPieceEditor::DrawPieceBasicWindow()
 void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showPieceConnectionWindow)
     {
@@ -268,6 +293,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
     EDITOR_PROFILE_WINDOW(u8"接続設定");
     ImGui::SetNextWindowPos(ImVec2(16.0f, 480.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(380.0f, 420.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`m_previewImageSize` の状態を更新します。
     if (!ImGui::Begin(u8"接続設定", &m_showPieceConnectionWindow))
     {
@@ -290,66 +316,81 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
         static const char* kDirectionLabels[] = { u8"北", u8"南", u8"東", u8"西" };
         // facilityType は facilityTypeを保持し、条件を満たすか判定するために使う。
         int facilityType = static_cast<int>(m_piece.surfaceFacility.type);
+
         if (ImGui::Combo(u8"地上施設", &facilityType, kFacilityLabels, IM_ARRAYSIZE(kFacilityLabels)))
         {
             PushUndoSnapshot();
             m_piece.surfaceFacility.type = static_cast<NarakuPiece::SurfaceFacilityType>(facilityType);
             MarkPieceDirty();
         }
+
         // facilityCell は facility セルを保持し、条件を満たすか判定するために使う。
         int facilityCell[2] = { m_piece.surfaceFacility.cell.x, m_piece.surfaceFacility.cell.z };
+
         if (ImGui::InputInt2(u8"施設左上セル", facilityCell))
         {
             PushUndoSnapshot();
             m_piece.surfaceFacility.cell = { facilityCell[0], facilityCell[1] };
             MarkPieceDirty();
         }
+
         if (ImGui::Button(u8"選択セルへ2x2施設を配置"))
         {
             PushUndoSnapshot();
             m_piece.surfaceFacility.cell = { m_selectedCellX, m_selectedCellZ };
             MarkPieceDirty();
         }
+
         // facing は facingを保持し、条件を満たすか判定するために使う。
         int facing = static_cast<int>(m_piece.surfaceFacility.facing);
+
         if (ImGui::Combo(u8"施設正面", &facing, kDirectionLabels, IM_ARRAYSIZE(kDirectionLabels)))
         {
             PushUndoSnapshot();
             m_piece.surfaceFacility.facing = static_cast<NarakuPiece::Direction>(facing);
             MarkPieceDirty();
         }
+
         // modelPath は モデル パスを保持し、条件を満たすか判定するために使う。
         char modelPath[260] = {};
         std::snprintf(modelPath, sizeof(modelPath), "%s", m_piece.surfaceFacility.modelPath.c_str());
+
         if (ImGui::InputText(u8"施設モデル相対パス", modelPath, sizeof(modelPath)))
         {
             if (ImGui::IsItemActivated()) PushUndoSnapshot();
             m_piece.surfaceFacility.modelPath = modelPath;
             MarkPieceDirty();
         }
+
         if (ImGui::Button(u8"モデル再読込"))
         {
             ReleaseSurfaceFacilityPreviewModel();
             SetMessage(u8"地上施設モデルを再読み込みします");
         }
+
         // offset は オフセットを保持し、条件を満たすか判定するために使う。
         float offset[3] = { m_piece.surfaceFacility.offsetX, m_piece.surfaceFacility.offsetY, m_piece.surfaceFacility.offsetZ };
+
         if (ImGui::DragFloat3(u8"施設位置補正", offset, 0.05f))
         {
             if (ImGui::IsItemActivated()) PushUndoSnapshot();
             m_piece.surfaceFacility.offsetX = offset[0]; m_piece.surfaceFacility.offsetY = offset[1]; m_piece.surfaceFacility.offsetZ = offset[2];
             MarkPieceDirty();
         }
+
         // scale は 倍率を保持し、条件を満たすか判定するために使う。
         float scale[3] = { m_piece.surfaceFacility.scaleX, m_piece.surfaceFacility.scaleY, m_piece.surfaceFacility.scaleZ };
+
         if (ImGui::DragFloat3(u8"施設拡大率", scale, 0.05f, 0.01f, 100.0f))
         {
             if (ImGui::IsItemActivated()) PushUndoSnapshot();
             m_piece.surfaceFacility.scaleX = scale[0]; m_piece.surfaceFacility.scaleY = scale[1]; m_piece.surfaceFacility.scaleZ = scale[2];
             MarkPieceDirty();
         }
+
         // rotation は rotationを保持し、条件を満たすか判定するために使う。
         int rotation = m_piece.surfaceFacility.rotationQuarterTurns;
+
         if (ImGui::SliderInt(u8"施設Y回転(90度単位)", &rotation, 0, 3))
         {
             PushUndoSnapshot();
@@ -368,21 +409,25 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
     // ステージ Role インデックスを用意する。
     // stageRoleIndex は ステージ Role インデックスを保持し、一覧から対象を特定するために使う。
     int stageRoleIndex = ToStageRoleIndex(m_piece.stageRole);
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::Combo(u8"ステージ役割", &stageRoleIndex, kStageRoleLabels, IM_ARRAYSIZE(kStageRoleLabels)))
     {
         PushUndoSnapshot();
         m_piece.stageRole = FromStageRoleIndex(stageRoleIndex);
+
         if (m_piece.stageRole != NarakuPiece::StageRole::Base)
         {
             m_piece.baseType = NarakuPiece::BaseType::None;
         }
+
         MarkPieceDirty();
     }
 
     // base Type インデックスを用意する。
     // baseTypeIndex は base Type インデックスを保持し、一覧から対象を特定するために使う。
     int baseTypeIndex = static_cast<int>(m_piece.baseType);
+
     if (ImGui::Combo(u8"拠点種別", &baseTypeIndex, kBaseTypeLabels, IM_ARRAYSIZE(kBaseTypeLabels)))
     {
         PushUndoSnapshot();
@@ -396,6 +441,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
     // ステージ Category インデックスを用意する。
     // stageCategoryIndex は ステージ Category インデックスを保持し、一覧から対象を特定するために使う。
     int stageCategoryIndex = ToStageCategoryIndex(m_piece.stageCategory);
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::Combo(u8"ステージカテゴリ", &stageCategoryIndex, kStageCategoryLabels, IM_ARRAYSIZE(kStageCategoryLabels)))
     {
@@ -409,6 +455,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
     {
         // edgeIndex は edge インデックスを保持し、一覧から対象を特定するために使う。
         int edgeIndex = ToStageCategoryIndex(category);
+
         // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
         if (ImGui::Combo(label, &edgeIndex, kStageCategoryLabels, IM_ARRAYSIZE(kStageCategoryLabels)))
         {
@@ -429,6 +476,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
     ImGui::SeparatorText(u8"接続辺ロック");
     // northLocked は northLockedのフラグ。条件分岐の切り替えに使う。
     bool northLocked = m_piece.lockedEdges.north;
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::Checkbox(u8"北をロック", &northLocked))
     {
@@ -436,8 +484,10 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
         m_piece.lockedEdges.north = northLocked;
         MarkPieceDirty();
     }
+
     // southLocked は southLockedのフラグ。条件分岐の切り替えに使う。
     bool southLocked = m_piece.lockedEdges.south;
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::Checkbox(u8"南をロック", &southLocked))
     {
@@ -445,8 +495,10 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
         m_piece.lockedEdges.south = southLocked;
         MarkPieceDirty();
     }
+
     // eastLocked は eastLockedのフラグ。条件分岐の切り替えに使う。
     bool eastLocked = m_piece.lockedEdges.east;
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::Checkbox(u8"東をロック", &eastLocked))
     {
@@ -454,8 +506,10 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
         m_piece.lockedEdges.east = eastLocked;
         MarkPieceDirty();
     }
+
     // westLocked は westLockedのフラグ。条件分岐の切り替えに使う。
     bool westLocked = m_piece.lockedEdges.west;
+
     // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
     if (ImGui::Checkbox(u8"西をロック", &westLocked))
     {
@@ -475,17 +529,20 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
         m_floorConnectionStartCell = { m_selectedCellX, m_selectedCellZ };
         SetMessage(u8"接続先の床とセルを選択してください");
     }
+
     if (m_floorConnectionStartSet)
     {
         ImGui::Text(u8"接続元: 床%d (%d, %d)", m_floorConnectionStartLayerId,
             m_floorConnectionStartCell.x, m_floorConnectionStartCell.z);
     }
+
     // connectionType は connectionTypeを保持し、Combo に渡すときに使う。
     int connectionType = static_cast<int>(m_newFloorConnectionType);
     // kConnectionTypeLabels は kConnectionTypeLabelsを保持し、Combo に渡すときに使う。
     static const char* kConnectionTypeLabels[] = { u8"徒歩接続", u8"ロープ接続" };
     ImGui::Combo(u8"接続方法", &connectionType, kConnectionTypeLabels, IM_ARRAYSIZE(kConnectionTypeLabels));
     m_newFloorConnectionType = static_cast<NarakuPiece::FloorConnectionType>(connectionType);
+
     if (ImGui::Button(u8"選択セルを接続先にして追加") && m_floorConnectionStartSet &&
         IsValidCell(m_selectedCellX, m_selectedCellZ))
     {
@@ -495,6 +552,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
         const int cellDeltaX = m_selectedCellX - m_floorConnectionStartCell.x;
         // cellDeltaZ は セル 差分 Z座標を保持し、条件を満たすか判定するために使う。
         const int cellDeltaZ = m_selectedCellZ - m_floorConnectionStartCell.z;
+
         if (targetFloorId == m_floorConnectionStartLayerId &&
             m_newFloorConnectionType == NarakuPiece::FloorConnectionType::Walk)
         {
@@ -524,6 +582,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
                 std::vector<float>* heights = nullptr;
                 // baseHeight は base 高さを保持し、ClampFloat に渡すときに使う。
                 float baseHeight = 0.0f;
+
                 if (floorId == 0)
                 {
                     heights = &m_piece.heights;
@@ -537,8 +596,10 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
                     heights = &found->heights;
                     baseHeight = found->baseHeight;
                 }
+
                 // index は インデックスを保持し、配列や一覧の参照位置を指定する。
                 const int index = vertexZ * m_piece.gridWidth + vertexX;
+
                 if (index < 0 || index >= static_cast<int>(heights->size())) return;
                 (*heights)[static_cast<size_t>(index)] = ClampFloat(ClampFloat(worldY, -60.0f, 60.0f) - baseHeight, -20.0f, 20.0f);
             };
@@ -556,6 +617,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
             };
             // sharedVertices は shared 頂点一覧の一覧。対応する要素を取り出すときや順番に処理するときに使う。
             std::vector<VertexPair> sharedVertices;
+
             if (connection.type == NarakuPiece::FloorConnectionType::Walk)
             {
                 if (cellDeltaX == 0 && cellDeltaZ == 0)
@@ -600,6 +662,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
             // maximumDifferenceを用意する。
             // maximumDifference は 最大 Differenceを保持し、条件を満たすか判定するために使う。
             float maximumDifference = 0.0f;
+
             // shared 頂点一覧の要素数分を順に処理する。各回で maximumDifferenceを更新する。set 床 頂点 ワールドを処理する。
             for (const VertexPair& pair : sharedVertices)
             {
@@ -610,6 +673,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
                 // difference は fabs から取得した difference。後続処理を続けられるか判定するために使う。
                 const float difference = std::fabs(fromY - toY);
                 maximumDifference = std::max(maximumDifference, difference);
+
                 if (difference < 0.55f)
                 {
                     // lower は lowerを保持し、setFloorVertexWorld に渡すときに使う。
@@ -621,10 +685,12 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
                 {
                     // lower は lowerを保持し、setFloorVertexWorld に渡すときに使う。
                     const float lower = std::min(fromY, toY);
+
                     if (fromY >= toY) setFloorVertexWorld(connection.fromFloorLayerId, pair.fromX, pair.fromZ, lower + 2.0f);
                     else setFloorVertexWorld(connection.toFloorLayerId, pair.toX, pair.toZ, lower + 2.0f);
                 }
             }
+
             if (connection.type == NarakuPiece::FloorConnectionType::Walk && maximumDifference >= 0.55f)
                 connection.type = NarakuPiece::FloorConnectionType::Rope;
             m_piece.floorConnections.push_back(connection);
@@ -635,6 +701,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
                 : u8"徒歩接続を追加しました");
         }
     }
+
     // m_piece.floorConnectionsの要素数分を順に処理する。各回で IDを積む。Textを処理する。
     for (size_t index = 0; index < m_piece.floorConnections.size(); ++index)
     {
@@ -645,6 +712,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
             connection.toFloorLayerId, connection.toCell.x, connection.toCell.z,
             connection.type == NarakuPiece::FloorConnectionType::Rope ? u8"ロープ" : u8"徒歩");
         ImGui::SameLine();
+
         if (ImGui::SmallButton(u8"削除"))
         {
             PushUndoSnapshot();
@@ -653,6 +721,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
             ImGui::PopID();
             break;
         }
+
         ImGui::PopID();
     }
 
@@ -665,6 +734,7 @@ void SceneNarakuPieceEditor::DrawPieceConnectionWindow()
 void SceneNarakuPieceEditor::DrawTerrainEditWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showTerrainEditWindow)
     {
@@ -675,6 +745,7 @@ void SceneNarakuPieceEditor::DrawTerrainEditWindow()
     EDITOR_PROFILE_WINDOW(u8"地形編集");
     ImGui::SetNextWindowPos(ImVec2(392.0f, 16.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(420.0f, 340.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`m_previewImageSize` の状態を更新します。
     if (!ImGui::Begin(u8"地形編集", &m_showTerrainEditWindow))
     {
@@ -691,8 +762,10 @@ void SceneNarakuPieceEditor::DrawTerrainEditWindow()
         static_cast<int>(m_piece.additionalFloorLayers.size()));
     if (ImGui::Button(u8"前の床") && m_activeFloorLayer > 0) --m_activeFloorLayer;
     ImGui::SameLine();
+
     if (ImGui::Button(u8"次の床") && m_activeFloorLayer < static_cast<int>(m_piece.additionalFloorLayers.size())) ++m_activeFloorLayer;
     ImGui::SameLine();
+
     if (ImGui::Button(u8"床を追加"))
     {
         PushUndoSnapshot();
@@ -703,6 +776,7 @@ void SceneNarakuPieceEditor::DrawTerrainEditWindow()
         floor.baseHeight = 4.0f;
         floor.heights.assign(m_piece.heights.size(), 0.0f);
         floor.cells.assign(m_piece.cells.size(), NarakuPiece::CellData{});
+
         // floor.cellsの要素数分を順に処理する。各回で cell.deletedを更新する。
         for (NarakuPiece::CellData& cell : floor.cells) cell.deleted = true;
         m_piece.additionalFloorLayers.push_back(std::move(floor));
@@ -710,33 +784,40 @@ void SceneNarakuPieceEditor::DrawTerrainEditWindow()
         MarkPieceDirty();
         SetMessage(u8"追加床を作成しました。橋にするセルの削除状態を解除してください。");
     }
+
     // kFloorCategoryLabels は k 床 Category Labelsを保持し、条件を満たすか判定するために使う。
     static const char* kFloorCategoryLabels[] = { u8"指定なし", u8"通常床", u8"橋", u8"足場" };
     // activeCategory は 有効 Categoryを作業値として保持し、処理中に更新する。
     NarakuPiece::FloorCategory* activeCategory = &m_piece.mainFloorCategory;
+
     if (m_activeFloorLayer > 0)
         activeCategory = &m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)].category;
     // floorCategoryIndex は 床 Category インデックスを保持し、一覧から対象を特定するために使う。
     int floorCategoryIndex = static_cast<int>(*activeCategory);
+
     if (ImGui::Combo(u8"床カテゴリ", &floorCategoryIndex, kFloorCategoryLabels, IM_ARRAYSIZE(kFloorCategoryLabels)))
     {
         PushUndoSnapshot();
         *activeCategory = static_cast<NarakuPiece::FloorCategory>(floorCategoryIndex);
         MarkPieceDirty();
     }
+
     // totalFloorCount は total 床 件数を保持し、Text に渡すときに使う。
     const int totalFloorCount = 1 + static_cast<int>(m_piece.additionalFloorLayers.size());
     ImGui::Text(u8"床構成: %s (%d床)", totalFloorCount == 1 ? u8"単床" : (totalFloorCount == 2 ? u8"二重床" : u8"多重床"), totalFloorCount);
+
     if (m_activeFloorLayer > 0)
     {
         NarakuPiece::FloorLayerData& floor = m_piece.additionalFloorLayers[static_cast<size_t>(m_activeFloorLayer - 1)];
         // baseHeight は base 高さを保持し、条件を満たすか判定するために使う。
         float baseHeight = floor.baseHeight;
+
         if (ImGui::DragFloat(u8"床の基準Y", &baseHeight, 0.1f, -40.0f, 40.0f, "%.2f"))
         {
             floor.baseHeight = baseHeight;
             MarkPieceDirty();
         }
+
         if (ImGui::Button(u8"現在の追加床を削除"))
         {
             PushUndoSnapshot();
@@ -791,6 +872,7 @@ void SceneNarakuPieceEditor::DrawVertexTerrainControls()
     // 選択済み Relative 高さを用意する。
     // selectedRelativeHeight は 選択 Relative 高さを保持し、条件を満たすか判定するために使う。
     float selectedRelativeHeight = GetHeight(m_selectedX, m_selectedZ) - GetActiveFloorBaseHeight();
+
     // 高さ入力のドラッグ開始時に一度だけUndo状態を保存します。
     if (ImGui::DragFloat(u8"相対頂点高さ", &selectedRelativeHeight, 0.05f, -20.0f, 20.0f, "%.2f"))
     {
@@ -800,8 +882,10 @@ void SceneNarakuPieceEditor::DrawVertexTerrainControls()
             PushUndoSnapshot();
             m_heightDragFloatEditing = true;
         }
+
         SetSelectedVerticesHeight(GetActiveFloorBaseHeight() + selectedRelativeHeight);
     }
+
     // 入力終了後は次のドラッグ操作を新しい編集として扱います。
     if (ImGui::IsItemDeactivatedAfterEdit())
     {
@@ -812,6 +896,7 @@ void SceneNarakuPieceEditor::DrawVertexTerrainControls()
     {
         m_heightDragFloatEditing = false;
     }
+
     ImGui::Text(u8"最終Y: %.2f", GetHeight(m_selectedX, m_selectedZ));
 
     // 主選択だけを残す操作が押された時に複数選択を整理します。
@@ -819,11 +904,13 @@ void SceneNarakuPieceEditor::DrawVertexTerrainControls()
     {
         KeepOnlyActiveVertexSelected();
     }
+
     // 選択頂点のリセット操作を履歴付きで実行します。
     if (ImGui::Button(u8"選択頂点を0に戻す"))
     {
         ResetSelectedVertexHeights();
     }
+
     // 全頂点のリセット操作を履歴付きで実行します。
     if (ImGui::Button(u8"全頂点を0に戻す"))
     {
@@ -853,11 +940,13 @@ void SceneNarakuPieceEditor::DrawCellTerrainControls()
     // * const primaryCellを用意する。
     // primaryCell は GetCellData から取得した primary セル。後続処理を続けられるか判定するために使う。
     const NarakuPiece::CellData* const primaryCell = GetCellData(m_selectedCellX, m_selectedCellZ);
+
     // 主選択セルが有効範囲外の場合は属性参照を行いません。
     if (primaryCell == nullptr)
     {
         return;
     }
+
     DrawSelectedCellControls(*primaryCell);
 }
 
@@ -867,6 +956,7 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     EDITOR_PROFILE_FUNCTION();
     // deleted は deletedのフラグ。条件分岐の切り替えに使う。
     bool deleted = primaryCell.deleted;
+
     // 削除状態の変更を選択中の全セルへ反映します。
     if (ImGui::Checkbox(u8"削除済みセル", &deleted))
     {
@@ -876,6 +966,7 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     // walkableを用意する。
     // walkable は walkableのフラグ。条件分岐の切り替えに使う。
     bool walkable = primaryCell.walkable;
+
     // 歩行可否の変更を選択中の全セルへ反映します。
     if (ImGui::Checkbox(u8"歩行可能", &walkable))
     {
@@ -885,9 +976,11 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     // holeを用意する。
     // hole は holeのフラグ。条件分岐の切り替えに使う。
     bool hole = primaryCell.hole;
+
     if (ImGui::Checkbox(u8"段階穴", &hole))
     {
         ApplySelectedCellFlag(&NarakuPiece::CellData::hole, hole);
+
         if (hole)
         {
             // 選択済み Cellsの要素数分を順に処理する。各回で cell->deletedを更新する。cell->walkableを更新する。
@@ -895,6 +988,7 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
             {
                 // cell は GetCellData から取得した セル。後続処理を続けられるか判定するために使う。
                 NarakuPiece::CellData* cell = GetCellData(selection.x, selection.z);
+
                 if (cell == nullptr) continue;
                 cell->deleted = false;
                 cell->walkable = true;
@@ -909,6 +1003,7 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     // ロープ Allowedを用意する。
     // ropeAllowed は ロープ Allowedのフラグ。条件分岐の切り替えに使う。
     bool ropeAllowed = primaryCell.ropeAllowed;
+
     // ロープ設置可否の変更を選択中の全セルへ反映します。
     if (ImGui::Checkbox(u8"ロープ設置可", &ropeAllowed))
     {
@@ -918,6 +1013,7 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     // 採掘 Allowedを用意する。
     // miningAllowed は miningAllowedのフラグ。条件分岐の切り替えに使う。
     bool miningAllowed = primaryCell.miningAllowed;
+
     // 採掘ポイント設置可否の変更を選択中の全セルへ反映します。
     if (ImGui::Checkbox(u8"採掘ポイント設置可", &miningAllowed))
     {
@@ -927,6 +1023,7 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     // 敵 出現 Allowedを用意する。
     // enemySpawnAllowed は 敵 Spawn Allowedのフラグ。条件分岐の切り替えに使う。
     bool enemySpawnAllowed = primaryCell.enemySpawnAllowed;
+
     // 敵スポーン可否の変更を選択中の全セルへ反映します。
     if (ImGui::Checkbox(u8"敵スポーン可", &enemySpawnAllowed))
     {
@@ -936,6 +1033,7 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     // ground テクスチャ IDを用意する。
     // groundTextureId は ground テクスチャ IDを保持し、条件を満たすか判定するために使う。
     int groundTextureId = std::max(0, primaryCell.groundTextureId);
+
     // 地面テクスチャIDの変更を選択中の全セルへ反映します。
     if (ImGui::DragInt(u8"地面テクスチャID", &groundTextureId, 0.1f, 0, 999))
     {
@@ -947,7 +1045,9 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
     {
         ApplySelectedCellFlag(&NarakuPiece::CellData::deleted, true);
     }
+
     ImGui::SameLine();
+
     // 復元ボタンで選択中の全セルを有効状態へ戻します。
     if (ImGui::Button(u8"復元"))
     {
@@ -959,6 +1059,7 @@ void SceneNarakuPieceEditor::DrawSelectedCellControls(const NarakuPiece::CellDat
 void SceneNarakuPieceEditor::DrawGridObjectPlacementWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showGridObjectPlacementWindow)
     {
@@ -969,6 +1070,7 @@ void SceneNarakuPieceEditor::DrawGridObjectPlacementWindow()
     EDITOR_PROFILE_WINDOW(u8"配置ツール");
     ImGui::SetNextWindowPos(ImVec2(16.0f, 780.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(360.0f, 190.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`m_previewImageSize` の状態を更新します。
     if (!ImGui::Begin(u8"配置ツール", &m_showGridObjectPlacementWindow))
     {
@@ -989,11 +1091,13 @@ void SceneNarakuPieceEditor::DrawGridObjectPlacementWindow()
     // tool インデックスを用意する。
     // toolIndex は tool インデックスを保持し、一覧から対象を特定するために使う。
     int toolIndex = static_cast<int>(m_gridObjectTool);
+
     // 条件に該当する場合は、`m_gridObjectTool` の状態を更新します。
     if (ImGui::Combo(u8"配置ツール", &toolIndex, kGridObjectToolLabels, IM_ARRAYSIZE(kGridObjectToolLabels)))
     {
         m_gridObjectTool = static_cast<GridObjectTool>(toolIndex);
     }
+
     ImGui::TextUnformatted(u8"左クリックでセルにゲームオブジェクトを配置または選択します。");
     ImGui::TextUnformatted(u8"採掘ポイントは同一セルに重複配置できません。");
     ImGui::TextUnformatted(u8"釣り地点は池・湖をクリックすると、隣接する歩行可能な陸地・溜りへ自動配置されます。");
@@ -1014,6 +1118,7 @@ void SceneNarakuPieceEditor::DrawGridObjectPlacementWindow()
         static const char* kWaterDepthLabels[] = { u8"解除", u8"溜り", u8"池", u8"湖" };
         // waterDepth は water 深度を保持し、条件を満たすか判定するために使う。
         int waterDepth = static_cast<int>(m_newWaterDepth);
+
         if (ImGui::Combo(u8"水場属性", &waterDepth, kWaterDepthLabels, IM_ARRAYSIZE(kWaterDepthLabels)))
         {
             m_newWaterDepth = static_cast<NarakuPiece::WaterDepth>(waterDepth);
@@ -1028,6 +1133,7 @@ void SceneNarakuPieceEditor::DrawGridObjectPlacementWindow()
 void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showGridObjectSelectionWindow)
     {
@@ -1038,6 +1144,7 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
     EDITOR_PROFILE_WINDOW(u8"選択オブジェクト");
     ImGui::SetNextWindowPos(ImVec2(392.0f, 372.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(360.0f, 280.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`m_previewImageSize` の状態を更新します。
     if (!ImGui::Begin(u8"選択オブジェクト", &m_showGridObjectSelectionWindow))
     {
@@ -1063,11 +1170,13 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             std::snprintf(miningIdBuffer, sizeof(miningIdBuffer), "%s", point.id.c_str());
             // miningIdChanged は mining ID Changedのフラグ。条件分岐の切り替えに使う。
             const bool miningIdChanged = ImGui::InputText(u8"ID", miningIdBuffer, sizeof(miningIdBuffer));
+
             // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
             if (ImGui::IsItemActivated())
             {
                 PushUndoSnapshot();
             }
+
             // 条件に該当する場合は、`point.id` の状態を更新します。
             if (miningIdChanged)
             {
@@ -1078,6 +1187,7 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             // visualTypeを用意する。
             // visualType は visualTypeを保持し、条件を満たすか判定するために使う。
             int visualType = point.visualType;
+
             // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
             if (ImGui::SliderInt(u8"見た目タイプ", &visualType, 0, 3))
             {
@@ -1089,6 +1199,7 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             // initiallyRecordedを用意する。
             // initiallyRecorded は initiallyRecordedのフラグ。条件分岐の切り替えに使う。
             bool initiallyRecorded = point.initiallyRecorded;
+
             // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
             if (ImGui::Checkbox(u8"初期記録済み", &initiallyRecorded))
             {
@@ -1108,6 +1219,7 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             ClearGridObjectSelection();
             ImGui::TextUnformatted(u8"採掘ポイントが未選択です");
         }
+
         break;
 
     case GridObjectKind::FishingPoint:
@@ -1120,11 +1232,13 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             // idBuffer は ID バッファを保持し、条件を満たすか判定するために使う。
             char idBuffer[128] = {};
             std::snprintf(idBuffer, sizeof(idBuffer), "%s", point.id.c_str());
+
             if (ImGui::InputText(u8"ID", idBuffer, sizeof(idBuffer)))
             {
                 point.id = idBuffer;
                 MarkPieceDirty();
             }
+
             if (ImGui::Button(u8"釣り地点を削除")) DeleteSelectedGridObject();
         }
         else
@@ -1132,12 +1246,14 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             ClearGridObjectSelection();
             ImGui::TextUnformatted(u8"釣り地点が未選択です");
         }
+
         break;
 
     case GridObjectKind::Rope:
     {
         // enabled は 有効のフラグ。条件分岐の切り替えに使う。
         bool enabled = m_piece.rope.enabled;
+
         // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
         if (ImGui::Checkbox(u8"ロープを有効化", &enabled))
         {
@@ -1145,19 +1261,23 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             m_piece.rope.enabled = enabled;
             MarkPieceDirty();
         }
+
         ImGui::Text("%s (%d, %d)", u8"ロープ上端", m_piece.rope.top.x, m_piece.rope.top.z);
         ImGui::Text("%s (%d, %d)", u8"ロープ下端", m_piece.rope.bottom.x, m_piece.rope.bottom.z);
+
         // 条件に該当する場合は、`DeleteSelectedGridObject` の処理を実行します。
         if (ImGui::Button(u8"ロープを削除"))
         {
             DeleteSelectedGridObject();
         }
+
         break;
     }
 
     case GridObjectKind::HoleRope:
         ImGui::Text("%s (%d, %d)", u8"穴用ロープ支柱", m_piece.holeRope.supportCell.x, m_piece.holeRope.supportCell.z);
         ImGui::Text("%s (%d, %d)", u8"対象の段階穴", m_piece.holeRope.holeCell.x, m_piece.holeRope.holeCell.z);
+
         if (ImGui::Button(u8"穴用ロープ設置を削除")) DeleteSelectedGridObject();
         break;
 
@@ -1165,6 +1285,7 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
     {
         // enabled は 有効のフラグ。条件分岐の切り替えに使う。
         bool enabled = m_piece.startReturnCandidate.enabled;
+
         // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
         if (ImGui::Checkbox(u8"開始帰還候補を有効化", &enabled))
         {
@@ -1172,9 +1293,11 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             m_piece.startReturnCandidate.enabled = enabled;
             MarkPieceDirty();
         }
+
         ImGui::Text("%s (%d, %d)", u8"セル", m_piece.startReturnCandidate.cell.x, m_piece.startReturnCandidate.cell.z);
         // facingIndex は facing インデックスを保持し、一覧から対象を特定するために使う。
         int facingIndex = ToDirectionIndex(m_piece.startReturnCandidate.facing);
+
         // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
         if (ImGui::Combo(u8"向き", &facingIndex, kDirectionLabels, IM_ARRAYSIZE(kDirectionLabels)))
         {
@@ -1182,22 +1305,26 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
             m_piece.startReturnCandidate.facing = FromDirectionIndex(facingIndex);
             MarkPieceDirty();
         }
+
         // 条件に該当する場合は、`DeleteSelectedGridObject` の処理を実行します。
         if (ImGui::Button(u8"開始帰還候補を削除"))
         {
             DeleteSelectedGridObject();
         }
+
         break;
     }
 
     case GridObjectKind::LayerRopePoint:
         ImGui::Text("%s (%d, %d)", u8"層間口ロープ端点", m_piece.layerTransition.ropePoint.x, m_piece.layerTransition.ropePoint.z);
+
         // 条件に該当する場合は、現在の繰り返し処理を終了します。
         if (ImGui::Button(u8"層間口ロープ端点を削除")) DeleteSelectedGridObject();
         break;
 
     case GridObjectKind::LayerLoadPoint:
         ImGui::Text("%s (%d, %d)", u8"層間口ロード地点", m_piece.layerTransition.loadPoint.x, m_piece.layerTransition.loadPoint.z);
+
         // 条件に該当する場合は、現在の繰り返し処理を終了します。
         if (ImGui::Button(u8"層間口ロード地点を削除")) DeleteSelectedGridObject();
         break;
@@ -1216,6 +1343,7 @@ void SceneNarakuPieceEditor::DrawGridObjectSelectionWindow()
 void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`EDITOR_PROFILE_WINDOW` の処理を実行します。
     if (!m_showEnvironmentAssetsWindow) return;
 
@@ -1223,6 +1351,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
     EDITOR_PROFILE_WINDOW(u8"Assets");
     ImGui::SetNextWindowPos(ImVec2(768.0f, 668.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(460.0f, 330.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`ImGui::End` の処理を実行します。
     if (!ImGui::Begin("Assets", &m_showEnvironmentAssetsWindow))
     {
@@ -1251,6 +1380,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
         const int columnCount = std::max(1, static_cast<int>((availableWidth + spacing) / (tileSize + spacing)));
         // padding は paddingを保持し、ImVec2 に渡すときに使う。
         const float padding = 5.0f;
+
         // 条件に該当する場合は、`for` の処理を実行します。
         if (ImGui::BeginTable("EnvironmentAssetTiles", columnCount, ImGuiTableFlags_SizingStretchSame))
         {
@@ -1288,6 +1418,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
                 const ImVec2 imageMax(tileMax.x - padding, tileMax.y - 25.0f);
                 // textureId は GetEnvironmentModelThumbnailTextureId から取得した テクスチャ ID。後続処理を続けられるか判定するために使う。
                 void* textureId = GetEnvironmentModelThumbnailTextureId(static_cast<int>(index), 128U);
+
                 // 条件に該当する場合は、対応する編集処理を実行します。
                 if (textureId != nullptr)
                 {
@@ -1321,8 +1452,10 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
                     m_selectedEnvironmentModelIndex = static_cast<int>(index);
                     m_editMode = EditMode::EnvironmentObject;
                 }
+
                 ImGui::PopID();
             }
+
             ImGui::EndTable();
         }
     }
@@ -1341,6 +1474,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
 
     // SeparatorTextを処理する。
     ImGui::SeparatorText(u8"配置オブジェクト");
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (m_selectedEnvironmentObjectIndex >= 0 &&
         m_selectedEnvironmentObjectIndex < static_cast<int>(m_piece.environmentObjects.size()))
@@ -1356,6 +1490,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
         float scale[3] = { object.scaleX, object.scaleY, object.scaleZ };
         // scaleChanged は 倍率 Changedのフラグ。条件分岐の切り替えに使う。
         const bool scaleChanged = ImGui::DragFloat3(u8"サイズ", scale, 0.01f, 0.01f, 100.0f, "%.3f");
+
         // 条件に該当する場合は、追加条件を確認して処理を絞り込みます。
         if (ImGui::IsItemActivated()) PushUndoSnapshot();
         // 条件に該当する場合は、`object.scaleX` の状態を更新します。
@@ -1368,6 +1503,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
             candidate.scaleZ = std::max(0.01f, scale[2]);
             // placeError は place エラーを保持し、条件を満たすか判定するために使う。
             std::string placeError;
+
             if (CanPlaceEnvironmentObjectData(candidate, m_selectedEnvironmentObjectIndex, placeError))
             {
                 object.scaleX = candidate.scaleX;
@@ -1380,10 +1516,12 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
                 SetMessage(placeError);
             }
         }
+
         // rotations は rotationsを保持し、条件を満たすか判定するために使う。
         const char* rotations[] = { u8"0度", u8"90度", u8"180度", u8"270度" };
         // rotation は rotationを保持し、条件を満たすか判定するために使う。
         int rotation = (object.rotationQuarterTurns % 4 + 4) % 4;
+
         if (ImGui::Combo(u8"回転", &rotation, rotations, IM_ARRAYSIZE(rotations)))
         {
             // candidate は candidateを保持し、条件を満たすか判定するために使う。
@@ -1391,6 +1529,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
             candidate.rotationQuarterTurns = rotation;
             // placeError は place エラーを保持し、条件を満たすか判定するために使う。
             std::string placeError;
+
             if (CanPlaceEnvironmentObjectData(candidate, m_selectedEnvironmentObjectIndex, placeError))
             {
                 PushUndoSnapshot();
@@ -1402,14 +1541,17 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
                 SetMessage(placeError);
             }
         }
+
         // pointLightEnabled は 地点 光 有効のフラグ。条件分岐の切り替えに使う。
         bool pointLightEnabled = object.pointLightEnabled;
+
         if (ImGui::Checkbox(u8"固定点光源", &pointLightEnabled))
         {
             PushUndoSnapshot();
             object.pointLightEnabled = pointLightEnabled;
             MarkPieceDirty();
         }
+
         if (object.pointLightEnabled)
         {
             // color は 色を保持し、ColorEdit3 に渡すときに使う。
@@ -1419,6 +1561,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
                 object.pointLightColorB };
             // colorChanged は 色 Changedのフラグ。条件分岐の切り替えに使う。
             const bool colorChanged = ImGui::ColorEdit3(u8"光源色", color, ImGuiColorEditFlags_Float);
+
             if (ImGui::IsItemActivated()) PushUndoSnapshot();
             if (colorChanged)
             {
@@ -1427,30 +1570,36 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
                 object.pointLightColorB = color[2];
                 MarkPieceDirty();
             }
+
             // offsetY は オフセット Y座標を保持し、DragFloat に渡すときに使う。
             float offsetY = object.pointLightOffsetY;
             // offsetChanged は オフセット Changedのフラグ。条件分岐の切り替えに使う。
             const bool offsetChanged = ImGui::DragFloat(u8"光源高さ", &offsetY, 0.05f, -20.0f, 50.0f, "%.2fm");
+
             if (ImGui::IsItemActivated()) PushUndoSnapshot();
             if (offsetChanged)
             {
                 object.pointLightOffsetY = offsetY;
                 MarkPieceDirty();
             }
+
             // intensity は intensityを保持し、DragFloat に渡すときに使う。
             float intensity = object.pointLightIntensity;
             // intensityChanged は intensityChangedのフラグ。条件分岐の切り替えに使う。
             const bool intensityChanged = ImGui::DragFloat(u8"光源強度", &intensity, 0.05f, 0.05f, 10.0f, "%.2f");
+
             if (ImGui::IsItemActivated()) PushUndoSnapshot();
             if (intensityChanged)
             {
                 object.pointLightIntensity = std::max(0.05f, intensity);
                 MarkPieceDirty();
             }
+
             // range は 範囲を保持し、DragFloat に渡すときに使う。
             float range = object.pointLightRange;
             // rangeChanged は 範囲 Changedのフラグ。条件分岐の切り替えに使う。
             const bool rangeChanged = ImGui::DragFloat(u8"光源半径", &range, 0.1f, 0.1f, 100.0f, "%.1fm");
+
             if (ImGui::IsItemActivated()) PushUndoSnapshot();
             if (rangeChanged)
             {
@@ -1458,6 +1607,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
                 MarkPieceDirty();
             }
         }
+
         // 条件に該当する場合は、`PushUndoSnapshot` の処理を実行します。
         if (ImGui::Button(u8"環境オブジェクトを削除"))
         {
@@ -1472,6 +1622,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
     {
         ImGui::TextUnformatted(u8"配置オブジェクトが未選択です");
     }
+
     ImGui::End();
 }
 
@@ -1479,18 +1630,21 @@ void SceneNarakuPieceEditor::DrawEnvironmentAssetsWindow()
 void SceneNarakuPieceEditor::DrawEnvironmentModelPopup()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`ImGui::OpenPopup` の処理を実行します。
     if (m_requestOpenEnvironmentModelPopup)
     {
         ImGui::OpenPopup(u8"環境モデル設定");
         m_requestOpenEnvironmentModelPopup = false;
     }
+
     // 条件に該当する場合は、`ReleaseEnvironmentModelPopupPreview` の処理を実行します。
     if (!ImGui::BeginPopupModal(u8"環境モデル設定", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         ReleaseEnvironmentModelPopupPreview();
         return;
     }
+
     EDITOR_PROFILE_WINDOW(u8"環境モデル設定");
 
     // 入力 Textを処理する。
@@ -1501,21 +1655,26 @@ void SceneNarakuPieceEditor::DrawEnvironmentModelPopup()
     m_environmentModelFootprintInput[0] = std::max(1, m_environmentModelFootprintInput[0]);
     m_environmentModelFootprintInput[1] = std::max(1, m_environmentModelFootprintInput[1]);
     ImGui::Checkbox(u8"当たり判定を使用", &m_environmentModelColliderEnabledInput);
+
     if (m_environmentModelColliderEnabledInput)
     {
         ImGui::DragFloat3(u8"当たり判定の中心", &m_environmentModelColliderCenterInput.x, 0.01f, -100.0f, 100.0f, "%.3f");
         ImGui::DragFloat3(u8"当たり判定の大きさ", &m_environmentModelColliderSizeInput.x, 0.01f, 0.01f, 100.0f, "%.3f");
     }
+
     ImGui::SeparatorText(u8"サイズプレビュー");
     // previewSize は preview サイズを保持し、条件を満たすか判定するために使う。
     constexpr unsigned int previewSize = 320U;
+
     // 条件に該当する場合は、`ImGui::Image` の処理を実行します。
     if (void* textureId = GetEnvironmentModelPopupPreviewTextureId(previewSize))
     {
         ImGui::Image(textureId, ImVec2(static_cast<float>(previewSize), static_cast<float>(previewSize)));
+
         if (ImGui::IsItemHovered())
         {
             ImGuiIO& io = ImGui::GetIO();
+
             if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f))
             {
                 m_environmentModelPopupCameraYaw -= io.MouseDelta.x * 0.01f;
@@ -1525,6 +1684,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentModelPopup()
                         XMConvertToRadians(80.0f),
                         m_environmentModelPopupCameraPitch - io.MouseDelta.y * 0.01f));
             }
+
             if (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f))
             {
                 // panSpeed は pan 速度を保持し、XMVectorScale に渡すときに使う。
@@ -1551,6 +1711,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentModelPopup()
                         XMVectorScale(up, io.MouseDelta.y * panSpeed)));
                 XMStoreFloat3(&m_environmentModelPopupCameraTargetOffset, targetOffset);
             }
+
             if (io.MouseWheel != 0.0f)
             {
                 m_environmentModelPopupCameraZoom = std::max(
@@ -1566,17 +1727,22 @@ void SceneNarakuPieceEditor::DrawEnvironmentModelPopup()
         ImGui::Dummy(ImVec2(static_cast<float>(previewSize), 1.0f));
         ImGui::TextUnformatted(u8"モデルを表示できません");
     }
+
     ImGui::TextUnformatted(u8"左ドラッグ: 回転 / 中ドラッグ: 平行移動 / ホイール: ズーム");
+
     if (ImGui::Button(u8"カメラをリセット"))
     {
         ResetEnvironmentModelPopupCamera();
     }
+
     // 条件に該当する場合は、`ApplyEnvironmentModelPopup` の処理を実行します。
     if (ImGui::Button(m_environmentModelPopupIsNew ? u8"追加" : u8"更新"))
     {
         ApplyEnvironmentModelPopup();
     }
+
     ImGui::SameLine();
+
     // 条件に該当する場合は、`ImGui::EndPopup` の処理を実行します。
     if (ImGui::Button(u8"キャンセル")) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
@@ -1586,6 +1752,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentModelPopup()
 void SceneNarakuPieceEditor::DrawPieceFileAndValidationWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showPieceFileAndValidationWindow)
     {
@@ -1596,6 +1763,7 @@ void SceneNarakuPieceEditor::DrawPieceFileAndValidationWindow()
     EDITOR_PROFILE_WINDOW(u8"保存・検証");
     ImGui::SetNextWindowPos(ImVec2(768.0f, 372.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(420.0f, 280.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`m_previewImageSize` の状態を更新します。
     if (!ImGui::Begin(u8"保存・検証", &m_showPieceFileAndValidationWindow))
     {
@@ -1612,6 +1780,7 @@ void SceneNarakuPieceEditor::DrawPieceFileAndValidationWindow()
 
     // SeparatorTextを処理する。
     ImGui::SeparatorText(u8"検証結果");
+
     // 条件に該当する場合は、`ImGui::TextUnformatted` の処理を実行します。
     if (m_validationIssues.empty())
     {
@@ -1624,6 +1793,7 @@ void SceneNarakuPieceEditor::DrawPieceFileAndValidationWindow()
         {
             // color は ImVec4 から取得した 色。TextColored に渡すときに使う。
             ImVec4 color = ImVec4(0.80f, 0.80f, 0.80f, 1.0f);
+
             // 条件に該当する場合は、`color` の状態を更新します。
             if (issue.severity == NarakuPiece::ValidationIssue::Severity::Warning)
             {
@@ -1654,16 +1824,19 @@ void SceneNarakuPieceEditor::DrawNewPiecePopup()
     EDITOR_PROFILE_FUNCTION();
     // keepOpen は keep 開くのフラグ。条件分岐の切り替えに使う。
     bool keepOpen = true;
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!ImGui::BeginPopupModal(u8"新規ピースを作成", &keepOpen, ImGuiWindowFlags_AlwaysAutoResize))
     {
         return;
     }
+
     EDITOR_PROFILE_WINDOW(u8"新規ピースを作成");
 
     // TextUnformattedを処理する。
     ImGui::TextUnformatted(u8"新規ファイル名");
     ImGui::SetNextItemWidth(320.0f);
+
     // 条件に該当する場合は、`CommitNewPieceFileNameInput` の処理を実行します。
     if (ImGui::InputText(u8"##NewPieceFileName", m_newPieceFileNameInput.data(), m_newPieceFileNameInput.size()))
     {
@@ -1675,6 +1848,7 @@ void SceneNarakuPieceEditor::DrawNewPiecePopup()
     int pieceType = m_newPieceIsSurface ? 1 : 0;
     // kNewPieceTypeLabels は k New 小ステージ Type Labelsを保持し、条件を満たすか判定するために使う。
     static const char* kNewPieceTypeLabels[] = { u8"奈落 16x16", u8"地上 8x8" };
+
     if (ImGui::Combo(u8"小ステージ種別", &pieceType, kNewPieceTypeLabels, IM_ARRAYSIZE(kNewPieceTypeLabels)))
     {
         m_newPieceIsSurface = pieceType == 1;
@@ -1684,6 +1858,7 @@ void SceneNarakuPieceEditor::DrawNewPiecePopup()
     if (ImGui::Button(u8"作成", ImVec2(120.0f, 0.0f)))
     {
         CommitNewPieceFileNameInput();
+
         // 条件に該当する場合は、`SetMessage` の処理を実行します。
         if (m_newPieceFileName.empty())
         {
@@ -1703,7 +1878,9 @@ void SceneNarakuPieceEditor::DrawNewPiecePopup()
             ImGui::CloseCurrentPopup();
         }
     }
+
     ImGui::SameLine();
+
     // 条件に該当する場合は、`ImGui::CloseCurrentPopup` の処理を実行します。
     if (ImGui::Button(u8"キャンセル", ImVec2(120.0f, 0.0f)))
     {
@@ -1720,16 +1897,19 @@ void SceneNarakuPieceEditor::DrawSavePiecePopup()
     EDITOR_PROFILE_FUNCTION();
     // keepOpen は keep 開くのフラグ。条件分岐の切り替えに使う。
     bool keepOpen = true;
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!ImGui::BeginPopupModal(u8"ピースを保存", &keepOpen, ImGuiWindowFlags_AlwaysAutoResize))
     {
         return;
     }
+
     EDITOR_PROFILE_WINDOW(u8"ピースを保存");
 
     // TextUnformattedを処理する。
     ImGui::TextUnformatted(u8"保存ファイル名");
     ImGui::SetNextItemWidth(320.0f);
+
     // 条件に該当する場合は、`CommitSaveFileNameInput` の処理を実行します。
     if (ImGui::InputText(u8"##SavePieceFileName", m_saveFileNameInput.data(), m_saveFileNameInput.size()))
     {
@@ -1741,7 +1921,9 @@ void SceneNarakuPieceEditor::DrawSavePiecePopup()
     {
         m_saveAsDraft = true;
     }
+
     ImGui::SameLine();
+
     // 条件に該当する場合は、`m_saveAsDraft` の状態を更新します。
     if (ImGui::RadioButton(u8"完成保存", !m_saveAsDraft))
     {
@@ -1767,7 +1949,9 @@ void SceneNarakuPieceEditor::DrawSavePiecePopup()
             ImGui::CloseCurrentPopup();
         }
     }
+
     ImGui::SameLine();
+
     // 条件に該当する場合は、`ImGui::CloseCurrentPopup` の処理を実行します。
     if (ImGui::Button(u8"キャンセル", ImVec2(120.0f, 0.0f)))
     {
@@ -1784,11 +1968,13 @@ void SceneNarakuPieceEditor::DrawUnreachableWalkablePopup()
     EDITOR_PROFILE_FUNCTION();
     // keepOpen は keep 開くのフラグ。条件分岐の切り替えに使う。
     bool keepOpen = true;
+
     if (!ImGui::BeginPopupModal(
         u8"到達不能な歩行可能領域", &keepOpen, ImGuiWindowFlags_AlwaysAutoResize))
     {
         return;
     }
+
     EDITOR_PROFILE_WINDOW(u8"到達不能な歩行可能領域");
 
     // TextWrappedを処理する。
@@ -1819,6 +2005,7 @@ void SceneNarakuPieceEditor::DrawUnreachableWalkablePopup()
         else
         {
             SelectUnreachableWalkableCells();
+
             if (m_unreachableWalkableAction == 0)
             {
                 m_editMode = EditMode::GridObject;
@@ -1830,10 +2017,13 @@ void SceneNarakuPieceEditor::DrawUnreachableWalkablePopup()
                 m_editMode = EditMode::Height;
                 SetMessage(u8"到達不能セルを選択しました。周囲との傾斜が35度以下になるよう調節してください");
             }
+
             ImGui::CloseCurrentPopup();
         }
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button(u8"キャンセル", ImVec2(120.0f, 0.0f)))
     {
         ImGui::CloseCurrentPopup();
@@ -1849,11 +2039,13 @@ void SceneNarakuPieceEditor::DrawRenamePiecePopup()
     EDITOR_PROFILE_FUNCTION();
     // keepOpen は keep 開くのフラグ。条件分岐の切り替えに使う。
     bool keepOpen = true;
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!ImGui::BeginPopupModal(u8"ピース名を変更", &keepOpen, ImGuiWindowFlags_AlwaysAutoResize))
     {
         return;
     }
+
     EDITOR_PROFILE_WINDOW(u8"ピース名を変更");
 
     // TextUnformattedを処理する。
@@ -1870,7 +2062,9 @@ void SceneNarakuPieceEditor::DrawRenamePiecePopup()
             ImGui::CloseCurrentPopup();
         }
     }
+
     ImGui::SameLine();
+
     // 条件に該当する場合は、`ImGui::CloseCurrentPopup` の処理を実行します。
     if (ImGui::Button(u8"キャンセル", ImVec2(120.0f, 0.0f)))
     {
@@ -1886,6 +2080,7 @@ void SceneNarakuPieceEditor::DrawRenamePiecePopup()
 void SceneNarakuPieceEditor::DrawHeightGridWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showHeightGridWindow || m_terrainSelectionMode != TerrainSelectionMode::Vertex)
     {
@@ -1896,6 +2091,7 @@ void SceneNarakuPieceEditor::DrawHeightGridWindow()
     EDITOR_PROFILE_WINDOW(u8"高さグリッド");
     ImGui::SetNextWindowPos(ImVec2(1204.0f, 332.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(320.0f, 360.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`m_previewImageSize` の状態を更新します。
     if (!ImGui::Begin(u8"高さグリッド", &m_showHeightGridWindow))
     {
@@ -1934,6 +2130,7 @@ void SceneNarakuPieceEditor::DrawHeightGridWindow()
             ImVec4 hoveredColor = ImVec4(0.30f, 0.30f, 0.35f, 1.0f);
             // activeColor は ImVec4 から取得した 有効 色。PushStyleColor に渡すときに使う。
             ImVec4 activeColor = ImVec4(0.35f, 0.35f, 0.40f, 1.0f);
+
             // 条件に該当する場合は、`buttonColor` の状態を更新します。
             if (hasHeight)
             {
@@ -1941,6 +2138,7 @@ void SceneNarakuPieceEditor::DrawHeightGridWindow()
                 hoveredColor = ImVec4(0.25f, 0.45f, 0.38f, 1.0f);
                 activeColor = ImVec4(0.28f, 0.52f, 0.43f, 1.0f);
             }
+
             // 条件に該当する場合は、`buttonColor` の状態を更新します。
             if (isMultiSelected)
             {
@@ -1948,6 +2146,7 @@ void SceneNarakuPieceEditor::DrawHeightGridWindow()
                 hoveredColor = ImVec4(0.30f, 0.50f, 0.88f, 1.0f);
                 activeColor = ImVec4(0.18f, 0.36f, 0.70f, 1.0f);
             }
+
             // 条件に該当する場合は、`buttonColor` の状態を更新します。
             if (isPrimarySelected)
             {
@@ -1965,6 +2164,7 @@ void SceneNarakuPieceEditor::DrawHeightGridWindow()
             // buttonLabel は ボタン Labelを保持し、条件を満たすか判定するために使う。
             char buttonLabel[16] = {};
             std::snprintf(buttonLabel, sizeof(buttonLabel), "%d,%d", x, z);
+
             // 条件に該当する場合は、`SelectVertexFromInput` の処理を実行します。
             if (ImGui::Button(buttonLabel, ImVec2(44.0f, 24.0f)))
             {
@@ -1973,6 +2173,7 @@ void SceneNarakuPieceEditor::DrawHeightGridWindow()
 
             // Style 色を取り出す。
             ImGui::PopStyleColor(3);
+
             // 条件に該当する場合は、`ImGui::SameLine` の処理を実行します。
             if (x + 1 < m_piece.gridWidth)
             {
@@ -1984,5 +2185,3 @@ void SceneNarakuPieceEditor::DrawHeightGridWindow()
     // Endを処理する。
     ImGui::End();
 }
-
-

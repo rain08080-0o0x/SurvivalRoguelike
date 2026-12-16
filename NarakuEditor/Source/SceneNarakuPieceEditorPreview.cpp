@@ -38,6 +38,7 @@ bool SceneNarakuPieceEditor::EnsurePreviewRenderTarget(unsigned int width, unsig
     const unsigned int safeWidth = (width > 0U) ? width : 1U;
     // safeHeight は safe 高さを保持し、条件を満たすか判定するために使う。
     const unsigned int safeHeight = (height > 0U) ? height : 1U;
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (m_previewRenderTarget != nullptr &&
         m_previewDepthStencil != nullptr &&
@@ -52,6 +53,7 @@ bool SceneNarakuPieceEditor::EnsurePreviewRenderTarget(unsigned int width, unsig
 
     // プレビュー 描画 対象を更新する。
     m_previewRenderTarget = new RenderTarget();
+
     // 条件に該当する場合は、`ReleasePreviewRenderTarget` の処理を実行します。
     if (FAILED(m_previewRenderTarget->Create(DXGI_FORMAT_R8G8B8A8_UNORM, safeWidth, safeHeight)))
     {
@@ -61,6 +63,7 @@ bool SceneNarakuPieceEditor::EnsurePreviewRenderTarget(unsigned int width, unsig
 
     // プレビュー 深度 Stencilを更新する。
     m_previewDepthStencil = new DepthStencil();
+
     // 条件に該当する場合は、`ReleasePreviewRenderTarget` の処理を実行します。
     if (FAILED(m_previewDepthStencil->Create(safeWidth, safeHeight, false)))
     {
@@ -97,12 +100,14 @@ void SceneNarakuPieceEditor::LoadBasePreviewModels()
     };
 
     // m_basePreviewModelsの要素数分を順に処理する。各回で SAFE_DELETEを処理する。minimum.xを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < m_basePreviewModels.size(); ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < m_basePreviewModels.size(); ++index)
     {
         // resolvedPath は WideToUtf8 から取得した resolved パス。後続処理を続けられるか判定するために使う。
         const std::string resolvedPath = WideToUtf8(ResolvePieceHierarchyPath(Utf8ToWide(modelPaths[index])));
         // model は モデルを保持し、条件を満たすか判定するために使う。
         Model* model = new Model();
+
         if (!model->LoadStatic(resolvedPath.c_str(), 1.0f, Model::ZFlip))
         {
             SAFE_DELETE(model);
@@ -116,11 +121,14 @@ void SceneNarakuPieceEditor::LoadBasePreviewModels()
         XMFLOAT3 maximum = { -FLT_MAX, -FLT_MAX, -FLT_MAX };
         // hasVertex は has 頂点のフラグ。条件分岐の切り替えに使う。
         bool hasVertex = false;
+
         // meshIndexがmodel->GetMeshNum()未満の範囲を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
-        for (/* meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int meshIndex = 0; meshIndex < model->GetMeshNum(); ++meshIndex)
+        // meshIndex は メッシュ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (unsigned int meshIndex = 0; meshIndex < model->GetMeshNum(); ++meshIndex)
         {
             // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
             const Model::Mesh* mesh = model->GetMesh(meshIndex);
+
             if (mesh == nullptr) continue;
             // mesh->verticesの要素数分を順に処理する。各回で minimum.xを更新する。minimum.yを更新する。
             for (const Model::Vertex& vertex : mesh->vertices)
@@ -134,6 +142,7 @@ void SceneNarakuPieceEditor::LoadBasePreviewModels()
                 hasVertex = true;
             }
         }
+
         if (!hasVertex)
         {
             SAFE_DELETE(model);
@@ -157,6 +166,7 @@ void SceneNarakuPieceEditor::LoadBasePreviewModels()
 void SceneNarakuPieceEditor::ReleaseBasePreviewModels()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // base プレビュー Modelsの要素数分を順に処理する。各回で SAFE_DELETEを処理する。resource.placementAnchorを更新する。
     for (BasePreviewModelResource& resource : m_basePreviewModels)
     {
@@ -220,14 +230,17 @@ float4 main(PS_IN input) : SV_TARGET {
 
     // 水場 Overlay VSを更新する。
     m_waterOverlayVS = new VertexShader();
+
     if (FAILED(m_waterOverlayVS->Compile(vertexShaderCode))) SAFE_DELETE(m_waterOverlayVS);
     m_waterOverlayPS = new PixelShader();
+
     if (FAILED(m_waterOverlayPS->Compile(pixelShaderCode))) SAFE_DELETE(m_waterOverlayPS);
 
     // whitePixelを用意する。
     // whitePixel は whitePixelを保持し、条件を満たすか判定するために使う。
     const unsigned int whitePixel = 0xffffffff;
     m_waterOverlayTexture = new Texture();
+
     if (FAILED(m_waterOverlayTexture->Create(DXGI_FORMAT_R8G8B8A8_UNORM, 1, 1, &whitePixel)))
         SAFE_DELETE(m_waterOverlayTexture);
 
@@ -240,10 +253,12 @@ float4 main(PS_IN input) : SV_TARGET {
         "Assets/Texture/Tile/cobble.png",
         "Assets/Texture/Tile/wetland.png"
     };
+
     // indexがGroundTextureCount未満の範囲を順に処理する。各回で m_groundTextures[index]を更新する。SAFE_DELETEを処理する。
     for (std::size_t index = 0; index < GroundTextureCount; ++index)
     {
         m_groundTextures[index] = new Texture();
+
         if (FAILED(m_groundTextures[index]->Create(groundTexturePaths[index])))
             SAFE_DELETE(m_groundTextures[index]);
     }
@@ -257,6 +272,7 @@ float4 main(PS_IN input) : SV_TARGET {
     description.isWrite = true;
     description.topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
     m_waterOverlayMesh = new MeshBuffer();
+
     if (FAILED(m_waterOverlayMesh->Create(description))) SAFE_DELETE(m_waterOverlayMesh);
 }
 
@@ -266,6 +282,7 @@ void SceneNarakuPieceEditor::ReleaseWaterOverlayPreview()
     EDITOR_PROFILE_FUNCTION();
     SAFE_DELETE(m_waterOverlayMesh);
     SAFE_DELETE(m_waterOverlayTexture);
+
     // m_groundTexturesの要素数分を順に処理する。各回で SAFE_DELETEを処理する。
     for (Texture*& texture : m_groundTextures) SAFE_DELETE(texture);
     SAFE_DELETE(m_waterOverlayPS);
@@ -276,6 +293,7 @@ void SceneNarakuPieceEditor::ReleaseWaterOverlayPreview()
 void SceneNarakuPieceEditor::DrawGroundTextures3D() const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (!m_showGroundTextures || m_waterOverlayMesh == nullptr ||
         m_waterOverlayVS == nullptr || m_waterOverlayPS == nullptr) return;
 
@@ -289,10 +307,12 @@ void SceneNarakuPieceEditor::DrawGroundTextures3D() const
     SetCullingMode(D3D11_CULL_NONE);
     // floorIds は 床 Idsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<int> floorIds{ GetActiveFloorLayerId() };
+
     if (m_showAllFloorLayers)
     {
         floorIds.clear();
         floorIds.push_back(0);
+
         // m_piece.additionalFloorLayersの要素数分を順に処理する。各回で push_backを処理する。
         for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
     }
@@ -304,26 +324,35 @@ void SceneNarakuPieceEditor::DrawGroundTextures3D() const
         const bool active = floorId == GetActiveFloorLayerId();
         // cells は GetFloorCells から取得した cells。後続処理を続けられるか判定するために使う。
         const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+
         if (cells == nullptr) continue;
         SetBlendMode(active ? BLEND_NONE : BLEND_ALPHA);
+
         // textureIndexがGroundTextureCount未満の範囲を順に処理する。各回で destination[0]を更新する。destination[1]を更新する。
-        for (/* textureIndex は テクスチャ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t textureIndex = 0; textureIndex < GroundTextureCount; ++textureIndex)
+        // textureIndex は テクスチャ インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (std::size_t textureIndex = 0; textureIndex < GroundTextureCount; ++textureIndex)
         {
             // texture は テクスチャを保持し、条件を満たすか判定するために使う。
             Texture* const texture = m_groundTextures[textureIndex];
+
             if (texture == nullptr) continue;
             // vertexCount は 頂点 件数を保持し、条件を満たすか判定するために使う。
             unsigned int vertexCount = 0;
+
             // cellZがm_piece.gridDepth - 1未満の範囲を順に処理する。各回で destination[0]を更新する。destination[1]を更新する。
-            for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
+            // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
             {
                 // cellXがm_piece.gridWidth - 1未満の範囲を順に処理する。各回で destination[0]を更新する。destination[1]を更新する。
-                for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
+                // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+                for (int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
                 {
                     // cellIndex は セル インデックスを保持し、配列や一覧の参照位置を指定する。
                     const int cellIndex = cellZ * (m_piece.gridWidth - 1) + cellX;
+
                     if (cellIndex < 0 || cellIndex >= static_cast<int>(cells->size())) continue;
                     const NarakuPiece::CellData& cell = (*cells)[static_cast<size_t>(cellIndex)];
+
                     if (cell.deleted || cell.hole || cell.groundTextureId != static_cast<int>(textureIndex)) continue;
                     if (vertexCount + 6u > m_waterOverlayVertices.size()) continue;
                     const auto lower = [](XMFLOAT3 position) { position.y -= 0.01f; return position; };
@@ -340,6 +369,7 @@ void SceneNarakuPieceEditor::DrawGroundTextures3D() const
                     vertexCount += 6u;
                 }
             }
+
             if (vertexCount == 0u) continue;
             m_waterOverlayPS->SetTexture(0, texture);
             m_waterOverlayPS->Bind();
@@ -357,6 +387,7 @@ void SceneNarakuPieceEditor::DrawGroundTextures3D() const
 void SceneNarakuPieceEditor::DrawWaterOverlays3D() const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_waterOverlayMesh == nullptr || m_waterOverlayVS == nullptr ||
         m_waterOverlayPS == nullptr || m_waterOverlayTexture == nullptr) return;
 
@@ -373,13 +404,16 @@ void SceneNarakuPieceEditor::DrawWaterOverlays3D() const
     SetBlendMode(BLEND_ALPHA);
     // floorIds は 床 Idsの一覧。対応する要素を取り出すときや順番に処理するときに使う。
     std::vector<int> floorIds{ GetActiveFloorLayerId() };
+
     if (m_showAllFloorLayers)
     {
         floorIds.clear();
         floorIds.push_back(0);
+
         // m_piece.additionalFloorLayersの要素数分を順に処理する。各回で push_backを処理する。
         for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
     }
+
     // 床 Idsの要素数分を順に処理する。各回で destination[0]を更新する。destination[1]を更新する。
     for (int floorId : floorIds)
     {
@@ -387,19 +421,25 @@ void SceneNarakuPieceEditor::DrawWaterOverlays3D() const
         const bool active = floorId == GetActiveFloorLayerId();
         // cells は GetFloorCells から取得した cells。後続処理を続けられるか判定するために使う。
         const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+
         if (cells == nullptr) continue;
         // vertexCount は 頂点 件数を保持し、条件を満たすか判定するために使う。
         unsigned int vertexCount = 0;
+
         // cellZがm_piece.gridDepth - 1未満の範囲を順に処理する。各回で destination[0]を更新する。destination[1]を更新する。
-        for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
+        // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
         {
             // cellXがm_piece.gridWidth - 1未満の範囲を順に処理する。各回で destination[0]を更新する。destination[1]を更新する。
-            for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
+            // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
             {
                 // cellIndex は セル インデックスを保持し、配列や一覧の参照位置を指定する。
                 const int cellIndex = cellZ * (m_piece.gridWidth - 1) + cellX;
+
                 if (cellIndex < 0 || cellIndex >= static_cast<int>(cells->size())) continue;
                 const NarakuPiece::CellData& cell = (*cells)[static_cast<size_t>(cellIndex)];
+
                 if (cell.deleted || cell.hole || cell.waterDepth == NarakuPiece::WaterDepth::None) continue;
                 if (vertexCount + 6u > m_waterOverlayVertices.size()) continue;
                 // alphaScale は alpha 倍率を保持し、関連する処理で状態や値を参照するために使う。
@@ -422,10 +462,12 @@ void SceneNarakuPieceEditor::DrawWaterOverlays3D() const
                 vertexCount += 6u;
             }
         }
+
         if (vertexCount == 0u) continue;
         m_waterOverlayMesh->Write(m_waterOverlayVertices.data());
         m_waterOverlayMesh->Draw(static_cast<int>(vertexCount));
     }
+
     SetBlendMode(BLEND_NONE);
     SetCullingMode(D3D11_CULL_BACK);
 }
@@ -434,10 +476,12 @@ void SceneNarakuPieceEditor::DrawWaterOverlays3D() const
 void SceneNarakuPieceEditor::DrawBasePreview3D() const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_piece.baseType == NarakuPiece::BaseType::None) return;
     // resourceIndex は resource インデックスを保持し、配列や一覧の参照位置を指定する。
     const std::size_t resourceIndex = m_piece.baseType == NarakuPiece::BaseType::SecondBase ? 0u : 1u;
     const BasePreviewModelResource& resource = m_basePreviewModels[resourceIndex];
+
     if (resource.model == nullptr) return;
 
     // footprintを用意する。
@@ -472,20 +516,24 @@ void SceneNarakuPieceEditor::DrawBasePreview3D() const
     SetBlendMode(BLEND_NONE);
     resource.model->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
     resource.model->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
     // meshIndexがresource.model->GetMeshNum()未満の範囲を順に処理する。各回で マテリアルを設定する。描画を処理する。
     for (unsigned int meshIndex = 0; meshIndex < resource.model->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = resource.model->GetMesh(meshIndex);
+
         if (mesh == nullptr) continue;
         // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
         const Model::Material* sourceMaterial = resource.model->GetMaterial(mesh->materialID);
+
         if (sourceMaterial != nullptr)
         {
             // material は マテリアルを保持し、SetMaterial に渡すときに使う。
             Model::Material material = *sourceMaterial;
             ShaderList::SetMaterial(material);
         }
+
         resource.model->Draw(static_cast<int>(meshIndex));
     }
 }
@@ -494,6 +542,7 @@ void SceneNarakuPieceEditor::DrawBasePreview3D() const
 void SceneNarakuPieceEditor::DrawPreviewWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`m_previewImageHovered` の状態を更新します。
     if (!m_showPreviewWindow)
     {
@@ -538,6 +587,7 @@ void SceneNarakuPieceEditor::DrawPreviewWindow()
     // imageTopLeftを用意する。
     // imageTopLeft は GetCursorScreenPos から取得した imageTopLeft。後続の計算や参照に使う。
     const ImVec2 imageTopLeft = ImGui::GetCursorScreenPos();
+
     // 条件に該当する場合は、`ImGui::Image` の処理を実行します。
     if (m_previewRenderTarget != nullptr)
     {
@@ -582,6 +632,7 @@ void SceneNarakuPieceEditor::DrawPreviewWindow()
 void SceneNarakuPieceEditor::DrawSlopeInfoOverlay() const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_previewImageSize.x < 1.0f || m_previewImageSize.y < 1.0f) return;
 
     // セル Xを用意する。
@@ -589,6 +640,7 @@ void SceneNarakuPieceEditor::DrawSlopeInfoOverlay() const
     int cellX = m_hoverCellX;
     // cellZ は セル Z座標を保持し、条件を満たすか判定するために使う。
     int cellZ = m_hoverCellZ;
+
     if (!IsValidCell(cellX, cellZ))
     {
         cellX = m_selectedCellX;
@@ -600,6 +652,7 @@ void SceneNarakuPieceEditor::DrawSlopeInfoOverlay() const
     std::string detail = u8"対象セル: 未選択";
     // detailColor は IM_COL32 から取得した detail 色。AddText に渡すときに使う。
     ImU32 detailColor = IM_COL32(225, 230, 235, 255);
+
     if (IsValidCell(cellX, cellZ))
     {
         // p00 は GetVertexWorldPosition から取得した p00。CalculateMaximumSlopeDegrees に渡すときに使う。
@@ -750,6 +803,7 @@ void SceneNarakuPieceEditor::DrawPreviewAxisGizmo() const
     {
         // direction は GetAxisScreenDirection から取得した 方向。後続処理を続けられるか判定するために使う。
         const XMFLOAT2 direction = GetAxisScreenDirection(worldAxes[index]);
+
         // 条件に該当する場合は、その要素を処理対象から除外します。
         if (direction.x == 0.0f && direction.y == 0.0f)
         {
@@ -793,6 +847,7 @@ void SceneNarakuPieceEditor::DrawPreviewAxisGizmo() const
 void SceneNarakuPieceEditor::RenderTerrainPreviewToTexture()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!EnsurePreviewRenderTarget(m_previewRequestWidth, m_previewRequestHeight))
     {
@@ -846,6 +901,7 @@ XMFLOAT2 SceneNarakuPieceEditor::ConvertImGuiScreenToClient(const ImVec2& screen
     // ウィンドウを用意する。
     // window は GetPreviewHostWindow から取得した ウィンドウ。後続処理を続けられるか判定するために使う。
     HWND window = GetPreviewHostWindow();
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (window != nullptr)
     {
@@ -856,6 +912,7 @@ XMFLOAT2 SceneNarakuPieceEditor::ConvertImGuiScreenToClient(const ImVec2& screen
     // * const viewportを用意する。
     // viewport は GetMainViewport から取得した viewport。処理結果として呼び出し元に返す。
     const ImGuiViewport* const viewport = ImGui::GetMainViewport();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (viewport != nullptr)
     {
@@ -878,6 +935,7 @@ XMFLOAT2 SceneNarakuPieceEditor::ConvertClientToImGuiScreen(const POINT& clientP
     POINT screen = clientPos;
     // window は GetPreviewHostWindow から取得した ウィンドウ。後続処理を続けられるか判定するために使う。
     HWND window = GetPreviewHostWindow();
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (window != nullptr)
     {
@@ -888,6 +946,7 @@ XMFLOAT2 SceneNarakuPieceEditor::ConvertClientToImGuiScreen(const POINT& clientP
     // * const viewportを用意する。
     // viewport は GetMainViewport から取得した viewport。処理結果として呼び出し元に返す。
     const ImGuiViewport* const viewport = ImGui::GetMainViewport();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (viewport != nullptr)
     {
@@ -906,6 +965,7 @@ XMFLOAT2 SceneNarakuPieceEditor::ConvertClientToImGuiScreen(const POINT& clientP
 bool SceneNarakuPieceEditor::IsMouseInsidePreviewImage() const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showPreviewWindow || m_previewImageSize.x < 1.0f || m_previewImageSize.y < 1.0f)
     {
@@ -1001,6 +1061,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
         const XMFLOAT4 inactiveLineColor = { 0.48f, 0.68f, 0.78f, 0.32f };
         // floorIds は 床 Idsを保持し、処理結果として呼び出し元へ返す。
         std::vector<int> floorIds{ 0 };
+
         // m_piece.additionalFloorLayersの要素数分を順に処理する。各回で push_backを処理する。
         for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
         // 床 Idsの要素数分を順に処理する。各回で 線を加える。
@@ -1009,6 +1070,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             if (floorId == GetActiveFloorLayerId()) continue;
             // cells は GetFloorCells から取得した cells。後続処理を続けられるか判定するために使う。
             const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+
             if (cells == nullptr) continue;
             // zがm_piece.gridDepth未満の範囲を順に処理する。各回で 線を加える。
             for (int z = 0; z < m_piece.gridDepth; ++z)
@@ -1018,6 +1080,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                 {
                     // current は 現在を保持し、配列や一覧の参照位置を指定する。
                     const XMFLOAT3 current = GetFloorVertexWorldPosition(floorId, x, z);
+
                     if (x + 1 < m_piece.gridWidth)
                         Geometory::AddLine(current, GetFloorVertexWorldPosition(floorId, x + 1, z), inactiveLineColor);
                     if (z + 1 < m_piece.gridDepth)
@@ -1032,6 +1095,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
     {
         // floorIds は 床 Idsを保持し、処理結果として呼び出し元へ返す。
         std::vector<int> floorIds{ 0 };
+
         // m_piece.additionalFloorLayersの要素数分を順に処理する。各回で push_backを処理する。
         for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
         // cellWidth は セル 幅を保持し、配列や一覧の参照位置を指定する。
@@ -1056,8 +1120,10 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             if (x < 0 || z < 0 || x >= cellWidth || z >= cellDepth) return false;
             // cells は GetFloorCells から取得した cells。後続処理を続けられるか判定するために使う。
             const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+
             if (cells == nullptr) return false;
             const NarakuPiece::CellData& cell = (*cells)[static_cast<size_t>(z * cellWidth + x)];
+
             if (cell.deleted || cell.hole || !cell.walkable || cell.waterDepth == NarakuPiece::WaterDepth::Lake)
                 return false;
             return NarakuMap::CalculateMaximumSlopeDegrees(
@@ -1069,11 +1135,13 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
         // linksを用意する。
         // links は linksの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::vector<int>> links(static_cast<size_t>(floorIds.size() * cellCount));
+
         // ordinalがstatic_cast<int>(floorIds.size())未満の範囲を順に処理する。各回で push_backを処理する。
         for (int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
         {
             // floorId は 床 IDを保持し、処理結果として呼び出し元へ返す。
             const int floorId = floorIds[ordinal];
+
             // zがcellDepth未満の範囲を順に処理する。各回で push_backを処理する。
             for (int z = 0; z < cellDepth; ++z)
             {
@@ -1085,6 +1153,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                     const int current = nodeIndex(ordinal, x, z);
                     static const int dx[] = { 0, 1, 0, -1 };
                     static const int dz[] = { -1, 0, 1, 0 };
+
                     // directionが4未満の範囲を順に処理する。各回で push_backを処理する。
                     for (int direction = 0; direction < 4; ++direction)
                     {
@@ -1092,12 +1161,14 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                         const int nextX = x + dx[direction];
                         // nextZ は 次 Z座標を保持し、条件を満たすか判定するために使う。
                         const int nextZ = z + dz[direction];
+
                         if (walkable(floorId, nextX, nextZ))
                             links[static_cast<size_t>(current)].push_back(nodeIndex(ordinal, nextX, nextZ));
                     }
                 }
             }
         }
+
         // m_piece.floorConnectionsの要素数分を順に処理する。各回で push_backを処理する。
         for (const NarakuPiece::FloorConnectionData& connection : m_piece.floorConnections)
         {
@@ -1105,6 +1176,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             const int fromOrdinal = floorOrdinal(connection.fromFloorLayerId);
             // toOrdinal は toOrdinalを保持し、配列や一覧の参照位置を指定する。
             const int toOrdinal = floorOrdinal(connection.toFloorLayerId);
+
             if (fromOrdinal < 0 || toOrdinal < 0 ||
                 !walkable(connection.fromFloorLayerId, connection.fromCell.x, connection.fromCell.z) ||
                 !walkable(connection.toFloorLayerId, connection.toCell.x, connection.toCell.z)) continue;
@@ -1128,10 +1200,12 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             if (!walkable(floorIds[ordinal], x, z)) return;
             // index は インデックスを保持し、配列や一覧の参照位置を指定する。
             const int index = nodeIndex(ordinal, x, z);
+
             if (reached[static_cast<size_t>(index)] != 0u) return;
             reached[static_cast<size_t>(index)] = 1u;
             pending.push(index);
         };
+
         if (!floorIds.empty())
         {
             // xがcellWidth未満の範囲を順に処理する。各回で enqueueを処理する。
@@ -1140,12 +1214,14 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                 if (m_piece.edgeCategories.north != NarakuPiece::StageCategory::Blocked) enqueue(0, x, 0);
                 if (m_piece.edgeCategories.south != NarakuPiece::StageCategory::Blocked) enqueue(0, x, cellDepth - 1);
             }
+
             // zがcellDepth未満の範囲を順に処理する。各回で enqueueを処理する。
             for (int z = 0; z < cellDepth; ++z)
             {
                 if (m_piece.edgeCategories.west != NarakuPiece::StageCategory::Blocked) enqueue(0, 0, z);
                 if (m_piece.edgeCategories.east != NarakuPiece::StageCategory::Blocked) enqueue(0, cellWidth - 1, z);
             }
+
             if (m_piece.startReturnCandidate.enabled)
                 enqueue(0, m_piece.startReturnCandidate.cell.x, m_piece.startReturnCandidate.cell.z);
             if (pending.empty())
@@ -1162,6 +1238,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             // current は 現在を保持し、配列や一覧の参照位置を指定する。
             const int current = pending.front();
             pending.pop();
+
             // links[static_cast<size_t>(current)]の要素数分を順に処理する。各回で reached[static_cast<size_t>(next)]を更新する。pushを処理する。
             for (int next : links[static_cast<size_t>(current)])
             {
@@ -1174,11 +1251,13 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
         // unreachable 色を用意する。
         // unreachableColor は unreachable 色を保持し、AddLine に渡すときに使う。
         const XMFLOAT4 unreachableColor = { 1.0f, 0.20f, 0.20f, 0.92f };
+
         // ordinalがstatic_cast<int>(floorIds.size())未満の範囲を順に処理する。各回で 線を加える。
         for (int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
         {
             // floorId は 床 IDを保持し、処理結果として呼び出し元へ返す。
             const int floorId = floorIds[ordinal];
+
             if (!m_showAllFloorLayers && floorId != GetActiveFloorLayerId()) continue;
             // pathColor は パス 色を保持し、AddLine に渡すときに使う。
             const XMFLOAT4 pathColor = floorId == GetActiveFloorLayerId()
@@ -1195,6 +1274,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                     const XMFLOAT3 current = GetFloorCellWorldPosition(floorId, x, z);
                     // currentReached は 現在 Reachedのフラグ。AddLine に渡す判定値として使う。
                     const bool currentReached = reached[static_cast<size_t>(nodeIndex(ordinal, x, z))] != 0u;
+
                     if (walkable(floorId, x + 1, z))
                     {
                         // next は 次を保持し、配列や一覧の参照位置を指定する。
@@ -1204,6 +1284,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                         Geometory::AddLine({ current.x, current.y + 0.18f, current.z }, { next.x, next.y + 0.18f, next.z },
                             currentReached && nextReached ? pathColor : unreachableColor);
                     }
+
                     if (walkable(floorId, x, z + 1))
                     {
                         // next は 次を保持し、配列や一覧の参照位置を指定する。
@@ -1216,6 +1297,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                 }
             }
         }
+
         // m_piece.floorConnectionsの要素数分を順に処理する。各回で 線を加える。デバッグ Wire Box3 Dを描画する。
         for (const NarakuPiece::FloorConnectionData& connection : m_piece.floorConnections)
         {
@@ -1223,6 +1305,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             const int fromOrdinal = floorOrdinal(connection.fromFloorLayerId);
             // toOrdinal は toOrdinalを保持し、配列や一覧の参照位置を指定する。
             const int toOrdinal = floorOrdinal(connection.toFloorLayerId);
+
             if (fromOrdinal < 0 || toOrdinal < 0 ||
                 !walkable(connection.fromFloorLayerId, connection.fromCell.x, connection.fromCell.z) ||
                 !walkable(connection.toFloorLayerId, connection.toCell.x, connection.toCell.z)) continue;
@@ -1271,11 +1354,13 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             {
                 Geometory::AddLine(current, GetVertexWorldPosition(x + 1, z), lineColor);
             }
+
             // 条件に該当する場合は、`Geometory::AddLine` の処理を実行します。
             if (z + 1 < m_piece.gridDepth)
             {
                 Geometory::AddLine(current, GetVertexWorldPosition(x, z + 1), lineColor);
             }
+
             // 条件に該当する場合は、後続処理に必要な値を準備します。
             if (isMultiSelected)
             {
@@ -1297,6 +1382,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
         {
             // cellData は GetCellData から取得した セル データ。後続処理を続けられるか判定するために使う。
             const NarakuPiece::CellData* const cellData = GetCellData(cellX, cellZ);
+
             // 条件に該当する場合は、その要素を処理対象から除外します。
             if (cellData == nullptr)
             {
@@ -1356,6 +1442,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                 Geometory::AddLine(e00, e11, cellDeletedColor);
                 Geometory::AddLine(e10, e01, cellDeletedColor);
             }
+
             // 条件に該当する場合は、`Geometory::AddLine` の処理を実行します。
             if (!cellData->walkable)
             {
@@ -1368,6 +1455,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                     { raisedCenter.x, raisedCenter.y, raisedCenter.z + 0.30f },
                     cellBlockedColor);
             }
+
             if (automaticallyBlockedBySlope)
             {
                 Geometory::AddLine(e00, e10, steepSlopeColor);
@@ -1377,6 +1465,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                 Geometory::AddLine(e00, e11, steepSlopeColor);
                 Geometory::AddLine(e10, e01, steepSlopeColor);
             }
+
             // 条件に該当する場合は、`Geometory::AddLine` の処理を実行します。
             if (IsCellSelected(cellX, cellZ))
             {
@@ -1430,6 +1519,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
     for (size_t index = 0; index < m_piece.miningPoints.size(); ++index)
     {
         const NarakuPiece::MiningPointData& point = m_piece.miningPoints[index];
+
         // 条件に該当する場合は、その要素を処理対象から除外します。
         if (!IsValidCell(point.cell.x, point.cell.z))
         {
@@ -1454,6 +1544,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
     for (size_t index = 0; index < m_piece.fishingPoints.size(); ++index)
     {
         const NarakuPiece::FishingPointData& point = m_piece.fishingPoints[index];
+
         if (!IsValidCell(point.shoreCell.x, point.shoreCell.z) || !IsValidCell(point.waterCell.x, point.waterCell.z)) continue;
         // shore は GetCellWorldPosition から取得した shore。DrawDebugWireBox3D に渡すときに使う。
         const XMFLOAT3 shore = GetCellWorldPosition(point.shoreCell.x, point.shoreCell.z);
@@ -1577,6 +1668,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
         Model* facilityModel = nullptr;
         // placementAnchor は placementAnchorを保持し、XMMatrixTranslation に渡すときに使う。
         XMFLOAT3 placementAnchor = {};
+
         // m_environmentModelsの要素数分を順に処理する。各回で facility モデルを更新する。placement アンカーを更新する。
         for (const auto& asset : m_environmentModels)
         {
@@ -1597,11 +1689,13 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             WIN32_FILE_ATTRIBUTE_DATA attributes = {};
             // writeTime は write 時間を保持し、条件を満たすか判定するために使う。
             unsigned long long writeTime = 0;
+
             if (::GetFileAttributesExW(resolvedWide.c_str(), GetFileExInfoStandard, &attributes))
             {
                 writeTime = (static_cast<unsigned long long>(attributes.ftLastWriteTime.dwHighDateTime) << 32u) |
                     static_cast<unsigned long long>(attributes.ftLastWriteTime.dwLowDateTime);
             }
+
             if (m_surfaceFacilityPreviewPath != m_piece.surfaceFacility.modelPath ||
                 m_surfaceFacilityPreviewWriteTime != writeTime)
             {
@@ -1611,6 +1705,7 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                 // resolved は WideToUtf8 から取得した resolved。後続処理を続けられるか判定するために使う。
                 const std::string resolved = WideToUtf8(resolvedWide);
                 m_surfaceFacilityPreviewModel = new Model();
+
                 if (!m_surfaceFacilityPreviewModel->LoadStatic(resolved.c_str(), 1.0f, Model::ZFlip))
                 {
                     SAFE_DELETE(m_surfaceFacilityPreviewModel);
@@ -1623,11 +1718,14 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                     XMFLOAT3 maxVal = { -FLT_MAX, -FLT_MAX, -FLT_MAX };
                     // hasV は hasVのフラグ。条件分岐の切り替えに使う。
                     bool hasV = false;
+
                     // mIdxがm_surfaceFacilityPreviewModel->GetMeshNum()未満の範囲を順に処理する。各回で hasVを更新する。minVal.xを更新する。
-                    for (/* mIdx は mIdxを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int mIdx = 0; mIdx < m_surfaceFacilityPreviewModel->GetMeshNum(); ++mIdx)
+                    // mIdx は mIdxを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+                    for (unsigned int mIdx = 0; mIdx < m_surfaceFacilityPreviewModel->GetMeshNum(); ++mIdx)
                     {
                         // m は GetMesh から取得した m。後続処理を続けられるか判定するために使う。
                         const Model::Mesh* m = m_surfaceFacilityPreviewModel->GetMesh(mIdx);
+
                         if (!m) continue;
                         // m->verticesの要素数分を順に処理する。各回で hasVを更新する。minVal.xを更新する。
                         for (const auto& v : m->vertices)
@@ -1641,12 +1739,14 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
                             maxVal.z = std::max(maxVal.z, v.pos.z);
                         }
                     }
+
                     if (hasV)
                     {
                         m_surfaceFacilityPreviewAnchor = { (minVal.x + maxVal.x) * 0.5f, minVal.y, (minVal.z + maxVal.z) * 0.5f };
                     }
                 }
             }
+
             facilityModel = m_surfaceFacilityPreviewModel;
             placementAnchor = m_surfaceFacilityPreviewAnchor;
         }
@@ -1686,20 +1786,24 @@ void SceneNarakuPieceEditor::DrawTerrainPreview3D() const
             ShaderList::SetCameraPos(eye);
             facilityModel->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
             facilityModel->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
             // meshIndexがfacilityModel->GetMeshNum()未満の範囲を順に処理する。各回で マテリアルを設定する。描画を処理する。
             for (unsigned int meshIndex = 0; meshIndex < facilityModel->GetMeshNum(); ++meshIndex)
             {
                 // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
                 const Model::Mesh* mesh = facilityModel->GetMesh(meshIndex);
+
                 if (mesh == nullptr) continue;
                 // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
                 const Model::Material* sourceMaterial = facilityModel->GetMaterial(mesh->materialID);
+
                 if (sourceMaterial != nullptr)
                 {
                     // material は マテリアルを保持し、SetMaterial に渡すときに使う。
                     Model::Material material = *sourceMaterial;
                     ShaderList::SetMaterial(material);
                 }
+
                 facilityModel->Draw(static_cast<int>(meshIndex));
             }
         }
@@ -1814,6 +1918,7 @@ void SceneNarakuPieceEditor::UpdateCamera()
     ImGuiIO& io = ImGui::GetIO();
     // mouseInPreview は mouseInPreviewのフラグ。条件分岐の切り替えに使う。
     const bool mouseInPreview = IsMouseInsidePreviewImage();
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if ((!mouseInPreview && !m_previewImageHovered) ||
         (io.WantCaptureMouse && !m_previewImageHovered))
@@ -1887,6 +1992,7 @@ void SceneNarakuPieceEditor::UpdateCamera()
     // wheelDeltaを用意する。
     // wheelDelta は GetMouseWheelDelta から取得した wheel 差分。後続処理を続けられるか判定するために使う。
     const float wheelDelta = GetMouseWheelDelta();
+
     // 条件に該当する場合は、`m_cameraDistance` の状態を更新します。
     if (wheelDelta != 0.0f)
     {
@@ -1962,6 +2068,7 @@ bool SceneNarakuPieceEditor::ProjectWorldToScreen(const XMFLOAT3& worldPos, XMFL
     // ndc は ndcを保持し、条件を満たすか判定するために使う。
     XMFLOAT3 ndc = {};
     XMStoreFloat3(&ndc, clip);
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (ndc.z < 0.0f || ndc.z > 1.0f)
     {
@@ -1993,6 +2100,7 @@ bool SceneNarakuPieceEditor::PickTerrainVertex(POINT mousePos, int& outX, int& o
         {
             // screen は screenを保持し、条件を満たすか判定するために使う。
             XMFLOAT2 screen = {};
+
             // 条件に該当する場合は、その要素を処理対象から除外します。
             if (!ProjectWorldToScreen(GetVertexWorldPosition(x, z), screen))
             {
@@ -2004,6 +2112,7 @@ bool SceneNarakuPieceEditor::PickTerrainVertex(POINT mousePos, int& outX, int& o
             const float dy = static_cast<float>(mousePos.y) - screen.y;
             // distanceSquared は 距離 Squaredを保持し、条件を満たすか判定するために使う。
             const float distanceSquared = dx * dx + dy * dy;
+
             // 条件に該当する場合は、最短距離の二乗値を更新します。
             if (distanceSquared < bestDistanceSquared)
             {
@@ -2023,6 +2132,7 @@ bool SceneNarakuPieceEditor::PickTerrainVertex(POINT mousePos, int& outX, int& o
 bool SceneNarakuPieceEditor::PickTerrainCell(POINT mousePos, int& outX, int& outZ) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (m_piece.gridWidth < 2 || m_piece.gridDepth < 2)
     {
@@ -2045,6 +2155,7 @@ bool SceneNarakuPieceEditor::PickTerrainCell(POINT mousePos, int& outX, int& out
             const XMFLOAT3 center = GetCellWorldPosition(x, z);
             // screen は screenを保持し、条件を満たすか判定するために使う。
             XMFLOAT2 screen = {};
+
             // 条件に該当する場合は、その要素を処理対象から除外します。
             if (!ProjectWorldToScreen(center, screen))
             {
@@ -2056,6 +2167,7 @@ bool SceneNarakuPieceEditor::PickTerrainCell(POINT mousePos, int& outX, int& out
             const float dy = static_cast<float>(mousePos.y) - screen.y;
             // distanceSquared は 距離 Squaredを保持し、条件を満たすか判定するために使う。
             const float distanceSquared = dx * dx + dy * dy;
+
             // 条件に該当する場合は、最短距離の二乗値を更新します。
             if (distanceSquared < bestDistanceSquared)
             {
@@ -2133,5 +2245,3 @@ void SceneNarakuPieceEditor::DrawDebugWireBox3D(const XMFLOAT3& pos, const XMFLO
         Geometory::AddLine(corners[edge[0]], corners[edge[1]], color);
     }
 }
-
-

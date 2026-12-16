@@ -73,11 +73,13 @@ std::wstring SceneNarakuPieceEditor::BuildEditingStatusLabel() const
     // label は labelを保持し、処理結果として呼び出し元へ返す。
     std::wstring label = L"\x7DE8\x96C6\x4E2D: ";
     label += GetDisplayFileName();
+
     // 条件に該当する場合は、`label` の状態を更新します。
     if (m_isPieceDirty)
     {
         label += L" *";
     }
+
     label += m_isPieceDirty ? L" [\x672A\x4FDD\x5B58]" : L" [\x4FDD\x5B58\x6E08\x307F]";
     label += m_saveAsDraft ? L" [\x4E0B\x66F8\x304D]" : L" [\x5B8C\x6210]";
     return label;
@@ -93,6 +95,7 @@ void SceneNarakuPieceEditor::UpdateMainWindowTitle() const
         : ::GetActiveWindow();
     // ownerProcess は ownerProcessを保持し、条件を満たすか判定するために使う。
     DWORD ownerProcess = 0;
+
     if (mainWindow == nullptr ||
         ::GetWindowThreadProcessId(mainWindow, &ownerProcess) == 0 ||
         ownerProcess != ::GetCurrentProcessId())
@@ -104,13 +107,16 @@ void SceneNarakuPieceEditor::UpdateMainWindowTitle() const
     // title は titleを保持し、SetWindowTextW に渡すときに使う。
     std::wstring title = L"Naraku - PieceEditor - ";
     title += GetDisplayFileName();
+
     // 条件に該当する場合は、`title` の状態を更新します。
     if (m_isPieceDirty)
     {
         title += L" *";
     }
+
     title += m_saveAsDraft ? L" [Draft]" : L" [Completed]";
     ::SetWindowTextW(mainWindow, title.c_str());
+
     // 条件に該当する場合は、`SyncNativeMenuState` の処理を実行します。
     if (HMENU menuBar = ::GetMenu(mainWindow))
     {
@@ -124,6 +130,7 @@ std::wstring SceneNarakuPieceEditor::GetCurrentSaveTargetPath() const
     EDITOR_PROFILE_FUNCTION();
     // fileName は EnsureJsonFileName から取得した ファイル 名前。処理結果として呼び出し元に返す。
     const std::wstring fileName = EnsureJsonFileName(m_saveFileName);
+
     if (m_piece.isSurface)
         return m_saveAsDraft ? NarakuPiece::MakeSurfaceDraftPiecePath(fileName)
             : NarakuPiece::MakeSurfaceCompletedPiecePath(fileName);
@@ -131,17 +138,20 @@ std::wstring SceneNarakuPieceEditor::GetCurrentSaveTargetPath() const
         : NarakuPiece::MakeCompletedPiecePath(m_piece.abyssLayer, fileName);
 }
 
-// 小ステージを保存する。
+// 入力欄の名前を確定し、辺カテゴリを現在の地形とそろえてから小ステージを保存する。
+// 完成保存では検証エラーを確認し、到達不能な歩行セルは呼び出し時の指定に応じて扱う。
 bool SceneNarakuPieceEditor::SavePiece(bool saveAsDraft, bool allowUnreachableWalkable)
 {
     EDITOR_PROFILE_FUNCTION();
     CommitSaveFileNameInput();
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (m_saveFileName.empty())
     {
         SetMessage(u8"保存ファイル名を入力してください");
         return false;
     }
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (HasInvalidFileNameChar(m_saveFileName))
     {
@@ -149,10 +159,9 @@ bool SceneNarakuPieceEditor::SavePiece(bool saveAsDraft, bool allowUnreachableWa
         return false;
     }
 
-    // calculatedEdgesを用意する。
-    // calculatedEdges は CalculateEdgeCategories から取得した calculatedEdges。ToString に渡すときに使う。
+    // 編集中の地形から四辺のカテゴリを再計算する。保存値と差があれば、新旧の値を並べて補正を確認する。
     const NarakuPiece::EdgeCategories calculatedEdges = NarakuPiece::CalculateEdgeCategories(m_piece);
-    // edgeCategoriesChanged は edgeCategoriesChangedのフラグ。条件分岐の切り替えに使う。
+    // 四辺のうち一つでも違えば確認画面を開く。すべて同じなら補正の確認を省いて保存処理を進める。
     const bool edgeCategoriesChanged = calculatedEdges.north != m_piece.edgeCategories.north ||
         calculatedEdges.south != m_piece.edgeCategories.south || calculatedEdges.east != m_piece.edgeCategories.east ||
         calculatedEdges.west != m_piece.edgeCategories.west;
@@ -173,6 +182,7 @@ bool SceneNarakuPieceEditor::SavePiece(bool saveAsDraft, bool allowUnreachableWa
             SetMessage(u8"辺カテゴリの自動補正が拒否されたため保存を中止しました");
             return false;
         }
+
         m_piece.edgeCategories = calculatedEdges;
         MarkPieceDirty();
     }
@@ -181,6 +191,7 @@ bool SceneNarakuPieceEditor::SavePiece(bool saveAsDraft, bool allowUnreachableWa
     if (!saveAsDraft)
     {
         RefreshValidationIssues();
+
         // 条件に該当する場合は、`SetMessage` の処理を実行します。
         if (NarakuPiece::HasValidationError(m_validationIssues))
         {
@@ -194,6 +205,7 @@ bool SceneNarakuPieceEditor::SavePiece(bool saveAsDraft, bool allowUnreachableWa
     {
         // unreachable は FindUnreachableWalkableRegions から取得した unreachable。後続処理を続けられるか判定するために使う。
         const UnreachableWalkableResult unreachable = FindUnreachableWalkableRegions();
+
         if (!unreachable.cells.empty())
         {
             m_unreachableWalkableCells = unreachable.cells;
@@ -227,11 +239,13 @@ bool SceneNarakuPieceEditor::SavePiece(bool saveAsDraft, bool allowUnreachableWa
     SetMessage(saveAsDraft ? u8"下書き保存に成功しました" : u8"完成保存に成功しました");
     m_saveAsDraft = saveAsDraft;
     RegisterPieceHierarchyEntry(savePath, !saveAsDraft, Utf8ToWide(m_piece.lastModified));
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!SavePieceHierarchyEntries())
     {
         SetMessage(u8"ピース保存には成功しましたがHierarchy登録ファイルの保存に失敗しました");
     }
+
     SyncSaveFileNameInput();
     MarkPieceClean();
     return true;
@@ -241,6 +255,7 @@ bool SceneNarakuPieceEditor::SavePiece(bool saveAsDraft, bool allowUnreachableWa
 bool SceneNarakuPieceEditor::ConfirmDiscardDirtyChanges(const wchar_t* actionName)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_isPieceDirty)
     {
@@ -250,6 +265,7 @@ bool SceneNarakuPieceEditor::ConfirmDiscardDirtyChanges(const wchar_t* actionNam
     // messageを用意する。
     // message は messageを保持し、MessageBoxW に渡すときに使う。
     std::wstring message = L"現在のピースは未保存です。";
+
     // 条件に該当する場合は、`message` の状態を更新します。
     if (actionName != nullptr && actionName[0] != L'\0')
     {
@@ -273,11 +289,13 @@ bool SceneNarakuPieceEditor::ConfirmDiscardDirtyChanges(const wchar_t* actionNam
     {
         return SavePiece(m_saveAsDraft);
     }
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (result == IDNO)
     {
         return true;
     }
+
     return false;
 }
 
@@ -289,6 +307,7 @@ bool SceneNarakuPieceEditor::LoadPieceFromPath(const std::wstring& path)
     NarakuPiece::PieceData loadedPiece;
     // error は エラーを保持し、条件を満たすか判定するために使う。
     std::string error;
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!NarakuPiece::LoadPieceData(path, loadedPiece, &error))
     {
@@ -316,12 +335,14 @@ bool SceneNarakuPieceEditor::LoadPieceFromPath(const std::wstring& path)
     SyncSaveFileNameInput();
     MarkPieceClean();
     RegisterPieceHierarchyEntry(path, IsCompletedPiecePath(path), Utf8ToWide(m_piece.lastModified));
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!SavePieceHierarchyEntries())
     {
         SetMessage(u8"ピース読込には成功しましたがHierarchy登録ファイルの保存に失敗しました");
         return true;
     }
+
     SetMessage(u8"下書き読込に成功しました");
     return true;
 }
@@ -358,6 +379,7 @@ void SceneNarakuPieceEditor::CreateNewPiece(
     ReleaseSurfaceFacilityPreviewModel();
     m_piece = NarakuPiece::CreateDefaultPiece(sizePreset);
     m_activeFloorLayer = 0;
+
     // 対象コレクションの各要素を順に処理します。
     for (NarakuPiece::CellData& cell : m_piece.cells)
     {
@@ -439,6 +461,7 @@ bool SceneNarakuPieceEditor::RenameCurrentPiece()
     EDITOR_PROFILE_FUNCTION();
     // newFileName は EnsureJsonFileName から取得した new ファイル 名前。後続処理を続けられるか判定するために使う。
     const std::wstring newFileName = EnsureJsonFileName(Utf8ToWide(m_renameFileNameInput.data()));
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (newFileName.empty() || HasInvalidFileNameChar(newFileName))
     {
@@ -477,6 +500,7 @@ bool SceneNarakuPieceEditor::RenameCurrentPiece()
     const std::wstring newAbsolutePath = ResolvePieceHierarchyPath(newRelativePath);
     // hadExistingFile は had Existing ファイルのフラグ。条件分岐の切り替えに使う。
     const bool hadExistingFile = PathExists(oldAbsolutePath);
+
     // 条件に該当する場合は、追加条件を確認して処理を絞り込みます。
     if (hadExistingFile)
     {
@@ -506,12 +530,15 @@ bool SceneNarakuPieceEditor::RenameCurrentPiece()
 
     // 保存 ファイル Nameを更新する。
     m_saveFileName = newFileName;
+
     // 条件に該当する場合は、`m_piece.lastModified` の状態を更新します。
     if (!lastModified.empty())
     {
         m_piece.lastModified = WideToUtf8(lastModified);
     }
+
     SyncSaveFileNameInput();
+
     // 条件に該当する場合は、`MarkPieceClean` の処理を実行します。
     if (hadExistingFile)
     {
@@ -549,6 +576,7 @@ bool SceneNarakuPieceEditor::DeleteCurrentPiece()
     std::wstring confirmMessage = L"";
     confirmMessage += displayName;
     confirmMessage += L" を削除しますか?";
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (::MessageBoxW(::GetActiveWindow(), confirmMessage.c_str(), L"PieceEditor", MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES)
     {
@@ -574,6 +602,7 @@ bool SceneNarakuPieceEditor::DeleteCurrentPiece()
 void SceneNarakuPieceEditor::DrawPieceHierarchyWindow()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_showPieceHierarchyWindow)
     {
@@ -584,6 +613,7 @@ void SceneNarakuPieceEditor::DrawPieceHierarchyWindow()
     EDITOR_PROFILE_WINDOW(u8"小ステージHierarchy");
     ImGui::SetNextWindowPos(ImVec2(1204.0f, 16.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(320.0f, 300.0f), ImGuiCond_FirstUseEver);
+
     // 条件に該当する場合は、`ImGui::End` の処理を実行します。
     if (!ImGui::Begin(u8"小ステージHierarchy", &m_showPieceHierarchyWindow))
     {
@@ -596,7 +626,9 @@ void SceneNarakuPieceEditor::DrawPieceHierarchyWindow()
     {
         ReloadPieceHierarchyEntries();
     }
+
     ImGui::SameLine();
+
     // 条件に該当する場合は、`RegisterCurrentPieceToHierarchy` の処理を実行します。
     if (ImGui::Button(u8"現在のピースを登録"))
     {
@@ -609,13 +641,16 @@ void SceneNarakuPieceEditor::DrawPieceHierarchyWindow()
     // sortMode は sort モードを保持し、条件を満たすか判定するために使う。
     int sortMode = static_cast<int>(m_pieceHierarchySortMode);
     ImGui::SetNextItemWidth(150.0f);
+
     // 条件に該当する場合は、`m_pieceHierarchySortMode` の状態を更新します。
     if (ImGui::Combo(u8"並び順", &sortMode, sortModeLabels, IM_ARRAYSIZE(sortModeLabels)))
     {
         m_pieceHierarchySortMode = static_cast<PieceHierarchySortMode>(sortMode);
         m_pieceHierarchyDisplayDirty = true;
     }
+
     ImGui::SameLine();
+
     if (ImGui::Checkbox(u8"降順", &m_pieceHierarchySortDescending))
     {
         m_pieceHierarchyDisplayDirty = true;
@@ -623,6 +658,7 @@ void SceneNarakuPieceEditor::DrawPieceHierarchyWindow()
 
     // Separatorを処理する。
     ImGui::Separator();
+
     // 条件に該当する場合は、`ImGui::TextUnformatted` の処理を実行します。
     if (m_pieceHierarchyEntries.empty())
     {
@@ -643,6 +679,7 @@ void SceneNarakuPieceEditor::DrawPieceHierarchyWindow()
     // clipper は clipperを保持し、条件を満たすか判定するために使う。
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>(m_pieceHierarchyDisplayEntries.size()));
+
     // 条件 (clipper.Step()) を満たす間繰り返す。各回で Missing_Hierarchy_Entryに対応する入力やイベントを処理する。Endを処理する。
     while (clipper.Step())
     {
@@ -654,6 +691,7 @@ void SceneNarakuPieceEditor::DrawPieceHierarchyWindow()
             const PieceHierarchyEntry& entry = m_pieceHierarchyEntries[displayEntry.sourceIndex];
             // isSelected は is 選択のフラグ。条件分岐の切り替えに使う。
             const bool isSelected = displayEntry.normalizedRelativePath == currentPath;
+
             if (ImGui::Selectable(displayEntry.label.c_str(), isSelected))
             {
                 if (!ConfirmDiscardDirtyChanges(L"読込"))
@@ -664,12 +702,14 @@ void SceneNarakuPieceEditor::DrawPieceHierarchyWindow()
                 // absolute パスを用意する。
                 // absolutePath は ResolvePieceHierarchyPath から取得した absolute パス。後続処理を続けられるか判定するために使う。
                 const std::wstring absolutePath = ResolvePieceHierarchyPath(entry.relativePath);
+
                 if (!PathExists(absolutePath) || !LoadPieceFromPath(absolutePath))
                 {
                     HandleMissingHierarchyEntry(entry);
                     ImGui::End();
                     return;
                 }
+
                 ImGui::End();
                 return;
             }
@@ -699,6 +739,7 @@ std::wstring SceneNarakuPieceEditor::NormalizePieceHierarchyPath(const std::wstr
     EDITOR_PROFILE_FUNCTION();
     // normalizedPath は NormalizePathSeparators から取得した normalized パス。処理結果として呼び出し元に返す。
     const std::wstring normalizedPath = NormalizePathSeparators(path);
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsAbsoluteWindowsPath(normalizedPath))
     {
@@ -712,6 +753,7 @@ std::wstring SceneNarakuPieceEditor::NormalizePieceHierarchyPath(const std::wstr
     const std::wstring absoluteLower = ToLowerWide(normalizedPath);
     // projectRootLower は ToLowerWide から取得した projectRootLower。後続処理を続けられるか判定するために使う。
     std::wstring projectRootLower = ToLowerWide(projectRoot);
+
     // 条件に該当する場合は、`projectRoot` の状態を更新します。
     if (!projectRootLower.empty() && projectRootLower.back() != L'/')
     {
@@ -735,6 +777,7 @@ std::wstring SceneNarakuPieceEditor::ResolvePieceHierarchyPath(const std::wstrin
     EDITOR_PROFILE_FUNCTION();
     // normalizedPath は NormalizePathSeparators から取得した normalized パス。処理結果として呼び出し元に返す。
     const std::wstring normalizedPath = NormalizePathSeparators(relativePath);
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (IsAbsoluteWindowsPath(normalizedPath))
     {
@@ -744,16 +787,19 @@ std::wstring SceneNarakuPieceEditor::ResolvePieceHierarchyPath(const std::wstrin
     // projectRootを用意する。
     // projectRoot は GetPieceHierarchyProjectRoot から取得した projectRoot。処理結果として呼び出し元に返す。
     const std::wstring projectRoot = GetPieceHierarchyProjectRoot();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (normalizedPath.empty())
     {
         return projectRoot;
     }
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!projectRoot.empty() && projectRoot.back() == L'/')
     {
         return projectRoot + normalizedPath;
     }
+
     return projectRoot + L"/" + normalizedPath;
 }
 
@@ -783,6 +829,7 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
     m_nextPieceHierarchyInsertionOrder = 0;
     // configPath は ResolvePieceHierarchyPath から取得した config パス。後続処理を続けられるか判定するために使う。
     const std::wstring configPath = ResolvePieceHierarchyPath(GetPieceHierarchyConfigPath());
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!PathExists(configPath))
     {
@@ -792,6 +839,7 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
 
     // streamを用意する。
     std::ifstream stream(configPath, std::ios::binary);
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!stream)
     {
@@ -814,15 +862,18 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
         std::ifstream pieceStream(piecePath, std::ios::binary);
         // pieceLine は 小ステージ Lineを保持し、処理結果として呼び出し元へ返す。
         std::string pieceLine;
+
         // 継続条件 pieceStream && lineIndex < 32 && std::getline(pieceStream, pieceLine) を満たす間繰り返す。
         for (int lineIndex = 0; pieceStream && lineIndex < 32 && std::getline(pieceStream, pieceLine); ++lineIndex)
         {
             // keyPosition は find から取得した キー 位置。後続処理を続けられるか判定するために使う。
             const std::size_t keyPosition = pieceLine.find("\"lastModified\"");
+
             if (keyPosition == std::string::npos)
             {
                 continue;
             }
+
             // colonPosition は find から取得した colon 位置。find に渡すときに使う。
             const std::size_t colonPosition = pieceLine.find(':', keyPosition + 14);
             // valueBegin は 値 Beginを保持し、処理結果として呼び出し元へ返す。
@@ -837,10 +888,13 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
             {
                 return Utf8ToWide(pieceLine.substr(valueBegin + 1, valueEnd - valueBegin - 1));
             }
+
             break;
         }
+
         return std::wstring();
     };
+
     // 継続条件を満たす間、対象処理を繰り返します。
     while (std::getline(stream, line))
     {
@@ -849,15 +903,18 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
         {
             line.pop_back();
         }
+
         // 条件に該当する場合は、その要素を処理対象から除外します。
         if (line.empty())
         {
             continue;
         }
+
         // 条件に該当する場合は、`headerChecked` の状態を更新します。
         if (!headerChecked)
         {
             headerChecked = true;
+
             // 条件に該当する場合は、その要素を処理対象から除外します。
             if (line == kPieceHierarchyHeader)
             {
@@ -875,6 +932,7 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
         std::string completedFlag;
         // lastModifiedUtf8 は 末尾 Modified Utf8を保持し、getline に渡すときに使う。
         std::string lastModifiedUtf8;
+
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (!std::getline(lineStream, fileNameUtf8, '\t') ||
             !std::getline(lineStream, relativePathUtf8, '\t') ||
@@ -882,6 +940,7 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
         {
             continue;
         }
+
         std::getline(lineStream, lastModifiedUtf8);
 
         // relative パスを用意する。
@@ -891,14 +950,17 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
         const bool isCompleted = (completedFlag == "1");
         // lastModified は Utf8ToWide から取得した 末尾 Modified。後続処理を続けられるか判定するために使う。
         std::wstring lastModified = Utf8ToWide(lastModifiedUtf8);
+
         if (lastModified.empty())
         {
             lastModified = readPieceLastModified(relativePath);
             recoveredLastModified = recoveredLastModified || !lastModified.empty();
         }
+
         RegisterPieceHierarchyEntry(relativePath, isCompleted, lastModified);
         // normalizedKey は ToLowerWide から取得した normalized キー。後続処理を続けられるか判定するために使う。
         const std::wstring normalizedKey = ToLowerWide(NormalizePathSeparators(NormalizePieceHierarchyPath(relativePath)));
+
         // 対象コレクションの各要素を順に処理します。
         for (PieceHierarchyEntry& registeredEntry : m_pieceHierarchyEntries)
         {
@@ -915,6 +977,7 @@ bool SceneNarakuPieceEditor::ReloadPieceHierarchyEntries()
 
     // closeを処理する。
     stream.close();
+
     if (recoveredLastModified)
     {
         SavePieceHierarchyEntries();
@@ -931,13 +994,16 @@ bool SceneNarakuPieceEditor::SavePieceHierarchyEntries() const
     EDITOR_PROFILE_FUNCTION();
     // configPath は ResolvePieceHierarchyPath から取得した config パス。後続処理を続けられるか判定するために使う。
     const std::wstring configPath = ResolvePieceHierarchyPath(GetPieceHierarchyConfigPath());
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!EnsureDirectoryExists(GetDirectoryPart(configPath)))
     {
         return false;
     }
+
     // stream は streamを保持し、処理結果として呼び出し元へ返す。
     std::ofstream stream(configPath, std::ios::binary | std::ios::trunc);
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!stream)
     {
@@ -945,6 +1011,7 @@ bool SceneNarakuPieceEditor::SavePieceHierarchyEntries() const
     }
 
     stream << kPieceHierarchyHeader << "\n";
+
     // 対象コレクションの各要素を順に処理します。
     for (const PieceHierarchyEntry& entry : m_pieceHierarchyEntries)
     {
@@ -953,6 +1020,7 @@ bool SceneNarakuPieceEditor::SavePieceHierarchyEntries() const
             << (entry.isCompleted ? '1' : '0') << '\t'
             << WideToUtf8(entry.lastModified) << "\n";
     }
+
     return static_cast<bool>(stream);
 }
 
@@ -991,10 +1059,12 @@ bool SceneNarakuPieceEditor::RegisterPieceHierarchyEntry(const std::wstring& pat
             entry.relativePath = normalizedPath;
             entry.isCompleted = isCompleted;
             entry.lastModified = nextLastModified;
+
             if (changed)
             {
                 m_pieceHierarchyDisplayDirty = true;
             }
+
             return changed;
         }
     }
@@ -1044,6 +1114,7 @@ SceneNarakuPieceEditor::PieceHierarchyEntry* SceneNarakuPieceEditor::FindPieceHi
     EDITOR_PROFILE_FUNCTION();
     // normalizedKey は ToLowerWide から取得した normalized キー。後続処理を続けられるか判定するために使う。
     const std::wstring normalizedKey = ToLowerWide(NormalizePathSeparators(NormalizePieceHierarchyPath(path)));
+
     // 対象コレクションの各要素を順に処理します。
     for (PieceHierarchyEntry& entry : m_pieceHierarchyEntries)
     {
@@ -1053,6 +1124,7 @@ SceneNarakuPieceEditor::PieceHierarchyEntry* SceneNarakuPieceEditor::FindPieceHi
             return &entry;
         }
     }
+
     return nullptr;
 }
 
@@ -1063,6 +1135,7 @@ std::vector<const SceneNarakuPieceEditor::PieceHierarchyEntry*> SceneNarakuPiece
     // entries は entriesを保持し、処理結果として呼び出し元へ返す。
     std::vector<const PieceHierarchyEntry*> entries;
     entries.reserve(m_pieceHierarchyEntries.size());
+
     // 対象コレクションの各要素を順に処理します。
     for (const PieceHierarchyEntry& entry : m_pieceHierarchyEntries)
     {
@@ -1082,6 +1155,7 @@ std::vector<const SceneNarakuPieceEditor::PieceHierarchyEntry*> SceneNarakuPiece
             {
                 return lhs->lastModified < rhs->lastModified;
             }
+
             break;
         case PieceHierarchySortMode::FileName:
             // 条件に該当する場合は、現在の処理をここで終了します。
@@ -1089,6 +1163,7 @@ std::vector<const SceneNarakuPieceEditor::PieceHierarchyEntry*> SceneNarakuPiece
             {
                 return lhs->fileName < rhs->fileName;
             }
+
             break;
         case PieceHierarchySortMode::Insertion:
         default:
@@ -1097,6 +1172,7 @@ std::vector<const SceneNarakuPieceEditor::PieceHierarchyEntry*> SceneNarakuPiece
             {
                 return lhs->insertionOrder < rhs->insertionOrder;
             }
+
             break;
         }
 
@@ -1104,11 +1180,13 @@ std::vector<const SceneNarakuPieceEditor::PieceHierarchyEntry*> SceneNarakuPiece
         return lhs->relativePath < rhs->relativePath;
     };
     std::sort(entries.begin(), entries.end(), comparator);
+
     // 条件に該当する場合は、`std::reverse` の処理を実行します。
     if (m_pieceHierarchySortDescending)
     {
         std::reverse(entries.begin(), entries.end());
     }
+
     return entries;
 }
 
@@ -1122,6 +1200,7 @@ void SceneNarakuPieceEditor::RebuildPieceHierarchyDisplayCache()
     // sortedEntriesを用意する。
     // sortedEntries は BuildSortedPieceHierarchyEntries から取得した sortedEntries。後続の計算や参照に使う。
     const std::vector<const PieceHierarchyEntry*> sortedEntries = BuildSortedPieceHierarchyEntries();
+
     // sortedEntriesの要素数分を順に処理する。各回で displayEntry.sourceIndexを更新する。displayEntry.normalizedRelativePathを更新する。
     for (const PieceHierarchyEntry* entry : sortedEntries)
     {
@@ -1146,11 +1225,13 @@ void SceneNarakuPieceEditor::RebuildPieceHierarchyDisplayCache()
 std::wstring SceneNarakuPieceEditor::BuildHierarchyDateLabel(const std::wstring& lastModified) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (lastModified.size() >= 10)
     {
         return lastModified.substr(0, 10);
     }
+
     return L"未記録";
 }
 
@@ -1163,6 +1244,7 @@ void SceneNarakuPieceEditor::HandleMissingHierarchyEntry(const PieceHierarchyEnt
         entry.fileName + L" の読込に失敗しました。Hierarchyから削除しますか?";
     // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
     const int result = ::MessageBoxW(::GetActiveWindow(), message.c_str(), L"PieceEditor", MB_ICONWARNING | MB_YESNO);
+
     // 条件に該当する場合は、`RemovePieceHierarchyEntry` の処理を実行します。
     if (result == IDYES)
     {
@@ -1184,11 +1266,13 @@ void SceneNarakuPieceEditor::HandleMissingHierarchyEntry(const PieceHierarchyEnt
         isSurfaceEntry ? NarakuPiece::SizePreset::Size8x8 : NarakuPiece::SizePreset::Size16x16);
     m_saveAsDraft = !entry.isCompleted;
     SyncSaveFileNameInput();
+
     // 条件に該当する場合は、`m_piece.lastModified` の状態を更新します。
     if (!entry.lastModified.empty())
     {
         m_piece.lastModified = WideToUtf8(entry.lastModified);
     }
+
     SetMessage(u8"読込不能のため同名新規ピース状態へ移行しました");
 }
 
@@ -1197,6 +1281,7 @@ bool SceneNarakuPieceEditor::RegisterCurrentPieceToHierarchy()
 {
     EDITOR_PROFILE_FUNCTION();
     CommitSaveFileNameInput();
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (m_saveFileName.empty())
     {
@@ -1209,6 +1294,7 @@ bool SceneNarakuPieceEditor::RegisterCurrentPieceToHierarchy()
     const std::wstring targetPath = GetCurrentSaveTargetPath();
     // changed は changedのフラグ。SetMessage に渡す判定値として使う。
     const bool changed = RegisterPieceHierarchyEntry(targetPath, !m_saveAsDraft, Utf8ToWide(m_piece.lastModified));
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!SavePieceHierarchyEntries())
     {
@@ -1220,5 +1306,3 @@ bool SceneNarakuPieceEditor::RegisterCurrentPieceToHierarchy()
     SetMessage(changed ? u8"現在のピースをHierarchyへ登録しました" : u8"現在のピースのHierarchy登録情報を更新しました");
     return true;
 }
-
-

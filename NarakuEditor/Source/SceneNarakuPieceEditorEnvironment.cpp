@@ -30,6 +30,7 @@ using namespace DirectX;
 void SceneNarakuPieceEditor::ReleaseEnvironmentModels()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 対象コレクションの各要素を順に処理します。
     for (EnvironmentModelAsset& asset : m_environmentModels)
     {
@@ -37,6 +38,7 @@ void SceneNarakuPieceEditor::ReleaseEnvironmentModels()
         SAFE_DELETE(asset.thumbnailRenderTarget);
         SAFE_DELETE(asset.model);
     }
+
     m_environmentModels.clear();
     m_selectedEnvironmentModelIndex = -1;
 }
@@ -49,6 +51,7 @@ void SceneNarakuPieceEditor::UpdateEnvironmentModelBounds(EnvironmentModelAsset&
     asset.boundsMin = { -0.5f, 0.0f, -0.5f };
     asset.boundsMax = { 0.5f, 1.0f, 0.5f };
     asset.previewAnchor = {};
+
     // 条件に該当する場合は、後続処理に必要な値を準備します。
     if (asset.model == nullptr) return;
 
@@ -59,11 +62,13 @@ void SceneNarakuPieceEditor::UpdateEnvironmentModelBounds(EnvironmentModelAsset&
     XMFLOAT3 maxValue = { -FLT_MAX, -FLT_MAX, -FLT_MAX };
     // hasVertex は has 頂点のフラグ。条件分岐の切り替えに使う。
     bool hasVertex = false;
+
     // 指定した範囲を順に走査し、対象要素を処理します。
     for (unsigned int meshIndex = 0; meshIndex < asset.model->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = asset.model->GetMesh(meshIndex);
+
         // 条件に該当する場合は、`for` の処理を実行します。
         if (mesh == nullptr) continue;
         // 対象コレクションの各要素を順に処理します。
@@ -78,6 +83,7 @@ void SceneNarakuPieceEditor::UpdateEnvironmentModelBounds(EnvironmentModelAsset&
             hasVertex = true;
         }
     }
+
     // 条件に該当する場合は、`asset.boundsMin` の状態を更新します。
     if (!hasVertex) return;
 
@@ -97,6 +103,7 @@ bool SceneNarakuPieceEditor::EnsureEnvironmentModelThumbnail(EnvironmentModelAss
 {
     EDITOR_PROFILE_FUNCTION();
     size = std::max(64U, size);
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (asset.thumbnailRenderTarget != nullptr && asset.thumbnailDepthStencil != nullptr && asset.thumbnailSize == size)
     {
@@ -107,13 +114,16 @@ bool SceneNarakuPieceEditor::EnsureEnvironmentModelThumbnail(EnvironmentModelAss
     SAFE_DELETE(asset.thumbnailDepthStencil);
     SAFE_DELETE(asset.thumbnailRenderTarget);
     asset.thumbnailRenderTarget = new RenderTarget();
+
     // 条件に該当する場合は、不要になったリソースを解放します。
     if (FAILED(asset.thumbnailRenderTarget->Create(DXGI_FORMAT_R8G8B8A8_UNORM, size, size)))
     {
         SAFE_DELETE(asset.thumbnailRenderTarget);
         return false;
     }
+
     asset.thumbnailDepthStencil = new DepthStencil();
+
     // 条件に該当する場合は、不要になったリソースを解放します。
     if (FAILED(asset.thumbnailDepthStencil->Create(size, size, false)))
     {
@@ -121,6 +131,7 @@ bool SceneNarakuPieceEditor::EnsureEnvironmentModelThumbnail(EnvironmentModelAss
         SAFE_DELETE(asset.thumbnailRenderTarget);
         return false;
     }
+
     asset.thumbnailSize = size;
     asset.thumbnailDirty = true;
     return true;
@@ -130,6 +141,7 @@ bool SceneNarakuPieceEditor::EnsureEnvironmentModelThumbnail(EnvironmentModelAss
 void SceneNarakuPieceEditor::RenderEnvironmentModelThumbnail(EnvironmentModelAsset& asset, unsigned int size)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、追加条件を確認して処理を絞り込みます。
     if (asset.model == nullptr || !EnsureEnvironmentModelThumbnail(asset, size)) return;
     // 条件に該当する場合は、対応する編集処理を実行します。
@@ -171,15 +183,18 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelThumbnail(EnvironmentModelAss
     ShaderList::SetCameraPos(eye);
     asset.model->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
     asset.model->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
     // 指定した範囲を順に走査し、対象要素を処理します。
     for (unsigned int meshIndex = 0; meshIndex < asset.model->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = asset.model->GetMesh(meshIndex);
+
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (mesh == nullptr) continue;
         // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
         const Model::Material* sourceMaterial = asset.model->GetMaterial(mesh->materialID);
+
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (sourceMaterial != nullptr)
         {
@@ -188,6 +203,7 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelThumbnail(EnvironmentModelAss
             material.ambient = { 0.72f, 0.72f, 0.72f, 1.0f };
             ShaderList::SetMaterial(material);
         }
+
         asset.model->Draw(static_cast<int>(meshIndex));
     }
 
@@ -202,6 +218,7 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelThumbnail(EnvironmentModelAss
 void* SceneNarakuPieceEditor::GetEnvironmentModelThumbnailTextureId(int index, unsigned int size)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (index < 0 || index >= static_cast<int>(m_environmentModels.size())) return nullptr;
     EnvironmentModelAsset& asset = m_environmentModels[static_cast<size_t>(index)];
@@ -216,6 +233,7 @@ bool SceneNarakuPieceEditor::EnsureEnvironmentModelPopupPreview(unsigned int siz
 {
     EDITOR_PROFILE_FUNCTION();
     size = std::max(128U, size);
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (m_environmentModelPopupRenderTarget != nullptr &&
         m_environmentModelPopupDepthStencil != nullptr &&
@@ -228,13 +246,16 @@ bool SceneNarakuPieceEditor::EnsureEnvironmentModelPopupPreview(unsigned int siz
     SAFE_DELETE(m_environmentModelPopupDepthStencil);
     SAFE_DELETE(m_environmentModelPopupRenderTarget);
     m_environmentModelPopupRenderTarget = new RenderTarget();
+
     // 条件に該当する場合は、不要になったリソースを解放します。
     if (FAILED(m_environmentModelPopupRenderTarget->Create(DXGI_FORMAT_R8G8B8A8_UNORM, size, size)))
     {
         SAFE_DELETE(m_environmentModelPopupRenderTarget);
         return false;
     }
+
     m_environmentModelPopupDepthStencil = new DepthStencil();
+
     // 条件に該当する場合は、不要になったリソースを解放します。
     if (FAILED(m_environmentModelPopupDepthStencil->Create(size, size, false)))
     {
@@ -242,6 +263,7 @@ bool SceneNarakuPieceEditor::EnsureEnvironmentModelPopupPreview(unsigned int siz
         SAFE_DELETE(m_environmentModelPopupRenderTarget);
         return false;
     }
+
     m_environmentModelPopupPreviewSize = size;
     return true;
 }
@@ -258,6 +280,7 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelPopupPreview(unsigned int siz
     XMFLOAT3 boundsMax = m_environmentModelPopupBoundsMax;
     // anchor は anchorを保持し、XMMatrixTranslation に渡すときに使う。
     XMFLOAT3 anchor = m_environmentModelPopupPreviewAnchor;
+
     // 条件に該当する場合は、`model` の状態を更新します。
     if (m_environmentModelPopupIsNew)
     {
@@ -273,6 +296,7 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelPopupPreview(unsigned int siz
         boundsMax = asset.boundsMax;
         anchor = asset.previewAnchor;
     }
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (model == nullptr || !EnsureEnvironmentModelPopupPreview(size)) return;
 
@@ -344,6 +368,7 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelPopupPreview(unsigned int siz
     ShaderList::SetWVP(wvp);
     // gridExtent は gridExtentを保持し、AddLine に渡すときに使う。
     const float gridExtent = cellSize * 2.0f;
+
     // 指定した範囲を順に走査し、対象要素を処理します。
     for (int line = -2; line <= 2; ++line)
     {
@@ -356,6 +381,7 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelPopupPreview(unsigned int siz
         Geometory::AddLine({ offset, 0.0f, -gridExtent }, { offset, 0.0f, gridExtent }, color);
         Geometory::AddLine({ -gridExtent, 0.0f, offset }, { gridExtent, 0.0f, offset }, color);
     }
+
     Geometory::DrawLines();
 
     // XMStoreFloat4x4を処理する。
@@ -366,15 +392,18 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelPopupPreview(unsigned int siz
     ShaderList::SetCameraPos(eye);
     model->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
     model->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
     // 指定した範囲を順に走査し、対象要素を処理します。
     for (unsigned int meshIndex = 0; meshIndex < model->GetMeshNum(); ++meshIndex)
     {
         // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
         const Model::Mesh* mesh = model->GetMesh(meshIndex);
+
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (mesh == nullptr) continue;
         // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
         const Model::Material* sourceMaterial = model->GetMaterial(mesh->materialID);
+
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (sourceMaterial != nullptr)
         {
@@ -383,6 +412,7 @@ void SceneNarakuPieceEditor::RenderEnvironmentModelPopupPreview(unsigned int siz
             material.ambient = { 0.72f, 0.72f, 0.72f, 1.0f };
             ShaderList::SetMaterial(material);
         }
+
         model->Draw(static_cast<int>(meshIndex));
     }
 
@@ -435,6 +465,7 @@ void SceneNarakuPieceEditor::LoadEnvironmentModelCatalog()
     // catalogPath は ResolvePieceHierarchyPath から取得した catalog パス。後続の計算や参照に使う。
     const std::wstring catalogPath = ResolvePieceHierarchyPath(Utf8ToWide(kEnvironmentModelCatalogPath));
     std::ifstream input(catalogPath, std::ios::binary);
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!input)
     {
@@ -445,6 +476,7 @@ void SceneNarakuPieceEditor::LoadEnvironmentModelCatalog()
     // 線を用意する。
     // line は lineを保持し、条件を満たすか判定するために使う。
     std::string line;
+
     // 継続条件を満たす間、対象処理を繰り返します。
     while (std::getline(input, line))
     {
@@ -453,14 +485,17 @@ void SceneNarakuPieceEditor::LoadEnvironmentModelCatalog()
         std::istringstream row(line);
         // asset は assetを保持し、条件を満たすか判定するために使う。
         EnvironmentModelAsset asset;
+
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (!(row >> std::quoted(asset.id) >> std::quoted(asset.name) >> std::quoted(asset.path)
             >> asset.defaultScale.x >> asset.defaultScale.y >> asset.defaultScale.z))
         {
             continue;
         }
+
         // colliderEnabled は collider 有効を作業値として保持し、処理中に更新する。
         int colliderEnabled = 0;
+
         if (row >> asset.footprintX >> asset.footprintZ >> colliderEnabled
             >> asset.colliderCenter.x >> asset.colliderCenter.y >> asset.colliderCenter.z
             >> asset.colliderSize.x >> asset.colliderSize.y >> asset.colliderSize.z)
@@ -469,20 +504,24 @@ void SceneNarakuPieceEditor::LoadEnvironmentModelCatalog()
             asset.footprintZ = std::max(1, asset.footprintZ);
             asset.colliderEnabled = colliderEnabled != 0;
         }
+
         // modelPath は ResolvePieceHierarchyPath から取得した モデル パス。WideToUtf8 に渡すときに使う。
         const std::wstring modelPath = ResolvePieceHierarchyPath(Utf8ToWide(asset.path));
         // modelPathUtf8 は WideToUtf8 から取得した モデル パス Utf8。後続処理を続けられるか判定するために使う。
         const std::string modelPathUtf8 = WideToUtf8(modelPath);
         asset.model = new Model();
+
         // 条件に該当する場合は、不要になったリソースを解放します。
         if (!asset.model->LoadStatic(modelPathUtf8.c_str(), 1.0f, Model::ZFlip))
         {
             SAFE_DELETE(asset.model);
             continue;
         }
+
         UpdateEnvironmentModelBounds(asset);
         m_environmentModels.push_back(asset);
     }
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (!m_environmentModels.empty()) m_selectedEnvironmentModelIndex = 0;
 }
@@ -493,21 +532,26 @@ bool SceneNarakuPieceEditor::SaveEnvironmentModelCatalog()
     EDITOR_PROFILE_FUNCTION();
     // catalogPath は ResolvePieceHierarchyPath から取得した catalog パス。後続処理を続けられるか判定するために使う。
     const std::wstring catalogPath = ResolvePieceHierarchyPath(Utf8ToWide(kEnvironmentModelCatalogPath));
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!EnsureDirectoryExists(GetDirectoryPart(catalogPath)))
     {
         SetMessage(u8"環境モデル登録簿の保存先を作成できませんでした");
         return false;
     }
+
     // output は outputを保持し、条件を満たすか判定するために使う。
     std::ofstream output(catalogPath, std::ios::binary | std::ios::trunc);
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!output)
     {
         SetMessage(u8"環境モデル登録簿を保存できませんでした");
         return false;
     }
+
     output << "# id name path scaleX scaleY scaleZ footprintX footprintZ colliderEnabled colliderCenterX colliderCenterY colliderCenterZ colliderSizeX colliderSizeY colliderSizeZ\n";
+
     // 対象コレクションの各要素を順に処理します。
     for (const EnvironmentModelAsset& asset : m_environmentModels)
     {
@@ -527,12 +571,14 @@ bool SceneNarakuPieceEditor::SaveEnvironmentModelCatalog()
             << asset.colliderSize.y << ' '
             << asset.colliderSize.z << '\n';
     }
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!output.good())
     {
         SetMessage(u8"環境モデル登録簿を書き込めませんでした");
         return false;
     }
+
     return true;
 }
 
@@ -540,12 +586,14 @@ bool SceneNarakuPieceEditor::SaveEnvironmentModelCatalog()
 int SceneNarakuPieceEditor::FindEnvironmentModelIndexById(const std::string& modelId) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 指定した範囲を順に走査し、対象要素を処理します。
     for (size_t index = 0; index < m_environmentModels.size(); ++index)
     {
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (m_environmentModels[index].id == modelId) return static_cast<int>(index);
     }
+
     return -1;
 }
 
@@ -553,10 +601,12 @@ int SceneNarakuPieceEditor::FindEnvironmentModelIndexById(const std::string& mod
 int SceneNarakuPieceEditor::FindEnvironmentObjectIndexByCell(int cellX, int cellZ) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 指定した範囲を順に走査し、対象要素を処理します。
     for (size_t index = 0; index < m_piece.environmentObjects.size(); ++index)
     {
         const NarakuPiece::EnvironmentObjectData& object = m_piece.environmentObjects[index];
+
         if (object.floorLayerId != GetActiveFloorLayerId()) continue;
         // assetIndex は asset インデックスを保持し、配列や一覧の参照位置を指定する。
         const int assetIndex = FindEnvironmentModelIndexById(object.modelId);
@@ -564,16 +614,20 @@ int SceneNarakuPieceEditor::FindEnvironmentObjectIndexByCell(int cellX, int cell
         int footprintX = 1;
         // footprintZ は footprint Z座標を保持し、条件を満たすか判定するために使う。
         int footprintZ = 1;
+
         if (assetIndex >= 0)
         {
             footprintX = m_environmentModels[assetIndex].footprintX;
             footprintZ = m_environmentModels[assetIndex].footprintZ;
+
             if ((object.rotationQuarterTurns & 1) != 0) std::swap(footprintX, footprintZ);
         }
+
         if (cellX >= object.cell.x && cellX < object.cell.x + footprintX &&
             cellZ >= object.cell.z && cellZ < object.cell.z + footprintZ)
             return static_cast<int>(index);
     }
+
     return -1;
 }
 
@@ -588,12 +642,14 @@ bool SceneNarakuPieceEditor::HasEnvironmentObjectAt(int cellX, int cellZ) const
 bool SceneNarakuPieceEditor::CanPlaceEnvironmentObject(int cellX, int cellZ, std::string& outMessage) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_selectedEnvironmentModelIndex < 0 ||
         m_selectedEnvironmentModelIndex >= static_cast<int>(m_environmentModels.size()))
     {
         outMessage = u8"Assetsから配置するモデルを選択してください";
         return false;
     }
+
     const EnvironmentModelAsset& asset = m_environmentModels[m_selectedEnvironmentModelIndex];
     // object は オブジェクトを保持し、処理結果として呼び出し元へ返す。
     NarakuPiece::EnvironmentObjectData object;
@@ -614,38 +670,48 @@ bool SceneNarakuPieceEditor::CanPlaceEnvironmentObjectData(
 {
     // assetIndex は asset インデックスを保持し、配列や一覧の参照位置を指定する。
     const int assetIndex = FindEnvironmentModelIndexById(object.modelId);
+
     if (assetIndex < 0)
     {
         outMessage = u8"登録されていない環境モデルです";
         return false;
     }
+
     const EnvironmentModelAsset& asset = m_environmentModels[assetIndex];
     // footprintX は footprint X座標を保持し、swap に渡すときに使う。
     int footprintX = asset.footprintX;
     // footprintZ は footprint Z座標を保持し、swap に渡すときに使う。
     int footprintZ = asset.footprintZ;
+
     if ((object.rotationQuarterTurns & 1) != 0) std::swap(footprintX, footprintZ);
 
     // zがobject.cell.z + footprintZ未満の範囲を順に処理する。各回で outMessageを更新する。otherFootprintXを更新する。
-    for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = object.cell.z; z < object.cell.z + footprintZ; ++z)
+    // z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int z = object.cell.z; z < object.cell.z + footprintZ; ++z)
     {
         // xがobject.cell.x + footprintX未満の範囲を順に処理する。各回で outMessageを更新する。otherFootprintXを更新する。
-        for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = object.cell.x; x < object.cell.x + footprintX; ++x)
+        // x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int x = object.cell.x; x < object.cell.x + footprintX; ++x)
         {
             // cell は GetCellData から取得した セル。後続処理を続けられるか判定するために使う。
             const NarakuPiece::CellData* cell = GetCellData(x, z);
+
             if (cell == nullptr || cell->deleted)
             {
                 outMessage = u8"占有範囲に削除セルまたは範囲外セルがあります";
                 return false;
             }
+
             // occupiedByOther は occupiedByOtherのフラグ。条件分岐の切り替えに使う。
             bool occupiedByOther = false;
+
             // m_piece.environmentObjectsの要素数分を順に処理する。各回で otherFootprintXを更新する。otherFootprintZを更新する。
-            for (/* otherIndex は other インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t otherIndex = 0; otherIndex < m_piece.environmentObjects.size(); ++otherIndex)
+            // otherIndex は other インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (size_t otherIndex = 0; otherIndex < m_piece.environmentObjects.size(); ++otherIndex)
             {
                 if (static_cast<int>(otherIndex) == ignoredObjectIndex) continue;
                 const NarakuPiece::EnvironmentObjectData& other = m_piece.environmentObjects[otherIndex];
+
                 if (other.floorLayerId != object.floorLayerId) continue;
                 // otherAssetIndex は other Asset インデックスを保持し、配列や一覧の参照位置を指定する。
                 const int otherAssetIndex = FindEnvironmentModelIndexById(other.modelId);
@@ -653,12 +719,15 @@ bool SceneNarakuPieceEditor::CanPlaceEnvironmentObjectData(
                 int otherFootprintX = 1;
                 // otherFootprintZ は other Footprint Z座標を保持し、条件を満たすか判定するために使う。
                 int otherFootprintZ = 1;
+
                 if (otherAssetIndex >= 0)
                 {
                     otherFootprintX = m_environmentModels[otherAssetIndex].footprintX;
                     otherFootprintZ = m_environmentModels[otherAssetIndex].footprintZ;
+
                     if ((other.rotationQuarterTurns & 1) != 0) std::swap(otherFootprintX, otherFootprintZ);
                 }
+
                 if (x >= other.cell.x && x < other.cell.x + otherFootprintX &&
                     z >= other.cell.z && z < other.cell.z + otherFootprintZ)
                 {
@@ -666,16 +735,19 @@ bool SceneNarakuPieceEditor::CanPlaceEnvironmentObjectData(
                     break;
                 }
             }
+
             if (occupiedByOther)
             {
                 outMessage = u8"占有セルが別の環境オブジェクトと重なります";
                 return false;
             }
+
             if (FindFishingPointIndexByCell(x, z) >= 0 || IsFishingPointWaterCell(x, z))
             {
                 outMessage = u8"占有範囲が釣り地点と重なります";
                 return false;
             }
+
             if (FindMiningPointIndexByCell(x, z) >= 0 ||
                 (m_piece.startReturnCandidate.enabled && m_piece.startReturnCandidate.cell.x == x && m_piece.startReturnCandidate.cell.z == z) ||
                 (m_piece.layerTransition.loadPointEnabled && m_piece.layerTransition.loadPoint.x == x && m_piece.layerTransition.loadPoint.z == z))
@@ -701,19 +773,23 @@ bool SceneNarakuPieceEditor::CanPlaceEnvironmentObjectData(
         asset.colliderSize.y * object.scaleY / asset.defaultScale.y * 0.5f,
         asset.colliderSize.z * object.scaleZ / asset.defaultScale.z * 0.5f };
     // m_piece.environmentObjectsの要素数分を順に処理する。各回で swapを処理する。outMessageを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t index = 0; index < m_piece.environmentObjects.size(); ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (size_t index = 0; index < m_piece.environmentObjects.size(); ++index)
     {
         if (static_cast<int>(index) == ignoredObjectIndex) continue;
         const NarakuPiece::EnvironmentObjectData& other = m_piece.environmentObjects[index];
         // otherAssetIndex は other Asset インデックスを保持し、配列や一覧の参照位置を指定する。
         const int otherAssetIndex = FindEnvironmentModelIndexById(other.modelId);
+
         if (otherAssetIndex < 0) continue;
         const EnvironmentModelAsset& otherAsset = m_environmentModels[otherAssetIndex];
+
         if (!otherAsset.colliderEnabled) continue;
         // otherFootprintX は other Footprint X座標を保持し、条件を満たすか判定するために使う。
         int otherFootprintX = otherAsset.footprintX;
         // otherFootprintZ は other Footprint Z座標を保持し、条件を満たすか判定するために使う。
         int otherFootprintZ = otherAsset.footprintZ;
+
         if ((other.rotationQuarterTurns & 1) != 0) std::swap(otherFootprintX, otherFootprintZ);
         // otherAnchor は GetCellWorldPosition から取得した otherAnchor。後続の計算や参照に使う。
         const XMFLOAT3 otherAnchor = GetCellWorldPosition(other.cell.x, other.cell.z);
@@ -735,6 +811,7 @@ bool SceneNarakuPieceEditor::CanPlaceEnvironmentObjectData(
             return false;
         }
     }
+
     return true;
 }
 
@@ -753,6 +830,7 @@ void SceneNarakuPieceEditor::OpenNewEnvironmentModelDialog()
     dialog.lpstrFilter = L"3D Model Files\0*.fbx;*.obj;*.gltf;*.glb;*.pmx;*.pmd\0All Files\0*.*\0";
     dialog.nFilterIndex = 1;
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+
     // 条件に該当する場合は、後続処理に必要な値を準備します。
     if (!GetOpenFileNameW(&dialog)) return;
 
@@ -765,10 +843,12 @@ void SceneNarakuPieceEditor::OpenNewEnvironmentModelDialog()
     std::string name = path;
     // slash は find_last_of から取得した slash。後続処理を続けられるか判定するために使う。
     const size_t slash = name.find_last_of('/');
+
     // 条件に該当する場合は、後続処理に必要な値を準備します。
     if (slash != std::string::npos) name = name.substr(slash + 1);
     // dot は find_last_of から取得した dot。後続処理を続けられるか判定するために使う。
     const size_t dot = name.find_last_of('.');
+
     // 条件に該当する場合は、`ReleaseEnvironmentModelPopupPreview` の処理を実行します。
     if (dot != std::string::npos) name.resize(dot);
 
@@ -777,6 +857,7 @@ void SceneNarakuPieceEditor::OpenNewEnvironmentModelDialog()
     // resolvedPath は WideToUtf8 から取得した resolved パス。後続処理を続けられるか判定するために使う。
     const std::string resolvedPath = WideToUtf8(ResolvePieceHierarchyPath(normalizedPath));
     m_environmentModelPopupPreviewModel = new Model();
+
     // 条件に該当する場合は、不要になったリソースを解放します。
     if (!m_environmentModelPopupPreviewModel->LoadStatic(resolvedPath.c_str(), 1.0f, Model::ZFlip))
     {
@@ -811,12 +892,14 @@ void SceneNarakuPieceEditor::OpenNewEnvironmentModelDialog()
 void SceneNarakuPieceEditor::OpenEnvironmentModelSetting()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (m_selectedEnvironmentModelIndex < 0 || m_selectedEnvironmentModelIndex >= static_cast<int>(m_environmentModels.size()))
     {
         SetMessage(u8"設定するモデルをAssetsから選択してください");
         return;
     }
+
     ReleaseEnvironmentModelPopupPreview();
     const EnvironmentModelAsset& asset = m_environmentModels[m_selectedEnvironmentModelIndex];
     std::snprintf(m_environmentModelNameInput.data(), m_environmentModelNameInput.size(), "%s", asset.name.c_str());
@@ -845,12 +928,14 @@ void SceneNarakuPieceEditor::ResetEnvironmentModelPopupCamera()
 void SceneNarakuPieceEditor::DeleteSelectedEnvironmentModel()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (m_selectedEnvironmentModelIndex < 0 || m_selectedEnvironmentModelIndex >= static_cast<int>(m_environmentModels.size()))
     {
         SetMessage(u8"削除するモデルをAssetsから選択してください");
         return;
     }
+
     // modelId は モデル IDを保持し、処理結果として呼び出し元へ返す。
     const std::string modelId = m_environmentModels[m_selectedEnvironmentModelIndex].id;
     // inUse は inUseのフラグ。条件分岐の切り替えに使う。
@@ -862,6 +947,7 @@ void SceneNarakuPieceEditor::DeleteSelectedEnvironmentModel()
         SetMessage(u8"現在の小ステージで使用中のモデルは削除できません");
         return;
     }
+
     // removedIndex は removed インデックスを保持し、配列や一覧の参照位置を指定する。
     const int removedIndex = m_selectedEnvironmentModelIndex;
     // removedAsset は removedAssetを保持し、insert に渡すときに使う。
@@ -876,6 +962,7 @@ void SceneNarakuPieceEditor::DeleteSelectedEnvironmentModel()
         m_selectedEnvironmentModelIndex = removedIndex;
         return;
     }
+
     SAFE_DELETE(removedAsset.model);
     SAFE_DELETE(removedAsset.thumbnailDepthStencil);
     SAFE_DELETE(removedAsset.thumbnailRenderTarget);
@@ -890,6 +977,7 @@ void SceneNarakuPieceEditor::ApplyEnvironmentModelPopup()
     const std::string name = m_environmentModelNameInput.data();
     // path は data から取得した パス。後続処理を続けられるか判定するために使う。
     const std::string path = m_environmentModelPathInput.data();
+
     // 必須入力が不足している場合は登録内容を変更しません。
     if (!IsEnvironmentModelPopupInputValid(name, path))
     {
@@ -929,6 +1017,7 @@ void SceneNarakuPieceEditor::ApplyEnvironmentModelPopup()
     {
         return;
     }
+
     // カタログ保存に失敗した場合はメモリ上の変更も適用前へ戻します。
     if (!SaveEnvironmentModelCatalog())
     {
@@ -977,6 +1066,7 @@ bool SceneNarakuPieceEditor::AddEnvironmentModelFromPopup(
     EDITOR_PROFILE_FUNCTION();
     // model は AcquireEnvironmentModelPopupModel から取得した モデル。後続処理を続けられるか判定するために使う。
     Model* const model = AcquireEnvironmentModelPopupModel(path);
+
     // モデルファイルを読み込めない場合は一覧へ追加しません。
     if (model == nullptr)
     {
@@ -1044,12 +1134,15 @@ bool SceneNarakuPieceEditor::UpdateEnvironmentModelFromPopup(
     asset.colliderEnabled = m_environmentModelColliderEnabledInput;
     asset.colliderCenter = m_environmentModelColliderCenterInput;
     asset.colliderSize = m_environmentModelColliderSizeInput;
+
     // m_piece.environmentObjectsの要素数分を順に処理する。各回で asset.nameを更新する。asset.defaultScaleを更新する。
-    for (/* objectIndex は オブジェクト インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t objectIndex = 0; objectIndex < m_piece.environmentObjects.size(); ++objectIndex)
+    // objectIndex は オブジェクト インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (size_t objectIndex = 0; objectIndex < m_piece.environmentObjects.size(); ++objectIndex)
     {
         if (m_piece.environmentObjects[objectIndex].modelId != asset.id) continue;
         // placementError は placement エラーを保持し、条件を満たすか判定するために使う。
         std::string placementError;
+
         if (!CanPlaceEnvironmentObjectData(m_piece.environmentObjects[objectIndex], static_cast<int>(objectIndex), placementError))
         {
             asset.name = outPreviousName;
@@ -1063,6 +1156,7 @@ bool SceneNarakuPieceEditor::UpdateEnvironmentModelFromPopup(
             return false;
         }
     }
+
     asset.thumbnailDirty = true;
     return true;
 }
@@ -1080,6 +1174,7 @@ void SceneNarakuPieceEditor::RollbackEnvironmentModelPopup(
     bool previousThumbnailDirty)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 新規登録時は追加した末尾要素を取り除き、プレビューモデルの所有権を戻します。
     if (m_environmentModelPopupIsNew)
     {
@@ -1109,6 +1204,7 @@ void SceneNarakuPieceEditor::RollbackEnvironmentModelPopup(
 Model* SceneNarakuPieceEditor::AcquireEnvironmentModelPopupModel(const std::string& path)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 既にプレビューで読み込んだモデルがあれば同じインスタンスを登録へ引き継ぎます。
     if (m_environmentModelPopupPreviewModel != nullptr)
     {
@@ -1120,12 +1216,14 @@ Model* SceneNarakuPieceEditor::AcquireEnvironmentModelPopupModel(const std::stri
     const std::string resolvedPath = WideToUtf8(ResolvePieceHierarchyPath(Utf8ToWide(path)));
     // model は モデルを保持し、処理結果として呼び出し元へ返す。
     Model* model = new Model();
+
     // モデル読込に失敗したインスタンスは呼び出し元へ渡しません。
     if (!model->LoadStatic(resolvedPath.c_str(), 1.0f, Model::ZFlip))
     {
         SAFE_DELETE(model);
         return nullptr;
     }
+
     return model;
 }
 
@@ -1171,12 +1269,15 @@ void SceneNarakuPieceEditor::DrawEnvironmentObjects3D() const
     for (size_t index = 0; index < m_piece.environmentObjects.size(); ++index)
     {
         const NarakuPiece::EnvironmentObjectData& object = m_piece.environmentObjects[index];
+
         if (object.floorLayerId != GetActiveFloorLayerId()) continue;
         // assetIndex は asset インデックスを保持し、配列や一覧の参照位置を指定する。
         const int assetIndex = FindEnvironmentModelIndexById(object.modelId);
+
         // 条件に該当する場合は、対応する編集処理を実行します。
         if (assetIndex < 0 || !IsValidCell(object.cell.x, object.cell.z)) continue;
         const EnvironmentModelAsset& asset = m_environmentModels[assetIndex];
+
         // 条件に該当する場合は、後続処理に必要な値を準備します。
         if (asset.model == nullptr) continue;
 
@@ -1185,6 +1286,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentObjects3D() const
         int footprintX = asset.footprintX;
         // footprintZ は footprint Z座標を保持し、swap に渡すときに使う。
         int footprintZ = asset.footprintZ;
+
         if ((object.rotationQuarterTurns & 1) != 0) std::swap(footprintX, footprintZ);
         // center は GetCellWorldPosition から取得した 中心。XMMatrixTranslation に渡すときに使う。
         XMFLOAT3 center = GetCellWorldPosition(object.cell.x, object.cell.z);
@@ -1203,15 +1305,18 @@ void SceneNarakuPieceEditor::DrawEnvironmentObjects3D() const
         ShaderList::SetCameraPos(eye);
         asset.model->SetVertexShader(ShaderList::GetVS(ShaderList::VS_WORLD));
         asset.model->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
         // 指定した範囲を順に走査し、対象要素を処理します。
         for (unsigned int meshIndex = 0; meshIndex < asset.model->GetMeshNum(); ++meshIndex)
         {
             // mesh は GetMesh から取得した メッシュ。後続処理を続けられるか判定するために使う。
             const Model::Mesh* mesh = asset.model->GetMesh(meshIndex);
+
             // 条件に該当する場合は、対応する編集処理を実行します。
             if (mesh == nullptr) continue;
             // sourceMaterial は GetMaterial から取得した 元 マテリアル。後続処理を続けられるか判定するために使う。
             const Model::Material* sourceMaterial = asset.model->GetMaterial(mesh->materialID);
+
             // 条件に該当する場合は、対応する編集処理を実行します。
             if (sourceMaterial != nullptr)
             {
@@ -1219,6 +1324,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentObjects3D() const
                 Model::Material material = *sourceMaterial;
                 ShaderList::SetMaterial(material);
             }
+
             asset.model->Draw(static_cast<int>(meshIndex));
         }
 
@@ -1244,6 +1350,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentObjects3D() const
                 { std::max(0.5f, object.scaleX), std::max(0.5f, object.scaleY), std::max(0.5f, object.scaleZ) },
                 { 0.25f, 0.85f, 1.0f, 1.0f });
         }
+
         if (object.pointLightEnabled)
         {
             // lightCenter は 光 中心を保持し、AddLine に渡すときに使う。
@@ -1274,6 +1381,7 @@ void SceneNarakuPieceEditor::DrawEnvironmentObjects3D() const
                 constexpr int segmentCount = 32;
                 // range は 範囲を保持し、AddLine に渡すときに使う。
                 const float range = object.pointLightRange;
+
                 // segmentがsegmentCount未満の範囲を順に処理する。各回で 線を加える。
                 for (int segment = 0; segment < segmentCount; ++segment)
                 {
@@ -1323,6 +1431,7 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectEditing()
         m_hoverCellX = -1;
         m_hoverCellZ = -1;
     }
+
     // 条件に該当する場合は、後続処理に必要な値を準備します。
     if (!allowPreviewInput || (io.WantCaptureMouse && !m_previewImageHovered) || altPressed || !IsMouseLeftTrigger()) return;
 
@@ -1331,6 +1440,7 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectEditing()
     int cellX = -1;
     // cellZ は セル Z座標を保持し、条件を満たすか判定するために使う。
     int cellZ = -1;
+
     // 条件に該当する場合は、`m_selectedEnvironmentObjectIndex` の状態を更新します。
     if (!PickTerrainCell(mousePos, cellX, cellZ))
     {
@@ -1341,17 +1451,20 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectEditing()
     // existing インデックスを用意する。
     // existingIndex は existing インデックスを保持し、配列や一覧の参照位置を指定する。
     const int existingIndex = FindEnvironmentObjectIndexByCell(cellX, cellZ);
+
     // 条件に該当する場合は、`m_selectedEnvironmentObjectIndex` の状態を更新します。
     if (existingIndex >= 0)
     {
         m_selectedEnvironmentObjectIndex = existingIndex;
         // modelIndex は モデル インデックスを保持し、一覧から対象を特定するために使う。
         const int modelIndex = FindEnvironmentModelIndexById(m_piece.environmentObjects[existingIndex].modelId);
+
         // 条件に該当する場合は、`SetMessage` の処理を実行します。
         if (modelIndex >= 0) m_selectedEnvironmentModelIndex = modelIndex;
         SetMessage(u8"環境オブジェクトを選択しました");
         return;
     }
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (m_selectedEnvironmentModelIndex < 0 || m_selectedEnvironmentModelIndex >= static_cast<int>(m_environmentModels.size()))
     {
@@ -1362,6 +1475,7 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectEditing()
     // placeErrorを用意する。
     // placeError は place エラーを保持し、条件を満たすか判定するために使う。
     std::string placeError;
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!CanPlaceEnvironmentObject(cellX, cellZ, placeError))
     {
@@ -1386,5 +1500,3 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectEditing()
     MarkPieceDirty();
     SetMessage(u8"環境オブジェクトを配置しました");
 }
-
-

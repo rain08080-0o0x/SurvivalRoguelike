@@ -78,7 +78,8 @@ struct InputBindings
     InputBindings()
     {
         // iがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。各回で kbmBindings[i]を更新する。xinputBindings[i]を更新する。
-        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < static_cast<int>(GameAction::Count); ++i)
+        // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int i = 0; i < static_cast<int>(GameAction::Count); ++i)
         {
             kbmBindings[i] = 0;
             xinputBindings[i] = 0;

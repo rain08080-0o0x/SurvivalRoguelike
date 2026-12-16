@@ -34,6 +34,7 @@ namespace
         if (text.empty()) return "";
         // length は WideCharToMultiByte から取得した 長さ。後続処理を続けられるか判定するために使う。
         const int length = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+
         if (length <= 0) return "";
         // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
         std::string result(length - 1, '\0');
@@ -47,6 +48,7 @@ namespace
         // logPath は ResolvePiecePathForFileSystem から取得した ログ パス。後続の計算や参照に使う。
         std::wstring logPath = NarakuPiece::ResolvePiecePathForFileSystem(L"Assets\\Maps\\generation_log.txt");
         std::ofstream ofs(logPath);
+
         if (ofs.is_open())
         {
             ofs << logText;
@@ -82,6 +84,7 @@ namespace
         {
             return false;
         }
+
         return true;
     }
 
@@ -93,12 +96,14 @@ namespace
         if (context == nullptr) return 0;
         // priority は priorityを保持し、処理結果として呼び出し元へ返す。
         int priority = 0;
+
         if (piece.data.abyssLayer == context->depth) ++priority;
         if (piece.data.sublayerTag != NarakuPiece::SublayerTag::None &&
             static_cast<int>(piece.data.sublayerTag) - 1 == context->sublayer)
         {
             ++priority;
         }
+
         return priority;
     }
 
@@ -110,6 +115,7 @@ namespace
         if (pieces.empty() || context == nullptr) return;
         // highestPriority は highestPriorityを保持し、処理結果として呼び出し元へ返す。
         int highestPriority = 0;
+
         // piecesの要素数分を順に処理する。各回で highestPriorityを更新する。
         for (const LoadedPiece* piece : pieces)
             highestPriority = std::max(highestPriority, GetPieceAreaPriority(*piece, context));
@@ -272,21 +278,25 @@ namespace
                 outCategory = PlacementCategory::NorthEastCorner;
                 return true;
             }
+
             if (southBlocked && eastBlocked)
             {
                 outCategory = PlacementCategory::SouthEastCorner;
                 return true;
             }
+
             if (southBlocked && westBlocked)
             {
                 outCategory = PlacementCategory::SouthWestCorner;
                 return true;
             }
+
             if (northBlocked && westBlocked)
             {
                 outCategory = PlacementCategory::NorthWestCorner;
                 return true;
             }
+
             outExclusionReason = "Excluded from fixed-grid placement: opposite blocked edges are not supported";
             return false;
         case 3:
@@ -329,6 +339,7 @@ namespace
     {
         // positions は positionsを保持し、処理結果として呼び出し元へ返す。
         std::vector<NarakuPiece::GridPoint> positions;
+
         // offsetがgridSize - 1未満の範囲を順に処理する。各回で push_backを処理する。
         for (int offset = 1; offset < gridSize - 1; ++offset)
         {
@@ -337,6 +348,7 @@ namespace
             positions.push_back({ offset, gridSize - 1 });
             positions.push_back({ 0, offset });
         }
+
         return positions;
     }
 
@@ -354,6 +366,7 @@ namespace
                 return &placement;
             }
         }
+
         return nullptr;
     }
 
@@ -366,6 +379,7 @@ namespace
         std::ostringstream errorStream;
         // hasError は has エラーのフラグ。条件分岐の切り替えに使う。
         bool hasError = false;
+
         // issuesの要素数分を順に処理する。各回で hasErrorを更新する。
         for (const NarakuMap::ValidationIssue& issue : issues)
         {
@@ -379,6 +393,7 @@ namespace
             {
                 errorStream << '\n';
             }
+
             errorStream << issue.message;
             hasError = true;
         }
@@ -388,6 +403,7 @@ namespace
         {
             *outError = errorStream.str();
         }
+
         return hasError;
     }
 
@@ -408,16 +424,19 @@ namespace
         outPaths.clear();
 
         // abyssLayerが7以下の範囲を順に処理する。各回で 探索 Patternを更新する。ファイル パスを更新する。
-        for (/* abyssLayer は abyss レイヤーを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int abyssLayer = 1; abyssLayer <= 7; ++abyssLayer)
+        // abyssLayer は abyss レイヤーを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int abyssLayer = 1; abyssLayer <= 7; ++abyssLayer)
         {
             // directoryPath は GetCompletedDirectoryPath から取得した directory パス。後続の計算や参照に使う。
             const std::wstring directoryPath = GetCompletedDirectoryPath(abyssLayer);
             // searchPattern は searchPatternを保持し、条件を満たすか判定するために使う。
             std::wstring searchPattern = directoryPath;
+
             if (!searchPattern.empty() && searchPattern.back() != L'\\' && searchPattern.back() != L'/')
             {
                 searchPattern += L'\\';
             }
+
             searchPattern += L"*.json";
 
             // find データを用意する。
@@ -425,6 +444,7 @@ namespace
             WIN32_FIND_DATAW findData = {};
             // findHandle は FindFirstFileW から取得した findHandle。後続処理を続けられるか判定するために使う。
             HANDLE findHandle = FindFirstFileW(searchPattern.c_str(), &findData);
+
             if (findHandle == INVALID_HANDLE_VALUE) continue;
             // 条件 (FindNextFileW(findHandle, &findData) != 0) を満たす間繰り返す。各回で ファイル パスを更新する。push_backを処理する。
             do
@@ -432,17 +452,20 @@ namespace
                 if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
                 // filePath は ファイル パスを保持し、条件を満たすか判定するために使う。
                 std::wstring filePath = directoryPath;
+
                 if (!filePath.empty() && filePath.back() != L'\\' && filePath.back() != L'/') filePath += L'\\';
                 filePath += findData.cFileName;
                 outPaths.push_back(filePath);
             } while (FindNextFileW(findHandle, &findData) != 0);
             FindClose(findHandle);
         }
+
         if (outPaths.empty())
         {
             if (outError != nullptr) *outError = "failed to enumerate completed pieces";
             return false;
         }
+
         std::sort(outPaths.begin(), outPaths.end());
         return true;
     }
@@ -456,10 +479,12 @@ namespace
         // 小ステージ Pathsを用意する。
         // piecePaths は 小ステージ Pathsを保持し、条件を満たすか判定するために使う。
         std::vector<std::wstring> piecePaths;
+
         if (!EnumerateCompletedPiecePaths(piecePaths, outError))
         {
             return false;
         }
+
         outPieces.reserve(piecePaths.size());
 
         // 小ステージ Pathsの要素数分を順に処理する。各回で loadedPiece.sourcePathを更新する。push_backを処理する。
@@ -469,6 +494,7 @@ namespace
             LoadedPiece loadedPiece;
             // loadError は load エラーを保持し、条件を満たすか判定するために使う。
             std::string loadError;
+
             if (!NarakuPiece::LoadPieceData(path, loadedPiece.data, &loadError))
             {
                 continue;
@@ -496,6 +522,7 @@ namespace
             // exclusionReason は exclusionReasonを保持し、条件を満たすか判定するために使う。
             std::string exclusionReason;
             const LoadedPiece& storedPiece = outPieces.back();
+
             if (!ClassifyPlacementCategory(storedPiece, category, exclusionReason))
             {
                 outPools.exclusionLogs.push_back(
@@ -514,14 +541,17 @@ namespace
             {
                 *outError = "no valid 16x16 completed pieces found";
             }
+
             return false;
         }
 
         // hasSupportedCandidateを用意する。
         // hasSupportedCandidate は hasSupportedCandidateのフラグ。条件分岐の切り替えに使う。
         bool hasSupportedCandidate = false;
+
         // indexがstatic_cast<int>(PlacementCategory::Count)未満の範囲を順に処理する。各回で hasSupportedCandidateを更新する。
-        for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int index = 0; index < static_cast<int>(PlacementCategory::Count); ++index)
+        // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int index = 0; index < static_cast<int>(PlacementCategory::Count); ++index)
         {
             if (!outPools.pools[index].empty())
             {
@@ -529,12 +559,14 @@ namespace
                 break;
             }
         }
+
         if (!hasSupportedCandidate)
         {
             if (outError != nullptr)
             {
                 *outError = "no candidates matched the fixed-grid blocked-edge categories";
             }
+
             return false;
         }
 
@@ -581,6 +613,7 @@ namespace
                 setReason("North edge is Blocked (forbidden for inner connection)");
                 return false;
             }
+
             if (northPlacement != nullptr && !AreConnectionCategoriesCompatible(
                 northPlacement->piece->data.edgeCategories.south,
                 candidate.data.edgeCategories.north))
@@ -590,6 +623,7 @@ namespace
                           std::string(NarakuPiece::ToString(northPlacement->piece->data.edgeCategories.south)) + ")");
                 return false;
             }
+
             if (northPlacement != nullptr && !NarakuPiece::AreOpposingEdgeHeightsCompatible(
                 northPlacement->piece->data, NarakuPiece::Direction::South,
                 candidate.data, NarakuPiece::Direction::North))
@@ -633,6 +667,7 @@ namespace
                 setReason("West edge is Blocked (forbidden for inner connection)");
                 return false;
             }
+
             if (westPlacement != nullptr && !AreConnectionCategoriesCompatible(
                 westPlacement->piece->data.edgeCategories.east,
                 candidate.data.edgeCategories.west))
@@ -642,6 +677,7 @@ namespace
                           std::string(NarakuPiece::ToString(westPlacement->piece->data.edgeCategories.east)) + ")");
                 return false;
             }
+
             if (westPlacement != nullptr && !NarakuPiece::AreOpposingEdgeHeightsCompatible(
                 westPlacement->piece->data, NarakuPiece::Direction::East,
                 candidate.data, NarakuPiece::Direction::West))
@@ -698,6 +734,7 @@ namespace
                 setReason("North edge is Blocked (forbidden for inner connection)");
                 return false;
             }
+
             if (northPlacement != nullptr && !AreConnectionCategoriesCompatible(
                 northPlacement->piece->data.edgeCategories.south,
                 candidate.data.edgeCategories.north))
@@ -705,6 +742,7 @@ namespace
                 setReason("North inner edge category does not match");
                 return false;
             }
+
             if (northPlacement != nullptr && !NarakuPiece::AreOpposingEdgeHeightsCompatible(
                 northPlacement->piece->data, NarakuPiece::Direction::South,
                 candidate.data, NarakuPiece::Direction::North))
@@ -720,6 +758,7 @@ namespace
             setReason("South edge is Blocked (forbidden for inner connection)");
             return false;
         }
+
         if (gridX > 0)
         {
             if (candidate.data.edgeCategories.west == NarakuPiece::StageCategory::Blocked)
@@ -727,6 +766,7 @@ namespace
                 setReason("West edge is Blocked (forbidden for inner connection)");
                 return false;
             }
+
             if (westPlacement != nullptr && !AreConnectionCategoriesCompatible(
                 westPlacement->piece->data.edgeCategories.east,
                 candidate.data.edgeCategories.west))
@@ -734,6 +774,7 @@ namespace
                 setReason("West inner edge category does not match");
                 return false;
             }
+
             if (westPlacement != nullptr && !NarakuPiece::AreOpposingEdgeHeightsCompatible(
                 westPlacement->piece->data, NarakuPiece::Direction::East,
                 candidate.data, NarakuPiece::Direction::West))
@@ -749,6 +790,7 @@ namespace
             setReason("East edge is Blocked (forbidden for inner connection)");
             return false;
         }
+
         return true;
     }
 
@@ -772,6 +814,7 @@ namespace
         const GridPlacement* northPlacement = nullptr;
         // westPlacement は westPlacementを保持し、条件を満たすか判定するために使う。
         const GridPlacement* westPlacement = nullptr;
+
         // placementsの要素数分を順に処理する。各回で northPlacementを更新する。westPlacementを更新する。
         for (const GridPlacement& placement : placements)
         {
@@ -787,6 +830,7 @@ namespace
 
         // Print constraints
         logStream << "[Cell (" << gridX << ", " << gridZ << ")] Constraints:\n";
+
         if (gridZ == 0) logStream << "  - North: Blocked (Top border)\n";
         else if (northPlacement != nullptr) logStream << "  - North: Connect to \"" << WideToUtf8(GetFileNamePart(northPlacement->piece->sourcePath)) << "\" South (" << NarakuPiece::ToString(northPlacement->piece->data.edgeCategories.south) << ")\n";
         else logStream << "  - North: Not Blocked\n";
@@ -842,6 +886,7 @@ namespace
             std::string mismatchReason;
             // matches は matchesのフラグ。条件分岐の切り替えに使う。
             bool matches = IsPieceEligibleForArea(*candidate, context);
+
             if (!matches) mismatchReason = "area depth/sublayer tag does not match";
             if (matches) matches = usesCentralFallback
                 ? MatchesInnerGridConstraints(gridX, gridZ, gridSize, northPlacement, westPlacement, *candidate, &mismatchReason)
@@ -853,6 +898,7 @@ namespace
                 matches = false;
                 mismatchReason = "layer transition piece is reserved for a required gate slot";
             }
+
             if (matches && candidate->data.baseType != NarakuPiece::BaseType::None)
             {
                 matches = false;
@@ -907,6 +953,7 @@ namespace
             // ファイル Nameを用意する。
             // fileName は WideToUtf8 から取得した ファイル 名前。後続の計算や参照に使う。
             std::string fileName = WideToUtf8(GetFileNamePart(candidate->sourcePath));
+
             if (matches)
             {
                 matchedCandidates.push_back(candidate);
@@ -923,6 +970,7 @@ namespace
         {
             logStream << "  - Central fallback enabled because no edge-category-compatible candidate remained.\n";
             usesCentralFallback = true;
+
             // candidatePools.pools[static_cast<int>(PlacementCategory::Central)]の要素数分を順に処理する。各回で mismatchReasonを更新する。matchesを更新する。
             for (const LoadedPiece* candidate : candidatePools.pools[static_cast<int>(PlacementCategory::Central)])
             {
@@ -930,6 +978,7 @@ namespace
                 std::string mismatchReason;
                 // matches は matchesのフラグ。条件分岐の切り替えに使う。
                 bool matches = IsPieceEligibleForArea(*candidate, context);
+
                 if (!matches) mismatchReason = "area depth/sublayer tag does not match";
                 if (matches) matches = MatchesInnerGridConstraints(
                     gridX,
@@ -944,13 +993,16 @@ namespace
                     matches = false;
                     mismatchReason = "layer transition piece is reserved for a required gate slot";
                 }
+
                 if (matches && candidate->data.baseType != NarakuPiece::BaseType::None)
                 {
                     matches = false;
                     mismatchReason = "base piece is reserved for its guaranteed area";
                 }
+
                 // isCandidateStart は is Candidate 開始のフラグ。条件分岐の切り替えに使う。
                 const bool isCandidateStart = IsStartReturnPreferred(candidate->data);
+
                 if ((isStartCell && !isCandidateStart && !usesCentralFallback) ||
                     (!isStartCell && isCandidateStart))
                 {
@@ -974,6 +1026,7 @@ namespace
         }
 
         logStream << "  Compatibility Check Results:\n";
+
         // mismatchLogsの要素数分を順に処理する。
         for (const std::string& msg : mismatchLogs)
         {
@@ -984,10 +1037,12 @@ namespace
         if (matchedCandidates.empty())
         {
             logStream << "  -> FAILURE: No compatible pieces found under these constraints.\n";
+
             if (outError != nullptr)
             {
                 *outError = logStream.str();
             }
+
             return false;
         }
 
@@ -1148,16 +1203,19 @@ namespace
             // cellXがcellWidth未満の範囲を順に処理する。各回で block セルを処理する。
             for (int cellX = 0; cellX < cellWidth; ++cellX) blockCell(cellX, 0);
         }
+
         if (placement.gridZ == gridSize - 1)
         {
             // cellXがcellWidth未満の範囲を順に処理する。各回で block セルを処理する。
             for (int cellX = 0; cellX < cellWidth; ++cellX) blockCell(cellX, cellHeight - 1);
         }
+
         if (placement.gridX == 0)
         {
             // cellZがcellHeight未満の範囲を順に処理する。各回で block セルを処理する。
             for (int cellZ = 0; cellZ < cellHeight; ++cellZ) blockCell(0, cellZ);
         }
+
         if (placement.gridX == gridSize - 1)
         {
             // cellZがcellHeight未満の範囲を順に処理する。各回で block セルを処理する。
@@ -1169,12 +1227,15 @@ namespace
     NarakuPiece::GridPoint FindFallbackStartCell(const NarakuPiece::PieceData& piece)
     {
         // cellZがpiece.gridDepth - 1未満の範囲を順に処理する。各回で point.xを更新する。point.zを更新する。
-        for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < piece.gridDepth - 1; ++cellZ)
+        // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int cellZ = 0; cellZ < piece.gridDepth - 1; ++cellZ)
         {
             // cellXがpiece.gridWidth - 1未満の範囲を順に処理する。各回で point.xを更新する。point.zを更新する。
-            for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < piece.gridWidth - 1; ++cellX)
+            // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int cellX = 0; cellX < piece.gridWidth - 1; ++cellX)
             {
                 const NarakuPiece::CellData& cell = piece.cells[GetCellIndex(piece, cellX, cellZ)];
+
                 if (!cell.deleted && cell.walkable && cell.waterDepth != NarakuPiece::WaterDepth::Lake)
                 {
                     // point は 地点を保持し、処理結果として呼び出し元へ返す。
@@ -1238,26 +1299,32 @@ namespace
                 const NarakuPiece::CellData& cell = cells[GetCellIndex(piece, cellX, cellZ)];
                 // flags は フラグを保持し、SetCellAttributeFlags に渡すときに使う。
                 std::uint32_t flags = NarakuMap::CellAttributeNone;
+
                 if (cell.deleted)
                 {
                     flags |= NarakuMap::CellAttributeRemoved;
                 }
+
                 if (!cell.walkable)
                 {
                     flags |= NarakuMap::CellAttributeBlocked;
                 }
+
                 if (cell.hole)
                 {
                     flags |= NarakuMap::CellAttributeHole;
                 }
+
                 if (!cell.enemySpawnAllowed)
                 {
                     flags |= NarakuMap::CellAttributeEnemySpawnBlocked;
                 }
+
                 if (cell.ropeAllowed)
                 {
                     flags |= NarakuMap::CellAttributeRopeAnchor;
                 }
+
                 // (cell.waterDepth) に応じて NarakuPiece::WaterDepth::Puddle と NarakuPiece::WaterDepth::Pond と NarakuPiece::WaterDepth::Lake と 既定値 などの処理を振り分ける。
                 switch (cell.waterDepth)
                 {
@@ -1273,6 +1340,7 @@ namespace
                 default:
                     break;
                 }
+
                 NarakuMap::SetCellAttributeFlags(layer, cellX, cellZ, flags);
                 NarakuMap::SetCellGroundTextureId(layer, cellX, cellZ, cell.groundTextureId);
             }
@@ -1292,10 +1360,13 @@ namespace
         NarakuMap::MapData& mapData)
     {
         const NarakuPiece::PieceData& piece = placement.piece->data;
+
         // piece.miningPointsの要素数分を順に処理する。各回で mapPoint.xzを更新する。mapPoint.layerIdを更新する。
-        for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t index = 0; index < piece.miningPoints.size(); ++index)
+        // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (size_t index = 0; index < piece.miningPoints.size(); ++index)
         {
             const NarakuPiece::MiningPointData& piecePoint = piece.miningPoints[index];
+
             if (piecePoint.floorLayerId != floorLayerId) continue;
             // mapPoint は マップ 地点を作業値として保持し、処理中に更新する。
             NarakuMap::MiningPoint mapPoint = {};
@@ -1305,6 +1376,7 @@ namespace
             mapPoint.discovered = piecePoint.initiallyRecorded;
             mapPoint.enabled = true;
             mapPoint.respawnCandidate = false;
+
             if (!piecePoint.id.empty())
             {
                 mapPoint.relicName = piecePoint.id;
@@ -1315,6 +1387,7 @@ namespace
                 oss << piece.id << "_mining_" << index;
                 mapPoint.relicName = oss.str();
             }
+
             mapData.miningPoints.push_back(mapPoint);
         }
     }
@@ -1330,10 +1403,13 @@ namespace
         const NarakuPiece::PieceData& piece = placement.piece->data;
         // cellWidth は セル 幅を保持し、関連する処理で状態や値を参照するために使う。
         const int cellWidth = piece.gridWidth - 1;
+
         // piece.fishingPointsの要素数分を順に処理する。各回で mapPoint.xzを更新する。mapPoint.layerIdを更新する。
-        for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t index = 0; index < piece.fishingPoints.size(); ++index)
+        // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (size_t index = 0; index < piece.fishingPoints.size(); ++index)
         {
             const NarakuPiece::FishingPointData& piecePoint = piece.fishingPoints[index];
+
             if (piecePoint.floorLayerId != floorLayerId) continue;
             // mapPoint は マップ 地点を作業値として保持し、処理中に更新する。
             NarakuMap::FishingPoint mapPoint = {};
@@ -1358,6 +1434,7 @@ namespace
         NarakuMap::MapData& mapData)
     {
         const NarakuPiece::PieceData& piece = placement.piece->data;
+
         // piece.environmentObjectsの要素数分を順に処理する。各回で mapObject.modelIdを更新する。mapObject.xzを更新する。
         for (const NarakuPiece::EnvironmentObjectData& pieceObject : piece.environmentObjects)
         {
@@ -1391,6 +1468,7 @@ namespace
         const NarakuMap::TerrainLayer* upperFloor = nullptr)
     {
         const NarakuPiece::PieceData& piece = placement.piece->data;
+
         if (!piece.rope.enabled)
         {
             return;
@@ -1427,6 +1505,7 @@ namespace
                 const size_t runtimeIndex = primaryLayerIndex + 1u + index;
                 return runtimeIndex < mapData.terrainLayers.size() ? &mapData.terrainLayers[runtimeIndex] : nullptr;
             }
+
             return nullptr;
         };
 
@@ -1437,11 +1516,13 @@ namespace
             const NarakuMap::TerrainLayer* fromLayer = findLayer(connection.fromFloorLayerId);
             // toLayer は findLayer から取得した to レイヤー。後続処理を続けられるか判定するために使う。
             const NarakuMap::TerrainLayer* toLayer = findLayer(connection.toFloorLayerId);
+
             if (fromLayer == nullptr || toLayer == nullptr) continue;
             // fromXZ は ComputeCellCenterWorld から取得した fromXZ。後続の計算や参照に使う。
             const NarakuMap::Vec2 fromXZ = ComputeCellCenterWorld(*fromLayer, connection.fromCell.x, connection.fromCell.z);
             // toXZ は ComputeCellCenterWorld から取得した toXZ。後続の計算や参照に使う。
             const NarakuMap::Vec2 toXZ = ComputeCellCenterWorld(*toLayer, connection.toCell.x, connection.toCell.z);
+
             if (connection.type == NarakuPiece::FloorConnectionType::Walk)
             {
                 mapData.floorWalkConnections.push_back({ fromXZ, toXZ, fromLayer->id, toLayer->id });
@@ -1451,6 +1532,7 @@ namespace
             // ロープを用意する。
             // rope は ロープを作業値として保持し、処理中に更新する。
             NarakuMap::RopePoint rope = {};
+
             if (fromLayer->baseWorldY >= toLayer->baseWorldY)
             {
                 rope = { fromXZ, toXZ, fromLayer->id, toLayer->id };
@@ -1459,6 +1541,7 @@ namespace
             {
                 rope = { toXZ, fromXZ, toLayer->id, fromLayer->id };
             }
+
             mapData.ropes.push_back(rope);
         }
     }
@@ -1476,8 +1559,10 @@ namespace
         const int cellCount = east ? first.gridHeight - 1 : first.gridWidth - 1;
         // connected は connectedのフラグ。判定結果として呼び出し元に返す。
         bool connected = false;
+
         // offsetがcellCount未満の範囲を順に処理する。各回で push_backを処理する。connectedを更新する。
-        for (/* offset は オフセットを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int offset = 0; offset < cellCount; ++offset)
+        // offset は オフセットを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int offset = 0; offset < cellCount; ++offset)
         {
             // firstX は 先頭 X座標を保持し、条件を満たすか判定するために使う。
             const int firstX = east ? first.gridWidth - 2 : offset;
@@ -1487,11 +1572,13 @@ namespace
             const int secondX = east ? 0 : offset;
             // secondZ は second Z座標を保持し、条件を満たすか判定するために使う。
             const int secondZ = east ? offset : 0;
+
             if (!NarakuMap::IsCellWalkable(first, firstX, firstZ) ||
                 !NarakuMap::IsCellWalkable(second, secondX, secondZ))
             {
                 continue;
             }
+
             // edgeX は edge X座標を保持し、GetVertexHeight に渡すときに使う。
             const int edgeX = firstX + (east ? 1 : 0);
             // edgeZ は edge Z座標を保持し、GetVertexHeight に渡すときに使う。
@@ -1500,6 +1587,7 @@ namespace
             const int dx = east ? 0 : 1;
             // dz は dzを保持し、GetVertexHeight に渡すときに使う。
             const int dz = east ? 1 : 0;
+
             if (std::fabs(NarakuMap::GetVertexHeight(first, edgeX, edgeZ) -
                     NarakuMap::GetVertexHeight(second, secondX, secondZ)) > maximumWalkingSeamStep ||
                 std::fabs(NarakuMap::GetVertexHeight(first, edgeX + dx, edgeZ + dz) -
@@ -1507,11 +1595,13 @@ namespace
             {
                 continue;
             }
+
             mapData.floorWalkConnections.push_back({
                 ComputeCellCenterWorld(first, firstX, firstZ),
                 ComputeCellCenterWorld(second, secondX, secondZ), first.id, second.id });
             connected = true;
         }
+
         return connected;
     }
 
@@ -1530,7 +1620,9 @@ namespace
             mapData.layerGates.push_back(gate);
             return;
         }
+
         const NarakuPiece::LayerTransitionData& transition = placement.piece->data.layerTransition;
+
         if (transition.role == NarakuPiece::LayerTransitionRole::None || !transition.ropePointEnabled)
         {
             return;
@@ -1553,6 +1645,7 @@ namespace
     {
         // type は typeを保持し、条件を満たすか判定するために使う。
         const NarakuPiece::BaseType type = placement.piece->data.baseType;
+
         if (type == NarakuPiece::BaseType::None) return;
         // base は baseを作業値として保持し、処理中に更新する。
         NarakuMap::BasePoint base;
@@ -1621,6 +1714,7 @@ namespace
         };
         // replacements は replacementsを保持し、条件を満たすか判定するために使う。
         std::vector<Replacement> replacements;
+
         // candidatesの要素数分を順に処理する。各回で push_backを処理する。
         for (const LoadedPiece& candidate : candidates)
         {
@@ -1629,14 +1723,17 @@ namespace
                 candidate.data.layerTransition.ropePointEnabled;
             // holeTransition は holeTransitionのフラグ。条件分岐の切り替えに使う。
             const bool holeTransition = role == NarakuPiece::LayerTransitionRole::Exit && candidate.data.holeRope.enabled;
+
             if ((!regularTransition && !holeTransition) || !IsPieceEligibleForArea(candidate, context))
             {
                 continue;
             }
+
             // placementsの要素数分を順に処理する。各回で push_backを処理する。
             for (size_t index = 0; index < placements.size(); ++index)
             {
                 const GridPlacement& placement = placements[index];
+
                 if (placement.isStartReturnPlacement ||
                     placement.piece->data.layerTransition.role != NarakuPiece::LayerTransitionRole::None ||
                     placement.usesHoleTransition ||
@@ -1646,6 +1743,7 @@ namespace
                 {
                     continue;
                 }
+
                 replacements.push_back({ index, &candidate });
             }
         }
@@ -1665,6 +1763,7 @@ namespace
         {
             return GetPieceAreaPriority(*lhs.piece, context) > GetPieceAreaPriority(*rhs.piece, context);
         });
+
         // replacementsの要素数分を順に処理する。各回で placement.pieceを更新する。placement.usesHoleTransitionを更新する。
         for (const Replacement& replacement : replacements)
         {
@@ -1681,8 +1780,10 @@ namespace
             {
                 return true;
             }
+
             placement = previous;
         }
+
         return false;
     }
 
@@ -1699,11 +1800,13 @@ namespace
         {
             return placement.gridX == 1 && placement.gridZ == 1;
         });
+
         if (target == placements.end()) return false;
 
         // matchesを用意する。
         // matches は matchesを保持し、条件を満たすか判定するために使う。
         std::vector<const LoadedPiece*> matches;
+
         // candidatesの要素数分を順に処理する。各回で push_backを処理する。
         for (const LoadedPiece& candidate : candidates)
         {
@@ -1716,12 +1819,14 @@ namespace
                 matches.push_back(&candidate);
             }
         }
+
         if (matches.empty())
         {
             logStream << "No base piece with matching edge categories was found for type "
                 << NarakuPiece::ToString(type) << ".\n";
             return false;
         }
+
         RetainHighestPriorityPieces(matches, context);
         target->piece = matches[std::rand() % static_cast<int>(matches.size())];
         return true;
@@ -1754,10 +1859,12 @@ namespace
 
         // & layerを用意する。
         const NarakuMap::TerrainLayer& layer = layers[placementIndex];
+
         if (cellX < 0 || cellZ < 0 || cellX >= layer.gridWidth - 1 || cellZ >= layer.gridHeight - 1)
         {
             return false;
         }
+
         if (!IsCellUsableForPoint(layer, cellX, cellZ))
         {
             return false;
@@ -1791,13 +1898,16 @@ namespace
     {
         // candidates は candidatesを保持し、処理結果として呼び出し元へ返す。
         std::vector<LayerPointCandidate> candidates;
+
         // 継続条件 placementIndex < placements.size() && placementIndex < layers.size() を満たす間繰り返す。各回で appendedを更新する。
-        for (/* placementIndex は placement インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t placementIndex = 0; placementIndex < placements.size() && placementIndex < layers.size(); ++placementIndex)
+        // placementIndex は placement インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (size_t placementIndex = 0; placementIndex < placements.size() && placementIndex < layers.size(); ++placementIndex)
         {
             const NarakuPiece::PieceData& piece = placements[placementIndex].piece->data;
             const NarakuPiece::StartReturnCandidate& startReturn = piece.startReturnCandidate;
             // appended は appendedのフラグ。条件分岐の切り替えに使う。
             bool appended = false;
+
             if (startReturn.enabled)
             {
                 // Editorで指定された開始・帰還候補セルを優先候補として追加する。
@@ -1810,14 +1920,18 @@ namespace
                     true,
                     candidates);
             }
+
             if (!appended && placements[placementIndex].isStartReturnPlacement)
             {
                 const NarakuMap::TerrainLayer& layer = layers[placementIndex];
+
                 // 継続条件 cellZ < layer.gridHeight - 1 && !appended を満たす間繰り返す。各回で appendedを更新する。
-                for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < layer.gridHeight - 1 && !appended; ++cellZ)
+                // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+                for (int cellZ = 0; cellZ < layer.gridHeight - 1 && !appended; ++cellZ)
                 {
                     // cellXがlayer.gridWidth - 1未満の範囲を順に処理する。各回で appendedを更新する。
-                    for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
+                    // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+                    for (int cellX = 0; cellX < layer.gridWidth - 1; ++cellX)
                     {
                         appended = TryAppendCandidateFromCell(
                             placements,
@@ -1844,6 +1958,7 @@ namespace
             const int cellCountZ = piece.gridDepth - 1;
             // cellCountX は セル 件数 X座標を保持し、処理対象の数や範囲を決めるために使う。
             const int cellCountX = piece.gridWidth - 1;
+
             // cellZがcellCountZ未満の範囲を順に処理する。各回で Append Candidate From セルの条件を満たす場合に処理する。
             for (int cellZ = 0; cellZ < cellCountZ; ++cellZ)
             {
@@ -1876,20 +1991,24 @@ namespace
     {
         // candidates は CollectPointCandidates から取得した candidates。後続処理を続けられるか判定するために使う。
         const std::vector<LayerPointCandidate> candidates = CollectPointCandidates(placements, layers);
+
         if (candidates.empty())
         {
             if (outError != nullptr)
             {
                 *outError = "no usable start/return cells found in generated map";
             }
+
             return false;
         }
 
         // 開始 Candidate インデックスを用意する。
         // startCandidateIndex は 開始 Candidate インデックスを保持し、配列や一覧の参照位置を指定する。
         size_t startCandidateIndex = 0;
+
         // candidatesの要素数分を順に処理する。各回で 開始 Candidate インデックスを更新する。
-        for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ size_t index = 0; index < candidates.size(); ++index)
+        // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (size_t index = 0; index < candidates.size(); ++index)
         {
             if (candidates[index].preferred)
             {
@@ -1951,11 +2070,13 @@ namespace NarakuStageGenerator
         // candidates は candidatesを保持し、条件を満たすか判定するために使う。
         std::vector<const LoadedPiece*> candidates = { &generic, &depthOnly, &sublayerOnly, &exact };
         RetainHighestPriorityPieces(candidates, &context);
+
         if (candidates.size() != 1 || candidates.front() != &exact)
         {
             outError = "piece area tag priority verification failed";
             return false;
         }
+
         return true;
     }
 #endif
@@ -1985,6 +2106,7 @@ namespace NarakuStageGenerator
         std::vector<LoadedPiece> candidates;
         // candidatePools は candidatePoolsを保持し、条件を満たすか判定するために使う。
         CandidatePools candidatePools;
+
         if (!LoadCandidatePieces(candidates, candidatePools, outError))
         {
             return false;
@@ -1995,6 +2117,7 @@ namespace NarakuStageGenerator
         std::vector<GridPlacement> placements;
         // requiredBase は requiredBaseを保持し、条件を満たすか判定するために使う。
         NarakuPiece::BaseType requiredBase = NarakuPiece::BaseType::None;
+
         if (context != nullptr && context->areaNumber == 2)
         {
             if (context->depth == 2 && context->sublayer == 1)
@@ -2002,6 +2125,7 @@ namespace NarakuStageGenerator
             else if (context->depth == 5 && context->sublayer == 2)
                 requiredBase = NarakuPiece::BaseType::ForwardBase;
         }
+
         // startPositions は BuildStartPositions から取得した 開始 Positions。後続の計算や参照に使う。
         const std::vector<NarakuPiece::GridPoint> startPositions = BuildStartPositions(gridSize);
         // tryBuildPlacements は tryBuildPlacementsを保持し、条件を満たすか判定するために使う。
@@ -2023,6 +2147,7 @@ namespace NarakuStageGenerator
                 {
                     // placement は placementを保持し、条件を満たすか判定するために使う。
                     GridPlacement placement = {};
+
                     if (!SelectPieceForCell(
                         candidatePools,
                         placements,
@@ -2042,14 +2167,17 @@ namespace NarakuStageGenerator
                                   << gridX << ", " << gridZ << ").\n";
                         return false;
                     }
+
                     placements.push_back(placement);
                 }
             }
+
             if (requiredBase != NarakuPiece::BaseType::None &&
                 !InjectBasePiece(requiredBase, candidates, placements, context, logStream))
             {
                 return false;
             }
+
             // remainingGateChoices は remainingGateChoicesを保持し、処理結果として呼び出し元へ返す。
             int remainingGateChoices = 256;
             return InjectLayerTransitionPieces(
@@ -2061,8 +2189,10 @@ namespace NarakuStageGenerator
         constexpr int kMaximumNormalAttempts = 100;
         // built は builtのフラグ。条件分岐の切り替えに使う。
         bool built = false;
+
         // attemptIndexがkMaximumNormalAttempts以下の範囲を順に処理する。各回で builtを更新する。
-        for (/* attemptIndex は attempt インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int attemptIndex = 1; attemptIndex <= kMaximumNormalAttempts; ++attemptIndex)
+        // attemptIndex は attempt インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int attemptIndex = 1; attemptIndex <= kMaximumNormalAttempts; ++attemptIndex)
         {
             if (tryBuildPlacements(false, attemptIndex))
             {
@@ -2070,21 +2200,26 @@ namespace NarakuStageGenerator
                 break;
             }
         }
+
         if (!built)
         {
             logStream << "Normal placement failed after 100 attempts. Trying central fallback.\n";
             built = tryBuildPlacements(true, kMaximumNormalAttempts + 1);
         }
+
         if (!built)
         {
             // fullLog は str から取得した full ログ。WriteLogToFile に渡すときに使う。
             std::string fullLog = logStream.str();
+
             if (persistOutput) WriteLogToFile(fullLog);
             OutputDebugStringA(fullLog.c_str());
+
             if (outError != nullptr)
             {
                 *outError = fullLog;
             }
+
             return false;
         }
 
@@ -2140,6 +2275,7 @@ namespace NarakuStageGenerator
                 AppendEnvironmentObjects(placement, additional, floor.id, mapData);
                 mapData.terrainLayers.push_back(std::move(additional));
             }
+
             // upperFloor は upper 床を保持し、AppendRopePoint に渡すときに使う。
             const NarakuMap::TerrainLayer* upperFloor = placement.piece->data.additionalFloorLayers.empty()
                 ? nullptr : &mapData.terrainLayers.back();
@@ -2148,14 +2284,17 @@ namespace NarakuStageGenerator
         }
 
         // zがgridSize未満の範囲を順に処理する。各回で *outErrorを更新する。
-        for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = 0; z < gridSize; ++z)
+        // z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int z = 0; z < gridSize; ++z)
         {
             // xがgridSize未満の範囲を順に処理する。各回で *outErrorを更新する。
-            for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = 0; x < gridSize; ++x)
+            // x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int x = 0; x < gridSize; ++x)
             {
                 // index は インデックスを保持し、配列や一覧の参照位置を指定する。
                 const int index = z * gridSize + x;
                 const auto& layer = primaryLayers[index];
+
                 if ((x + 1 < gridSize && !AppendPieceSeamConnections(layer, primaryLayers[index + 1], true, mapData)) ||
                     (z + 1 < gridSize && !AppendPieceSeamConnections(layer, primaryLayers[index + gridSize], false, mapData)))
                 {
@@ -2186,6 +2325,7 @@ namespace NarakuStageGenerator
         logStream << "--- Map Generation Successful! ---\n";
         // fullLog は str から取得した full ログ。WriteLogToFile に渡すときに使う。
         std::string fullLog = logStream.str();
+
         if (persistOutput) WriteLogToFile(fullLog);
         OutputDebugStringA(fullLog.c_str());
 
@@ -2194,6 +2334,7 @@ namespace NarakuStageGenerator
         {
             *outMapData = mapData;
         }
+
         if (!persistOutput)
         {
             return true;

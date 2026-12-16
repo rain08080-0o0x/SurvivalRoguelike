@@ -87,6 +87,7 @@ namespace
                         entry.averageMilliseconds * kAveragePreviousWeight +
                         entry.currentFrameMilliseconds * kAverageSampleWeight;
                 }
+
                 entry.maximumMilliseconds =
                     std::max(entry.maximumMilliseconds, entry.currentFrameMilliseconds);
             }
@@ -137,14 +138,17 @@ namespace
         for (const auto& pair : entries)
         {
             const ProfileEntry& entry = pair.second;
+
             if (g_showOnlyActiveEntries && entry.previousFrameCalls == 0)
             {
                 continue;
             }
+
             if (!filter.PassFilter(entry.name.c_str()))
             {
                 continue;
             }
+
             sortedEntries.push_back(&entry);
         }
 
@@ -156,6 +160,7 @@ namespace
                 {
                     return left->previousFrameMilliseconds > right->previousFrameMilliseconds;
                 }
+
                 return left->name < right->name;
             });
 
@@ -213,10 +218,12 @@ namespace
         const std::string fullName(functionName);
         // separator は rfind から取得した separator。処理結果として呼び出し元に返す。
         const size_t separator = fullName.rfind("::");
+
         if (separator == std::string::npos)
         {
             return std::string();
         }
+
         return fullName.substr(0, separator);
     }
 }
@@ -228,6 +235,7 @@ void EditorPerformanceProfiler::BeginFrame()
     {
         return;
     }
+
     FinalizeEntries(g_windowEntries);
     FinalizeEntries(g_classEntries);
     FinalizeEntries(g_functionEntries);
@@ -263,10 +271,12 @@ void EditorPerformanceProfiler::Record(Category category, const char* name, doub
     // & entriesを用意する。
     ProfileEntries& entries = GetEntries(category);
     ProfileEntry& entry = entries[name];
+
     if (entry.name.empty())
     {
         entry.name = name;
     }
+
     entry.currentFrameMilliseconds += elapsedMilliseconds;
     ++entry.currentFrameCalls;
 }
@@ -292,6 +302,7 @@ void EditorPerformanceProfiler::ExitClass(const std::string& className)
 {
     // found は find から取得した found。後続処理を続けられるか判定するために使う。
     const auto found = g_classCallDepths.find(className);
+
     if (found == g_classCallDepths.end())
     {
         return;
@@ -311,11 +322,13 @@ void EditorPerformanceProfiler::DrawWindow()
     if (ImGui::IsKeyPressed(ImGuiKey_F3, false))
     {
         g_showProfilerWindow = !g_showProfilerWindow;
+
         if (g_showProfilerWindow)
         {
             ClearEntries();
         }
     }
+
     if (!g_showProfilerWindow)
     {
         return;
@@ -323,6 +336,7 @@ void EditorPerformanceProfiler::DrawWindow()
 
     // Next ウィンドウ サイズを設定する。
     ImGui::SetNextWindowSize(ImVec2(760.0f, 520.0f), ImGuiCond_FirstUseEver);
+
     if (!ImGui::Begin(u8"Editor 処理時間", &g_showProfilerWindow))
     {
         ImGui::End();
@@ -339,10 +353,12 @@ void EditorPerformanceProfiler::DrawWindow()
     ImGui::SameLine();
     ImGui::Checkbox(u8"前フレームで実行した項目のみ", &g_showOnlyActiveEntries);
     ImGui::SameLine();
+
     if (ImGui::Button(u8"統計をリセット"))
     {
         ClearEntries();
     }
+
     ImGui::TextDisabled(u8"F3: 表示切替 / 時間はCPU側の包括時間（1フレーム内の合計）です");
 
     // 分類別のタブでウィンドウ、クラス、関数の統計を切り替えます。
@@ -353,16 +369,19 @@ void EditorPerformanceProfiler::DrawWindow()
             DrawEntryTable(g_windowEntries, "##EditorWindowPerformance", filter);
             ImGui::EndTabItem();
         }
+
         if (ImGui::BeginTabItem(u8"クラス"))
         {
             DrawEntryTable(g_classEntries, "##EditorClassPerformance", filter);
             ImGui::EndTabItem();
         }
+
         if (ImGui::BeginTabItem(u8"関数"))
         {
             DrawEntryTable(g_functionEntries, "##EditorFunctionPerformance", filter);
             ImGui::EndTabItem();
         }
+
         ImGui::EndTabBar();
     }
 
@@ -378,6 +397,7 @@ EditorPerformanceScope::EditorPerformanceScope(
     , m_name(name)
 {
     m_active = EditorPerformanceProfiler::IsRecordingEnabled();
+
     if (!m_active)
     {
         return;
@@ -385,6 +405,7 @@ EditorPerformanceScope::EditorPerformanceScope(
 
     // m_startedAtを更新する。
     m_startedAt = Clock::now();
+
     if (m_category == EditorPerformanceProfiler::Category::Function)
     {
         m_className = ExtractClassName(m_name);
@@ -409,6 +430,7 @@ EditorPerformanceScope::~EditorPerformanceScope()
 
     // 記録を処理する。
     EditorPerformanceProfiler::Record(m_category, m_name, elapsedMilliseconds);
+
     if (m_category == EditorPerformanceProfiler::Category::Function)
     {
         if (m_recordsClass)
@@ -418,6 +440,7 @@ EditorPerformanceScope::~EditorPerformanceScope()
                 m_className.c_str(),
                 elapsedMilliseconds);
         }
+
         EditorPerformanceProfiler::ExitClass(m_className);
     }
 }

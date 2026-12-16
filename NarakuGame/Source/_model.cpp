@@ -23,8 +23,10 @@ void Model::MakeMesh(const void* ptr, float scale, Flip flip)
 
 	// メッシュの作成
 	m_meshes.resize(pScene->mNumMeshes);
+
 	// m_meshesの要素数分を順に処理する。各回で resizeを処理する。m_meshes[i].vertices[j]を更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int i = 0; i < m_meshes.size(); ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (unsigned int i = 0; i < m_meshes.size(); ++i)
 	{
 		// 頂点書き込み先の領域を用意
 		m_meshes[i].vertices.resize(pScene->mMeshes[i]->mNumVertices);
@@ -100,8 +102,10 @@ void Model::MakeMaterial(const void* ptr, std::string directory)
 
 	// マテリアルの作成
 	m_materials.resize(pScene->mNumMaterials);
+
 	// m_materialsの要素数分を順に処理する。各回で m_materials[i].diffuseを更新する。m_materials[i].ambientを更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int i = 0; i < m_materials.size(); ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (unsigned int i = 0; i < m_materials.size(); ++i)
 	{
 		//--- 各種マテリアルパラメーターの読み取り
 		// ☆拡散光の読み取り
@@ -130,6 +134,7 @@ void Model::MakeMaterial(const void* ptr, std::string directory)
 
 		// テクスチャのパス情報を読み込み
 		m_materials[i].pTexture = nullptr;
+
 		if (pScene->mMaterials[i]->Get(AI_MATKEY_TEXTURE_DIFFUSE(0), path) != AI_SUCCESS) {
 			continue;
 		}
@@ -139,10 +144,12 @@ void Model::MakeMaterial(const void* ptr, std::string directory)
 
 		// そのまま読み込み
 		hr = m_materials[i].pTexture->Create(path.C_Str());
+
 		if (SUCCEEDED(hr)) { continue; }
 
 		// ディレクトリと連結して探索
 		hr = m_materials[i].pTexture->Create((directory + path.C_Str()).c_str());
+
 		if (SUCCEEDED(hr)) { continue; }
 
 		// モデルと同じ階層を探索
@@ -150,28 +157,34 @@ void Model::MakeMaterial(const void* ptr, std::string directory)
 		std::string fullPath = path.C_Str();
 		// strIt は begin から取得した strIt。後続処理を続けられるか判定するために使う。
 		std::string::iterator strIt = fullPath.begin();
+
 		// 条件 (strIt != fullPath.end()) を満たす間繰り返す。各回で *strItを更新する。
 		while (strIt != fullPath.end()) {
 			if (*strIt == '/')
 				*strIt = '\\';
 			++strIt;
 		}
+
 		// find は find_last_of から取得した find。後続処理を続けられるか判定するために使う。
 		size_t find = fullPath.find_last_of("\\");
 		// fileName は ファイル 名前を保持し、Create に渡すときに使う。
 		std::string fileName = fullPath;
+
 		if (find != std::string::npos)
 			fileName = fileName.substr(find + 1);
 		// テクスチャの読込
 		hr = m_materials[i].pTexture->Create((directory + fileName).c_str());
+
 		if (SUCCEEDED(hr)) { continue; }
 
 		// モデルと同じ階層の texture サブフォルダを探索
 		hr = m_materials[i].pTexture->Create((directory + "texture\\" + fileName).c_str());
+
 		if (SUCCEEDED(hr)) { continue; }
 
 		// モデルと同じ階層の textures サブフォルダを探索
 		hr = m_materials[i].pTexture->Create((directory + "textures\\" + fileName).c_str());
+
 		if (SUCCEEDED(hr)) { continue; }
 
 		// テクスチャが見つからなかった

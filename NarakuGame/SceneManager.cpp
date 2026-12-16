@@ -37,6 +37,7 @@ void SceneManager::CreateScene(SceneType type)
 {
     delete m_pScene;
     m_pScene = nullptr;
+
     if (type == SCENE_TITLE)
     {
         m_pScene = new SceneNarakuTitle();
@@ -80,6 +81,7 @@ void SceneManager::Update()
         CreateScene(m_current);
         m_isChanging = false;
     }
+
     if (m_pScene != nullptr)
     {
         m_pScene->RootUpdate();

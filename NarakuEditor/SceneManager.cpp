@@ -42,20 +42,24 @@ void SceneManager::CreateScene(SceneType type)
 {
     delete m_pScene;
     m_pScene = nullptr;
+
     // (type) に応じて シーン NARAKU エディタ と シーン NARAKU 小ステージ エディタ と シーン NARAKU と シーン 攻撃 エディタ と シーン WEB 地形 エディタ などの処理を振り分ける。
     switch (type)
     {
     case SCENE_NARAKU_EDITOR:
     {
         auto* editor = new SceneNarakuEditor();
+
         if (m_openGeneratedPreviewOnNextEditor)
         {
             editor->ShowGeneratedPreviewWindow();
         }
+
         m_openGeneratedPreviewOnNextEditor = false;
         m_pScene = editor;
         break;
     }
+
     case SCENE_NARAKU_PIECE_EDITOR:
         m_pScene = new SceneNarakuPieceEditor();
         break;
@@ -91,6 +95,7 @@ void SceneManager::ChangeScene(SceneType next)
     {
         return;
     }
+
     if (next != m_current)
     {
         m_next = next;
@@ -124,6 +129,7 @@ void SceneManager::Update()
     // profiler 対象を用意する。
     // profilerTarget は profiler 対象を保持し、SetTarget に渡すときに使う。
     EditorPerformanceProfiler::Target profilerTarget = EditorPerformanceProfiler::Target::None;
+
     // (m_current) に応じて シーン NARAKU エディタ と シーン NARAKU 小ステージ エディタ と シーン 攻撃 エディタ と シーン NARAKU と 既定値 などの処理を振り分ける。
     switch (m_current)
     {
@@ -142,6 +148,7 @@ void SceneManager::Update()
     default:
         break;
     }
+
     EditorPerformanceProfiler::SetTarget(profilerTarget);
 
     // 条件 (m_pScene != nullptr) を確認する。

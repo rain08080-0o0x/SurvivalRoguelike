@@ -43,6 +43,7 @@ void SceneNarakuInputSettings::DrawSettingsTab()
     if (m_statusMessageTimer > 0.0f)
     {
         m_statusMessageTimer -= dt;
+
         if (m_statusMessageTimer <= 0.0f) m_statusMessage.clear();
     }
 
@@ -53,10 +54,13 @@ void SceneNarakuInputSettings::DrawSettingsTab()
     // デバイス選択タブ / ラジオボタン
     ImGui::Text(u8"設定対象デバイス:");
     ImGui::SameLine();
+
     if (ImGui::RadioButton(u8"キーボード＆マウス", m_selectedDevice == 0)) m_selectedDevice = 0;
     ImGui::SameLine();
+
     if (ImGui::RadioButton(u8"GamePad (XInput)", m_selectedDevice == 1)) m_selectedDevice = 1;
     ImGui::SameLine();
+
     if (ImGui::RadioButton(u8"GamePad (DirectInput)", m_selectedDevice == 2)) m_selectedDevice = 2;
 
     // Separatorを処理する。
@@ -89,6 +93,7 @@ void SceneNarakuInputSettings::DrawSettingsTab()
             std::string bindName;
             // code は codeを保持し、GetKbmKeyName に渡すときに使う。
             int code = 0;
+
             if (m_selectedDevice == 0)
             {
                 code = m_workingBindings.kbmBindings[i];
@@ -104,6 +109,7 @@ void SceneNarakuInputSettings::DrawSettingsTab()
                 code = m_workingBindings.dinputBindings[i];
                 bindName = InputConfig::GetDInputButtonName(code);
             }
+
             ImGui::TextColored(ImVec4(0.3f, 0.9f, 1.0f, 1.0f), "%s", bindName.c_str());
 
             // 3. 変更ボタン
@@ -111,6 +117,7 @@ void SceneNarakuInputSettings::DrawSettingsTab()
             // btnLabel は btnLabelを保持し、条件を満たすか判定するために使う。
             char btnLabel[32];
             snprintf(btnLabel, sizeof(btnLabel), u8"変更##%d", i);
+
             if (ImGui::Button(btnLabel))
             {
                 m_isRebinding = true;
@@ -125,12 +132,14 @@ void SceneNarakuInputSettings::DrawSettingsTab()
             // Same 線を処理する。
             ImGui::SameLine();
             ImGui::PushID(i);
+
             if (ImGui::SmallButton(u8"解除"))
             {
                 if (m_selectedDevice == 0) m_workingBindings.kbmBindings[i] = 0;
                 else if (m_selectedDevice == 1) m_workingBindings.xinputBindings[i] = 0;
                 else m_workingBindings.dinputBindings[i] = -1;
             }
+
             ImGui::PopID();
 
             // 4. 説明
@@ -155,6 +164,7 @@ void SceneNarakuInputSettings::DrawSettingsTab()
         ImGui::Combo(u8"右スティック横軸", &m_workingBindings.rightStickXAxis, axes, 6);
         ImGui::Combo(u8"右スティック縦軸", &m_workingBindings.rightStickYAxis, axes, 6);
         ImGui::Checkbox(u8"縦軸を反転", &m_workingBindings.rightStickInvertY);
+
         // axisが6未満の範囲を順に処理する。各回で Same 線を処理する。Textを処理する。
         for (int axis = 0; axis < 6; ++axis)
         {
@@ -162,18 +172,23 @@ void SceneNarakuInputSettings::DrawSettingsTab()
             ImGui::Text("%s: %+.2f", axes[axis], GetDirectInputAxis(axis));
         }
     }
+
     // conflict は conflictを保持し、条件を満たすか判定するために使う。
     std::string conflict;
+
     // 継続条件 device < 3 && conflict.empty() を満たす間繰り返す。各回で conflictを更新する。
-    for (/* device は デバイスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int device = 0; device < 3 && conflict.empty(); ++device)
+    // device は デバイスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int device = 0; device < 3 && conflict.empty(); ++device)
     {
         // bindings は bindingsを保持し、条件を満たすか判定するために使う。
         const int* bindings = device == 0 ? m_workingBindings.kbmBindings :
             (device == 1 ? m_workingBindings.xinputBindings : m_workingBindings.dinputBindings);
         // 継続条件 i < static_cast<int>(GameAction::Count) && conflict.empty() を満たす間繰り返す。各回で conflictを更新する。
-        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < static_cast<int>(GameAction::Count) && conflict.empty(); ++i)
+        // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int i = 0; i < static_cast<int>(GameAction::Count) && conflict.empty(); ++i)
             // jがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。各回で conflictを更新する。
-            for (/* j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int j = i + 1; j < static_cast<int>(GameAction::Count); ++j)
+            // j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int j = i + 1; j < static_cast<int>(GameAction::Count); ++j)
                 if ((device == 2 ? bindings[i] >= 0 : bindings[i] != 0) && bindings[i] == bindings[j])
                 {
                     conflict = std::string(device == 0 ? "Keyboard: " : device == 1 ? "XInput: " : "DirectInput: ") +
@@ -182,8 +197,10 @@ void SceneNarakuInputSettings::DrawSettingsTab()
                     break;
                 }
     }
+
     if (!conflict.empty()) ImGui::TextWrapped("%s", conflict.c_str());
     ImGui::BeginDisabled(!conflict.empty());
+
     // 下部アクションボタン
     if (ImGui::Button(u8"適用して保存", ImVec2(120.0f, 32.0f)))
     {
@@ -191,18 +208,21 @@ void SceneNarakuInputSettings::DrawSettingsTab()
         // previous は GetBindings から取得した 直前。SetBindings に渡すときに使う。
         const auto previous = config.GetBindings();
         config.SetBindings(m_workingBindings);
+
         if (config.SaveToFile()) m_statusMessage = u8"設定を保存し、ゲームに適用しました。";
         else
         {
             config.SetBindings(previous);
             m_statusMessage = u8"保存できませんでした。書き込み先を確認してください。変更は未適用です。";
         }
+
         m_statusMessageTimer = 3.0f;
     }
 
     // Disabledを終える。
     ImGui::EndDisabled();
     ImGui::SameLine();
+
     if (ImGui::Button(u8"初期設定に戻す", ImVec2(120.0f, 32.0f)))
     {
         m_workingBindings = InputConfig::GetDefaultBindings();
@@ -212,6 +232,7 @@ void SceneNarakuInputSettings::DrawSettingsTab()
 
     // Same 線を処理する。
     ImGui::SameLine();
+
     if (ImGui::Button(u8"変更を破棄", ImVec2(100.0f, 32.0f)))
     {
         m_workingBindings = InputConfig::GetInstance().GetBindings();
@@ -283,6 +304,7 @@ void SceneNarakuInputSettings::DrawRebindModal()
     {
         ImGui::Text(u8"【%s】の割り当てを変更します。", InputConfig::GetActionName(m_rebindingAction));
         ImGui::Spacing();
+
         if (m_rebindDelayTimer > 0.0f)
         {
             ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), u8"入力を待機しています...");
@@ -291,6 +313,7 @@ void SceneNarakuInputSettings::DrawRebindModal()
         {
             ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), u8"割り当てたいキー、またはボタンを押してください...");
         }
+
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
@@ -298,6 +321,7 @@ void SceneNarakuInputSettings::DrawRebindModal()
         // cancelRequestedを用意する。
         // cancelRequested は cancelRequestedのフラグ。条件分岐の切り替えに使う。
         bool cancelRequested = false;
+
         if (m_rebindDelayTimer <= 0.0f && IsRawKeyTrigger(VK_ESCAPE))
         {
             cancelRequested = true;
@@ -351,10 +375,12 @@ void SceneNarakuInputSettings::DrawRebindModal()
             cancelRequested = true;
             inputDetected = false;
         }
+
         if (inputDetected)
         {
             // actIdx は actIdxを保持し、配列や一覧の参照位置を指定する。
             const int actIdx = static_cast<int>(m_rebindingAction);
+
             if (m_rebindingDevice == 0) m_workingBindings.kbmBindings[actIdx] = detectedCode;
             else if (m_rebindingDevice == 1) m_workingBindings.xinputBindings[actIdx] = detectedCode;
             else if (m_rebindingDevice == 2) m_workingBindings.dinputBindings[actIdx] = detectedCode;

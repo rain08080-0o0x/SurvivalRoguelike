@@ -45,14 +45,18 @@ namespace
         {
             return;
         }
+
         // executablePath は executable パスを保持し、条件を満たすか判定するために使う。
         wchar_t executablePath[MAX_PATH] = {};
+
         if (GetModuleFileNameW(nullptr, executablePath, MAX_PATH) == 0)
         {
             return;
         }
+
         // separator は wcsrchr から取得した separator。後続処理を続けられるか判定するために使う。
         wchar_t* separator = wcsrchr(executablePath, L'\\');
+
         if (separator != nullptr)
         {
             *separator = L'\0';
@@ -67,6 +71,7 @@ namespace
         const wchar_t* destinationDirectory = L"Assets\\Save";
         // destination は 移動先を保持し、条件を満たすか判定するために使う。
         const wchar_t* destination = L"Assets\\Save\\naraku_save.dat";
+
         if (GetFileAttributesW(destination) != INVALID_FILE_ATTRIBUTES)
         {
             return;
@@ -84,6 +89,7 @@ namespace
             L"..\\..\\..\\DX22_Project\\Assets\\Save\\naraku_proto_save.dat",
             L"..\\..\\..\\NarakuGame\\Assets\\Save\\naraku_proto_save.dat"
         };
+
         // candidatesの要素数分を順に処理する。
         for (const wchar_t* source : candidates)
         {
@@ -128,6 +134,7 @@ namespace
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         }
+
         g_fullscreen = fullscreen;
     }
 }
@@ -147,11 +154,13 @@ LRESULT CALLBACK NarakuGameWndProc(HWND window, UINT message, WPARAM wParam, LPA
         ToggleAppFullscreen();
         return 0;
     }
+
     if (message == WM_MOUSEWHEEL)
     {
         PushMouseWheelDelta(static_cast<float>(GET_WHEEL_DELTA_WPARAM(wParam)) /
             static_cast<float>(WHEEL_DELTA));
     }
+
     if (ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam))
     {
         return TRUE;
@@ -165,6 +174,7 @@ LRESULT CALLBACK NarakuGameWndProc(HWND window, UINT message, WPARAM wParam, LPA
         {
             OnResizeDirectX(LOWORD(lParam), HIWORD(lParam));
         }
+
         return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
@@ -196,6 +206,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
     windowClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
     windowClass.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     windowClass.lpszClassName = L"NarakuTowerGameWindow";
+
     if (!RegisterClassExW(&windowClass))
     {
         return 1;
@@ -224,6 +235,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
     // client は clientを保持し、GetClientRect に渡すときに使う。
     RECT client = {};
     GetClientRect(g_window, &client);
+
     if (FAILED(Init(g_window, client.right - client.left, client.bottom - client.top)))
     {
         UnregisterClassW(windowClass.lpszClassName, instance);
@@ -247,6 +259,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
         UnregisterClassW(windowClass.lpszClassName, instance);
         return verified ? 0 : 2;
     }
+
     timeBeginPeriod(1);
     // previousFrame は timeGetTime から取得した 直前 フレーム。後続処理を続けられるか判定するために使う。
     DWORD previousFrame = timeGetTime();
@@ -254,6 +267,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
     MSG message = {};
     // running は runningのフラグ。条件分岐の切り替えに使う。
     bool running = true;
+
     // 条件 (running) を満たす間繰り返す。各回で runningを更新する。TranslateMessageを処理する。
     while (running)
     {
@@ -265,9 +279,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
                 running = false;
                 break;
             }
+
             TranslateMessage(&message);
             DispatchMessage(&message);
         }
+
         if (!running)
         {
             break;
@@ -276,6 +292,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int command
         // nowを用意する。
         // now は timeGetTime から取得した now。後続処理を続けられるか判定するために使う。
         const DWORD now = timeGetTime();
+
         if (static_cast<float>(now - previousFrame) >= 1000.0f / fFPS)
         {
             Update();

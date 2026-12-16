@@ -22,11 +22,13 @@ HRESULT MeshBuffer::Create(const Description& desc)
 
 	// 頂点バッファ作成
 	hr = CreateVertexBuffer(desc.pVtx, desc.vtxSize, desc.vtxCount, desc.isWrite);
+
 	if (FAILED(hr)) { return hr; }
 
 	// インデックスバッファ作成
 	if (desc.pIdx) {
 		hr = CreateIndexBuffer(desc.pIdx, desc.idxSize, desc.idxCount);
+
 		if (FAILED(hr)) { return hr; }
 	}
 
@@ -39,6 +41,7 @@ HRESULT MeshBuffer::Create(const Description& desc)
 	void* pVtx = new char[vtxMemSize];
 	memcpy_s(pVtx, vtxMemSize, desc.pVtx, vtxMemSize);
 	m_desc.pVtx = pVtx;
+
 	if (m_desc.pIdx) {
 		// idxMemSize は idx Mem サイズを保持し、memcpy_s に渡すときに使う。
 		rsize_t idxMemSize = desc.idxSize * desc.idxCount;
@@ -72,12 +75,14 @@ void MeshBuffer::Draw(int count)
 	{
 		// format は 形式を保持し、IASetIndexBuffer に渡すときに使う。
 		DXGI_FORMAT format;
+
 		// (m_desc.idxSize) に応じて 4 と 2 などの処理を振り分ける。
 		switch (m_desc.idxSize)
 		{
 		case 4: format = DXGI_FORMAT_R32_UINT; break;
 		case 2: format = DXGI_FORMAT_R16_UINT; break;
 		}
+
 		pContext->IASetIndexBuffer(m_pIdxBuffer, format, 0);
 		pContext->DrawIndexed(count ? count : m_desc.idxCount, 0, 0);
 	}
@@ -106,6 +111,7 @@ HRESULT MeshBuffer::Write(void* pVtx)
 
 	// データコピー
 	hr = pContext->Map(m_pVtxBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapResource);
+
 	if (SUCCEEDED(hr))
 	{
 		// size は サイズを保持し、memcpy_s に渡すときに使う。
@@ -113,6 +119,7 @@ HRESULT MeshBuffer::Write(void* pVtx)
 		memcpy_s(mapResource.pData, size, pVtx, size);
 		pContext->Unmap(m_pVtxBuffer, 0);
 	}
+
 	return hr;
 }
 
@@ -130,6 +137,7 @@ HRESULT MeshBuffer::CreateVertexBuffer(const void* pVtx, UINT size, UINT count, 
 	bufDesc.ByteWidth = size * count;
 	bufDesc.Usage = D3D11_USAGE_DEFAULT;
 	bufDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+
 	if (isWrite)
 	{
 		bufDesc.Usage = D3D11_USAGE_DYNAMIC;

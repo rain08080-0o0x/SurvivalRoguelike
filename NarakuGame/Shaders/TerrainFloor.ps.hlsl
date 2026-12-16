@@ -38,6 +38,8 @@ cbuffer Light : register(b0) {
 Texture2D terrainTexture : register(t0);
 SamplerState terrainSampler : register(s0);
 // 実行時の引数を受け取りこのプログラムの処理を開始する。
+// テクスチャと頂点色を基に、環境光、方向光、携帯ライトの照明を合成する。
+// 地形照明を計算した後に、ワールド座標から距離に応じたフォグを適用する。
 float4 main(PS_IN input) : SV_TARGET {
     // color は 色を保持し、処理結果として呼び出し元へ返す。
     float4 color = terrainTexture.Sample(terrainSampler, input.uv) * input.color;
@@ -52,7 +54,8 @@ float4 main(PS_IN input) : SV_TARGET {
 
     [unroll]
     // pointIndexが8未満の範囲を順に処理する。各回で illuminationを更新する。
-    for (/* pointIndex は 地点 インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int pointIndex = 0; pointIndex < 8; ++pointIndex)
+    // pointIndex は 地点 インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int pointIndex = 0; pointIndex < 8; ++pointIndex)
     {
         // toPoint は to 地点を保持し、length に渡すときに使う。
         float3 toPoint = pointPositionRange[pointIndex].xyz - input.worldPosition;

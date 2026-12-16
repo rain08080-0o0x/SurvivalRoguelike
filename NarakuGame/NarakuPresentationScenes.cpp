@@ -56,6 +56,7 @@ void SceneNarakuTitle::Update()
 // Updateを処理する。Next ウィンドウ Posを設定する。
 void SceneNarakuTitle::Draw()
 {
+    // スキップに使った Enter が、同じフレームで選択中の項目も確定するのを防ぐ。
     const bool skippedIntro = ImGui::IsKeyPressed(ImGuiKey_Enter, false) && m_presentation.SkipIntro();
     m_presentation.Update(ImGui::GetIO().DeltaTime);
     // viewport は GetMainViewport から取得した viewport。SetNextWindowPos に渡すときに使う。
@@ -203,8 +204,7 @@ void SceneNarakuTitle::Draw()
     const char* menuLabels[] = { "Start", "Continue", u8"Web地形試作", "Config", "Exit" };
     const char* confirmLabels[] = { u8"キャンセル", u8"削除して始める" };
 
-    // iがcount未満の範囲を順に処理する。各回で Cursor_Screen_Posを設定する。chosenを更新する。
-    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    // 画面下の項目から動かす。先に降り始めた項目ほど下に進むため、移動中も行間が詰まらない。
     for (int i = 0; i < count; ++i)
     {
         const int appearanceOrder = count - 1 - i;

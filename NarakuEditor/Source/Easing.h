@@ -7,6 +7,7 @@ static float EaseOutBounce(float t)
 	const float n1 = 7.5625f;
 	// d1 は d1を保持し、条件を満たすか判定するために使う。
 	const float d1 = 2.75f;
+
 	if (t < 1 / d1) {
 		return n1 * t * t;
 	}

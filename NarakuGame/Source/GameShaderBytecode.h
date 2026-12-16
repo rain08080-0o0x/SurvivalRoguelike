@@ -9,8 +9,9 @@ inline HRESULT ReadGameShaderBytecode(const wchar_t* name, ID3DBlob** bytecode)
 {
     // executable は executableを保持し、GetModuleFileNameW に渡すときに使う。
     wchar_t executable[MAX_PATH]{};
-    // length は GetModuleFileNameW から取得した 長さ。後続処理を続けられるか判定するために使う。
+    // 実行ファイルのパスを取得する。取得に失敗した場合とバッファに収まらない場合は中断する。
     const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
+
     if (length == 0 || length == MAX_PATH) return E_FAIL;
     /// @brief パスを処理する。
     std::wstring path(executable, length);

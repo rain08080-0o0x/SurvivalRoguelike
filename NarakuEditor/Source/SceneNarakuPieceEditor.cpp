@@ -124,6 +124,7 @@ void SceneNarakuPieceEditor::Update()
     {
         UpdateEnvironmentObjectMode(deleteTriggered);
     }
+
     UpdateCameraMatrices();
 
     // 編集で無効化された検証結果だけを必要なフレームに再計算します。
@@ -145,6 +146,7 @@ void SceneNarakuPieceEditor::UpdateHeightMode(bool deleteTriggered)
     {
         DeleteSelectedCells();
     }
+
     UpdateHeightEditing();
 }
 
@@ -152,11 +154,13 @@ void SceneNarakuPieceEditor::UpdateHeightMode(bool deleteTriggered)
 void SceneNarakuPieceEditor::UpdateGridObjectMode(bool deleteTriggered)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // Delete入力が発生したフレームだけ選択オブジェクトを削除します。
     if (deleteTriggered)
     {
         DeleteSelectedGridObject();
     }
+
     UpdateGridObjectEditing();
 }
 
@@ -173,6 +177,7 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectMode(bool deleteTriggered)
     {
         DeleteSelectedEnvironmentObject();
     }
+
     UpdateEnvironmentObjectEditing();
 }
 
@@ -180,6 +185,7 @@ void SceneNarakuPieceEditor::UpdateEnvironmentObjectMode(bool deleteTriggered)
 void SceneNarakuPieceEditor::DeleteSelectedCells()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 選択済み Cellsの要素数分を順に処理する。各回で Messageを設定する。
     for (const CellSelection& selection : m_selectedCells)
     {
@@ -188,24 +194,29 @@ void SceneNarakuPieceEditor::DeleteSelectedCells()
             SetMessage(u8"釣り地点の岸セルは削除できません");
             return;
         }
+
         if (IsFishingPointWaterCell(selection.x, selection.z))
         {
             SetMessage(u8"釣り地点の対象水面は削除できません");
             return;
         }
     }
+
     PushUndoSnapshot();
+
     // 複数選択中の全セルへ削除状態を反映します。
     for (const CellSelection& selection : m_selectedCells)
     {
         // cell は GetCellData から取得した セル。後続処理を続けられるか判定するために使う。
         NarakuPiece::CellData* const cell = GetCellData(selection.x, selection.z);
+
         // 有効範囲内に存在するセルだけを書き換えます。
         if (cell != nullptr)
         {
             cell->deleted = true;
         }
     }
+
     MarkPieceDirty();
     SetMessage(u8"選択セルを削除しました");
 }
@@ -226,10 +237,12 @@ void SceneNarakuPieceEditor::DeleteSelectedEnvironmentObject()
 void SceneNarakuPieceEditor::Draw()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_showPreviewWindow)
     {
         RenderTerrainPreviewToTexture();
     }
+
     OpenRequestedPopups();
     DrawEditorWindow();
     DrawPreviewWindow();
@@ -247,23 +260,27 @@ void SceneNarakuPieceEditor::Draw()
 void SceneNarakuPieceEditor::OpenRequestedPopups()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 新規作成要求を一度だけImGuiへ渡します。
     if (m_requestOpenNewPiecePopup)
     {
         ImGui::OpenPopup(u8"新規ピースを作成");
         m_requestOpenNewPiecePopup = false;
     }
+
     // 保存要求を一度だけImGuiへ渡します。
     if (m_requestOpenSavePiecePopup)
     {
         ImGui::OpenPopup(u8"ピースを保存");
         m_requestOpenSavePiecePopup = false;
     }
+
     if (m_requestOpenUnreachableWalkablePopup)
     {
         ImGui::OpenPopup(u8"到達不能な歩行可能領域");
         m_requestOpenUnreachableWalkablePopup = false;
     }
+
     // 名前変更要求を一度だけImGuiへ渡します。
     if (m_requestOpenRenamePiecePopup)
     {
@@ -276,6 +293,7 @@ void SceneNarakuPieceEditor::OpenRequestedPopups()
 bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 値の種類に対応する処理を選択します。
     switch (commandId)
     {
@@ -285,6 +303,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
         {
             return true;
         }
+
         std::fill(m_newPieceFileNameInput.begin(), m_newPieceFileNameInput.end(), '\0');
         {
             // fileNameUtf8 は WideToUtf8 から取得した ファイル 名前 Utf8。copy_n に渡すときに使う。
@@ -294,6 +313,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
             std::copy_n(fileNameUtf8.data(), copyLength, m_newPieceFileNameInput.data());
             m_newPieceFileNameInput[copyLength] = '\0';
         }
+
         m_newPieceFileName = EnsureJsonFileName(m_saveFileName);
         m_newPieceIsSurface = m_piece.isSurface;
         m_requestOpenNewPiecePopup = true;
@@ -309,6 +329,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
         {
             return true;
         }
+
         OpenLoadPieceDialog();
         return true;
     case MenuRenamePiece:
@@ -317,6 +338,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
         {
             return true;
         }
+
         std::fill(m_renameFileNameInput.begin(), m_renameFileNameInput.end(), '\0');
         {
             // fileNameUtf8 は WideToUtf8 から取得した ファイル 名前 Utf8。copy_n に渡すときに使う。
@@ -326,6 +348,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
             std::copy_n(fileNameUtf8.data(), copyLength, m_renameFileNameInput.data());
             m_renameFileNameInput[copyLength] = '\0';
         }
+
         m_requestOpenRenamePiecePopup = true;
         return true;
     case MenuDeletePiece:
@@ -334,6 +357,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
         {
             return true;
         }
+
         DeleteCurrentPiece();
         return true;
     case MenuPublishPieces:
@@ -342,6 +366,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
             SetMessage(u8"未保存の変更があります。先に保存してください");
             return true;
         }
+
         {
             // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
             const int result = RunPiecePublishScript("Publish");
@@ -349,6 +374,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
                 ? u8"ゲーム側へ小ステージを発行しました"
                 : (result == 2 ? u8"実行中なので保存できません" : u8"小ステージの発行に失敗しました"));
         }
+
         return true;
     case MenuRestorePublishedPieces:
         if (m_isPieceDirty)
@@ -356,6 +382,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
             SetMessage(u8"未保存の変更があります。先に保存してください");
             return true;
         }
+
         {
             // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
             const int result = RunPiecePublishScript("Restore");
@@ -363,6 +390,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
                 ? u8"直近の小ステージ発行バックアップを復元しました"
                 : (result == 2 ? u8"実行中なので保存できません" : u8"小ステージの復元に失敗しました"));
         }
+
         return true;
     case MenuTogglePieceBasicWindow:
         m_showPieceBasicWindow = !m_showPieceBasicWindow;
@@ -421,6 +449,7 @@ bool SceneNarakuPieceEditor::HandleNativeMenuCommand(unsigned int commandId)
 void SceneNarakuPieceEditor::SyncNativeMenuState(HMENU menuBar) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (menuBar == nullptr)
     {
@@ -445,6 +474,7 @@ void SceneNarakuPieceEditor::SyncNativeMenuState(HMENU menuBar) const
         (m_showFloorPaths ? 1U << 12 : 0U);
     // menuChanged は menuChangedのフラグ。条件分岐の切り替えに使う。
     bool menuChanged = false;
+
     if (stateMask != m_lastNativeMenuStateMask)
     {
         SetMenuCheckState(menuBar, MenuTogglePieceBasicWindow, m_showPieceBasicWindow);
@@ -467,6 +497,7 @@ void SceneNarakuPieceEditor::SyncNativeMenuState(HMENU menuBar) const
     // 状態 Labelを用意する。
     // statusLabel は BuildEditingStatusLabel から取得した statusLabel。後続処理を続けられるか判定するために使う。
     const std::wstring statusLabel = BuildEditingStatusLabel();
+
     if (statusLabel != m_lastNativeMenuStatusLabel)
     {
         SetMenuItemLabel(menuBar, MenuFileStatus, statusLabel);
@@ -510,6 +541,7 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
         static_cast<std::size_t>(std::max(0, cellDepth));
     const std::vector<float>& activeHeights = GetActiveFloorHeights();
     const std::vector<NarakuPiece::CellData>& activeCells = GetActiveFloorCells();
+
     if (cellWidth <= 0 || cellDepth <= 0 || m_piece.cellSize <= 0.0f ||
         activeHeights.size() != expectedHeightCount || activeCells.size() != expectedCellCount)
     {
@@ -532,10 +564,12 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
     {
         if (!isInRange(x, z)) return false;
         const NarakuPiece::CellData& cell = activeCells[static_cast<std::size_t>(cellIndex(x, z))];
+
         if (cell.deleted || cell.hole || !cell.walkable || cell.waterDepth == NarakuPiece::WaterDepth::Lake)
         {
             return false;
         }
+
         // height は 高さを保持し、処理結果として呼び出し元へ返す。
         const auto height = [&](int vertexX, int vertexZ)
         {
@@ -556,6 +590,7 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
         if (!isWalkable(x, z)) return;
         // index は インデックスを保持し、配列や一覧の参照位置を指定する。
         const int index = cellIndex(x, z);
+
         if (reachable[static_cast<std::size_t>(index)] != 0u) return;
         reachable[static_cast<std::size_t>(index)] = 1u;
         pending.push({ x, z });
@@ -567,12 +602,14 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
         if (m_piece.edgeCategories.north != NarakuPiece::StageCategory::Blocked) enqueue(x, 0);
         if (m_piece.edgeCategories.south != NarakuPiece::StageCategory::Blocked) enqueue(x, cellDepth - 1);
     }
+
     // zがcellDepth未満の範囲を順に処理する。各回で enqueueを処理する。
     for (int z = 0; z < cellDepth; ++z)
     {
         if (m_piece.edgeCategories.west != NarakuPiece::StageCategory::Blocked) enqueue(0, z);
         if (m_piece.edgeCategories.east != NarakuPiece::StageCategory::Blocked) enqueue(cellWidth - 1, z);
     }
+
     if (m_piece.startReturnCandidate.enabled)
         enqueue(m_piece.startReturnCandidate.cell.x, m_piece.startReturnCandidate.cell.z);
     if (m_piece.layerTransition.ropePointEnabled)
@@ -598,6 +635,7 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
             // current は front から取得した 現在。後続処理を続けられるか判定するために使う。
             const CellSelection current = queue.front();
             queue.pop();
+
             // directionが4未満の範囲を順に処理する。各回で enqueueを処理する。
             for (int direction = 0; direction < 4; ++direction)
                 enqueue(current.x + kNeighborX[direction], current.z + kNeighborZ[direction]);
@@ -615,24 +653,30 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
     // isolatedVisitedを用意する。
     // isolatedVisited は isolatedVisitedを保持し、条件を満たすか判定するために使う。
     std::vector<unsigned char> isolatedVisited(expectedCellCount, 0u);
+
     // zがcellDepth未満の範囲を順に処理する。各回で pushを処理する。isolatedVisited[static_cast<std::size_t>(startIndex)]を更新する。
-    for (/* z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int z = 0; z < cellDepth; ++z)
+    // z は Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int z = 0; z < cellDepth; ++z)
     {
         // xがcellWidth未満の範囲を順に処理する。各回で pushを処理する。isolatedVisited[static_cast<std::size_t>(startIndex)]を更新する。
-        for (/* x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int x = 0; x < cellWidth; ++x)
+        // x は X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int x = 0; x < cellWidth; ++x)
         {
             // startIndex は 開始 インデックスを保持し、配列や一覧の参照位置を指定する。
             const int startIndex = cellIndex(x, z);
+
             if (!isWalkable(x, z) || reachable[static_cast<std::size_t>(startIndex)] != 0u ||
                 isolatedVisited[static_cast<std::size_t>(startIndex)] != 0u)
             {
                 continue;
             }
+
             ++result.regionCount;
             // isolatedPending は isolatedPendingを保持し、条件を満たすか判定するために使う。
             std::queue<CellSelection> isolatedPending;
             isolatedPending.push({ x, z });
             isolatedVisited[static_cast<std::size_t>(startIndex)] = 1u;
+
             // 条件 (!isolatedPending.empty()) を満たす間繰り返す。各回で popを処理する。push_backを処理する。
             while (!isolatedPending.empty())
             {
@@ -640,6 +684,7 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
                 const CellSelection current = isolatedPending.front();
                 isolatedPending.pop();
                 result.cells.push_back(current);
+
                 // directionが4未満の範囲を順に処理する。各回で isolatedVisited[static_cast<std::size_t>(nextIndex)]を更新する。pushを処理する。
                 for (int direction = 0; direction < 4; ++direction)
                 {
@@ -647,9 +692,11 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
                     const int nextX = current.x + kNeighborX[direction];
                     // nextZ は 次 Z座標を保持し、条件を満たすか判定するために使う。
                     const int nextZ = current.z + kNeighborZ[direction];
+
                     if (!isWalkable(nextX, nextZ)) continue;
                     // nextIndex は 次 インデックスを保持し、配列や一覧の参照位置を指定する。
                     const int nextIndex = cellIndex(nextX, nextZ);
+
                     if (reachable[static_cast<std::size_t>(nextIndex)] != 0u ||
                         isolatedVisited[static_cast<std::size_t>(nextIndex)] != 0u) continue;
                     isolatedVisited[static_cast<std::size_t>(nextIndex)] = 1u;
@@ -658,6 +705,7 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
             }
         }
     }
+
     return result;
 }
 
@@ -665,6 +713,7 @@ SceneNarakuPieceEditor::FindUnreachableWalkableRegions() const
 void SceneNarakuPieceEditor::SelectUnreachableWalkableCells()
 {
     EDITOR_PROFILE_FUNCTION();
+
     if (m_unreachableWalkableCells.empty()) return;
     m_selectedCells = m_unreachableWalkableCells;
     m_selectedCellX = m_selectedCells.front().x;
@@ -678,14 +727,18 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
 {
     EDITOR_PROFILE_FUNCTION();
     m_validationIssues = NarakuPiece::ValidatePieceData(m_piece);
+
     // cellZがm_piece.gridDepth - 1未満の範囲を順に処理する。各回で issue.severityを更新する。issue.messageを更新する。
-    for (/* cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
+    // cellZ は セル Z座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int cellZ = 0; cellZ < m_piece.gridDepth - 1; ++cellZ)
     {
         // cellXがm_piece.gridWidth - 1未満の範囲を順に処理する。各回で issue.severityを更新する。issue.messageを更新する。
-        for (/* cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
+        // cellX は セル X座標を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int cellX = 0; cellX < m_piece.gridWidth - 1; ++cellX)
         {
             // cell は GetCellData から取得した セル。後続処理を続けられるか判定するために使う。
             const NarakuPiece::CellData* const cell = GetCellData(cellX, cellZ);
+
             if (cell == nullptr || cell->waterDepth == NarakuPiece::WaterDepth::None) continue;
 
             // has 採掘 地点を用意する。
@@ -715,6 +768,7 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
             m_validationIssues.push_back(issue);
         }
     }
+
     // 対象コレクションの各要素を順に処理します。
     for (const NarakuPiece::EnvironmentObjectData& object : m_piece.environmentObjects)
     {
@@ -736,10 +790,12 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
     const int cellDepth = m_piece.gridDepth - 1;
     // cellCount は セル 件数を保持し、処理結果として呼び出し元へ返す。
     const int cellCount = std::max(0, cellWidth * cellDepth);
+
     if (cellCount > 0)
     {
         // floorIds は 床 Idsを保持し、処理結果として呼び出し元へ返す。
         std::vector<int> floorIds{ 0 };
+
         // m_piece.additionalFloorLayersの要素数分を順に処理する。各回で push_backを処理する。
         for (const NarakuPiece::FloorLayerData& floor : m_piece.additionalFloorLayers) floorIds.push_back(floor.id);
         // floorOrdinal は 床 Ordinalを保持し、関連する処理で状態や値を参照するために使う。
@@ -758,8 +814,10 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
             if (x < 0 || z < 0 || x >= cellWidth || z >= cellDepth) return false;
             // cells は GetFloorCells から取得した cells。後続処理を続けられるか判定するために使う。
             const std::vector<NarakuPiece::CellData>* cells = GetFloorCells(floorId);
+
             if (cells == nullptr) return false;
             const NarakuPiece::CellData& cell = (*cells)[static_cast<size_t>(z * cellWidth + x)];
+
             if (cell.deleted || cell.hole || !cell.walkable || cell.waterDepth == NarakuPiece::WaterDepth::Lake)
                 return false;
             return NarakuMap::CalculateMaximumSlopeDegrees(
@@ -769,6 +827,7 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
         };
         // links は linksの一覧。対応する要素を取り出すときや順番に処理するときに使う。
         std::vector<std::vector<int>> links(static_cast<size_t>(floorIds.size() * cellCount));
+
         // ordinalがstatic_cast<int>(floorIds.size())未満の範囲を順に処理する。各回で push_backを処理する。
         for (int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
         {
@@ -783,6 +842,7 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
                     const int current = nodeIndex(ordinal, x, z);
                     static const int dx[] = { 0, 1, 0, -1 };
                     static const int dz[] = { -1, 0, 1, 0 };
+
                     // directionが4未満の範囲を順に処理する。各回で push_backを処理する。
                     for (int direction = 0; direction < 4; ++direction)
                     {
@@ -790,12 +850,14 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
                         const int nx = x + dx[direction];
                         // nz は nzを保持し、条件を満たすか判定するために使う。
                         const int nz = z + dz[direction];
+
                         if (traversable(floorIds[ordinal], nx, nz))
                             links[static_cast<size_t>(current)].push_back(nodeIndex(ordinal, nx, nz));
                     }
                 }
             }
         }
+
         // m_piece.floorConnectionsの要素数分を順に処理する。各回で push_backを処理する。
         for (const NarakuPiece::FloorConnectionData& connection : m_piece.floorConnections)
         {
@@ -803,6 +865,7 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
             const int fromOrdinal = floorOrdinal(connection.fromFloorLayerId);
             // toOrdinal は floorOrdinal から取得した toOrdinal。後続処理を続けられるか判定するために使う。
             const int toOrdinal = floorOrdinal(connection.toFloorLayerId);
+
             if (fromOrdinal < 0 || toOrdinal < 0 ||
                 !traversable(connection.fromFloorLayerId, connection.fromCell.x, connection.fromCell.z) ||
                 !traversable(connection.toFloorLayerId, connection.toCell.x, connection.toCell.z)) continue;
@@ -826,22 +889,26 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
             if (!traversable(floorIds[ordinal], x, z)) return;
             // index は インデックスを保持し、配列や一覧の参照位置を指定する。
             const int index = nodeIndex(ordinal, x, z);
+
             if (reached[static_cast<size_t>(index)] != 0u) return;
             reached[static_cast<size_t>(index)] = 1u;
             pending.push(index);
         };
+
         // xがcellWidth未満の範囲を順に処理する。各回で enqueueを処理する。
         for (int x = 0; x < cellWidth; ++x)
         {
             if (m_piece.edgeCategories.north != NarakuPiece::StageCategory::Blocked) enqueue(0, x, 0);
             if (m_piece.edgeCategories.south != NarakuPiece::StageCategory::Blocked) enqueue(0, x, cellDepth - 1);
         }
+
         // zがcellDepth未満の範囲を順に処理する。各回で enqueueを処理する。
         for (int z = 0; z < cellDepth; ++z)
         {
             if (m_piece.edgeCategories.west != NarakuPiece::StageCategory::Blocked) enqueue(0, 0, z);
             if (m_piece.edgeCategories.east != NarakuPiece::StageCategory::Blocked) enqueue(0, cellWidth - 1, z);
         }
+
         if (m_piece.startReturnCandidate.enabled)
             enqueue(0, m_piece.startReturnCandidate.cell.x, m_piece.startReturnCandidate.cell.z);
         if (pending.empty())
@@ -857,6 +924,7 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
             // current は 現在を保持し、配列や一覧の参照位置を指定する。
             const int current = pending.front();
             pending.pop();
+
             // links[static_cast<size_t>(current)]の要素数分を順に処理する。各回で reached[static_cast<size_t>(next)]を更新する。pushを処理する。
             for (int next : links[static_cast<size_t>(current)])
             {
@@ -865,11 +933,14 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
                 pending.push(next);
             }
         }
+
         // ordinalがstatic_cast<int>(floorIds.size())未満の範囲を順に処理する。各回で issue.severityを更新する。issue.messageを更新する。
-        for (/* ordinal は ordinalを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
+        // ordinal は ordinalを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int ordinal = 0; ordinal < static_cast<int>(floorIds.size()); ++ordinal)
         {
             // unreachableCount は unreachable 件数を保持し、条件を満たすか判定するために使う。
             int unreachableCount = 0;
+
             // zがcellDepth未満の範囲を順に処理する。
             for (int z = 0; z < cellDepth; ++z)
                 // xがcellWidth未満の範囲を順に処理する。
@@ -887,6 +958,7 @@ void SceneNarakuPieceEditor::RefreshValidationIssues()
             }
         }
     }
+
     m_validationDirty = false;
 }
 
@@ -905,6 +977,7 @@ void SceneNarakuPieceEditor::MarkPieceDirty()
     const bool wasDirty = m_isPieceDirty;
     m_isPieceDirty = true;
     InvalidateValidationState();
+
     // 条件に該当する場合は、`UpdateMainWindowTitle` の処理を実行します。
     if (!wasDirty)
     {
@@ -919,6 +992,7 @@ void SceneNarakuPieceEditor::MarkPieceClean()
     // wasDirty は wasDirtyのフラグ。条件分岐の切り替えに使う。
     const bool wasDirty = m_isPieceDirty;
     m_isPieceDirty = false;
+
     // 条件に該当する場合は、`UpdateMainWindowTitle` の処理を実行します。
     if (wasDirty)
     {
@@ -937,6 +1011,7 @@ void SceneNarakuPieceEditor::SetMessage(const std::string& message)
 std::wstring SceneNarakuPieceEditor::Utf8ToWide(const std::string& text) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (text.empty())
     {
@@ -946,17 +1021,20 @@ std::wstring SceneNarakuPieceEditor::Utf8ToWide(const std::string& text) const
     // lengthを用意する。
     // length は MultiByteToWideChar から取得した 長さ。後続処理を続けられるか判定するために使う。
     const int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+
     // 条件に該当する場合は、後続処理に必要な値を準備します。
     if (length <= 0)
     {
         // fallback は fallbackを保持し、処理結果として呼び出し元へ返す。
         std::wstring fallback;
         fallback.reserve(text.size());
+
         // 対象コレクションの各要素を順に処理します。
         for (unsigned char ch : text)
         {
             fallback.push_back(static_cast<wchar_t>(ch));
         }
+
         return fallback;
     }
 
@@ -964,11 +1042,13 @@ std::wstring SceneNarakuPieceEditor::Utf8ToWide(const std::string& text) const
     // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
     std::wstring result(static_cast<size_t>(length), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, &result[0], length);
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (!result.empty())
     {
         result.pop_back();
     }
+
     return result;
 }
 
@@ -976,6 +1056,7 @@ std::wstring SceneNarakuPieceEditor::Utf8ToWide(const std::string& text) const
 std::string SceneNarakuPieceEditor::WideToUtf8(const std::wstring& text) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (text.empty())
     {
@@ -985,17 +1066,20 @@ std::string SceneNarakuPieceEditor::WideToUtf8(const std::wstring& text) const
     // lengthを用意する。
     // length は WideCharToMultiByte から取得した 長さ。後続処理を続けられるか判定するために使う。
     const int length = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+
     // 条件に該当する場合は、後続処理に必要な値を準備します。
     if (length <= 0)
     {
         // fallback は fallbackを保持し、処理結果として呼び出し元へ返す。
         std::string fallback;
         fallback.reserve(text.size());
+
         // 対象コレクションの各要素を順に処理します。
         for (wchar_t ch : text)
         {
             fallback.push_back((ch >= 0 && ch <= 0x7f) ? static_cast<char>(ch) : '?');
         }
+
         return fallback;
     }
 
@@ -1003,10 +1087,12 @@ std::string SceneNarakuPieceEditor::WideToUtf8(const std::wstring& text) const
     // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
     std::string result(static_cast<size_t>(length), '\0');
     WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, &result[0], length, nullptr, nullptr);
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (!result.empty())
     {
         result.pop_back();
     }
+
     return result;
 }

@@ -15,6 +15,7 @@ void NarakuPieceEditorHistory::Push(const Snapshot& snapshot)
 bool NarakuPieceEditorHistory::TryUndo(const Snapshot& currentSnapshot, Snapshot& outSnapshot)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // Undo対象が無い場合は現在状態を変更しません。
     if (m_undoStack.empty())
     {
@@ -33,6 +34,7 @@ bool NarakuPieceEditorHistory::TryUndo(const Snapshot& currentSnapshot, Snapshot
 bool NarakuPieceEditorHistory::TryRedo(const Snapshot& currentSnapshot, Snapshot& outSnapshot)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // Redo対象が無い場合は現在状態を変更しません。
     if (m_redoStack.empty())
     {
@@ -87,6 +89,7 @@ size_t NarakuPieceEditorHistory::GetRedoCount() const
 void NarakuPieceEditorHistory::Trim(std::vector<Snapshot>& stack)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 保持上限を超えた古い履歴だけを先頭から破棄します。
     if (stack.size() <= kMaximumHistoryCount)
     {

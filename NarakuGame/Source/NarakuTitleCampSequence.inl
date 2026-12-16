@@ -44,6 +44,7 @@
 
         ReturnPath()
         {
+            // 帰還の終点で、次の周回の冒頭へ進行方向と速度をつなぐ。
             const auto exitVelocity = OpeningVelocity();
             exitSpeed = XMVectorGetX(XMVector3Length(exitVelocity));
             XMStoreFloat3(&tangents[Segments], XMVector3Normalize(exitVelocity) * 42.0f);
@@ -63,7 +64,7 @@
             constexpr float brakeStart = duration - braking;
             const float length = distances[Segments * SamplesPerSegment];
             const float cruise = (length - exitSpeed * braking / 2) / (duration - (acceleration + braking) / 2);
-            // 時間から移動距離を求め、曲線は弧長でサンプリングする。
+            // 加速・巡航・減速で進む距離を積算し、弧長表を引いてカーブの位置に戻す。
             float distance;
             if (elapsed < acceleration)
                 distance = cruise * elapsed * elapsed / (2 * acceleration);
@@ -202,6 +203,7 @@
         const float penetration = rear.radius + front.radius - (rear.z - front.z);
         const float closingSpeed = front.speed - rear.speed;
         if (penetration < 0 || closingSpeed <= 0) return false;
+        // 両方の石に逆向きの力積を与えて運動量を保存し、反発係数で跳ね返りを抑える。
         constexpr float restitution = 0.65f;
         const float inverseRear = 1.0f / rear.mass, inverseFront = 1.0f / front.mass;
         const float impulse = (1.0f + restitution) * closingSpeed / (inverseRear + inverseFront);
@@ -214,6 +216,7 @@
 
     void UpdateCampSequence()
     {
+        // カメラの時刻まで固定刻みで進め、衝突と着水の時刻をフレーム間隔に依存させない。
         const int target = static_cast<int>((std::max)(0.0, (std::min)(time - CampStart, 4.0)) / CampStep);
         if (target == 0 || target < campTicks)
             ResetCampSequence();
@@ -334,6 +337,7 @@
         depth.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
         depth.StencilEnable = TRUE;
         depth.StencilReadMask = depth.StencilWriteMask = D3D11_DEFAULT_STENCIL_READ_MASK;
+        // 深度テストで隠れた影の体積の表裏を逆向きに数え、ステンシル値が0の床だけに光を足す。
         depth.FrontFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_DECR, D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_ALWAYS};
         depth.BackFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_INCR, D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_ALWAYS};
         if (FAILED(device->CreateDepthStencilState(&depth, &campVolumeDepth))) return false;

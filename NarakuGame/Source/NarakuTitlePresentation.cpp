@@ -334,12 +334,14 @@ NarakuTitlePresentation::~NarakuTitlePresentation() = default;
 // m_impl->timeを更新する。m_impl->effectsTimeを更新する。
 void NarakuTitlePresentation::Update(float deltaSeconds)
 {
+    // カメラ速度は周回だけに適用し、メニューのフェードは実時間で進める。
     const double next = m_impl->time + deltaSeconds * m_impl->cameraSpeed;
     if (m_impl->introComplete)
         m_impl->entranceTime = (std::min)(TitleRevealSeconds, m_impl->entranceTime + deltaSeconds);
     else if (next >= TitleLoopSeconds)
     {
         m_impl->introComplete = true;
+        // 周回の境界をまたいだフレームでは、境界を越えた分だけフェードを進める。
         m_impl->entranceTime = (std::min)(TitleRevealSeconds,
             static_cast<float>((next - TitleLoopSeconds) / m_impl->cameraSpeed));
     }
@@ -401,7 +403,7 @@ ImVec4 NarakuTitlePresentation::Draw(ImDrawList* draw, const ImVec2& origin, con
             ImVec2(x-w*0.5f,y-h*0.5f), ImVec2(x+w*0.5f,y+h*0.5f), ImVec2(0,0), ImVec2(1,1),
             IM_COL32(255,255,255,static_cast<int>(alpha*255)));
     };
-    // t は tを保持し、条件を満たすか判定するために使う。
+    // 残り距離を3乗し、ロゴが定位置に近づくほどゆっくり降りるようにする。
     const float remaining = 1.0f - p;
     const float drop = height * 0.14f * remaining * remaining * remaining;
     // floatY は float Y座標を保持し、drawImage に渡すときに使う。

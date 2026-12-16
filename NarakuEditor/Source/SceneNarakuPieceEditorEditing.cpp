@@ -94,6 +94,7 @@ float SceneNarakuPieceEditor::GetHeight(int x, int z) const
     const int index = GetHeightIndex(x, z);
     // 条件に該当する場合は、現在の処理をここで終了します。
     const std::vector<float>& heights = GetActiveFloorHeights();
+
     if (index < 0 || index >= static_cast<int>(heights.size()))
     {
         return 0.0f;
@@ -107,6 +108,7 @@ float SceneNarakuPieceEditor::GetHeight(int x, int z) const
 void SceneNarakuPieceEditor::SetHeight(int x, int z, float height)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidVertex(x, z))
     {
@@ -118,6 +120,7 @@ void SceneNarakuPieceEditor::SetHeight(int x, int z, float height)
     const int index = GetHeightIndex(x, z);
     // 条件に該当する場合は、現在の処理をここで終了します。
     std::vector<float>& heights = GetActiveFloorHeights();
+
     if (index < 0 || index >= static_cast<int>(heights.size()))
     {
         return;
@@ -170,11 +173,13 @@ float SceneNarakuPieceEditor::GetFloorHeight(int floorLayerId, int x, int z) con
     const std::vector<float>* heights = GetFloorHeights(floorLayerId);
     // index は インデックスを保持し、配列や一覧の参照位置を指定する。
     const int index = GetHeightIndex(x, z);
+
     if (heights == nullptr || index < 0 || index >= static_cast<int>(heights->size())) return 0.0f;
     return GetFloorBaseHeight(floorLayerId) + (*heights)[static_cast<size_t>(index)];
 }
 
-// Walk 床 Connection Geometry Validに該当するか判定する。
+// 別の床へ歩いて渡れるかを頂点の高さで判定する。
+// 同じセルなら四隅、隣接セルなら境界の両端を比較し、最大差が許容範囲に収まるかを返す。
 bool SceneNarakuPieceEditor::IsWalkFloorConnectionGeometryValid(
     const NarakuPiece::FloorConnectionData& connection,
     float* outMaximumHeightDifference) const
@@ -183,15 +188,15 @@ bool SceneNarakuPieceEditor::IsWalkFloorConnectionGeometryValid(
     if (connection.type != NarakuPiece::FloorConnectionType::Walk) return true;
     if (connection.fromFloorLayerId == connection.toFloorLayerId) return false;
 
-    // deltaXを用意する。
-    // deltaX は 差分 X座標を保持し、条件を満たすか判定するために使う。
+    // XとZのセル差から、同じセル同士か、辺を共有する隣接セルかを調べる。
+    // 斜めや離れたセルには共通辺がないため、歩いて渡る接続として検証できない。
     const int deltaX = connection.toCell.x - connection.fromCell.x;
     // deltaZ は 差分 Z座標を保持し、条件を満たすか判定するために使う。
     const int deltaZ = connection.toCell.z - connection.fromCell.z;
+
     if (std::abs(deltaX) + std::abs(deltaZ) > 1) return false;
 
-    // maximumDifferenceを用意する。
-    // maximumDifference は 最大 Differenceを保持し、処理結果として呼び出し元へ返す。
+    // 比較した頂点のうち一番大きい高さ差を残す。平均では見逃す片側だけの段差もここで検出する。
     float maximumDifference = 0.0f;
     // compareVertex は compare 頂点を保持し、関連する処理で状態や値を参照するために使う。
     const auto compareVertex = [&](int fromX, int fromZ, int toX, int toZ)
@@ -200,6 +205,7 @@ bool SceneNarakuPieceEditor::IsWalkFloorConnectionGeometryValid(
             GetFloorHeight(connection.fromFloorLayerId, fromX, fromZ) -
             GetFloorHeight(connection.toFloorLayerId, toX, toZ)));
     };
+
     if (deltaX == 0 && deltaZ == 0)
     {
         compareVertex(connection.fromCell.x, connection.fromCell.z, connection.toCell.x, connection.toCell.z);
@@ -322,6 +328,7 @@ NarakuPiece::CellData* SceneNarakuPieceEditor::GetCellData(int cellX, int cellZ)
     const int index = GetCellIndex(cellX, cellZ);
     // 条件に該当する場合は、現在の処理をここで終了します。
     std::vector<NarakuPiece::CellData>& cells = GetActiveFloorCells();
+
     if (index < 0 || index >= static_cast<int>(cells.size()))
     {
         return nullptr;
@@ -345,6 +352,7 @@ const NarakuPiece::CellData* SceneNarakuPieceEditor::GetCellData(int cellX, int 
     const int index = GetCellIndex(cellX, cellZ);
     // 条件に該当する場合は、現在の処理をここで終了します。
     const std::vector<NarakuPiece::CellData>& cells = GetActiveFloorCells();
+
     if (index < 0 || index >= static_cast<int>(cells.size()))
     {
         return nullptr;
@@ -390,6 +398,7 @@ bool SceneNarakuPieceEditor::CanChangeFishingCellWaterDepth(
         outMessage = u8"釣り地点の岸は陸地または溜りである必要があるため、水場属性を変更できません";
         return false;
     }
+
     if (IsFishingPointWaterCell(cellX, cellZ) &&
         waterDepth != NarakuPiece::WaterDepth::Pond &&
         waterDepth != NarakuPiece::WaterDepth::Lake)
@@ -397,6 +406,7 @@ bool SceneNarakuPieceEditor::CanChangeFishingCellWaterDepth(
         outMessage = u8"釣り地点の対象水面は池または湖である必要があるため、水場属性を変更できません";
         return false;
     }
+
     return true;
 }
 
@@ -404,10 +414,12 @@ bool SceneNarakuPieceEditor::CanChangeFishingCellWaterDepth(
 int SceneNarakuPieceEditor::FindMiningPointIndexByCell(int cellX, int cellZ) const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 指定した範囲を順に走査し、対象要素を処理します。
     for (size_t index = 0; index < m_piece.miningPoints.size(); ++index)
     {
         const NarakuPiece::MiningPointData& point = m_piece.miningPoints[index];
+
         // 条件に該当する場合は、現在の処理をここで終了します。
         if (point.floorLayerId == GetActiveFloorLayerId() &&
             point.cell.x == cellX && point.cell.z == cellZ)
@@ -426,11 +438,13 @@ std::string SceneNarakuPieceEditor::GenerateMiningPointId() const
     EDITOR_PROFILE_FUNCTION();
     // maxNumber は 最大 Numberを保持し、snprintf に渡すときに使う。
     int maxNumber = 0;
+
     // 対象コレクションの各要素を順に処理します。
     for (const NarakuPiece::MiningPointData& point : m_piece.miningPoints)
     {
         // number は numberを保持し、条件を満たすか判定するために使う。
         int number = 0;
+
         // 条件に該当する場合は、`maxNumber` の状態を更新します。
         if (sscanf_s(point.id.c_str(), "mining_%d", &number) == 1)
         {
@@ -450,13 +464,16 @@ std::string SceneNarakuPieceEditor::GenerateFishingPointId() const
 {
     // maxNumber は 最大 Numberを保持し、snprintf に渡すときに使う。
     int maxNumber = 0;
+
     // m_piece.fishingPointsの要素数分を順に処理する。各回で 最大 Numberを更新する。
     for (const NarakuPiece::FishingPointData& point : m_piece.fishingPoints)
     {
         // number は numberを保持し、条件を満たすか判定するために使う。
         int number = 0;
+
         if (sscanf_s(point.id.c_str(), "fishing_%d", &number) == 1) maxNumber = std::max(maxNumber, number);
     }
+
     // buffer は バッファを保持し、処理結果として呼び出し元へ返す。
     char buffer[32] = {};
     std::snprintf(buffer, sizeof(buffer), "fishing_%02d", maxNumber + 1);
@@ -491,6 +508,7 @@ void SceneNarakuPieceEditor::ClearGridObjectSelection()
 void SceneNarakuPieceEditor::SelectMiningPoint(int index)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`ClearGridObjectSelection` の処理を実行します。
     if (index < 0 || index >= static_cast<int>(m_piece.miningPoints.size()))
     {
@@ -512,6 +530,7 @@ void SceneNarakuPieceEditor::SelectFishingPoint(int index)
         ClearGridObjectSelection();
         return;
     }
+
     m_selectedGridObjectKind = GridObjectKind::FishingPoint;
     m_selectedFishingPointIndex = index;
     m_selectedMiningPointIndex = -1;
@@ -541,6 +560,7 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
     EDITOR_PROFILE_FUNCTION();
     // cellData は GetCellData から取得した セル データ。後続処理を続けられるか判定するために使う。
     const NarakuPiece::CellData* const cellData = GetCellData(cellX, cellZ);
+
     // 条件に該当する場合は、`outMessage` の状態を更新します。
     if (cellData == nullptr)
     {
@@ -616,6 +636,7 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
         tool == GridObjectTool::HoleRope;
     // cellAttributeTool は セル Attribute Toolのフラグ。条件分岐の切り替えに使う。
     const bool cellAttributeTool = tool == GridObjectTool::Water;
+
     // 条件に該当する場合は、`outMessage` の状態を更新します。
     if (!ropeTool && !cellAttributeTool && HasEnvironmentObjectAt(cellX, cellZ))
     {
@@ -640,12 +661,14 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
             outMessage = u8"釣り地点と同じセルには配置できません";
             return false;
         }
+
         // 条件に該当する場合は、`outMessage` の状態を更新します。
         if (!cellData->miningAllowed)
         {
             outMessage = u8"このセルには採掘ポイントを配置できません";
             return false;
         }
+
         return true;
 
     case GridObjectTool::RopeTop:
@@ -656,6 +679,7 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
             outMessage = u8"このセルにはロープを配置できません";
             return false;
         }
+
         return true;
 
     case GridObjectTool::StartReturn:
@@ -665,6 +689,7 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
             outMessage = u8"このセルには開始・帰還地点を配置できません";
             return false;
         }
+
         return true;
 
     case GridObjectTool::LayerRopePoint:
@@ -674,12 +699,14 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
             outMessage = u8"先に層間口役割を設定してください";
             return false;
         }
+
         // 条件に該当する場合は、`outMessage` の状態を更新します。
         if (!cellData->ropeAllowed)
         {
             outMessage = u8"このセルには層間口ロープを配置できません";
             return false;
         }
+
         return true;
 
     case GridObjectTool::LayerLoadPoint:
@@ -689,12 +716,14 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
             outMessage = u8"ロード地点は層出口にだけ配置できます";
             return false;
         }
+
         // 条件に該当する場合は、`outMessage` の状態を更新します。
         if (!cellData->walkable)
         {
             outMessage = u8"歩行不可セルにはロード地点を配置できません";
             return false;
         }
+
         return true;
 
     case GridObjectTool::HoleRope:
@@ -704,17 +733,21 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
             outMessage = u8"下層には穴用ロープを配置できません";
             return false;
         }
+
         // dx は dxを保持し、GetCellData に渡すときに使う。
         static const int dx[] = { 0, 1, 0, -1 };
         // dz は dzを保持し、GetCellData に渡すときに使う。
         static const int dz[] = { -1, 0, 1, 0 };
+
         // directionが4未満の範囲を順に処理する。
         for (int direction = 0; direction < 4; ++direction)
         {
             // adjacent は GetCellData から取得した adjacent。後続処理を続けられるか判定するために使う。
             const NarakuPiece::CellData* adjacent = GetCellData(cellX + dx[direction], cellZ + dz[direction]);
+
             if (adjacent != nullptr && adjacent->hole) return true;
         }
+
         outMessage = u8"穴用ロープは段階穴に隣接する通常セルへ配置してください";
         return false;
     }
@@ -726,23 +759,28 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
             outMessage = u8"採掘ポイントと同じセルには配置できません";
             return false;
         }
+
         if (!cellData->walkable)
         {
             outMessage = u8"釣り地点は歩行可能な岸セルへ配置してください";
             return false;
         }
+
         // dx は dxを保持し、GetCellData に渡すときに使う。
         static const int dx[] = { 1, -1, 0, 0 };
         // dz は dzを保持し、GetCellData に渡すときに使う。
         static const int dz[] = { 0, 0, 1, -1 };
+
         // iが4未満の範囲を順に処理する。
         for (int i = 0; i < 4; ++i)
         {
             // water は GetCellData から取得した water。後続処理を続けられるか判定するために使う。
             const NarakuPiece::CellData* water = GetCellData(cellX + dx[i], cellZ + dz[i]);
+
             if (water && (water->waterDepth == NarakuPiece::WaterDepth::Pond ||
                 water->waterDepth == NarakuPiece::WaterDepth::Lake)) return true;
         }
+
         outMessage = u8"隣接する池または湖がありません";
         return false;
     }
@@ -760,6 +798,7 @@ bool SceneNarakuPieceEditor::CanPlaceGridObject(GridObjectTool tool, int cellX, 
 bool SceneNarakuPieceEditor::DeleteSelectedGridObject()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 値の種類に対応する処理を選択します。
     switch (m_selectedGridObjectKind)
     {
@@ -769,6 +808,7 @@ bool SceneNarakuPieceEditor::DeleteSelectedGridObject()
         {
             return false;
         }
+
         PushUndoSnapshot();
         m_piece.miningPoints.erase(m_piece.miningPoints.begin() + m_selectedMiningPointIndex);
         ClearGridObjectSelection();
@@ -792,6 +832,7 @@ bool SceneNarakuPieceEditor::DeleteSelectedGridObject()
         {
             return false;
         }
+
         PushUndoSnapshot();
         m_piece.rope.enabled = false;
         MarkPieceDirty();
@@ -803,6 +844,7 @@ bool SceneNarakuPieceEditor::DeleteSelectedGridObject()
         {
             return false;
         }
+
         PushUndoSnapshot();
         m_piece.holeRope = {};
         ClearGridObjectSelection();
@@ -816,6 +858,7 @@ bool SceneNarakuPieceEditor::DeleteSelectedGridObject()
         {
             return false;
         }
+
         PushUndoSnapshot();
         m_piece.startReturnCandidate.enabled = false;
         MarkPieceDirty();
@@ -878,6 +921,7 @@ bool SceneNarakuPieceEditor::IsCellSelected(int cellX, int cellZ) const
 void SceneNarakuPieceEditor::SelectSingleVertex(int x, int z)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidVertex(x, z))
     {
@@ -895,6 +939,7 @@ void SceneNarakuPieceEditor::SelectSingleVertex(int x, int z)
 void SceneNarakuPieceEditor::AddSelectedVertex(int x, int z)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidVertex(x, z) || IsVertexSelected(x, z))
     {
@@ -909,6 +954,7 @@ void SceneNarakuPieceEditor::AddSelectedVertex(int x, int z)
 void SceneNarakuPieceEditor::ToggleSelectedVertex(int x, int z)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidVertex(x, z))
     {
@@ -950,6 +996,7 @@ void SceneNarakuPieceEditor::ToggleSelectedVertex(int x, int z)
 void SceneNarakuPieceEditor::SelectSingleCell(int cellX, int cellZ)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidCell(cellX, cellZ))
     {
@@ -967,6 +1014,7 @@ void SceneNarakuPieceEditor::SelectSingleCell(int cellX, int cellZ)
 void SceneNarakuPieceEditor::AddSelectedCell(int cellX, int cellZ)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidCell(cellX, cellZ) || IsCellSelected(cellX, cellZ))
     {
@@ -981,6 +1029,7 @@ void SceneNarakuPieceEditor::AddSelectedCell(int cellX, int cellZ)
 void SceneNarakuPieceEditor::ToggleSelectedCell(int cellX, int cellZ)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidCell(cellX, cellZ))
     {
@@ -1005,6 +1054,7 @@ void SceneNarakuPieceEditor::ToggleSelectedCell(int cellX, int cellZ)
         {
             return;
         }
+
         m_selectedCells.erase(it);
     }
     else
@@ -1020,6 +1070,7 @@ void SceneNarakuPieceEditor::ToggleSelectedCell(int cellX, int cellZ)
 void SceneNarakuPieceEditor::SelectCellFromInput(int cellX, int cellZ, bool ctrlPressed, bool shiftPressed)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidCell(cellX, cellZ))
     {
@@ -1053,6 +1104,7 @@ void SceneNarakuPieceEditor::SelectCellFromInput(int cellX, int cellZ, bool ctrl
 void SceneNarakuPieceEditor::SelectVertexFromInput(int x, int z, bool ctrlPressed, bool shiftPressed)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidVertex(x, z))
     {
@@ -1086,6 +1138,7 @@ void SceneNarakuPieceEditor::SelectVertexFromInput(int x, int z, bool ctrlPresse
 void SceneNarakuPieceEditor::DrawSelectionRectangle() const
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!m_dragSelecting || !m_selectionDragActive)
     {
@@ -1145,6 +1198,7 @@ std::vector<SceneNarakuPieceEditor::VertexSelection> SceneNarakuPieceEditor::Col
         {
             // screen は screenを保持し、条件を満たすか判定するために使う。
             XMFLOAT2 screen = {};
+
             // 条件に該当する場合は、その要素を処理対象から除外します。
             if (!ProjectWorldToScreen(GetVertexWorldPosition(x, z), screen))
             {
@@ -1189,16 +1243,19 @@ std::vector<SceneNarakuPieceEditor::CellSelection> SceneNarakuPieceEditor::Colle
         {
             // screen は screenを保持し、条件を満たすか判定するために使う。
             XMFLOAT2 screen = {};
+
             // 条件に該当する場合は、その要素を処理対象から除外します。
             if (!ProjectWorldToScreen(GetCellWorldPosition(x, z), screen))
             {
                 continue;
             }
+
             // 条件に該当する場合は、その要素を処理対象から除外します。
             if (screen.x < minX || screen.x > maxX || screen.y < minY || screen.y > maxY)
             {
                 continue;
             }
+
             cells.push_back({ x, z });
         }
     }
@@ -1211,6 +1268,7 @@ std::vector<SceneNarakuPieceEditor::CellSelection> SceneNarakuPieceEditor::Colle
 void SceneNarakuPieceEditor::ApplyRectangleSelection(const std::vector<VertexSelection>& vertices, bool ctrlPressed, bool shiftPressed)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (vertices.empty())
     {
@@ -1254,6 +1312,7 @@ void SceneNarakuPieceEditor::ApplyRectangleSelection(const std::vector<VertexSel
 void SceneNarakuPieceEditor::ApplyCellRectangleSelection(const std::vector<CellSelection>& cells, bool ctrlPressed, bool shiftPressed)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (cells.empty())
     {
@@ -1297,6 +1356,7 @@ void SceneNarakuPieceEditor::ApplyCellRectangleSelection(const std::vector<CellS
 void SceneNarakuPieceEditor::KeepOnlyActiveVertexSelected()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!IsValidVertex(m_selectedX, m_selectedZ))
     {
@@ -1312,6 +1372,7 @@ void SceneNarakuPieceEditor::KeepOnlyActiveVertexSelected()
 void SceneNarakuPieceEditor::EnsureSelectionNotEmpty()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`m_selectedX` の状態を更新します。
     if (!IsValidVertex(m_selectedX, m_selectedZ))
     {
@@ -1323,6 +1384,7 @@ void SceneNarakuPieceEditor::EnsureSelectionNotEmpty()
     // validSelections は 有効 Selectionsを保持し、any_of に渡すときに使う。
     std::vector<VertexSelection> validSelections;
     validSelections.reserve(m_selectedVertices.size());
+
     // 対象コレクションの各要素を順に処理します。
     for (const VertexSelection& selection : m_selectedVertices)
     {
@@ -1350,6 +1412,7 @@ void SceneNarakuPieceEditor::EnsureSelectionNotEmpty()
 
     // 選択済み 頂点一覧を更新する。
     m_selectedVertices = std::move(validSelections);
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (m_selectedVertices.empty())
     {
@@ -1369,6 +1432,7 @@ void SceneNarakuPieceEditor::EnsureSelectionNotEmpty()
 void SceneNarakuPieceEditor::ApplyHeightDeltaToSelectedVertices(float delta)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (std::fabs(delta) <= 0.0f)
     {
@@ -1386,6 +1450,7 @@ void SceneNarakuPieceEditor::ApplyHeightDeltaToSelectedVertices(float delta)
 void SceneNarakuPieceEditor::SetSelectedVerticesHeight(float height)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 選択中の全頂点を同じ高さへ揃えます。
     for (const VertexSelection& selection : m_selectedVertices)
     {
@@ -1407,11 +1472,13 @@ void SceneNarakuPieceEditor::ResetAllVertexHeights()
 {
     EDITOR_PROFILE_FUNCTION();
     PushUndoSnapshot();
+
     // ピース内の全頂点を初期高さへ戻します。
     for (float& height : GetActiveFloorHeights())
     {
         height = 0.0f;
     }
+
     MarkPieceDirty();
     SetMessage(u8"全頂点の高さを0に戻しました");
 }
@@ -1426,6 +1493,7 @@ void SceneNarakuPieceEditor::ApplySelectedCellFlag(
     const bool deletingCell = field == &NarakuPiece::CellData::deleted && value;
     // disablingWalkable は disablingWalkableのフラグ。条件分岐の切り替えに使う。
     const bool disablingWalkable = field == &NarakuPiece::CellData::walkable && !value;
+
     if (deletingCell || disablingWalkable)
     {
         // 選択済み Cellsの要素数分を順に処理する。各回で Messageを設定する。
@@ -1438,6 +1506,7 @@ void SceneNarakuPieceEditor::ApplySelectedCellFlag(
                     : u8"釣り地点の岸セルは歩行不可に変更できません");
                 return;
             }
+
             if (deletingCell && IsFishingPointWaterCell(selection.x, selection.z))
             {
                 SetMessage(u8"釣り地点の対象水面は削除できません");
@@ -1445,18 +1514,22 @@ void SceneNarakuPieceEditor::ApplySelectedCellFlag(
             }
         }
     }
+
     PushUndoSnapshot();
+
     // 選択中の全セルへ指定されたbool属性を反映します。
     for (const CellSelection& selection : m_selectedCells)
     {
         // cell は GetCellData から取得した セル。後続処理を続けられるか判定するために使う。
         NarakuPiece::CellData* const cell = GetCellData(selection.x, selection.z);
+
         // 有効範囲内にあるセルだけを更新します。
         if (cell != nullptr)
         {
             cell->*field = value;
         }
     }
+
     MarkPieceDirty();
 }
 
@@ -1467,17 +1540,20 @@ void SceneNarakuPieceEditor::ApplySelectedCellGroundTextureId(int groundTextureI
     PushUndoSnapshot();
     // normalizedTextureId は normalized テクスチャ IDを保持し、関連する処理で状態や値を参照するために使う。
     const int normalizedTextureId = std::max(0, groundTextureId);
+
     // 選択中の全セルへ正規化済みのテクスチャIDを反映します。
     for (const CellSelection& selection : m_selectedCells)
     {
         // cell は GetCellData から取得した セル。後続処理を続けられるか判定するために使う。
         NarakuPiece::CellData* const cell = GetCellData(selection.x, selection.z);
+
         // 有効範囲内にあるセルだけを更新します。
         if (cell != nullptr)
         {
             cell->groundTextureId = normalizedTextureId;
         }
     }
+
     MarkPieceDirty();
 }
 
@@ -1485,28 +1561,34 @@ void SceneNarakuPieceEditor::ApplySelectedCellGroundTextureId(int groundTextureI
 void SceneNarakuPieceEditor::ApplySelectedCellWaterDepth(NarakuPiece::WaterDepth waterDepth)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 選択済み Cellsの要素数分を順に処理する。各回で Messageを設定する。
     for (const CellSelection& selection : m_selectedCells)
     {
         // changeError は change エラーを保持し、条件を満たすか判定するために使う。
         std::string changeError;
+
         if (!CanChangeFishingCellWaterDepth(selection.x, selection.z, waterDepth, changeError))
         {
             SetMessage(changeError);
             return;
         }
     }
+
     PushUndoSnapshot();
+
     // 選択済み Cellsの要素数分を順に処理する。各回で cell->waterDepthを更新する。
     for (const CellSelection& selection : m_selectedCells)
     {
         // cell は GetCellData から取得した セル。後続処理を続けられるか判定するために使う。
         NarakuPiece::CellData* const cell = GetCellData(selection.x, selection.z);
+
         if (cell != nullptr)
         {
             cell->waterDepth = waterDepth;
         }
     }
+
     MarkPieceDirty();
 }
 
@@ -1514,6 +1596,7 @@ void SceneNarakuPieceEditor::ApplySelectedCellWaterDepth(NarakuPiece::WaterDepth
 void SceneNarakuPieceEditor::EnsureCellSelectionValid()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 条件に該当する場合は、`m_selectedCellX` の状態を更新します。
     if (!IsValidCell(m_selectedCellX, m_selectedCellZ))
     {
@@ -1525,6 +1608,7 @@ void SceneNarakuPieceEditor::EnsureCellSelectionValid()
     // validSelections は 有効 Selectionsを保持し、any_of に渡すときに使う。
     std::vector<CellSelection> validSelections;
     validSelections.reserve(m_selectedCells.size());
+
     // 対象コレクションの各要素を順に処理します。
     for (const CellSelection& selection : m_selectedCells)
     {
@@ -1552,6 +1636,7 @@ void SceneNarakuPieceEditor::EnsureCellSelectionValid()
 
     // 選択済み Cellsを更新する。
     m_selectedCells = std::move(validSelections);
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (m_selectedCells.empty() && IsValidCell(m_selectedCellX, m_selectedCellZ))
     {
@@ -1602,9 +1687,11 @@ void SceneNarakuPieceEditor::RestoreEditorSnapshot(const EditorSnapshot& snapsho
 {
     EDITOR_PROFILE_FUNCTION();
     m_piece = snapshot.piece;
+
     if (m_activeFloorLayer < 0) m_activeFloorLayer = 0;
-    // maxFloorLayer は 最大 床 レイヤーを保持し、条件を満たすか判定するために使う。
+    // maxFloorLayer はこの時点での m_piece.additionalFloorLayers の要素数。要素の選択や反復の上限を決めるために保持する。
     const int maxFloorLayer = static_cast<int>(m_piece.additionalFloorLayers.size());
+
     if (m_activeFloorLayer > maxFloorLayer) m_activeFloorLayer = maxFloorLayer;
     m_selectedX = snapshot.selectedX;
     m_selectedZ = snapshot.selectedZ;
@@ -1621,12 +1708,14 @@ void SceneNarakuPieceEditor::RestoreEditorSnapshot(const EditorSnapshot& snapsho
     m_selectedEnvironmentObjectIndex = snapshot.selectedEnvironmentObjectIndex;
     EnsureSelectionNotEmpty();
     EnsureCellSelectionValid();
+
     // 条件に該当する場合は、対応する編集処理を実行します。
     if (m_selectedGridObjectKind == GridObjectKind::MiningPoint &&
         (m_selectedMiningPointIndex < 0 || m_selectedMiningPointIndex >= static_cast<int>(m_piece.miningPoints.size())))
     {
         ClearGridObjectSelection();
     }
+
     if (m_selectedGridObjectKind == GridObjectKind::FishingPoint &&
         (m_selectedFishingPointIndex < 0 || m_selectedFishingPointIndex >= static_cast<int>(m_piece.fishingPoints.size())))
         ClearGridObjectSelection();
@@ -1636,6 +1725,7 @@ void SceneNarakuPieceEditor::RestoreEditorSnapshot(const EditorSnapshot& snapsho
     {
         m_selectedEnvironmentObjectIndex = -1;
     }
+
     MarkPieceDirty();
     m_heightDragFloatEditing = false;
     m_draggingHeight = false;
@@ -1649,11 +1739,13 @@ void SceneNarakuPieceEditor::UndoEdit()
     EDITOR_PROFILE_FUNCTION();
     // snapshot は snapshotを保持し、条件を満たすか判定するために使う。
     EditorSnapshot snapshot = {};
+
     // 履歴管理クラスがUndo状態を返した場合だけ編集状態へ復元します。
     if (!m_history.TryUndo(CreateEditorSnapshot(), snapshot))
     {
         return;
     }
+
     RestoreEditorSnapshot(snapshot);
     SetMessage(u8"元に戻しました");
 }
@@ -1664,11 +1756,13 @@ void SceneNarakuPieceEditor::RedoEdit()
     EDITOR_PROFILE_FUNCTION();
     // snapshot は snapshotを保持し、条件を満たすか判定するために使う。
     EditorSnapshot snapshot = {};
+
     // 履歴管理クラスがRedo状態を返した場合だけ編集状態へ復元します。
     if (!m_history.TryRedo(CreateEditorSnapshot(), snapshot))
     {
         return;
     }
+
     RestoreEditorSnapshot(snapshot);
     SetMessage(u8"やり直しました");
 }
@@ -1678,6 +1772,7 @@ void SceneNarakuPieceEditor::HandleUndoRedoShortcuts()
 {
     EDITOR_PROFILE_FUNCTION();
     ImGuiIO& io = ImGui::GetIO();
+
     // 条件に該当する場合は、`m_prevUndoShortcutPressed` の状態を更新します。
     if (io.WantTextInput)
     {
@@ -1699,6 +1794,7 @@ void SceneNarakuPieceEditor::HandleUndoRedoShortcuts()
     {
         UndoEdit();
     }
+
     // 条件に該当する場合は、`RedoEdit` の処理を実行します。
     if (IsShortcutTriggered(redoPressed, m_prevRedoShortcutPressed))
     {
@@ -1711,12 +1807,14 @@ void SceneNarakuPieceEditor::HandleUndoRedoShortcuts()
 void SceneNarakuPieceEditor::UpdateHeightEditing()
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 地形の選択単位に対応する入力処理へ委譲します。
     if (m_terrainSelectionMode == TerrainSelectionMode::Cell)
     {
         UpdateCellHeightEditing();
         return;
     }
+
     UpdateVertexHeightEditing();
 }
 
@@ -1724,11 +1822,13 @@ void SceneNarakuPieceEditor::UpdateHeightEditing()
 void SceneNarakuPieceEditor::UpdateHoveredCell(POINT mousePos, bool allowPreviewInput)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // プレビュー内の有効なセルを指している間はホバー座標を保持します。
     if (allowPreviewInput && PickTerrainCell(mousePos, m_hoverCellX, m_hoverCellZ))
     {
         return;
     }
+
     m_hoverCellX = -1;
     m_hoverCellZ = -1;
 }
@@ -1756,11 +1856,13 @@ void SceneNarakuPieceEditor::UpdateCellHeightEditing()
         UpdateCellSelectionDrag(mousePos);
         return;
     }
+
     // プレビュー外のクリックは地形編集へ渡しません。
     if (!allowPreviewInput)
     {
         return;
     }
+
     // ImGui操作中、カメラ操作中、またはクリック開始でない入力を除外します。
     if ((io.WantCaptureMouse && !m_previewImageHovered) || altPressed || !IsMouseLeftTrigger())
     {
@@ -1772,17 +1874,20 @@ void SceneNarakuPieceEditor::UpdateCellHeightEditing()
     int pickedCellX = -1;
     // pickedCellZ は picked セル Z座標を保持し、条件を満たすか判定するために使う。
     int pickedCellZ = -1;
+
     // クリック位置からセルを取得できない場合は選択を変えません。
     if (!PickTerrainCell(mousePos, pickedCellX, pickedCellZ))
     {
         return;
     }
+
     // Shift操作はクリック確定まで範囲選択として追跡します。
     if (shiftPressed)
     {
         BeginSelectionDrag(mousePos, ctrlPressed, true);
         return;
     }
+
     SelectCellFromInput(pickedCellX, pickedCellZ, ctrlPressed, false);
 }
 
@@ -1807,23 +1912,27 @@ void SceneNarakuPieceEditor::UpdateVertexHeightEditing()
     {
         return;
     }
+
     // 継続中の高さドラッグを新しい選択入力より先に処理します。
     if (m_draggingHeight)
     {
         UpdateVertexHeightDrag(altPressed);
         return;
     }
+
     // 継続中の頂点選択ドラッグを通常クリックより先に処理します。
     if (m_dragSelecting)
     {
         UpdateVertexSelectionDrag(mousePos);
         return;
     }
+
     // 新しい選択操作はプレビュー内でだけ開始します。
     if (!allowPreviewInput)
     {
         return;
     }
+
     // ImGui操作中、カメラ操作中、またはクリック開始でない入力を除外します。
     if ((io.WantCaptureMouse && !m_previewImageHovered) || altPressed || !IsMouseLeftTrigger())
     {
@@ -1835,17 +1944,20 @@ void SceneNarakuPieceEditor::UpdateVertexHeightEditing()
     int pickedX = -1;
     // pickedZ は picked Z座標を保持し、条件を満たすか判定するために使う。
     int pickedZ = -1;
+
     // クリック位置から頂点を取得できない場合は選択を変えません。
     if (!PickTerrainVertex(mousePos, pickedX, pickedZ))
     {
         return;
     }
+
     // 修飾キー付き操作はクリック確定まで範囲選択として追跡します。
     if (ctrlPressed || shiftPressed)
     {
         BeginSelectionDrag(mousePos, ctrlPressed, shiftPressed);
         return;
     }
+
     // 既に選択済みの頂点は主選択だけを切り替えます。
     if (IsVertexSelected(pickedX, pickedZ))
     {
@@ -1856,6 +1968,7 @@ void SceneNarakuPieceEditor::UpdateVertexHeightEditing()
     {
         SelectVertexFromInput(pickedX, pickedZ, false, false);
     }
+
     PushUndoSnapshot();
     m_draggingHeight = true;
 }
@@ -1895,6 +2008,7 @@ void SceneNarakuPieceEditor::UpdateSelectionDragActivation()
     const float dragDistanceSq = deltaX * deltaX + deltaY * deltaY;
     // thresholdSq は 閾値 Sqを保持し、条件を満たすか判定するために使う。
     const float thresholdSq = kDragSelectThresholdPx * kDragSelectThresholdPx;
+
     // しきい値以上移動した操作だけを矩形選択として扱います。
     if (!m_selectionDragActive && dragDistanceSq >= thresholdSq)
     {
@@ -1908,11 +2022,13 @@ void SceneNarakuPieceEditor::UpdateCellSelectionDrag(POINT mousePos)
     EDITOR_PROFILE_FUNCTION();
     m_selectionDragCurrent = mousePos;
     UpdateSelectionDragActivation();
+
     // ボタンを離すまではドラッグ終点だけを更新します。
     if (!IsMouseLeftRelease())
     {
         return;
     }
+
     // 移動量がしきい値以上なら矩形範囲へ選択を反映します。
     if (m_selectionDragActive)
     {
@@ -1925,6 +2041,7 @@ void SceneNarakuPieceEditor::UpdateCellSelectionDrag(POINT mousePos)
     {
         SelectCellFromDragEndpoint();
     }
+
     EndSelectionDrag();
 }
 
@@ -1934,11 +2051,13 @@ void SceneNarakuPieceEditor::UpdateVertexSelectionDrag(POINT mousePos)
     EDITOR_PROFILE_FUNCTION();
     m_selectionDragCurrent = mousePos;
     UpdateSelectionDragActivation();
+
     // ボタンを離すまではドラッグ終点だけを更新します。
     if (!IsMouseLeftRelease())
     {
         return;
     }
+
     // 移動量がしきい値以上なら矩形範囲へ選択を反映します。
     if (m_selectionDragActive)
     {
@@ -1951,6 +2070,7 @@ void SceneNarakuPieceEditor::UpdateVertexSelectionDrag(POINT mousePos)
     {
         SelectVertexFromDragEndpoint();
     }
+
     EndSelectionDrag();
 }
 
@@ -1964,16 +2084,19 @@ void SceneNarakuPieceEditor::SelectCellFromDragEndpoint()
     int pickedCellZ = -1;
     // pickPoint は pick 地点を保持し、条件を満たすか判定するために使う。
     POINT pickPoint = m_selectionDragCurrent;
+
     // 終点で取得できなければドラッグ開始位置をクリック位置として再試行します。
     if (!PickTerrainCell(pickPoint, pickedCellX, pickedCellZ))
     {
         pickPoint = m_selectionDragStart;
     }
+
     // どちらの位置でもセルを取得できない場合は選択を変えません。
     if (!PickTerrainCell(pickPoint, pickedCellX, pickedCellZ))
     {
         return;
     }
+
     SelectCellFromInput(pickedCellX, pickedCellZ, m_selectionDragCtrl, m_selectionDragShift);
 }
 
@@ -1987,16 +2110,19 @@ void SceneNarakuPieceEditor::SelectVertexFromDragEndpoint()
     int pickedZ = -1;
     // pickPoint は pick 地点を保持し、条件を満たすか判定するために使う。
     POINT pickPoint = m_selectionDragCurrent;
+
     // 終点で取得できなければドラッグ開始位置をクリック位置として再試行します。
     if (!PickTerrainVertex(pickPoint, pickedX, pickedZ))
     {
         pickPoint = m_selectionDragStart;
     }
+
     // どちらの位置でも頂点を取得できない場合は選択を変えません。
     if (!PickTerrainVertex(pickPoint, pickedX, pickedZ))
     {
         return;
     }
+
     SelectVertexFromInput(pickedX, pickedZ, m_selectionDragCtrl, m_selectionDragShift);
 }
 
@@ -2004,12 +2130,14 @@ void SceneNarakuPieceEditor::SelectVertexFromDragEndpoint()
 void SceneNarakuPieceEditor::UpdateVertexHeightDrag(bool altPressed)
 {
     EDITOR_PROFILE_FUNCTION();
+
     // 左ボタンを離したフレームで高さドラッグを終了します。
     if (!IsMouseLeftPress())
     {
         m_draggingHeight = false;
         return;
     }
+
     // Altによるカメラ操作中は高さを変更しません。
     if (altPressed)
     {
@@ -2019,6 +2147,7 @@ void SceneNarakuPieceEditor::UpdateVertexHeightDrag(bool altPressed)
     // mouseDeltaを用意する。
     // mouseDelta は GetMouseDelta から取得した mouse 差分。後続処理を続けられるか判定するために使う。
     const POINT mouseDelta = GetMouseDelta();
+
     // 垂直方向に移動したフレームだけ高さ差分を適用します。
     if (mouseDelta.y != 0)
     {
@@ -2066,6 +2195,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
     int cellX = -1;
     // cellZ は セル Z座標を保持し、条件を満たすか判定するために使う。
     int cellZ = -1;
+
     // 条件に該当する場合は、現在の処理をここで終了します。
     if (!PickTerrainCell(mousePos, cellX, cellZ))
     {
@@ -2077,6 +2207,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
     NarakuPiece::GridPoint clickedFishingWaterCell = {};
     // fishingWaterClicked は fishingWaterClickedのフラグ。条件分岐の切り替えに使う。
     bool fishingWaterClicked = false;
+
     if (m_gridObjectTool == GridObjectTool::FishingPoint)
     {
         // clickedCell は GetCellData から取得した clicked セル。後続の計算や参照に使う。
@@ -2091,13 +2222,16 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
             static const int shoreDz[] = { -1, 0, 1, 0 };
             // foundShore は foundShoreのフラグ。条件分岐の切り替えに使う。
             bool foundShore = false;
+
             // directionが4未満の範囲を順に処理する。各回で セル Xを更新する。セル Zを更新する。
-            for (/* direction は 方向を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int direction = 0; direction < 4; ++direction)
+            // direction は 方向を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int direction = 0; direction < 4; ++direction)
             {
                 // shoreX は shore X座標を保持し、条件を満たすか判定するために使う。
                 const int shoreX = cellX + shoreDx[direction];
                 // shoreZ は shore Z座標を保持し、条件を満たすか判定するために使う。
                 const int shoreZ = cellZ + shoreDz[direction];
+
                 if (FindFishingPointIndexByCell(shoreX, shoreZ) >= 0)
                 {
                     continue;
@@ -2106,6 +2240,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
                 // shoreErrorを用意する。
                 // shoreError は shore エラーを保持し、条件を満たすか判定するために使う。
                 std::string shoreError;
+
                 if (CanPlaceGridObject(GridObjectTool::FishingPoint, shoreX, shoreZ, shoreError))
                 {
                     cellX = shoreX;
@@ -2114,6 +2249,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
                     break;
                 }
             }
+
             if (!foundShore)
             {
                 SetMessage(u8"水場に隣接する配置可能な未使用の岸セルがありません");
@@ -2125,6 +2261,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
     // placeErrorを用意する。
     // placeError は place エラーを保持し、条件を満たすか判定するために使う。
     std::string placeError;
+
     // 条件に該当する場合は、`SetMessage` の処理を実行します。
     if (!CanPlaceGridObject(m_gridObjectTool, cellX, cellZ, placeError))
     {
@@ -2139,6 +2276,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
     {
         // existingIndex は existing インデックスを保持し、一覧から対象を特定するために使う。
         const int existingIndex = FindMiningPointIndexByCell(cellX, cellZ);
+
         // 条件に該当する場合は、`SelectMiningPoint` の処理を実行します。
         if (existingIndex >= 0)
         {
@@ -2175,22 +2313,26 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
     {
         // existingIndex は existing インデックスを保持し、一覧から対象を特定するために使う。
         const int existingIndex = FindFishingPointIndexByCell(cellX, cellZ);
+
         if (existingIndex >= 0)
         {
             SelectFishingPoint(existingIndex);
             SetMessage(u8"既存の釣り地点を選択しました");
             return;
         }
+
         // waterDx は waterDxを保持し、GetCellData に渡すときに使う。
         static const int waterDx[] = { 0, 1, 0, -1 };
         // waterDz は waterDzを保持し、GetCellData に渡すときに使う。
         static const int waterDz[] = { -1, 0, 1, 0 };
         // waterCell は water セルを作業値として保持し、処理中に更新する。
         NarakuPiece::GridPoint waterCell = clickedFishingWaterCell;
+
         if (!fishingWaterClicked)
         {
             // directionが4未満の範囲を順に処理する。各回で 水場 セルを更新する。
-            for (/* direction は 方向を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int direction = 0; direction < 4; ++direction)
+            // direction は 方向を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int direction = 0; direction < 4; ++direction)
             {
                 // water は GetCellData から取得した water。後続処理を続けられるか判定するために使う。
                 const NarakuPiece::CellData* water = GetCellData(
@@ -2203,6 +2345,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
                 }
             }
         }
+
         PushUndoSnapshot();
         // point は 地点を作業値として保持し、処理中に更新する。
         NarakuPiece::FishingPointData point = {};
@@ -2275,8 +2418,10 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
         NarakuPiece::GridPoint holeCell = {};
         // found は foundのフラグ。条件分岐の切り替えに使う。
         bool found = false;
+
         // directionが4未満の範囲を順に処理する。各回で hole セルを更新する。foundを更新する。
-        for (/* direction は 方向を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int direction = 0; direction < 4; ++direction)
+        // direction は 方向を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int direction = 0; direction < 4; ++direction)
         {
             // holeX は hole X座標を保持し、GetCellData に渡すときに使う。
             const int holeX = cellX + dx[direction];
@@ -2284,6 +2429,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
             const int holeZ = cellZ + dz[direction];
             // adjacent は GetCellData から取得した adjacent。後続処理を続けられるか判定するために使う。
             const NarakuPiece::CellData* adjacent = GetCellData(holeX, holeZ);
+
             if (adjacent != nullptr && adjacent->hole)
             {
                 holeCell = { holeX, holeZ };
@@ -2291,6 +2437,7 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
                 break;
             }
         }
+
         if (!found) return;
         PushUndoSnapshot();
         m_piece.holeRope.enabled = true;
@@ -2307,10 +2454,12 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
     {
         // cell は GetCellData から取得した セル。後続処理を続けられるか判定するために使う。
         NarakuPiece::CellData* const cell = GetCellData(cellX, cellZ);
+
         if (cell == nullptr || cell->waterDepth == m_newWaterDepth)
         {
             return;
         }
+
         PushUndoSnapshot();
         cell->waterDepth = m_newWaterDepth;
         ClearGridObjectSelection();
@@ -2324,5 +2473,3 @@ void SceneNarakuPieceEditor::UpdateGridObjectEditing()
         return;
     }
 }
-
-

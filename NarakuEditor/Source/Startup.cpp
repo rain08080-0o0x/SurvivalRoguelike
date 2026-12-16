@@ -292,6 +292,7 @@ namespace
 		SceneAttackEditor* attackEditor = GetAttackEditorScene();
 		// targetMenu は 対象 Menuを保持し、条件を満たすか判定するために使う。
 		HMENU targetMenu = nullptr;
+
 		if (editor != nullptr)
 		{
 			targetMenu = g_editorMenuBar;
@@ -340,35 +341,43 @@ namespace
 			SceneManager::ChangeScene(SceneManager::SCENE_WEB_TERRAIN_EDITOR);
 			return true;
 		}
+
 		if (commandId == MenuShowAttackEditor)
 		{
 			SceneManager::ChangeScene(SceneManager::SCENE_ATTACK_EDITOR);
 			return true;
 		}
+
 		if (SceneAttackEditor* attackEditor = GetAttackEditorScene())
 		{
 			if (!attackEditor->HandleNativeMenuCommand(commandId))
 			{
 				return false;
 			}
+
 			UpdateNativeEditorMenu(hWnd);
 			return true;
 		}
+
 		if (commandId == MenuShowGeneratedPreviewFromPieceEditor)
 		{
 			// pieceEditor は GetNarakuPieceEditorScene から取得した 小ステージ Editor。後続処理を続けられるか判定するために使う。
 			SceneNarakuPieceEditor* pieceEditor = GetNarakuPieceEditorScene();
+
 			if (pieceEditor == nullptr)
 			{
 				return false;
 			}
+
 			if (!pieceEditor->PrepareToOpenGeneratedPreview())
 			{
 				return true;
 			}
+
 			SceneManager::ChangeToNarakuEditorGeneratedPreview();
 			return true;
 		}
+
 		if (commandId == MenuShowNarakuOverview)
 		{
 			if (SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU)
@@ -377,11 +386,14 @@ namespace
 				{
 					preview->SetEditorPreviewOverview(true);
 				}
+
 				return true;
 			}
+
 			SceneManager::ChangeScene(SceneManager::SCENE_NARAKU_EDITOR);
 			return true;
 		}
+
 		if (commandId == SceneNarakuEditor::MenuStartGeneratedWalkPreview &&
 			SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU)
 		{
@@ -389,13 +401,16 @@ namespace
 			{
 				preview->SetEditorPreviewOverview(false);
 			}
+
 			return true;
 		}
+
 		if (commandId == MenuShowNarakuPieceEditor)
 		{
 			SceneManager::ChangeScene(SceneManager::SCENE_NARAKU_PIECE_EDITOR);
 			return true;
 		}
+
 		if (commandId == MenuRestartNarakuPreview &&
 			SceneManager::GetCurrent() == SceneManager::SCENE_NARAKU)
 		{
@@ -403,10 +418,13 @@ namespace
 			{
 				preview->ReturnEditorPreviewToStart();
 			}
+
 			return true;
 		}
+
 		// editor は GetNarakuEditorScene から取得した editor。後続処理を続けられるか判定するために使う。
 		SceneNarakuEditor* editor = GetNarakuEditorScene();
+
 		if (editor != nullptr)
 		{
 			if (!editor->HandleNativeMenuCommand(commandId))
@@ -422,6 +440,7 @@ namespace
 		// * pieceEditorを用意する。
 		// pieceEditor は GetNarakuPieceEditorScene から取得した 小ステージ Editor。後続処理を続けられるか判定するために使う。
 		SceneNarakuPieceEditor* pieceEditor = GetNarakuPieceEditorScene();
+
 		if (pieceEditor == nullptr)
 		{
 			return false;
@@ -572,6 +591,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	UINT clientWidth = static_cast<UINT>(clientRect.right - clientRect.left);
 	// clientHeight は client 高さを保持し、条件を満たすか判定するために使う。
 	UINT clientHeight = static_cast<UINT>(clientRect.bottom - clientRect.top);
+
 	if (clientWidth == 0) clientWidth = SCREEN_WIDTH;
 	if (clientHeight == 0) clientHeight = SCREEN_HEIGHT;
 
@@ -592,16 +612,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		UnregisterClass(wcex.lpszClassName, hInstance);
 		return verified ? 0 : 2;
 	}
+
 	if (lpCmdLine != nullptr && std::strstr(lpCmdLine, "--verify-generation") != nullptr)
 	{
 		// verifyError は verify エラーを保持し、VerifyPreviewGenerationDeterminism に渡すときに使う。
 		std::string verifyError;
 		// verified は verifiedのフラグ。条件分岐の切り替えに使う。
 		const bool verified = SceneNaraku::VerifyPreviewGenerationDeterminism(verifyError);
+
 		if (!verified)
 		{
 			OutputDebugStringA(verifyError.c_str());
 		}
+
 		CreateDirectoryW(L"Assets/Temp", nullptr);
 		// resultFile は 結果 ファイルを保持し、関連する処理で状態や値を参照するために使う。
 		std::ofstream resultFile("Assets/Temp/generation_parity_result.txt", std::ios::trunc);
@@ -647,6 +670,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 			DWORD nowTime = timeGetTime();
 			// diff は diffを保持し、条件を満たすか判定するために使う。
 			float diff = static_cast<float>(nowTime - preExecTime);
+
 			if (diff >= 1000.0f / fFPS)
 			{
 				Update();
@@ -660,22 +684,26 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 	// 終了処理。
 	timeEndPeriod(1);
+
 	if (g_editorMenuBar != nullptr)
 	{
 		SetMenu(hWnd, nullptr);
 		DestroyMenu(g_editorMenuBar);
 		g_editorMenuBar = nullptr;
 	}
+
 	if (g_pieceEditorMenuBar != nullptr)
 	{
 		DestroyMenu(g_pieceEditorMenuBar);
 		g_pieceEditorMenuBar = nullptr;
 	}
+
 	if (g_attackEditorMenuBar != nullptr)
 	{
 		DestroyMenu(g_attackEditorMenuBar);
 		g_attackEditorMenuBar = nullptr;
 	}
+
 	Uninit();
 	DeleteFileW(L"Assets/Config/naraku_editor_preview.cfg");
 	UnregisterClass(wcex.lpszClassName, hInstance);
@@ -691,6 +719,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 	const bool isRepeatKey = (lParam & 0x40000000) != 0;
 	// isF11 は isF11のフラグ。条件分岐の切り替えに使う。
 	const bool isF11 = (message == WM_KEYDOWN) && (wParam == VK_F11);
+
 	if (!isRepeatKey && isF11)
 	{
 		SetWindowFullscreen(hWnd, !g_isFullscreen);
@@ -715,6 +744,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		{
 			return 0;
 		}
+
 		break;
 	case WM_SIZE:
 		// 最小化中は描画領域を更新しない。
@@ -732,5 +762,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		PostQuitMessage(0);
 		break;
 	}
+
 	return DefWindowProc(hWnd, message, wParam, lParam);
 }

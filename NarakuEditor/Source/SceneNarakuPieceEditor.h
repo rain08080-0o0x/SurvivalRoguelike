@@ -220,9 +220,9 @@ private:
     /** @brief Hierarchyウィンドウで再利用する表示用情報です。 */
     struct PieceHierarchyDisplayEntry
     {
-        /// sourceIndex は 元 インデックスを保持し、一覧から対象を特定するために使う。
+        /// 並べ替え前の登録データを指す番号。表示行を選んだときに元のピースを特定する。
         size_t sourceIndex = 0;
-        /// normalizedRelativePath は normalized Relative パスを保持し、関連する処理で状態や値を参照するために使う。
+        /// 比較用に正規化した相対パス。表示名が同じ項目でも、保存先を照合して見分ける。
         std::wstring normalizedRelativePath;
         std::string label;
         std::string tooltip;
@@ -1614,6 +1614,3 @@ private:
     size_t m_nextPieceHierarchyInsertionOrder = 0;
 
 };
-
-
-

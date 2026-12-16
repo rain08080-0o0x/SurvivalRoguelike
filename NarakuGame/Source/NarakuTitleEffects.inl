@@ -370,6 +370,7 @@
 
     LogoFlagHit FindLogoFlag(ImVec2 mouse, ImVec2 topLeft, ImVec2 size) const
     {
+        // 元画像のピクセル座標で当たりを定義し、表示サイズの違いと布の横揺れを補正する。
         const float clickedX = (mouse.x - topLeft.x) / size.x * TitleFrameColumns[5];
         const float clickedY = (mouse.y - topLeft.y) / size.y * TitleFrameHeight;
 
@@ -433,6 +434,7 @@
 
     void EndLogoGrab(bool released)
     {
+        // ドラッグや長押しに移行する前に離した場合だけ、クリックの突風を起こす。
         if (released && !logoGrab.pulling) ApplyLogoGust(logoGrab.hit);
         logoGrab = {};
     }
@@ -440,6 +442,7 @@
     void ApplyLogoPull(float dt)
     {
         if (!logoGrab.pulling) return;
+        // 掴んだ点をポインターの目標位置にバネで引き寄せ、周囲の点には布のバネを通じて力を伝える。
         auto& point = logoFlags[logoGrab.hit.flag][logoGrab.point];
         point.velocity.z += ((logoGrab.target.z - point.position.z) * 220 - point.velocity.z * 17) * dt;
         point.velocity.y += ((logoGrab.target.y - point.position.y) * 220 - point.velocity.y * 17) * dt;
@@ -653,6 +656,7 @@
         data.clear();
         AddCampGeometry(data);
         if (!DrawDynamic(data, frameData, 6) || !DrawCampLantern(frameData, lantern)) return false;
+        // 不透明物の深度を別テクスチャへコピーし、半透明物の深度テストと交差部のフェードに使い分ける。
         context->OMSetRenderTargets(0,nullptr,nullptr);context->CopyResource(depthCopy.Get(),depth.Get());
         context->OMSetRenderTargets(1,targetView.GetAddressOf(),depthView.Get());context->PSSetShaderResources(2,1,depthImage.GetAddressOf());context->OMSetDepthStencilState(transparentDepth.Get(),0);
         context->OMSetBlendState(alphaBlend.Get(),nullptr,0xffffffff);

@@ -126,10 +126,12 @@ namespace
 		{
 			return static_cast<float>(value - deadZone) / static_cast<float>(32767 - deadZone);
 		}
+
 		if (value < -deadZone)
 		{
 			return static_cast<float>(value + deadZone) / static_cast<float>(32768 - deadZone);
 		}
+
 		return 0.0f;
 	}
 
@@ -141,11 +143,13 @@ namespace
 			return static_cast<float>(value - kDirectInputDeadZone) /
 				static_cast<float>(kDirectInputAxisRange - kDirectInputDeadZone);
 		}
+
 		if (value < -kDirectInputDeadZone)
 		{
 			return static_cast<float>(value + kDirectInputDeadZone) /
 				static_cast<float>(kDirectInputAxisRange - kDirectInputDeadZone);
 		}
+
 		return 0.0f;
 	}
 
@@ -185,6 +189,7 @@ namespace
 	{
 		// pov は povを保持し、処理結果として呼び出し元へ返す。
 		const DWORD pov = state.rgdwPOV[0];
+
 		if (LOWORD(pov) == 0xFFFF) return false;
 
 		// (direction) に応じて 0 と 1 と 2 と 3 と 既定値 などの処理を振り分ける。
@@ -207,6 +212,7 @@ namespace
 			// prodName は prod 名前を保持し、条件を満たすか判定するために使う。
 			std::string prodName = pDevInst->tszProductName;
 			std::transform(prodName.begin(), prodName.end(), prodName.begin(), ::tolower);
+
 			if (prodName.find("xbox") != std::string::npos || prodName.find("xinput") != std::string::npos)
 			{
 				return true;
@@ -215,6 +221,7 @@ namespace
 
 		// 2. RawInput APIで "IG_" を含むかチェック
 		UINT nDevices = 0;
+
 		if (GetRawInputDeviceList(nullptr, &nDevices, sizeof(RAWINPUTDEVICELIST)) != 0 || nDevices == 0)
 		{
 			return false;
@@ -222,6 +229,7 @@ namespace
 
 		// dev 一覧を用意する。
 		std::vector<RAWINPUTDEVICELIST> devList(nDevices);
+
 		if (GetRawInputDeviceList(devList.data(), &nDevices, sizeof(RAWINPUTDEVICELIST)) == static_cast<UINT>(-1))
 		{
 			return false;
@@ -236,11 +244,13 @@ namespace
 			// nameLength は 名前 長さを保持し、条件を満たすか判定するために使う。
 			UINT nameLength = 0;
 			GetRawInputDeviceInfoA(dev.hDevice, RIDI_DEVICENAME, nullptr, &nameLength);
+
 			if (nameLength == 0) continue;
 
 			// devNameを用意する。
 			// devName は dev 名前を保持し、条件を満たすか判定するために使う。
 			std::string devName(nameLength, '\0');
+
 			if (GetRawInputDeviceInfoA(dev.hDevice, RIDI_DEVICENAME, &devName[0], &nameLength) != static_cast<UINT>(-1))
 			{
 				if (devName.find("IG_") != std::string::npos)
@@ -252,6 +262,7 @@ namespace
 					// vidPidStr は vidPidStrを保持し、条件を満たすか判定するために使う。
 					char vidPidStr[64];
 					snprintf(vidPidStr, sizeof(vidPidStr), "VID_%04X&PID_%04X", vid, pid);
+
 					if (devName.find(vidPidStr) != std::string::npos)
 					{
 						return true;
@@ -270,6 +281,7 @@ namespace
 		if (g_inputWindow && IsWindow(g_inputWindow)) return g_inputWindow;
 		// hWnd は GetActiveWindow から取得した hWnd。処理結果として呼び出し元に返す。
 		HWND hWnd = GetActiveWindow();
+
 		if (!hWnd) hWnd = GetForegroundWindow();
 		if (!hWnd) hWnd = GetFocus();
 		if (hWnd) g_inputWindow = hWnd;
@@ -284,6 +296,7 @@ namespace
 		::GetCursorPos(&pt);
 		// hWnd は GetInputWindow から取得した hWnd。後続処理を続けられるか判定するために使う。
 		HWND hWnd = GetInputWindow();
+
 		if (hWnd) ::ScreenToClient(hWnd, &pt);
 		return pt;
 	}
@@ -312,6 +325,7 @@ namespace
 			g_pDirectInputPad->Release();
 			g_pDirectInputPad = nullptr;
 		}
+
 		g_diPadConnected = false;
 		ZeroMemory(&g_diPadState, sizeof(g_diPadState));
 	}
@@ -344,6 +358,7 @@ namespace
 		HWND hWnd = static_cast<HWND>(context);
 		// device は デバイスを保持し、条件を満たすか判定するために使う。
 		LPDIRECTINPUTDEVICE8 device = nullptr;
+
 		if (FAILED(g_pDirectInput->CreateDevice(instance->guidInstance, &device, nullptr)) || !device)
 		{
 			return DIENUM_CONTINUE;
@@ -385,11 +400,13 @@ namespace
 		// nowTickを用意する。
 		// nowTick は GetTickCount64 から取得した nowTick。後続処理を続けられるか判定するために使う。
 		const ULONGLONG nowTick = GetTickCount64();
+
 		if (nowTick < g_nextDirectInputEnumTick) return false;
 
 		// hWndを用意する。
 		// hWnd は GetInputWindow から取得した hWnd。後続処理を続けられるか判定するために使う。
 		HWND hWnd = GetInputWindow();
+
 		if (!hWnd || !EnsureDirectInputCreated())
 		{
 			g_nextDirectInputEnumTick = nowTick + kDirectInputRetryIntervalMs;
@@ -410,16 +427,20 @@ namespace
 		// hrを用意する。
 		// hr は Poll から取得した hr。処理結果として呼び出し元に返す。
 		HRESULT hr = g_pDirectInputPad->Poll();
+
 		if (FAILED(hr))
 		{
 			hr = g_pDirectInputPad->Acquire();
+
 			// 条件 (hr == DIERR_INPUTLOST) を満たす間繰り返す。各回で hrを更新する。
 			while (hr == DIERR_INPUTLOST)
 			{
 				hr = g_pDirectInputPad->Acquire();
 			}
+
 			if (FAILED(hr)) return hr;
 			hr = g_pDirectInputPad->Poll();
+
 			if (FAILED(hr)) return hr;
 		}
 
@@ -432,6 +453,7 @@ namespace
 	{
 		// hadConnection は hadConnectionのフラグ。条件分岐の切り替えに使う。
 		const bool hadConnection = g_diPadConnected;
+
 		if (!TryEnumerateDirectInputPad())
 		{
 			g_diPadConnected = false;
@@ -444,9 +466,11 @@ namespace
 		DIJOYSTATE2 state{};
 		// hr は ReadDirectInputPadState から取得した hr。後続処理を続けられるか判定するために使う。
 		HRESULT hr = ReadDirectInputPadState(&state);
+
 		if (FAILED(hr))
 		{
 			ReleaseDirectInputPad();
+
 			if (!TryEnumerateDirectInputPad()) return;
 			hr = ReadDirectInputPadState(&state);
 		}
@@ -456,6 +480,7 @@ namespace
 		{
 			g_diPadConnected = true;
 			g_diPadState = state;
+
 			if (!hadConnection) g_oldDiPadState = state;
 		}
 		else
@@ -482,6 +507,7 @@ namespace
 		{
 			// state は stateを保持し、条件を満たすか判定するために使う。
 			XINPUT_STATE state{};
+
 			if (XInputGetState(userIndex, &state) != ERROR_SUCCESS) return false;
 			resolvedState = state;
 			resolvedIndex = userIndex;
@@ -493,6 +519,7 @@ namespace
 		{
 			tryGetState(previousIndex);
 		}
+
 		if (resolvedIndex == XUSER_MAX_COUNT)
 		{
 			// userIndexがXUSER_MAX_COUNT未満の範囲を順に処理する。
@@ -509,6 +536,7 @@ namespace
 			g_padConnected = true;
 			g_xinputUserIndex = resolvedIndex;
 			g_padState = resolvedState;
+
 			if (!hadConnection || previousIndex != resolvedIndex) g_oldPadState = resolvedState;
 		}
 		else
@@ -516,6 +544,7 @@ namespace
 			g_padConnected = false;
 			g_xinputUserIndex = XUSER_MAX_COUNT;
 			ZeroMemory(&g_padState, sizeof(g_padState));
+
 			if (!hadConnection) ZeroMemory(&g_oldPadState, sizeof(g_oldPadState));
 		}
 	}
@@ -559,6 +588,7 @@ namespace
 		{
 			return IsDirectInputButtonDown(state, code - DINPUT_BUTTON_BASE);
 		}
+
 		if (code == DINPUT_POV_UP) return IsDirectInputPovDirection(state, 0);
 		if (code == DINPUT_POV_DOWN) return IsDirectInputPovDirection(state, 1);
 		if (code == DINPUT_POV_LEFT) return IsDirectInputPovDirection(state, 2);
@@ -576,6 +606,7 @@ namespace
 		const InputConfig& cfg = InputConfig::GetInstance();
 		// kbmCode は GetBinding から取得した kbmCode。後続処理を続けられるか判定するために使う。
 		const int kbmCode = cfg.GetBinding(action, 0);
+
 		if (CheckKbmCodeDown(kbmCode)) return true;
 
 		// 条件 (g_padConnected) を確認する。
@@ -583,6 +614,7 @@ namespace
 		{
 			// xinCode は GetBinding から取得した xinCode。後続処理を続けられるか判定するために使う。
 			const int xinCode = cfg.GetBinding(action, 1);
+
 			if (CheckXInputCodeDown(xinCode, g_padState)) return true;
 		}
 
@@ -591,6 +623,7 @@ namespace
 		{
 			// dinCode は GetBinding から取得した dinCode。後続処理を続けられるか判定するために使う。
 			const int dinCode = cfg.GetBinding(action, 2);
+
 			if (CheckDInputCodeDown(dinCode, g_diPadState)) return true;
 		}
 
@@ -604,6 +637,7 @@ namespace
 		const InputConfig& cfg = InputConfig::GetInstance();
 		// kbmCode は GetBinding から取得した kbmCode。後続処理を続けられるか判定するために使う。
 		const int kbmCode = cfg.GetBinding(action, 0);
+
 		if (CheckKbmCodeDown(kbmCode) && !CheckKbmCodeOld(kbmCode)) return true;
 
 		// 条件 (g_padConnected) を確認する。
@@ -611,6 +645,7 @@ namespace
 		{
 			// xinCode は GetBinding から取得した xinCode。後続処理を続けられるか判定するために使う。
 			const int xinCode = cfg.GetBinding(action, 1);
+
 			if (CheckXInputCodeDown(xinCode, g_padState) && !CheckXInputCodeDown(xinCode, g_oldPadState)) return true;
 		}
 
@@ -619,6 +654,7 @@ namespace
 		{
 			// dinCode は GetBinding から取得した dinCode。後続処理を続けられるか判定するために使う。
 			const int dinCode = cfg.GetBinding(action, 2);
+
 			if (CheckDInputCodeDown(dinCode, g_diPadState) && !CheckDInputCodeDown(dinCode, g_oldDiPadState)) return true;
 		}
 
@@ -632,6 +668,7 @@ namespace
 		const InputConfig& cfg = InputConfig::GetInstance();
 		// kbmCode は GetBinding から取得した kbmCode。後続処理を続けられるか判定するために使う。
 		const int kbmCode = cfg.GetBinding(action, 0);
+
 		if (!CheckKbmCodeDown(kbmCode) && CheckKbmCodeOld(kbmCode)) return true;
 
 		// 条件 (g_padConnected) を確認する。
@@ -639,6 +676,7 @@ namespace
 		{
 			// xinCode は GetBinding から取得した xinCode。後続処理を続けられるか判定するために使う。
 			const int xinCode = cfg.GetBinding(action, 1);
+
 			if (!CheckXInputCodeDown(xinCode, g_padState) && CheckXInputCodeDown(xinCode, g_oldPadState)) return true;
 		}
 
@@ -647,6 +685,7 @@ namespace
 		{
 			// dinCode は GetBinding から取得した dinCode。後続処理を続けられるか判定するために使う。
 			const int dinCode = cfg.GetBinding(action, 2);
+
 			if (!CheckDInputCodeDown(dinCode, g_diPadState) && CheckDInputCodeDown(dinCode, g_oldDiPadState)) return true;
 		}
 
@@ -658,24 +697,29 @@ namespace
 	bool AreAllMajorButtonsReleased()
 	{
 		const InputConfig& config = InputConfig::GetInstance();
+
 		// actionIndexがstatic_cast<int>(GameAction::Count)未満の範囲を順に処理する。
 		for (int actionIndex = 0; actionIndex < static_cast<int>(GameAction::Count); ++actionIndex)
 		{
 			// action は 操作を保持し、条件を満たすか判定するために使う。
 			const GameAction action = static_cast<GameAction>(actionIndex);
+
 			if (CheckKbmCodeDown(config.GetBinding(action, 0)))
 			{
 				return false;
 			}
+
 			if (g_padConnected && CheckXInputCodeDown(config.GetBinding(action, 1), g_padState))
 			{
 				return false;
 			}
+
 			if (g_diPadConnected && CheckDInputCodeDown(config.GetBinding(action, 2), g_diPadState))
 			{
 				return false;
 			}
 		}
+
 		return true;
 	}
 }
@@ -714,11 +758,13 @@ HRESULT InitInput(HWND hWnd)
 void UninitInput()
 {
 	ReleaseDirectInputPad();
+
 	if (g_pDirectInput)
 	{
 		g_pDirectInput->Release();
 		g_pDirectInput = nullptr;
 	}
+
 	g_inputWindow = nullptr;
 	g_xinputUserIndex = XUSER_MAX_COUNT;
 	g_padConnected = false;
@@ -765,16 +811,19 @@ void UpdateInput()
 	if (!anyKbm)
 	{
 		// iが256未満の範囲を順に処理する。各回で anyKbmを更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 256; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < 256; ++i)
 		{
 			if (IsRawKeyboardTrigger(static_cast<BYTE>(i))) { anyKbm = true; break; }
 		}
 	}
+
 	if (anyKbm) g_lastActiveDevice = ActiveInputDevice::KeyboardMouse;
 
 	// any X 入力を用意する。
 	// anyXInput は any X座標 入力のフラグ。条件分岐の切り替えに使う。
 	bool anyXInput = false;
+
 	if (g_padConnected)
 	{
 		if (g_padState.Gamepad.wButtons != 0 ||
@@ -788,15 +837,19 @@ void UpdateInput()
 			anyXInput = true;
 		}
 	}
+
 	// anyDirectInput は any Direct 入力のフラグ。条件分岐の切り替えに使う。
 	bool anyDirectInput = false;
+
 	if (g_diPadConnected)
 	{
 		// iが32未満の範囲を順に処理する。各回で any Direct 入力を更新する。
-		for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 32; ++i)
+		// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+		for (int i = 0; i < 32; ++i)
 		{
 			if (IsDirectInputButtonDown(g_diPadState, i)) { anyDirectInput = true; break; }
 		}
+
 		if (LOWORD(g_diPadState.rgdwPOV[0]) != 0xFFFF ||
 			std::abs(g_diPadState.lX) > kDirectInputDeadZone ||
 			std::abs(g_diPadState.lY) > kDirectInputDeadZone)
@@ -804,9 +857,11 @@ void UpdateInput()
 			anyDirectInput = true;
 		}
 	}
+
 	if (anyXInput || anyDirectInput)
 	{
 		g_lastActiveDevice = ActiveInputDevice::Gamepad;
+
 		if (anyDirectInput) g_lastPadWasDirectInput = true;
 		else if (anyXInput) g_lastPadWasDirectInput = false;
 	}
@@ -856,6 +911,7 @@ void GetActionMoveVector(float& outX, float& outY)
 {
 	outX = 0.0f;
 	outY = 0.0f;
+
 	if (g_inputGuardActive || g_inputCaptureActive) return;
 
 	// 1. キーボード
@@ -868,6 +924,7 @@ void GetActionMoveVector(float& outX, float& outY)
 	const float stickX = GetPadLeftStickX();
 	// stickY は GetPadLeftStickY から取得した stick Y座標。後続処理を続けられるか判定するために使う。
 	const float stickY = GetPadLeftStickY();
+
 	if (std::abs(stickX) > 0.001f || std::abs(stickY) > 0.001f)
 	{
 		outX += stickX;
@@ -997,9 +1054,11 @@ void GetActionCameraRotation(float& outYaw, float& outPitch)
 	const float rx = GetPadRightStickX();
 	// ry は GetPadRightStickY から取得した ry。後続処理を続けられるか判定するために使う。
 	const float ry = GetPadRightStickY();
+
 	if (std::abs(rx) > 0.01f || std::abs(ry) > 0.01f)
 	{
 		outYaw += rx * stickSensitivity;
+
 		// LBホールドズーム中でなければ上下仰角も調整
 		if (!IsActionCameraZoomHoldPress())
 		{
@@ -1022,6 +1081,7 @@ float GetActionCameraZoomDelta()
 	{
 		// ry は GetPadRightStickY から取得した ry。後続処理を続けられるか判定するために使う。
 		const float ry = GetPadRightStickY();
+
 		if (std::abs(ry) > 0.1f)
 		{
 			zoom += ry * 0.2f; // 前後倒しでズーム
@@ -1109,6 +1169,7 @@ void GetActionMapScroll(float& outX, float& outY)
 {
 	outX = GetPadLeftStickX();
 	outY = GetPadLeftStickY();
+
 	if (g_padConnected)
 	{
 		if (g_padState.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) outX -= 1.0f;
@@ -1116,6 +1177,7 @@ void GetActionMapScroll(float& outX, float& outY)
 		if (g_padState.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) outY += 1.0f;
 		if (g_padState.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) outY -= 1.0f;
 	}
+
 	if (g_diPadConnected)
 	{
 		if (IsDirectInputPovDirection(g_diPadState, 2)) outX -= 1.0f;
@@ -1123,6 +1185,7 @@ void GetActionMapScroll(float& outX, float& outY)
 		if (IsDirectInputPovDirection(g_diPadState, 0)) outY += 1.0f;
 		if (IsDirectInputPovDirection(g_diPadState, 1)) outY -= 1.0f;
 	}
+
 	outX = ClampVal(outX, -1.0f, 1.0f);
 	outY = ClampVal(outY, -1.0f, 1.0f);
 }
@@ -1134,6 +1197,7 @@ float GetActionMapZoom()
 	float zoom = 0.0f;
 	// ry は GetPadRightStickY から取得した ry。後続処理を続けられるか判定するために使う。
 	const float ry = GetPadRightStickY();
+
 	if (std::abs(ry) > 0.1f) zoom += ry * 0.1f;
 	return zoom;
 }
@@ -1163,7 +1227,8 @@ bool GetAnyKbmTrigger(int& outCode)
 	if (IsMouseMiddleTrigger()) { outCode = MOUSE_BUTTON_MIDDLE; return true; }
 
     // iが256未満の範囲を順に処理する。各回で outCodeを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 1; i < 256; ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int i = 1; i < 256; ++i)
     {
         if (i == VK_LBUTTON || i == VK_RBUTTON || i == VK_MBUTTON) continue;
         if (IsRawKeyboardTrigger(static_cast<BYTE>(i))) { outCode = i; return true; }
@@ -1185,6 +1250,7 @@ bool GetAnyXInputTrigger(int& outCode)
 		XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN,
 		XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT
 	};
+
 	// btnsの要素数分を順に処理する。各回で outCodeを更新する。
 	for (WORD b : btns)
 	{
@@ -1201,6 +1267,7 @@ bool GetAnyXInputTrigger(int& outCode)
 		outCode = XINPUT_VIRTUAL_LT;
 		return true;
 	}
+
 	if (g_padState.Gamepad.bRightTrigger > kTriggerThreshold && g_oldPadState.Gamepad.bRightTrigger <= kTriggerThreshold)
 	{
 		outCode = XINPUT_VIRTUAL_RT;
@@ -1217,7 +1284,8 @@ bool GetAnyDInputTrigger(int& outCode)
 	if (!g_diPadConnected) return false;
 
 	// iが32未満の範囲を順に処理する。各回で outCodeを更新する。
-	for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 32; ++i)
+	// i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+	for (int i = 0; i < 32; ++i)
 	{
 		if (IsDirectInputButtonDown(g_diPadState, i) && !IsDirectInputButtonDown(g_oldDiPadState, i))
 		{
@@ -1320,6 +1388,7 @@ float GetPadRightStickX()
 	{
         return GetDirectInputAxis(InputConfig::GetInstance().GetBindings().rightStickXAxis);
 	}
+
 	if (g_padConnected) return NormalizeThumbAxis(g_padState.Gamepad.sThumbRX, kRightStickDeadZone);
 	return 0.0f;
 }
@@ -1332,6 +1401,7 @@ float GetPadRightStickY()
         const auto& bindings = InputConfig::GetInstance().GetBindings();
         return GetDirectInputAxis(bindings.rightStickYAxis) * (bindings.rightStickInvertY ? -1.0f : 1.0f);
 	}
+
 	if (g_padConnected) return NormalizeThumbAxis(g_padState.Gamepad.sThumbRY, kRightStickDeadZone);
 	return 0.0f;
 }
@@ -1394,9 +1464,11 @@ float GetDirectInputAxis(int axis)
 void GetActionMoveTriggers(bool& left, bool& right)
 {
     left = right = false;
+
     if (g_inputGuardActive || g_inputCaptureActive) return;
     left = CheckActionTriggerInternal(GameAction::MoveLeft);
     right = CheckActionTriggerInternal(GameAction::MoveRight);
+
     if (g_padConnected)
     {
         left |= NormalizeThumbAxis(g_padState.Gamepad.sThumbLX, kStickDeadZone) < -kStickPressThreshold &&
@@ -1415,9 +1487,11 @@ void GetActionMoveTriggers(bool& left, bool& right)
 void FeedImGuiGamepadInput()
 {
     ImGuiIO& io = ImGui::GetIO();
+
     if (GImGui) GImGui->ConfigNavWindowingWithGamepad = false;
     // connected は connectedのフラグ。条件分岐の切り替えに使う。
     const bool connected = IsPadConnected();
+
     if (connected) io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
     else io.BackendFlags &= ~ImGuiBackendFlags_HasGamepad;
 
@@ -1432,6 +1506,7 @@ void FeedImGuiGamepadInput()
     const auto button = [&](ImGuiKey key, WORD xi, int di) {
         // down は downのフラグ。AddKeyEvent に渡す判定値として使う。
         bool down = false;
+
         if (useDirectInput && di >= 0) down = IsDirectInputButtonDown(g_diPadState, di);
         else if (enabled && g_padConnected && xi != 0) down = IsPadButtonDown(g_padState, xi);
         io.AddKeyEvent(key, down);
@@ -1454,11 +1529,13 @@ void FeedImGuiGamepadInput()
     const ImGuiKey directions[] = { ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight };
     // masks は masksを保持し、IsPadButtonDown に渡すときに使う。
     const WORD masks[] = { XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT };
+
     // iが4未満の範囲を順に処理する。各回で downを更新する。キー Eventを加える。
     for (int i = 0; i < 4; ++i)
     {
         // down は downのフラグ。AddKeyEvent に渡す判定値として使う。
         bool down = false;
+
         if (useDirectInput) down = IsDirectInputPovDirection(g_diPadState, i);
         else if (enabled && g_padConnected) down = IsPadButtonDown(g_padState, masks[i]);
         io.AddKeyEvent(directions[i], down);

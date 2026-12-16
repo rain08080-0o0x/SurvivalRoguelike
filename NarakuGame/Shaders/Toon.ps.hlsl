@@ -31,6 +31,7 @@ float4 main(PS_IN pin) : SV_TARGET
 {
 	// color は float4 から取得した 色。処理結果として呼び出し元に返す。
 	float4 color = float4(1.0f, 1.0f, 1.0f, 1.0f);
+
 	if(objAmbient.a >= 1.0f)
 		color = tex.Sample(samp, pin.uv);
 	// N は normalize から取得した N。dot に渡すときに使う。

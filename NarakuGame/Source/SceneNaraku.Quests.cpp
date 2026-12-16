@@ -54,6 +54,7 @@ std::string SceneNaraku::GetQuestDescription(const QuestRecord& quest) const
     // text は テキストを保持し、処理結果として呼び出し元へ返す。
     std::ostringstream text;
     text << u8"対象: 第" << quest.targetDepth << u8"層\n";
+
     // (quest.type) に応じて QuestType::LostProperty と QuestType::RequestedRelic と QuestType::Hunt と QuestType::EnemySurvey と QuestType::MiningSurvey などの処理を振り分ける。
     switch (quest.type)
     {
@@ -69,6 +70,7 @@ std::string SceneNaraku::GetQuestDescription(const QuestRecord& quest) const
     case QuestType::ScrapCollection: text << u8"壊れた遺物を" << quest.targetCount << u8"個譲渡する。"; break;
     default: break;
     }
+
     return text.str();
 }
 
@@ -102,18 +104,22 @@ void SceneNaraku::GenerateQuestForSlot(std::size_t slotIndex)
     { return std::uniform_int_distribution<int>(minimum, maximum)(random); };
     // typeCounts は typeCountsを保持し、条件を満たすか判定するために使う。
     std::array<int, static_cast<std::size_t>(QuestType::Count)> typeCounts = {};
+
     // m_questsの要素数分を順に処理する。
     for (std::size_t index = 0; index < m_quests.size(); ++index)
         if (index != slotIndex && m_quests[index].id != 0 && m_quests[index].status != QuestStatus::Cooldown)
             ++typeCounts[static_cast<std::size_t>(m_quests[index].type)];
     // typeValue は type 値を保持し、配列や一覧の参照位置を指定する。
     int typeValue = range(0, static_cast<int>(QuestType::Count) - 1);
+
     // 継続条件 attempt < 32 && typeCounts[static_cast<std::size_t>(typeValue)] >= 2 を満たす間繰り返す。各回で type 値を更新する。
-    for (/* attempt は attemptを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int attempt = 0; attempt < 32 && typeCounts[static_cast<std::size_t>(typeValue)] >= 2; ++attempt)
+    // attempt は attemptを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int attempt = 0; attempt < 32 && typeCounts[static_cast<std::size_t>(typeValue)] >= 2; ++attempt)
         typeValue = range(0, static_cast<int>(QuestType::Count) - 1);
     if (typeCounts[static_cast<std::size_t>(typeValue)] >= 2)
         // candidateがstatic_cast<int>(QuestType::Count)未満の範囲を順に処理する。各回で type 値を更新する。
-        for (/* candidate は candidateを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int candidate = 0; candidate < static_cast<int>(QuestType::Count); ++candidate)
+        // candidate は candidateを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int candidate = 0; candidate < static_cast<int>(QuestType::Count); ++candidate)
             if (typeCounts[static_cast<std::size_t>(candidate)] < 2) { typeValue = candidate; break; }
 
     // 依頼を用意する。
@@ -126,6 +132,7 @@ void SceneNaraku::GenerateQuestForSlot(std::size_t slotIndex)
     const float depthRatio = static_cast<float>(quest.targetDepth - 1) / 4.0f;
     auto interpolate = [depthRatio](int minimum, int maximum)
     { return static_cast<int>(std::llround(minimum + (maximum - minimum) * depthRatio)); };
+
     // (quest.type) に応じて QuestType::LostProperty と QuestType::RequestedRelic と QuestType::Hunt と QuestType::EnemySurvey と QuestType::MiningSurvey などの処理を振り分ける。
     switch (quest.type)
     {
@@ -141,10 +148,12 @@ void SceneNaraku::GenerateQuestForSlot(std::size_t slotIndex)
     case QuestType::ScrapCollection: quest.reward = 100 * quest.targetDepth; quest.remainingSeconds = 30.0 * 60.0; quest.targetCount = 5; break;
     default: break;
     }
+
     // kSpecialQuestChance は k Special 依頼 Chanceの固定値。分岐する境界の判定に使う。
     static constexpr std::array<int, 4> kSpecialQuestChance = {0, 10, 30, 50};
     // developmentStage は development ステージを保持し、配列や一覧の参照位置を指定する。
     const int developmentStage = GetTownDevelopmentStage();
+
     if (quest.type != QuestType::Rescue && range(1, 100) <=
         kSpecialQuestChance[static_cast<std::size_t>(developmentStage)])
     {
@@ -158,8 +167,10 @@ void SceneNaraku::GenerateQuestForSlot(std::size_t slotIndex)
             quest.targetCount = static_cast<int>(std::ceil(static_cast<double>(quest.targetCount) * 1.5));
         quest.reward = static_cast<int>(std::ceil(static_cast<double>(quest.reward) * 1.25));
     }
+
     // candidates は candidatesを保持し、条件を満たすか判定するために使う。
     std::vector<int> candidates;
+
     // areaがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で push_backを処理する。
     for (int area = 0; area < static_cast<int>(m_areas.size()); ++area)
         if (m_areas[area].depth == quest.targetDepth) candidates.push_back(area);
@@ -169,6 +180,7 @@ void SceneNaraku::GenerateQuestForSlot(std::size_t slotIndex)
         quest.targetAreaIndex = -1;
         quest.targetPositionReady = false;
     }
+
     // smallReset は smallResetのフラグ。対象の状態を表すために使う。
     const bool smallReset = quest.type == QuestType::RequestedRelic || quest.type == QuestType::UpgradePlan ||
         quest.type == QuestType::SmallThings || quest.type == QuestType::ScrapCollection;
@@ -215,6 +227,7 @@ void SceneNaraku::UpdateWorldClockAndQuests(float dt)
         UpdateRespawns(dt);
         UpdateMiningRespawns(dt);
     }
+
     // worldDelta は world 差分を保持し、UpdateFishingPointRecharge に渡すときに使う。
     const double worldDelta = dt * kGameTimeScale * (m_mode == Mode::Explore
         ? kWorldTimeDepthMultipliers[static_cast<std::size_t>(GetCurrentDepth() - 1)] : 1.0);
@@ -228,29 +241,35 @@ void SceneNaraku::UpdateWorldClockAndQuests(float dt)
     m_elapsedGameDays += crossedDays;
     m_totalGameDay = static_cast<int>(std::min<std::uint64_t>(9999, m_elapsedGameDays + 1));
     m_gameWeekSeconds += worldDelta;
+
     // 条件 (m_gameWeekSeconds >= kGameWeekSeconds) を満たす間繰り返す。各回で m_gameWeekSecondsを更新する。New_Game_Weekを開始する。
     while (m_gameWeekSeconds >= kGameWeekSeconds)
     {
         m_gameWeekSeconds -= kGameWeekSeconds;
         BeginNewGameWeek();
     }
+
     // m_questsの要素数分を順に処理する。各回で quest.cooldownSecondsを更新する。依頼 For 枠を生成する。
     for (std::size_t index = 0; index < m_quests.size(); ++index)
     {
         QuestRecord& quest = m_quests[index];
+
         if (quest.status == QuestStatus::Available)
         {
             quest.cooldownSeconds -= worldDelta;
+
             if (quest.cooldownSeconds <= 0.0) GenerateQuestForSlot(index);
         }
         else if (quest.status == QuestStatus::Active)
         {
             quest.remainingSeconds -= dt;
+
             if (quest.remainingSeconds <= 0.0) FailQuest(index);
         }
         else if (quest.status == QuestStatus::Cooldown)
         {
             quest.cooldownSeconds -= dt;
+
             if (quest.cooldownSeconds <= 0.0) GenerateQuestForSlot(index);
         }
     }
@@ -265,6 +284,7 @@ bool SceneNaraku::ConsumeStoredRelicsForQuest(const QuestRecord& quest)
     int type = quest.targetRelicType;
     // brokenOnly は brokenOnlyのフラグ。判定結果として呼び出し元に返す。
     bool brokenOnly = false;
+
     if (quest.type == QuestType::RequestedRelic) required = quest.targetCount;
     else if (quest.type == QuestType::ValuableRelics) required = quest.targetCount;
     else if (quest.type == QuestType::SmallThings) required = quest.targetCount;
@@ -280,7 +300,8 @@ bool SceneNaraku::ConsumeStoredRelicsForQuest(const QuestRecord& quest)
     auto consume = [&](std::vector<RelicItem>& items)
     {
         // 継続条件 it != items.end() && required > 0 を満たす間繰り返す。各回で itを更新する。
-        for (/* it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ auto it = items.begin(); it != items.end() && required > 0;)
+        // it は itを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (auto it = items.begin(); it != items.end() && required > 0;)
         {
             if (matches(*it)) { it = items.erase(it); --required; }
             else ++it;
@@ -288,8 +309,10 @@ bool SceneNaraku::ConsumeStoredRelicsForQuest(const QuestRecord& quest)
     };
     consume(m_inventory);
     consume(m_storedInventory);
+
     // m_loadoutRelicsの要素数分を順に処理する。各回で m_loadoutRelics[index]を更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < m_loadoutRelics.size(); ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < m_loadoutRelics.size(); ++index)
         m_loadoutRelics[index] = std::min(m_loadoutRelics[index], CountStoredRelics(static_cast<RelicType>(index)));
     return true;
 }
@@ -301,28 +324,34 @@ bool SceneNaraku::AcceptQuest(std::size_t slotIndex)
     // activeCount は 有効 件数を保持し、条件を満たすか判定するために使う。
     const int activeCount = static_cast<int>(std::count_if(m_quests.begin(), m_quests.end(), [](const QuestRecord& quest)
     { return quest.status == QuestStatus::Active || quest.status == QuestStatus::Complete; }));
+
     if (activeCount >= kMaximumActiveQuests) { ShowCenterNotification(u8"受注上限は3件です。"); return false; }
     QuestRecord& quest = m_quests[slotIndex];
+
     if (!ConsumeStoredRelicsForQuest(quest)) { ShowCenterNotification(u8"譲渡に必要な遺物が足りません。"); return false; }
     quest.status = QuestStatus::Active;
     quest.progress = 0;
     quest.acceptedAcquisitionOrder = m_nextRelicAcquisitionOrder;
+
     if (quest.type == QuestType::RequestedRelic || quest.type == QuestType::ValuableRelics ||
         quest.type == QuestType::SmallThings || quest.type == QuestType::ScrapCollection)
     {
         quest.progress = quest.targetCount;
         quest.status = QuestStatus::Complete;
     }
+
     if (quest.type == QuestType::Rescue)
     {
         // candidates は candidatesを保持し、条件を満たすか判定するために使う。
         std::vector<int> candidates;
+
         // areaがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で push_backを処理する。
         for (int area = 0; area < static_cast<int>(m_areas.size()); ++area)
             if (m_areas[area].depth == quest.targetDepth) candidates.push_back(area);
         if (!candidates.empty()) quest.targetAreaIndex = candidates[static_cast<std::size_t>(quest.id % candidates.size())];
         quest.targetPositionReady = false;
     }
+
     SaveProgress();
     return true;
 }
@@ -332,10 +361,12 @@ void SceneNaraku::ReportQuest(std::size_t slotIndex)
 {
     if (slotIndex >= m_quests.size() || m_quests[slotIndex].status != QuestStatus::Complete) return;
     m_money += m_quests[slotIndex].reward;
+
     if (m_quests[slotIndex].rewardItemType >= 0 && m_quests[slotIndex].rewardItemType < static_cast<int>(RelicType::Count))
     {
         // countがm_quests[slotIndex].rewardItemCount未満の範囲を順に処理する。各回で item.stabilizedを更新する。item.acquisitionOrderを更新する。
-        for (/* count は 件数を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int count = 0; count < m_quests[slotIndex].rewardItemCount; ++count)
+        // count は 件数を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int count = 0; count < m_quests[slotIndex].rewardItemCount; ++count)
         {
             // item は CreateRelic から取得した アイテム。処理に合わせて更新する。
             RelicItem item = CreateRelic(static_cast<RelicType>(m_quests[slotIndex].rewardItemType), u8"依頼報酬");
@@ -344,6 +375,7 @@ void SceneNaraku::ReportQuest(std::size_t slotIndex)
             m_storedInventory.push_back(item);
         }
     }
+
     m_quests[slotIndex].status = QuestStatus::Cooldown;
     m_quests[slotIndex].cooldownSeconds = kQuestSlotCooldownSeconds;
     ShowCenterNotification(u8"依頼を報告し、報酬を受け取りました。");
@@ -360,35 +392,46 @@ bool SceneNaraku::ForceSellOneLowestValueItem(int& remainingPenalty)
     std::size_t selected = 0;
     // value は 値を保持し、条件を満たすか判定するために使う。
     int value = std::numeric_limits<int>::max();
+
     // m_storedInventoryの要素数分を順に処理する。各回で kindを更新する。選択済みを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < m_storedInventory.size(); ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < m_storedInventory.size(); ++index)
         if (IsRelicSellable(m_storedInventory[index]) && m_storedInventory[index].value > 0 && m_storedInventory[index].value < value)
         { kind = SaleKind::StoredRelic; selected = index; value = m_storedInventory[index].value; }
     // m_inventoryの要素数分を順に処理する。各回で kindを更新する。選択済みを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < m_inventory.size(); ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < m_inventory.size(); ++index)
         if (IsRelicSellable(m_inventory[index]) && m_inventory[index].value > 0 && m_inventory[index].value < value)
         { kind = SaleKind::CarriedRelic; selected = index; value = m_inventory[index].value; }
     // armorMoneyPrices は armor 所持金 Pricesを保持し、関連する処理で状態や値を参照するために使う。
     static const int armorMoneyPrices[7][2] = { {10,15},{150,200},{1000,1500},{1250,1750},{1750,2000},{25000,30000},{kUnknownHeadPrice,kUnknownBodyPrice} };
     // weaponMoneyPrices は weapon 所持金 Pricesを保持し、関連する処理で状態や値を参照するために使う。
     static const int weaponMoneyPrices[6] = { 5,500,1250,1500,25000,kUnknownWeaponPrice };
+
     // indexが7未満の範囲を順に処理する。各回で kindを更新する。選択済みを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < 7; ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < 7; ++index)
     {
         // headValue は head 値を保持し、条件を満たすか判定するために使う。
         const int headValue = armorMoneyPrices[index][0] / 10;
+
         if (m_ownedHeadArmor[index] && headValue > 0 && headValue < value) { kind = SaleKind::Head; selected = index; value = headValue; }
         // bodyValue は body 値を保持し、条件を満たすか判定するために使う。
         const int bodyValue = armorMoneyPrices[index][1] / 10;
+
         if (m_ownedBodyArmor[index] && bodyValue > 0 && bodyValue < value) { kind = SaleKind::Body; selected = index; value = bodyValue; }
     }
+
     // indexが6未満の範囲を順に処理する。各回で kindを更新する。選択済みを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < 6; ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < 6; ++index)
     {
         // weaponValue は weapon 値を保持し、条件を満たすか判定するために使う。
         const int weaponValue = weaponMoneyPrices[index] / 10;
+
         if (m_ownedWeapons[index] && weaponValue > 0 && weaponValue < value) { kind = SaleKind::Weapon; selected = index; value = weaponValue; }
     }
+
     if (kind == SaleKind::None) return false;
     if (kind == SaleKind::StoredRelic)
     {
@@ -414,6 +457,7 @@ void SceneNaraku::ApplyQuestPenalty(int penalty)
     m_money -= paid;
     // remaining は remainingを保持し、条件を満たすか判定するために使う。
     int remaining = penalty - paid;
+
     // 条件 (remaining > 0 && ForceSellOneLowestValueItem(remaining)) を満たす間繰り返す。
     while (remaining > 0 && ForceSellOneLowestValueItem(remaining)) {}
     m_questDebt += remaining;
@@ -441,6 +485,7 @@ void SceneNaraku::UpdateQuestDiscoveryProgress(bool enemyDiscovered, bool mining
             (miningDiscovered && quest.type == QuestType::MiningSurvey))
         {
             quest.progress = std::min(quest.targetCount, quest.progress + 1);
+
             if (quest.progress >= quest.targetCount) quest.status = QuestStatus::Complete;
         }
     }
@@ -458,9 +503,12 @@ void SceneNaraku::UpdateQuestReturnProgress(const std::vector<RelicItem>& return
         {
             // upgrade は upgradeのフラグ。条件分岐の切り替えに使う。
             const bool upgrade = item.type == RelicType::ArmamentUpgrade || item.type == RelicType::WeaponUpgrade || item.type == RelicType::ArmorUpgrade;
+
             if (upgrade && item.acquisitionOrder >= quest.acceptedAcquisitionOrder) ++quest.progress;
         }
+
         quest.progress = std::min(quest.progress, quest.targetCount);
+
         if (quest.progress >= quest.targetCount) quest.status = QuestStatus::Complete;
     }
 }
@@ -482,6 +530,7 @@ void SceneNaraku::InitializeImportantQuests()
 void SceneNaraku::UnlockImportantQuest(ImportantQuestType type)
 {
     ImportantQuestRecord& quest = m_importantQuests[static_cast<std::size_t>(type)];
+
     if (quest.status == ImportantQuestStatus::Locked) quest.status = ImportantQuestStatus::Active;
 }
 
@@ -586,11 +635,13 @@ void SceneNaraku::UpdateImportantQuestArrival()
     const auto complete = [this](ImportantQuestType type)
     {
         ImportantQuestRecord& quest = m_importantQuests[static_cast<std::size_t>(type)];
+
         if (quest.status != ImportantQuestStatus::Active) return;
         quest.progress = 1;
         quest.status = ImportantQuestStatus::Complete;
         ShowCenterNotification(u8"重要クエストの条件を達成しました。");
     };
+
     if (area.sublayer == 0)
     {
         if (area.depth == 1) complete(ImportantQuestType::FirstJourney);
@@ -599,6 +650,7 @@ void SceneNaraku::UpdateImportantQuestArrival()
         else if (area.depth == 4) complete(ImportantQuestType::ReachFourth);
         else if (area.depth == 5) complete(ImportantQuestType::ReachFifth);
     }
+
     UpdateImportantQuestExploration();
 }
 
@@ -608,6 +660,7 @@ void SceneNaraku::UpdateImportantQuestExploration()
     const auto complete = [this](ImportantQuestType type)
     {
         ImportantQuestRecord& quest = m_importantQuests[static_cast<std::size_t>(type)];
+
         if (quest.status != ImportantQuestStatus::Active) return;
         quest.progress = 1;
         quest.status = ImportantQuestStatus::Complete;
@@ -615,7 +668,8 @@ void SceneNaraku::UpdateImportantQuestExploration()
     };
 
     // depthが5以下の範囲を順に処理する。各回で allReachedを更新する。採掘 Totalを更新する。
-    for (/* depth は 深度を現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int depth = 1; depth <= 5; ++depth)
+    // depth は 深度を現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (int depth = 1; depth <= 5; ++depth)
     {
         // allReached は allReachedのフラグ。条件分岐の切り替えに使う。
         bool allReached = true;
@@ -623,16 +677,20 @@ void SceneNaraku::UpdateImportantQuestExploration()
         int miningTotal = 0;
         // miningDiscovered は miningDiscoveredを保持し、条件を満たすか判定するために使う。
         int miningDiscovered = 0;
+
         // areaIndexがstatic_cast<int>(m_areas.size())未満の範囲を順に処理する。各回で allReachedを更新する。採掘 Totalを更新する。
-        for (/* areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
+        // areaIndex は エリア インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int areaIndex = 0; areaIndex < static_cast<int>(m_areas.size()); ++areaIndex)
         {
             const AreaState& area = m_areas[static_cast<std::size_t>(areaIndex)];
+
             if (area.depth != depth) continue;
             if (!area.generated) allReached = false;
             const std::vector<MiningPoint>& points = areaIndex == m_currentAreaIndex ? m_miningPoints : area.miningPoints;
             miningTotal += static_cast<int>(points.size());
             miningDiscovered += static_cast<int>(std::count_if(points.begin(), points.end(), [](const MiningPoint& point) { return point.discovered; }));
         }
+
         if (!allReached || miningTotal <= 0 || miningDiscovered * 10 < miningTotal * 7) continue;
         if (depth == 1) complete(ImportantQuestType::FirstClear);
         else if (depth == 2) complete(ImportantQuestType::ClearSecond);
@@ -646,6 +704,7 @@ void SceneNaraku::UpdateImportantQuestExploration()
     {
         // layerIndex は レイヤー インデックスを保持し、配列や一覧の参照位置を指定する。
         const int layerIndex = NarakuMap::FindLayerIndexById(m_runtimeMap, base.layerId);
+
         if (layerIndex < 0 || std::fabs(m_runtimeMap.terrainLayers[static_cast<std::size_t>(layerIndex)].layerDepth - m_player.depth) > 0.35f ||
             Distance({ base.xz.x, base.xz.z }, m_player.pos) > kDiscoveryRange) continue;
         complete(base.type == NarakuMap::BaseType::SecondBase
@@ -664,13 +723,16 @@ void SceneNaraku::UpdateImportantQuestDefeat(const EnemyState& enemy)
     const auto update = [this](ImportantQuestType type, int progress, int required)
     {
         ImportantQuestRecord& quest = m_importantQuests[static_cast<std::size_t>(type)];
+
         if (quest.status != ImportantQuestStatus::Active) return;
         quest.progress = std::min(required, progress);
+
         if (quest.progress >= required) quest.status = ImportantQuestStatus::Complete;
     };
     update(ImportantQuestType::FirstHunt, totalKills, 1);
     update(ImportantQuestType::FiveHunts, totalKills, 5);
     update(ImportantQuestType::ThirteenHunts, totalKills, 13);
+
     if (enemy.type == EnemyType::Territory)
     {
         update(ImportantQuestType::FirstTerritoryHunt, territoryKills, 1);
@@ -682,6 +744,7 @@ void SceneNaraku::UpdateImportantQuestDefeat(const EnemyState& enemy)
 void SceneNaraku::UpdateImportantQuestUniqueReturn()
 {
     ImportantQuestRecord& quest = m_importantQuests[static_cast<std::size_t>(ImportantQuestType::ReturnUniqueRelic)];
+
     if (quest.status == ImportantQuestStatus::Active)
     {
         quest.progress = 1;
@@ -694,12 +757,14 @@ void SceneNaraku::ReportImportantQuest(std::size_t questIndex)
 {
     if (questIndex >= m_importantQuests.size()) return;
     ImportantQuestRecord& quest = m_importantQuests[questIndex];
+
     if (quest.status != ImportantQuestStatus::Complete) return;
     // type は typeを保持し、条件を満たすか判定するために使う。
     const ImportantQuestType type = static_cast<ImportantQuestType>(questIndex);
     m_money += GetImportantQuestMoneyReward(type);
     AwardExp(GetImportantQuestExpReward(type));
     m_storedFoodCount += GetImportantQuestFoodReward(type);
+
     // countがGetImportantQuestWaterBottleReward(type)未満の範囲を順に処理する。各回で push_backを処理する。
     for (int count = 0; count < GetImportantQuestWaterBottleReward(type); ++count)
         m_storedWaterBottles.push_back({});
@@ -721,14 +786,17 @@ void SceneNaraku::ReportImportantQuest(std::size_t questIndex)
 void SceneNaraku::InitializePromotionQuests()
 {
     m_promotionQuests.fill({});
+
     // m_promotionQuestsの要素数分を順に処理する。各回で m_promotionQuests[index].statusを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < m_promotionQuests.size(); ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < m_promotionQuests.size(); ++index)
     {
         if (static_cast<int>(m_adventurerRank) >= static_cast<int>(index) + 1)
         {
             m_promotionQuests[index].status = PromotionQuestStatus::Claimed;
         }
     }
+
     m_selectedPromotionQuest = 0;
     RefreshPromotionQuestAvailability();
 }
@@ -797,20 +865,24 @@ const char* SceneNaraku::GetPromotionQuestName(std::size_t questIndex) const
     return questIndex < m_promotionQuests.size() ? values[questIndex] : u8"不明";
 }
 
-// quest.statusを更新する。
+// 所属階級と到達済みの深度を照合し、次の昇格試験だけを受注可能にする。
+// 通常潜行はレベル条件も使う。Web地形試作では到達状況を使う。
 void SceneNaraku::RefreshPromotionQuestAvailability()
 {
     // m_promotionQuestsの要素数分を順に処理する。各回で quest.statusを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < m_promotionQuests.size(); ++index)
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < m_promotionQuests.size(); ++index)
     {
         PromotionQuestRecord& quest = m_promotionQuests[index];
         // targetRank は 対象 Rankを保持し、条件を満たすか判定するために使う。
         const int targetRank = static_cast<int>(index) + 1;
+
         if (static_cast<int>(m_adventurerRank) >= targetRank)
         {
             quest.status = PromotionQuestStatus::Claimed;
             continue;
         }
+
         if (quest.status != PromotionQuestStatus::Locked) continue;
         if (static_cast<int>(m_adventurerRank) == targetRank - 1 &&
             m_level >= GetPromotionQuestRequiredLevel(index) &&
@@ -832,6 +904,7 @@ void SceneNaraku::ResetPromotionQuestFailuresForNewWeek()
             quest = PromotionQuestRecord();
         }
     }
+
     RefreshPromotionQuestAvailability();
 }
 
@@ -839,11 +912,13 @@ void SceneNaraku::ResetPromotionQuestFailuresForNewWeek()
 bool SceneNaraku::AcceptPromotionQuest(std::size_t questIndex)
 {
     RefreshPromotionQuestAvailability();
+
     if (questIndex >= m_promotionQuests.size() ||
         m_promotionQuests[questIndex].status != PromotionQuestStatus::Available)
     {
         return false;
     }
+
     PromotionQuestRecord& quest = m_promotionQuests[questIndex];
     quest.status = PromotionQuestStatus::Active;
     quest.acceptedAcquisitionOrder = m_nextRelicAcquisitionOrder;
@@ -857,32 +932,40 @@ bool SceneNaraku::AcceptPromotionQuest(std::size_t questIndex)
 // Promotion 依頼 帰還の状態を進める。
 void SceneNaraku::UpdatePromotionQuestReturn(const std::vector<RelicItem>& returnedItems)
 {
-    // m_promotionQuestsの要素数分を順に処理する。各回で quest.cashRelicProgressを更新する。quest.upgradeRelicProgressを更新する。
-    for (/* index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t index = 0; index < m_promotionQuests.size(); ++index)
+    // 全昇格試験から受注中のものを探す。それぞれについて帰還時の手持ちを数え直し、
+    // 受注後に対象深度で取得した旧器だけで達成または失敗を決める。
+    // index は インデックスを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t index = 0; index < m_promotionQuests.size(); ++index)
     {
         PromotionQuestRecord& quest = m_promotionQuests[index];
+
         if (quest.status != PromotionQuestStatus::Active) continue;
         // cash は cashを保持し、条件を満たすか判定するために使う。
         int cash = 0;
         // upgrade は upgradeを保持し、条件を満たすか判定するために使う。
         int upgrade = 0;
+
         // returnedItemsの要素数分を順に処理する。
         for (const RelicItem& item : returnedItems)
         {
             // depth は find から取得した 深度。後続処理を続けられるか判定するために使う。
             const auto depth = m_runRelicAcquisitionDepths.find(item.acquisitionOrder);
+
             if (item.acquisitionOrder < quest.acceptedAcquisitionOrder ||
                 depth == m_runRelicAcquisitionDepths.end() ||
                 depth->second != GetPromotionQuestTargetDepth(index))
             {
                 continue;
             }
+
             if (item.type == RelicType::CashLow || item.type == RelicType::CashHigh) ++cash;
             else if (item.type == RelicType::ArmamentUpgrade || item.type == RelicType::WeaponUpgrade ||
                 item.type == RelicType::ArmorUpgrade) ++upgrade;
         }
+
         quest.cashRelicProgress = std::min(cash, GetPromotionQuestRequiredCash(index));
         quest.upgradeRelicProgress = std::min(upgrade, GetPromotionQuestRequiredUpgrade(index));
+
         if (cash >= GetPromotionQuestRequiredCash(index) && upgrade >= GetPromotionQuestRequiredUpgrade(index))
         {
             quest.status = PromotionQuestStatus::Complete;
@@ -916,8 +999,10 @@ void SceneNaraku::ReportPromotionQuest(std::size_t questIndex)
     {
         return;
     }
+
     m_money += GetPromotionQuestMoneyReward(questIndex);
     AwardExp(GetPromotionQuestExpReward(questIndex));
+
     // countがGetPromotionQuestMaterialReward(questIndex)未満の範囲を順に処理する。各回で item.stabilizedを更新する。push_backを処理する。
     for (int count = 0; count < GetPromotionQuestMaterialReward(questIndex); ++count)
     {
@@ -929,6 +1014,7 @@ void SceneNaraku::ReportPromotionQuest(std::size_t questIndex)
         item.stabilized = true;
         m_storedInventory.push_back(item);
     }
+
     m_adventurerRank = static_cast<AdventurerRank>(static_cast<int>(questIndex) + 1);
     m_promotionQuests[questIndex].status = PromotionQuestStatus::Claimed;
     RefreshPromotionQuestAvailability();
@@ -943,6 +1029,7 @@ void SceneNaraku::EnsureQuestTargetPosition(QuestRecord& quest)
     quest.targetX = m_startPoint.x;
     quest.targetZ = m_startPoint.y;
     quest.targetLayerDepth = m_startDepth;
+
     if (!m_floorRegions.empty())
     {
         const FloorRegion& floor = m_floorRegions[static_cast<std::size_t>(quest.id % m_floorRegions.size())];
@@ -950,6 +1037,7 @@ void SceneNaraku::EnsureQuestTargetPosition(QuestRecord& quest)
         quest.targetZ = floor.center.y;
         quest.targetLayerDepth = floor.depth;
     }
+
     quest.targetPositionReady = true;
 }
 
@@ -962,6 +1050,7 @@ bool SceneNaraku::TryInteractWithQuestTarget()
         if (quest.status != QuestStatus::Active || quest.targetAreaIndex != m_currentAreaIndex ||
             (quest.type != QuestType::LostProperty && quest.type != QuestType::Rescue)) continue;
         EnsureQuestTargetPosition(quest);
+
         if (!IsNear(m_player.pos, { quest.targetX, quest.targetZ }, kInteractRange) ||
             std::fabs(m_player.depth - quest.targetLayerDepth) > 0.35f) continue;
         if (quest.type == QuestType::Rescue)
@@ -972,6 +1061,7 @@ bool SceneNaraku::TryInteractWithQuestTarget()
             const float waterRequired = static_cast<float>(20 * quest.targetDepth);
             // water は waterを保持し、条件を満たすか判定するために使う。
             float water = 0.0f;
+
             // 水場 Bottlesの要素数分を順に処理する。各回で 水場を更新する。
             for (const WaterBottle& bottle : m_waterBottles) if (bottle.quality != WaterQuality::None) water += bottle.amount;
             if (m_foodCount + m_heatedFoodCount < foodRequired || water < waterRequired)
@@ -983,6 +1073,7 @@ bool SceneNaraku::TryInteractWithQuestTarget()
             m_heatedFoodCount -= food;
             // consumeWater は consumeWaterを保持し、条件を満たすか判定するために使う。
             float consumeWater = waterRequired;
+
             // 水場 Bottlesの要素数分を順に処理する。各回で bottle.amountを更新する。consume 水場を更新する。
             for (WaterBottle& bottle : m_waterBottles)
             {
@@ -990,9 +1081,11 @@ bool SceneNaraku::TryInteractWithQuestTarget()
                 // amount は amountを保持し、条件を満たすか判定するために使う。
                 const float amount = std::min(consumeWater, bottle.amount);
                 bottle.amount -= amount; consumeWater -= amount;
+
                 if (bottle.amount <= 0.0f) { bottle.amount = 0.0f; bottle.quality = WaterQuality::None; bottle.foodPoisoningChance = 0.0f; }
             }
         }
+
         quest.progress = quest.targetCount;
         quest.targetInteracted = true;
         quest.status = QuestStatus::Complete;
@@ -1000,6 +1093,7 @@ bool SceneNaraku::TryInteractWithQuestTarget()
         SaveProgress();
         return true;
     }
+
     return false;
 }
 
@@ -1057,6 +1151,7 @@ void SceneNaraku::DrawQuestDesk()
             if (ImGui::BeginTabItem(u8"通常クエスト"))
             {
                 ImGui::BeginChild("QuestList", ImVec2(0.0f, 160.0f), true);
+
                 // m_questsの要素数分を順に処理する。各回で 選択済み 依頼を更新する。TextDisabledを処理する。
                 for (std::size_t index = 0; index < m_quests.size(); ++index)
                 {
@@ -1064,18 +1159,22 @@ void SceneNaraku::DrawQuestDesk()
                     // label は labelを保持し、Selectable に渡すときに使う。
                     std::ostringstream label;
                     label << GetQuestName(quest.type);
+
                     if (quest.specialReward) label << u8"（報酬上昇中）";
                     label << "##quest" << index;
+
                     if (ImGui::Selectable(label.str().c_str(), m_selectedQuest == static_cast<int>(index))) m_selectedQuest = static_cast<int>(index);
                     // status は statusを保持し、処理結果として呼び出し元へ返す。
                     const char* status = quest.status == QuestStatus::Available ? u8"募集中" : quest.status == QuestStatus::Active ? u8"受注中" :
                         quest.status == QuestStatus::Complete ? u8"報告可" : u8"更新待ち";
                     ImGui::TextDisabled(u8"%s", status);
                 }
+
                 ImGui::EndChild();
 
                 // Childを開始する。
                 ImGui::BeginChild("QuestDetail", ImVec2(0.0f, 260.0f), true);
+
                 if (!m_quests.empty())
                 {
                     QuestRecord& quest = m_quests[static_cast<std::size_t>(std::max(0, std::min(m_selectedQuest, static_cast<int>(m_quests.size()) - 1)))];
@@ -1084,11 +1183,13 @@ void SceneNaraku::DrawQuestDesk()
                     ImGui::TextWrapped(u8"%s", GetQuestDescription(quest).c_str());
                     ImGui::Text(u8"進捗: %d / %d", quest.progress, quest.targetCount);
                     ImGui::Text(u8"報酬: %dG", quest.reward);
+
                     if (quest.status == QuestStatus::Active) ImGui::Text(u8"残り期限: %.0f分", std::max(0.0, quest.remainingSeconds) / 60.0);
                     if (quest.status == QuestStatus::Available && ImGui::Button(u8"受注する")) AcceptQuest(static_cast<std::size_t>(m_selectedQuest));
                     if (quest.status == QuestStatus::Complete && ImGui::Button(u8"報告する")) ReportQuest(static_cast<std::size_t>(m_selectedQuest));
                     if (quest.status == QuestStatus::Cooldown) ImGui::TextDisabled(u8"再募集まで %.0f秒", std::max(0.0, quest.cooldownSeconds));
                 }
+
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
@@ -1097,21 +1198,25 @@ void SceneNaraku::DrawQuestDesk()
             if (ImGui::BeginTabItem(u8"重要クエスト"))
             {
                 ImGui::BeginChild("ImportantQuestList", ImVec2(0.0f, 160.0f), true);
+
                 // m_importantQuestsの要素数分を順に処理する。各回で 選択済み Important 依頼を更新する。TextDisabledを処理する。
                 for (std::size_t index = 0; index < m_importantQuests.size(); ++index)
                 {
                     const ImportantQuestRecord& quest = m_importantQuests[index];
+
                     if (quest.status == ImportantQuestStatus::Locked) continue;
                     // type は typeを保持し、条件を満たすか判定するために使う。
                     const ImportantQuestType type = static_cast<ImportantQuestType>(index);
                     // label は labelを保持し、Selectable に渡すときに使う。
                     std::ostringstream label;
                     label << GetImportantQuestName(type) << "##important" << index;
+
                     if (ImGui::Selectable(label.str().c_str(), m_selectedImportantQuest == static_cast<int>(index)))
                         m_selectedImportantQuest = static_cast<int>(index);
                     ImGui::TextDisabled(u8"%s", quest.status == ImportantQuestStatus::Active ? u8"進行中" :
                         quest.status == ImportantQuestStatus::Complete ? u8"報告可" : u8"達成済み");
                 }
+
                 ImGui::EndChild();
 
                 // Childを開始する。
@@ -1119,12 +1224,14 @@ void SceneNaraku::DrawQuestDesk()
                 // index は インデックスを保持し、配列や一覧の参照位置を指定する。
                 const std::size_t index = static_cast<std::size_t>(std::max(0, std::min(m_selectedImportantQuest, static_cast<int>(m_importantQuests.size()) - 1)));
                 const ImportantQuestRecord& quest = m_importantQuests[index];
+
                 if (quest.status != ImportantQuestStatus::Locked)
                 {
                     // type は typeを保持し、条件を満たすか判定するために使う。
                     const ImportantQuestType type = static_cast<ImportantQuestType>(index);
                     // required は requiredを保持し、Text に渡すときに使う。
                     int required = 1;
+
                     if (type == ImportantQuestType::FiveHunts) required = 5;
                     else if (type == ImportantQuestType::ThirteenHunts) required = 13;
                     else if (type == ImportantQuestType::ThreeTerritoryHunts) required = 3;
@@ -1138,6 +1245,7 @@ void SceneNaraku::DrawQuestDesk()
                     if (quest.status == ImportantQuestStatus::Complete && ImGui::Button(u8"報告して報酬を受け取る"))
                         ReportImportantQuest(index);
                 }
+
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
@@ -1146,6 +1254,7 @@ void SceneNaraku::DrawQuestDesk()
             if (ImGui::BeginTabItem(u8"緊急クエスト"))
             {
                 ImGui::BeginChild("PromotionQuestList", ImVec2(0.0f, 160.0f), true);
+
                 // m_promotionQuestsの要素数分を順に処理する。各回で 選択済み Promotion 依頼を更新する。TextDisabledを処理する。
                 for (std::size_t index = 0; index < m_promotionQuests.size(); ++index)
                 {
@@ -1153,6 +1262,7 @@ void SceneNaraku::DrawQuestDesk()
                     // label は labelを保持し、Selectable に渡すときに使う。
                     std::ostringstream label;
                     label << GetPromotionQuestName(index) << "##promotion" << index;
+
                     if (ImGui::Selectable(label.str().c_str(), m_selectedPromotionQuest == static_cast<int>(index)))
                         m_selectedPromotionQuest = static_cast<int>(index);
                     // status は statusを保持し、処理結果として呼び出し元へ返す。
@@ -1163,6 +1273,7 @@ void SceneNaraku::DrawQuestDesk()
                         quest.status == PromotionQuestStatus::FailedThisWeek ? u8"翌週まで受注不可" : u8"合格済み";
                     ImGui::TextDisabled(u8"%s", status);
                 }
+
                 ImGui::EndChild();
 
                 // Childを開始する。
@@ -1186,6 +1297,7 @@ void SceneNaraku::DrawQuestDesk()
                     GetPromotionQuestMoneyReward(index), GetPromotionQuestExpReward(index),
                     GetPromotionQuestMaterialReward(index));
                 ImGui::TextWrapped(u8"対象遺物は報告時に消費されません。通常帰還で不足、死亡、探索放棄の場合は失敗です。");
+
                 if (quest.status == PromotionQuestStatus::Available && ImGui::Button(u8"昇格試験を受注する"))
                     AcceptPromotionQuest(index);
                 else if (quest.status == PromotionQuestStatus::Complete && ImGui::Button(u8"報告して昇格する"))
@@ -1220,6 +1332,7 @@ void SceneNaraku::DrawRouteInfo()
         ImGui::SetNextWindowPos(ImVec2(840.0f, 20.0f), ImGuiCond_Always);
         ImGui::SetNextWindowSize(ImVec2(360.0f, 180.0f), ImGuiCond_Always);
         NarakuUi::Begin(u8"ルート傾向", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
+
         if (gate.destinationAreaIndex < 0 || gate.destinationAreaIndex >= static_cast<int>(m_areas.size()) ||
             !m_areas[gate.destinationAreaIndex].generated)
         {
@@ -1235,6 +1348,7 @@ void SceneNaraku::DrawRouteInfo()
             const int enemyMaximum = rules.chargerMax + rules.territoryMax;
             // miningMaximum は mining 最大を保持し、条件を満たすか判定するために使う。
             const int miningMaximum = static_cast<int>(area.map.pieceNames.size()) * 5;
+
             if (static_cast<int>(area.enemies.size()) == enemyMaximum) ImGui::BulletText(u8"敵が多め");
             if (!area.miningPoints.empty() && static_cast<int>(area.miningPoints.size()) > miningMaximum - 5) ImGui::BulletText(u8"採掘地点が多め");
             // hasCliff は hasCliffのフラグ。条件分岐の切り替えに使う。
@@ -1243,6 +1357,7 @@ void SceneNaraku::DrawRouteInfo()
                 return std::any_of(layer.cellAttributeFlags.begin(), layer.cellAttributeFlags.end(), [](std::uint32_t flags)
                 { return (flags & NarakuMap::CellAttributeCliffEdge) != 0u; });
             });
+
             if (hasCliff) ImGui::BulletText(u8"崖あり");
             if (std::any_of(area.enemies.begin(), area.enemies.end(), [](const EnemyState& enemy) { return enemy.type == EnemyType::Territory; }))
                 ImGui::BulletText(u8"縄張り型あり");
@@ -1251,6 +1366,7 @@ void SceneNaraku::DrawRouteInfo()
             const int enemyRequired = static_cast<int>(std::ceil(static_cast<float>(area.enemies.size()) * 0.75f));
             // miningRequired は miningRequiredを保持し、条件を満たすか判定するために使う。
             const int miningRequired = static_cast<int>(std::ceil(static_cast<float>(area.miningPoints.size()) * 0.75f));
+
             if (area.discoveredEnemyCount >= enemyRequired)
                 ImGui::Text(u8"記録済みの敵: %d体", static_cast<int>(area.enemies.size()));
             if (area.discoveredMiningCount >= miningRequired)
@@ -1259,6 +1375,7 @@ void SceneNaraku::DrawRouteInfo()
             ImGui::Separator();
             ImGui::Text(u8"もう一度Fで進入");
         }
+
         ImGui::End();
         break;
     }
@@ -1281,6 +1398,7 @@ void SceneNaraku::DrawMapControls()
     ImGui::SameLine();
     ImGui::TextColored(ImVec4(0.3f, 0.9f, 1.0f, 1.0f), u8"【 地図 】");
     ImGui::SameLine();
+
     if (ImGui::Button(u8"所持品 →")) { m_activeMenuTab = MenuTab::Inventory; m_inventoryMapShowingMap = false; }
     if (m_currentAreaIndex >= 0 && m_currentAreaIndex < static_cast<int>(m_areas.size()))
     {
@@ -1332,14 +1450,18 @@ void SceneNaraku::DrawMapControls()
     {
         m_mapZoom = std::max(0.5f, m_mapZoom - 0.25f);
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button("+"))
     {
         m_mapZoom = std::min(5.0f, m_mapZoom + 0.25f);
     }
+
     ImGui::SameLine();
     ImGui::Text("Zoom %.2fx", m_mapZoom);
     ImGui::SameLine();
+
     if (ImGui::Button("Reset"))
     {
         m_mapZoom = 2.0f;
@@ -1387,6 +1509,7 @@ void SceneNaraku::DrawMapControls()
             {
                 // flags は GetCellAttributeFlags から取得した フラグ。後続処理を続けられるか判定するために使う。
                 const std::uint32_t flags = NarakuMap::GetCellAttributeFlags(layer, cellX, cellZ);
+
                 if (flags & NarakuMap::CellAttributeRemoved) continue;
 
                 // c00を用意する。
@@ -1438,14 +1561,17 @@ void SceneNaraku::DrawMapControls()
         draw->AddText(ImVec2(ret.x + 11, ret.y - 8), color, u8"帰還門");
         // pulse は pulseを保持し、条件を満たすか判定するために使う。
         const float pulse = static_cast<float>((ImGui::GetTime() - m_mapOpenedAt) / 0.7);
+
         if (pulse >= 0.0f && pulse < 1.0f)
             draw->AddCircle(ImVec2(ret.x, ret.y), 10.0f + 14.0f * pulse,
                 IM_COL32(175, 224, 255, static_cast<int>(200.0f * (1.0f - pulse))), 20, 2.0f);
     }
+
     // indexがstatic_cast<int>(m_layerGates.size())未満の範囲を順に処理する。各回で Quad_Filledを加える。Textを加える。
     for (int index = 0; index < static_cast<int>(m_layerGates.size()); ++index)
     {
         const LayerGateState& gate = m_layerGates[index];
+
         if (gate.disabled || (!gate.previewReady && !gate.routeDiscovered) ||
             std::fabs(gate.depth - m_player.depth) > 0.5f) continue;
         // point は WorldToCanvas から取得した 地点。後続処理を続けられるか判定するために使う。
@@ -1456,13 +1582,16 @@ void SceneNaraku::DrawMapControls()
             ImVec2(point.x, point.y + 9), ImVec2(point.x - 9, point.y), IM_COL32(54, 34, 22, 255));
         draw->AddText(ImVec2(point.x - 4, point.y - 8), color, gate.isEntry ? u8"↑" : u8"↓");
         draw->AddText(ImVec2(point.x + 11, point.y - 8), color, gate.isEntry ? u8"上り口" : u8"下り口");
+
         if (m_discoveredGateArea == m_currentAreaIndex && m_discoveredGateIndex == index)
         {
             // now は GetTime から取得した now。後続の計算や参照に使う。
             const double now = ImGui::GetTime();
+
             if (m_discoveredGatePulseAt < 0.0) m_discoveredGatePulseAt = now;
             // pulse は pulseを保持し、条件を満たすか判定するために使う。
             const float pulse = static_cast<float>((now - m_discoveredGatePulseAt) / 0.8);
+
             if (pulse < 1.0f)
                 draw->AddCircle(ImVec2(point.x, point.y), 10.0f + 14.0f * pulse,
                     IM_COL32(255, 187, 94, static_cast<int>(210.0f * (1.0f - pulse))), 20, 2.0f);
@@ -1525,6 +1654,7 @@ void SceneNaraku::DrawMapControls()
 
     // 右クリックの長押しドラッグによるマップ移動
     static bool s_isDraggingMap = false;
+
     if (ImGui::IsMouseClicked(1) && hovered)
     {
         s_isDraggingMap = true;
@@ -1545,6 +1675,7 @@ void SceneNaraku::DrawMapControls()
             {
                 // description は descriptionを保持し、SetTooltip に渡すときに使う。
                 const char* description = u8"施設";
+
                 if (facility.type == NarakuPiece::SurfaceFacilityType::Home) description = u8"自宅：装備・在庫・次回持ち込みを管理";
                 else if (facility.type == NarakuPiece::SurfaceFacilityType::Shop) description = u8"商店：消耗品と強化素材の売買";
                 else if (facility.type == NarakuPiece::SurfaceFacilityType::Armory) description = u8"武具屋：武器と防具の購入";
@@ -1554,6 +1685,7 @@ void SceneNaraku::DrawMapControls()
             }
         }
     }
+
     if (!ImGui::IsMouseDown(1))
     {
         s_isDraggingMap = false;
@@ -1564,12 +1696,14 @@ void SceneNaraku::DrawMapControls()
     {
         // delta は 差分を保持し、条件を満たすか判定するために使う。
         ImVec2 delta = ImGui::GetIO().MouseDelta;
+
         if (delta.x != 0.0f || delta.y != 0.0f)
         {
             // scaleX は 倍率 X座標を保持し、条件を満たすか判定するために使う。
             float scaleX = (canvasSize.x / (m_worldHalfSize * 2.0f)) * m_mapZoom;
             // scaleY は 倍率 Y座標を保持し、条件を満たすか判定するために使う。
             float scaleY = (canvasSize.y / (m_worldHalfSize * 2.0f)) * m_mapZoom;
+
             if (std::fabs(scaleX) > 0.001f && std::fabs(scaleY) > 0.001f)
             {
                 m_mapScrollOffset.x -= delta.x / scaleX;
@@ -1583,6 +1717,7 @@ void SceneNaraku::DrawMapControls()
     {
         // wheel は wheelを保持し、条件を満たすか判定するために使う。
         const float wheel = ImGui::GetIO().MouseWheel;
+
         if (wheel != 0.0f)
         {
             m_mapZoom = std::max(0.5f, std::min(5.0f, m_mapZoom + wheel * 0.25f));
@@ -1606,28 +1741,34 @@ void SceneNaraku::DrawMapControls()
     // mapScrollX は マップ Scroll X座標を保持し、条件を満たすか判定するために使う。 mapScrollY は マップ Scroll Y座標を保持し、条件を満たすか判定するために使う。
     float mapScrollX = 0.0f, mapScrollY = 0.0f;
     GetActionMapScroll(mapScrollX, mapScrollY);
+
     if (std::abs(mapScrollX) > 0.01f || std::abs(mapScrollY) > 0.01f)
     {
         // scaleX は 倍率 X座標を保持し、条件を満たすか判定するために使う。
         const float scaleX = (canvasSize.x / (m_worldHalfSize * 2.0f)) * m_mapZoom;
         // scaleY は 倍率 Y座標を保持し、条件を満たすか判定するために使う。
         const float scaleY = (canvasSize.y / (m_worldHalfSize * 2.0f)) * m_mapZoom;
+
         if (std::fabs(scaleX) > 0.001f && std::fabs(scaleY) > 0.001f)
         {
             m_mapScrollOffset.x += (mapScrollX * 15.0f) / scaleX;
             m_mapScrollOffset.y += (mapScrollY * 15.0f) / scaleY;
         }
     }
+
     // padMapZoom は GetActionMapZoom から取得した pad マップ Zoom。後続処理を続けられるか判定するために使う。
     const float padMapZoom = GetActionMapZoom();
+
     if (std::abs(padMapZoom) > 0.01f)
     {
         m_mapZoom = std::max(0.5f, std::min(5.0f, m_mapZoom + padMapZoom * 0.05f));
     }
+
     if (IsActionMapPinTrigger())
     {
         TogglePinAt(mapFocus);
     }
+
     if (IsActionMapFocusPlayerTrigger())
     {
         m_mapScrollOffset = { 0.0f, 0.0f };

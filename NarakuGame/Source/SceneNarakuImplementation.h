@@ -9,6 +9,7 @@ public:
     {
         if (m_destination) m_start = std::chrono::steady_clock::now();
     }
+
     /// @brief WebTerrainCpuTimer が破棄されるときに保持している状態を終了する。
     ~WebTerrainCpuTimer()
     {
@@ -205,16 +206,19 @@ namespace SceneNarakuImplementation
         std::ifstream stream("Assets/Config/naraku_editor_preview.cfg");
         // line は lineを保持し、条件を満たすか判定するために使う。
         std::string line;
+
         // 条件 (std::getline(stream, line)) を満たす間繰り返す。各回で result.seedを更新する。result.depthを更新する。
         while (std::getline(stream, line))
         {
             // separator は find から取得した separator。後続処理を続けられるか判定するために使う。
             const std::size_t separator = line.find('=');
+
             if (separator == std::string::npos) continue;
             // key は substr から取得した キー。後続処理を続けられるか判定するために使う。
             const std::string key = line.substr(0, separator);
             // value は substr から取得した 値。stoull に渡すときに使う。
             const std::string value = line.substr(separator + 1);
+
             try
             {
                 if (key == "seed") result.seed = std::stoull(value);
@@ -226,6 +230,7 @@ namespace SceneNarakuImplementation
                 {
                     // stage は ステージを保持し、配列や一覧の参照位置を指定する。
                     const int stage = std::stoi(key.substr(9));
+
                     if (stage >= 0 && stage < static_cast<int>(result.areaCounts.size()))
                         result.areaCounts[static_cast<std::size_t>(stage)] = std::stoi(value);
                 }
@@ -513,6 +518,7 @@ namespace SceneNarakuImplementation
     {
         // clampedLevel は clampedLevelを保持し、条件を満たすか判定するために使う。
         const int clampedLevel = std::max(1, std::min(100, level));
+
         if (clampedLevel <= 10)
         {
             return row.front();
@@ -643,6 +649,7 @@ namespace SceneNarakuImplementation
         if (text.empty()) return {};
         // length は MultiByteToWideChar から取得した 長さ。後続処理を続けられるか判定するために使う。
         const int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+
         if (length <= 1) return {};
         // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
         std::wstring result(static_cast<size_t>(length), L'\0');
@@ -661,6 +668,7 @@ namespace SceneNarakuImplementation
         if (text.empty()) return {};
         // length は WideCharToMultiByte から取得した 長さ。後続処理を続けられるか判定するために使う。
         const int length = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+
         if (length <= 1) return {};
         // result は 処理の途中結果を保持し、呼び出し元へ返す値を組み立てる。
         std::string result(static_cast<size_t>(length), '\0');
@@ -695,6 +703,7 @@ namespace SceneNarakuImplementation
         if (path.size() >= 2 && path[1] == L':') return path;
         // root は GetNarakuProjectRoot から取得した root。処理結果として呼び出し元に返す。
         const std::wstring root = GetNarakuProjectRoot();
+
         if (root.empty()) return path;
         return root + L"/" + path;
     }
@@ -724,24 +733,30 @@ namespace SceneNarakuImplementation
         const std::string token = std::string("\"") + key + "\"";
         // keyPos は find から取得した キー 位置。後続処理を続けられるか判定するために使う。
         const std::size_t keyPos = json.find(token);
+
         if (keyPos == std::string::npos)
         {
             return false;
         }
+
         // colonPos は find から取得した colon 位置。後続処理を続けられるか判定するために使う。
         const std::size_t colonPos = json.find(':', keyPos + token.size());
+
         if (colonPos == std::string::npos)
         {
             return false;
         }
+
         // end は 終了を保持し、条件を満たすか判定するために使う。
         char* end = nullptr;
         // value は strtof から取得した 値。後続処理を続けられるか判定するために使う。
         const float value = std::strtof(json.c_str() + colonPos + 1, &end);
+
         if (end == json.c_str() + colonPos + 1 || !std::isfinite(value))
         {
             return false;
         }
+
         outValue = value;
         return true;
     }
@@ -896,24 +911,28 @@ namespace SceneNarakuImplementation
                 ? CharacterFrameSequence{ kMoveUpFrames, 8, false }
                 : CharacterFrameSequence{ kIdleUpFrames, 4, false };
         }
+
         if (directionAngle < kPi * 0.375f)
         {
             return moving
                 ? CharacterFrameSequence{ kMoveRightUpFrames, 7, mirror }
                 : CharacterFrameSequence{ kIdleRightUpFrames, 4, mirror };
         }
+
         if (directionAngle < kPi * 0.625f)
         {
             return moving
                 ? CharacterFrameSequence{ kMoveRightFrames, 8, mirror }
                 : CharacterFrameSequence{ kIdleRightFrames, 4, mirror };
         }
+
         if (directionAngle < kPi * 0.875f)
         {
             return moving
                 ? CharacterFrameSequence{ kMoveDownRightFrames, 8, mirror }
                 : CharacterFrameSequence{ kIdleDownRightFrames, 4, mirror };
         }
+
         return moving
             ? CharacterFrameSequence{ kMoveDownFrames, 8, false }
             : CharacterFrameSequence{ kIdleDownFrames, 4, false };

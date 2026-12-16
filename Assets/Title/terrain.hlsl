@@ -19,6 +19,7 @@ TextureCube environmentMap : register(t1);
 Texture2D<float> sceneDepth : register(t2);
 SamplerComparisonState shadowSampler : register(s0);
 SamplerState linearSampler : register(s1);
+// 着水から同じ速度で広がる2本の輪を、水面の色に重ねる。
 float ImpactRipple(float radius) {
  if (impact.z < 0 || impact.z >= 2.5) return 0;
  float edge = radius - impact.z * 1.65;
@@ -94,7 +95,7 @@ float4 PSMain(Pixel input,bool frontFace:SV_IsFrontFace):SV_TARGET {
   float alpha=input.color.a; /* uv は uvを保持し、dot に渡すときに使う。 */ float2 uv=input.normal.xy;
   if(mode==2){/* p は pを保持し、Noise に渡すときに使う。 */ float2 p=input.world.xz*0.1; alpha*=Noise(p+effect.x*float2(0.07,0.03))*Noise(p*1.7+effect.x*float2(-0.02,0.04)); alpha*=saturate(1-length(input.world.xz)/22);}
   else alpha*=pow(saturate(1-dot(uv,uv)),mode==4?2:1);
-  // fade は saturate から取得した fade。処理結果として呼び出し元に返す。
+  // 水しぶきは霧より短い距離でフェードさせ、水面の近くでも輪郭を残す。
   float fade=saturate((LinearDepth(sceneDepth.Load(int3(input.position.xy,0)))-LinearDepth(input.position.z))/(mode==10?0.12:1.5));
   return float4(input.color.rgb,alpha*fade);
  }
@@ -120,7 +121,7 @@ float4 PSMain(Pixel input,bool frontFace:SV_IsFrontFace):SV_TARGET {
  }
  // カメラからの距離と谷の深さでフォグを計算し、地形色へ重ねる。
  float distanceFog=1-exp(-length(camera.xyz-input.world)*0.006*effect.z);
- // heightFog は 高さ Fogを保持し、saturate に渡すときに使う。
+ // カメラが深層に入った後は高さフォグの基準も下げ、近くの地形が一様に霞むのを抑える。
  float fogDepth = max(0, min(0, camera.y + 20) - input.world.y);
  float heightFog=0.65*(1-exp(-fogDepth*0.018*effect.z));
  return float4(lerp(lit,float3(0.39,0.55,0.56),saturate(1-(1-distanceFog)*(1-heightFog))),1);

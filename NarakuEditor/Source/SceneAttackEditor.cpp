@@ -32,6 +32,7 @@ namespace
         // buffer は バッファを保持し、条件を満たすか判定するために使う。
         char buffer[1024] = {};
         strncpy_s(buffer, value.c_str(), _TRUNCATE);
+
         if (!ImGui::InputText(label, buffer, sizeof(buffer))) return false;
         value = buffer;
         return true;
@@ -47,8 +48,10 @@ namespace
             std::replace(path.begin(), path.end(), '\\', '/');
             return path;
         }
+
         // name は 名前を保持し、処理結果として呼び出し元へ返す。
         std::string name = attack.id;
+
         // nameの要素数分を順に処理する。各回で cを更新する。
         for (char& c : name)
             if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
@@ -70,6 +73,7 @@ namespace
                 std::string(path) + "\" -EditorAssetsPath Assets";
             return std::system(command.c_str());
         }
+
         return -1;
     }
 
@@ -78,8 +82,10 @@ namespace
     {
         // start は 開始を保持し、処理結果として呼び出し元へ返す。
         int start = 0;
+
         // iがindex未満の範囲を順に処理する。各回で 開始を更新する。
-        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < index; ++i) start += attack.phases[i].frames;
+        // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int i = 0; i < index; ++i) start += attack.phases[i].frames;
         return start;
     }
 
@@ -136,8 +142,10 @@ namespace
         const auto c = box.center, s = box.size;
         // corners は cornersを保持し、AddLine に渡すときに使う。
         DirectX::XMFLOAT3 corners[8];
+
         // iが8未満の範囲を順に処理する。各回で corners[i]を更新する。
-        for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < 8; ++i)
+        // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int i = 0; i < 8; ++i)
             corners[i] = { c.x + ((i & 1) ? s.x : -s.x), c.y + ((i & 2) ? s.y : -s.y),
                 c.z + ((i & 4) ? s.z : -s.z) };
         // iが8未満の範囲を順に処理する。各回で 線を加える。
@@ -152,6 +160,7 @@ namespace
     {
         // range は 範囲を保持し、条件を満たすか判定するために使う。
         int range[] = { start < 0 ? 0 : start + 1, end < 0 ? 0 : end + 1 };
+
         if (ImGui::InputInt2(label, range))
         {
             start = range[0] <= 0 ? -1 : range[0] - 1;
@@ -212,6 +221,7 @@ void SceneAttackEditor::SaveSelected()
     // attack は GetSelectedAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
     auto* attack = GetSelectedAttack(); if (!attack) return;
     m_saveWarnings = NarakuCombat::SaveWarnings(*attack);
+
     if (m_saveWarnings.empty()) SaveNow(false);
     else { m_pendingSave = 1; m_openSaveConfirmation = true; }
 }
@@ -220,6 +230,7 @@ void SceneAttackEditor::SaveSelected()
 void SceneAttackEditor::Publish()
 {
     m_saveWarnings.clear();
+
     // m_catalog.attacksの要素数分を順に処理する。各回で push_backを処理する。
     for (const auto& attack : m_catalog.attacks)
         // NarakuCombat::SaveWarnings(attack)の要素数分を順に処理する。各回で push_backを処理する。
@@ -229,35 +240,46 @@ void SceneAttackEditor::Publish()
     else { m_pendingSave = 2; m_openSaveConfirmation = true; }
 }
 
-// Nowを保存する。
+// 編集用データを検証してから選択中の攻撃を保存する。発行の場合は全攻撃が対象になる。
+// IDと保存パスの重複、コンボの接続先、定義の整合性を確認した後にファイルへ書き出す。
 void SceneAttackEditor::SaveNow(bool publish)
 {
-    // m_catalog.attacksの要素数分を順に処理する。各回で m_messageを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t i = 0; i < m_catalog.attacks.size(); ++i)
-        // m_catalog.attacksの要素数分を順に処理する。各回で m_messageを更新する。
-        for (/* j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ std::size_t j = i + 1; j < m_catalog.attacks.size(); ++j)
+    // 攻撃を一つずつ基準にし、後ろの攻撃とだけ比較して全ての組を一度ずつ調べる。
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (std::size_t i = 0; i < m_catalog.attacks.size(); ++i)
+        // 両方の攻撃が今回の単体保存に無関係なら、その組は後続の条件で飛ばす。
+        // j は jを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (std::size_t j = i + 1; j < m_catalog.attacks.size(); ++j)
         {
             const auto& a = m_catalog.attacks[i]; const auto& b = m_catalog.attacks[j];
+
             if (!publish && &a != GetSelectedAttack() && &b != GetSelectedAttack()) continue;
             if (a.id == b.id || _stricmp(AttackPath(a).c_str(), AttackPath(b).c_str()) == 0)
             { m_message = u8"攻撃IDまたは保存先が重複しています。"; return; }
         }
-    // validation は validationを保持し、Validate に渡すときに使う。
+
+    // 検証対象を一時コピーにする。単体保存では対象を絞るが、編集中のカタログやコンボ参照は変更しない。
     NarakuCombat::Catalog validation = m_catalog;
+
     if (!publish)
     {
         // attack は GetSelectedAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
         auto* attack = GetSelectedAttack(); if (!attack) return;
+
         if (!attack->nextAttackId.empty() && !NarakuCombat::FindAttack(m_catalog, attack->nextAttackId))
         { m_message = u8"次の攻撃IDが見つかりません。"; return; }
         validation.attacks = { *attack };
         // 他の攻撃へのコンボ参照はカタログ全体で確認します。
         validation.attacks[0].nextAttackId.clear();
     }
-    // issues は Validate から取得した issues。後続処理を続けられるか判定するために使う。
+
+    // 定義に不整合があれば先頭の指摘を表示し、ファイルの書き出しへ進まない。
     const auto issues = NarakuCombat::Validate(validation);
+
     if (!issues.empty()) { m_message = issues.front(); return; }
-    // m_catalog.attacksの要素数分を順に処理する。各回で m_messageを更新する。attack.sourcePathを更新する。
+
+    // 発行時は全件、単体保存時は選択中の一件だけを書き出す。
+    // 保存に成功した定義には、次回の編集で参照する保存先を記録する。
     for (auto& attack : m_catalog.attacks)
     {
         if (!publish && &attack != GetSelectedAttack()) continue;
@@ -265,9 +287,11 @@ void SceneAttackEditor::SaveNow(bool publish)
         const std::string path = AttackPath(attack);
         // error は エラーを保持し、条件を満たすか判定するために使う。
         std::string error;
+
         if (!NarakuCombat::SaveAttack(path, attack, &error)) { m_message = error; return; }
         attack.sourcePath = path;
     }
+
     m_message = publish ? (PublishData() == 0 ? u8"ゲームへ発行しました。" : u8"ゲームへの発行に失敗しました。")
         : u8"保存しました。";
 }
@@ -279,6 +303,7 @@ void SceneAttackEditor::DrawSaveConfirmation()
     {
         ImGui::OpenPopup(u8"保存前の警告"); m_openSaveConfirmation = false;
     }
+
     if (!ImGui::BeginPopupModal(u8"保存前の警告", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     // 保存 Warningsの要素数分を順に処理する。各回で TextUnformattedを処理する。
     for (const auto& warning : m_saveWarnings) ImGui::TextUnformatted(warning.c_str());
@@ -286,7 +311,9 @@ void SceneAttackEditor::DrawSaveConfirmation()
     {
         SaveNow(m_pendingSave == 2); m_pendingSave = 0; ImGui::CloseCurrentPopup();
     }
+
     ImGui::SameLine();
+
     if (ImGui::Button(u8"キャンセル")) { m_pendingSave = 0; ImGui::CloseCurrentPopup(); }
     ImGui::EndPopup();
 }
@@ -326,36 +353,45 @@ void SceneAttackEditor::DrawSettingsWindow()
 {
     if (!m_showDataWindow) return;
     WindowLayout(1, 0);
+
     if (!ImGui::Begin(u8"設定###AttackSettings", &m_showDataWindow)) { ImGui::End(); return; }
     if (ImGui::Button(u8"新規")) CreateAttack();
     ImGui::SameLine(); if (ImGui::Button(u8"保存")) SaveSelected();
     ImGui::SameLine(); if (ImGui::Button(u8"発行")) Publish();
+
     if (ImGui::BeginCombo(u8"データ", GetSelectedAttack() ? GetSelectedAttack()->displayName.c_str() : u8"未選択"))
     {
         // iがstatic_cast<int>(m_catalog.attacks.size())未満の範囲を順に処理する。各回で IDを積む。ChangeSelectionを処理する。
         for (int i = 0; i < static_cast<int>(m_catalog.attacks.size()); ++i)
         {
             ImGui::PushID(i);
+
             if (ImGui::Selectable((m_catalog.attacks[i].displayName + " (" + m_catalog.attacks[i].id + ")").c_str(), m_selected == i))
                 ChangeSelection(i);
             ImGui::PopID();
         }
+
         ImGui::EndCombo();
     }
+
     // attack は GetSelectedAttack から取得した 攻撃。後続処理を続けられるか判定するために使う。
     auto* attack = GetSelectedAttack();
+
     if (attack && ImGui::BeginTabBar("SettingsTabs"))
     {
         auto& a = *attack;
+
         if (ImGui::BeginTabItem("Camera"))
         {
             // angles は anglesを保持し、条件を満たすか判定するために使う。
             float angles[] = { DirectX::XMConvertToDegrees(m_previewCameraPitch), DirectX::XMConvertToDegrees(m_previewCameraYaw) };
+
             if (ImGui::DragFloat2(u8"回転（度）", angles, 0.5f))
             {
                 m_previewCameraPitch = DirectX::XMConvertToRadians(std::max(-89.0f, std::min(89.0f, angles[0])));
                 m_previewCameraYaw = DirectX::XMConvertToRadians(angles[1]);
             }
+
             // cp は cos から取得した cp。後続の計算や参照に使う。
             float cp = std::cos(m_previewCameraPitch);
             // eye は eyeを保持し、条件を満たすか判定するために使う。
@@ -368,14 +404,17 @@ void SceneAttackEditor::DrawSettingsWindow()
                     eye[2] - std::cos(m_previewCameraYaw) * cp * m_previewCameraZoom };
             ImGui::DragFloat3(u8"注視点", &m_previewCameraTarget.x, 0.01f);
             ImGui::DragFloat(u8"距離", &m_previewCameraZoom, 0.01f, 0.01f, 1000, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+
             if (ImGui::Button(u8"初期化")) ResetPreviewCamera();
             ImGui::TextWrapped(u8"Alt+左: 回転 / 中: 平行移動 / ホイール: ズーム / 右ドラッグ+WASD: 移動");
             ImGui::EndTabItem();
         }
+
         if (ImGui::BeginTabItem("Add"))
         {
             // typeが5未満の範囲を順に処理する。各回で m_messageを更新する。phase.typeを更新する。
-            for (/* type は typeを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int type = 0; type < 5; ++type)
+            // type は typeを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int type = 0; type < 5; ++type)
                 if (ImGui::Button(PhaseNames[type]))
                 {
                     if (NarakuCombat::PhaseFrames(a) >= a.totalFrames) m_message = u8"区間を追加するには最大フレーム数を増やしてください。";
@@ -393,34 +432,42 @@ void SceneAttackEditor::DrawSettingsWindow()
                 }
             ImGui::EndTabItem();
         }
+
         if (ImGui::BeginTabItem("Frame"))
         {
             // maximum は 最大を保持し、条件を満たすか判定するために使う。
             int maximum = a.totalFrames;
+
             if (ImGui::InputInt(u8"最大フレーム数", &maximum))
             {
                 // count は 件数を保持し、条件を満たすか判定するために使う。
                 const auto count = a.phases.size();
                 NarakuCombat::ResizeTimeline(a, maximum);
+
                 if (a.phases.size() != count) m_message = u8"最大フレーム数を超えた区間を削除しました。";
                 if (m_selectedPhase >= static_cast<int>(a.phases.size())) m_selectedPhase = -1;
             }
+
             ImGui::InputInt(u8"フレームレート", &a.framesPerSecond);
             a.framesPerSecond = std::max(1, a.framesPerSecond);
+
             if (ImGui::CollapsingHeader(u8"基本情報"))
             {
                 EditString(u8"攻撃ID", a.id); EditString(u8"表示名", a.displayName);
                 // type は typeを保持し、配列や一覧の参照位置を指定する。
                 int type = static_cast<int>(a.dataType);
+
                 if (ImGui::Combo(u8"攻撃データタイプ", &type, u8"全て\0攻撃\0移動\0ガード\0無敵\0"))
                     a.dataType = static_cast<NarakuCombat::DataType>(type);
                 ImGui::Checkbox(u8"完成品（未チェックは作業中）", &a.completed);
                 EditString(u8"使用者ID", a.userId);
                 // user は userを保持し、条件を満たすか判定するために使う。
                 int user = static_cast<int>(a.userKind);
+
                 if (ImGui::Combo(u8"使用者", &user, u8"プレイヤー\0敵\0")) a.userKind = static_cast<NarakuCombat::UserKind>(user);
                 // presentation は presentationを保持し、条件を満たすか判定するために使う。
                 int presentation = static_cast<int>(a.presentation);
+
                 if (ImGui::Combo(u8"表示方式", &presentation, u8"武器変形\0スプライト連番\0モデルアニメーション\0"))
                 { a.presentation = static_cast<NarakuCombat::PresentationKind>(presentation); ReleasePreviewModel(); }
                 if (EditString(u8"モデルID", a.modelId)) ReleasePreviewModel();
@@ -429,6 +476,7 @@ void SceneAttackEditor::DrawSettingsWindow()
                 ImGui::InputInt(u8"スプライト開始", &a.spriteStartFrame);
                 ImGui::InputInt(u8"スプライト枚数", &a.spriteFrameCount);
             }
+
             if (ImGui::CollapsingHeader(u8"戦闘設定"))
             {
                 EditString(u8"次の攻撃ID", a.nextAttackId);
@@ -446,37 +494,47 @@ void SceneAttackEditor::DrawSettingsWindow()
                 EditRange(u8"コンボ開始・終了", a.comboInputStartFrame, a.comboInputEndFrame);
                 EditRange(u8"回避開始・終了", a.dodgeCancelStartFrame, a.dodgeCancelEndFrame);
             }
+
             if (ImGui::CollapsingHeader(u8"武器変形"))
             {
                 // iがstatic_cast<int>(a.transformKeys.size())未満の範囲を順に処理する。各回で IDを積む。key.frameを更新する。
-                for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < static_cast<int>(a.transformKeys.size()); ++i)
+                // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+                for (int i = 0; i < static_cast<int>(a.transformKeys.size()); ++i)
                 {
                     auto& key = a.transformKeys[i]; ImGui::PushID(i);
                     // frame は フレームを保持し、処理結果として呼び出し元へ返す。
                     int frame = key.frame + 1;
+
                     if (ImGui::InputInt(u8"フレーム", &frame)) key.frame = std::max(0, frame - 1);
                     ImGui::DragFloat3(u8"位置", &key.position.x, 0.01f);
                     ImGui::DragFloat3(u8"回転", &key.rotationDegrees.x, 0.5f);
                     ImGui::DragFloat3(u8"拡大率", &key.scale.x, 0.01f);
+
                     if (ImGui::Button(u8"削除")) { a.transformKeys.erase(a.transformKeys.begin() + i); ImGui::PopID(); break; }
                     ImGui::Separator(); ImGui::PopID();
                 }
+
                 if (ImGui::Button(u8"変形キー追加"))
                 {
                     // key は EvaluateTransform から取得した キー。DragFloat3 に渡すときに使う。
                     auto key = NarakuCombat::EvaluateTransform(a, m_previewFrame);
                     key.frame = static_cast<int>(m_previewFrame); a.transformKeys.push_back(key);
                 }
+
                 std::stable_sort(a.transformKeys.begin(), a.transformKeys.end(), [](const auto& x, const auto& y) { return x.frame < y.frame; });
             }
+
             ImGui::EndTabItem();
         }
+
         if (ImGui::BeginTabItem("Hierarchy"))
         {
             // start は 開始を保持し、to_string に渡すときに使う。
             int start = 0;
+
             // iがstatic_cast<int>(a.phases.size())未満の範囲を順に処理する。各回で IDを積む。選択済み Phaseを更新する。
-            for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int i = 0; i < static_cast<int>(a.phases.size()); ++i)
+            // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+            for (int i = 0; i < static_cast<int>(a.phases.size()); ++i)
             {
                 ImGui::PushID(i);
                 const auto& phase = a.phases[i];
@@ -487,8 +545,10 @@ void SceneAttackEditor::DrawSettingsWindow()
                 { m_selectedPhase = i; m_previewFrame = static_cast<float>(start); m_playing = false; m_editDefaultBox = false; }
                 start += phase.frames; ImGui::PopID();
             }
+
             ImGui::EndTabItem();
         }
+
         if (ImGui::BeginTabItem("HitBox"))
         {
             ImGui::TextWrapped(u8"区間を通過する前の通常被弾判定です。区間終了後は、その区間の最後の通常ヒットボックスを維持します。");
@@ -496,8 +556,10 @@ void SceneAttackEditor::DrawSettingsWindow()
             ImGui::Checkbox(u8"ビューで既存ヒットボックスを編集", &m_editDefaultBox);
             ImGui::EndTabItem();
         }
+
         ImGui::EndTabBar();
     }
+
     ImGui::Separator(); ImGui::TextWrapped("%s", m_message.c_str());
     ImGui::End();
 }
@@ -515,20 +577,25 @@ void SceneAttackEditor::DrawTimelineWindow()
 {
     if (!m_showTimelineWindow) return;
     WindowLayout(0, 1);
+
     if (!ImGui::Begin(u8"フレームメータ###AttackMeter", &m_showTimelineWindow)) { ImGui::End(); return; }
     // a は GetSelectedAttack から取得した a。後続処理を続けられるか判定するために使う。
     auto* a = GetSelectedAttack();
+
     if (a)
     {
         // maximum は PlaybackFrames から取得した 最大。後続処理を続けられるか判定するために使う。
         const int maximum = PlaybackFrames();
+
         if (ImGui::Button(m_playing ? u8"□ 停止" : u8"▷ 再生"))
         {
             if (!m_playing && m_previewFrame >= maximum - 1) m_previewFrame = 0;
             m_playing = !m_playing;
         }
+
         ImGui::SameLine(); ImGui::Checkbox(u8"ループ", &m_loopPlayback);
         ImGui::SameLine(); ImGui::SetNextItemWidth(95);
+
         if (ImGui::InputFloat(u8"倍速", &m_playbackSpeed, 0.1f, 0.1f, "%.1f"))
             m_playbackSpeed = std::isfinite(m_playbackSpeed)
                 ? std::max(0.1f, std::min(2.0f, std::round(m_playbackSpeed * 10) / 10)) : 1.0f;
@@ -536,11 +603,13 @@ void SceneAttackEditor::DrawTimelineWindow()
         // frame は フレームを保持し、条件を満たすか判定するために使う。
         int frame = static_cast<int>(m_previewFrame) + 1;
         ImGui::SetNextItemWidth(-1);
+
         if (ImGui::SliderInt("##Frame", &frame, 1, maximum))
         {
             m_previewFrame = static_cast<float>(frame - 1); m_playing = false;
             m_selectedPhase = NarakuCombat::EvaluateFrame(*a, m_previewFrame).phaseIndex;
         }
+
         // origin は GetCursorScreenPos から取得した 原点。AddRectFilled に渡すときに使う。
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         // width は 幅を保持し、条件を満たすか判定するために使う。
@@ -551,6 +620,7 @@ void SceneAttackEditor::DrawTimelineWindow()
         draw->AddRectFilled(origin, { origin.x + width, origin.y + 30 }, IM_COL32(40, 40, 45, 255));
         // start は 開始を保持し、AddRectFilled に渡すときに使う。
         int start = 0;
+
         // iがstatic_cast<int>(a->phases.size())未満の範囲を順に処理する。各回で Rect_Filledを加える。Rectを加える。
         for (int i = 0; i < static_cast<int>(a->phases.size()); ++i)
         {
@@ -561,6 +631,7 @@ void SceneAttackEditor::DrawTimelineWindow()
                 { origin.x + width * (start + p.frames) / maximum, origin.y + 30 }, IM_COL32_WHITE, 0, 0, 2);
             start += p.frames;
         }
+
         if (width / maximum >= 3)
             // iがmaximum未満の範囲を順に処理する。各回で 線を加える。
             for (int i = 1; i < maximum; ++i)
@@ -568,14 +639,17 @@ void SceneAttackEditor::DrawTimelineWindow()
         // cursor は cursorを保持し、AddLine に渡すときに使う。
         const float cursor = origin.x + width * (m_previewFrame + 0.5f) / maximum;
         draw->AddLine({ cursor, origin.y - 3 }, { cursor, origin.y + 33 }, IM_COL32_WHITE, 2);
+
         if (ImGui::IsItemActive())
         {
             m_previewFrame = static_cast<float>(std::max(0, std::min(maximum - 1,
                 static_cast<int>((ImGui::GetIO().MousePos.x - origin.x) / width * maximum))));
             m_selectedPhase = NarakuCombat::EvaluateFrame(*a, m_previewFrame).phaseIndex; m_playing = false;
         }
+
         if (ImGui::Button(u8"前フレーム")) { m_previewFrame = std::max(0.0f, std::floor(m_previewFrame) - 1); m_playing = false; }
         ImGui::SameLine();
+
         if (ImGui::Button(u8"次フレーム")) { m_previewFrame = std::min(static_cast<float>(maximum - 1), std::floor(m_previewFrame) + 1); m_playing = false; }
         // iが5未満の範囲を順に処理する。各回で Same 線を処理する。TextColoredを処理する。
         for (int i = 0; i < 5; ++i)
@@ -584,6 +658,7 @@ void SceneAttackEditor::DrawTimelineWindow()
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(PhaseColors[i]), "%s", PhaseNames[i]);
         }
     }
+
     ImGui::End();
 }
 
@@ -592,33 +667,40 @@ void SceneAttackEditor::DrawFrameWindow()
 {
     if (!m_showHitboxWindow) return;
     WindowLayout(1, 1);
+
     if (!ImGui::Begin(u8"フレーム設定###AttackFrame", &m_showHitboxWindow)) { ImGui::End(); return; }
     // a は GetSelectedAttack から取得した a。後続処理を続けられるか判定するために使う。
     auto* a = GetSelectedAttack();
+
     if (a && m_selectedPhase >= 0 && m_selectedPhase < static_cast<int>(a->phases.size()))
     {
         auto& phase = a->phases[m_selectedPhase];
         // type は typeを保持し、条件を満たすか判定するために使う。
         int type = static_cast<int>(phase.type);
+
         if (ImGui::Combo(u8"タイプ", &type, u8"発生\0攻撃\0中間隙\0後隙\0無敵\0"))
             phase.type = static_cast<NarakuCombat::PhaseType>(type);
         // frames は framesを保持し、処理結果として呼び出し元へ返す。
         int frames = phase.frames;
+
         if (ImGui::InputInt(u8"フレーム数", &frames))
         {
             phase.frames = std::max(1, std::min(a->totalFrames - NarakuCombat::PhaseFrames(*a) + phase.frames, frames));
             phase.keys.erase(std::remove_if(phase.keys.begin(), phase.keys.end(), [&](const auto& k) { return k.frame >= phase.frames; }), phase.keys.end());
         }
+
         // start は PhaseStart から取得した 開始。後続処理を続けられるか判定するために使う。
         const int start = PhaseStart(*a, m_selectedPhase);
         ImGui::Text(u8"区間: %d～%d", start + 1, start + phase.frames);
         ImGui::TextUnformatted(u8"通常ヒットボックス（区間共通）");
         EditBox("Hurtbox", phase.hurtbox);
         ImGui::Checkbox(u8"専用ヒットボックス", &phase.hasAttackBox);
+
         if (phase.hasAttackBox) EditBox("AttackBox", phase.attackBox);
         ImGui::Separator();
         // current は 現在を保持し、条件を満たすか判定するために使う。
         const int current = static_cast<int>(m_previewFrame);
+
         if (current >= start && current < start + phase.frames)
         {
             // local は localを保持し、処理結果として呼び出し元へ返す。
@@ -627,21 +709,26 @@ void SceneAttackEditor::DrawFrameWindow()
             auto found = std::find_if(phase.keys.begin(), phase.keys.end(), [local](const auto& k) { return k.frame == local; });
             // overrideFrame は override フレームのフラグ。条件分岐の切り替えに使う。
             bool overrideFrame = found != phase.keys.end();
+
             if (ImGui::Checkbox(u8"現在フレームを個別設定", &overrideFrame))
             {
                 if (overrideFrame) FrameOverride(*a, m_selectedPhase, current);
                 else phase.keys.erase(found);
             }
+
             if (overrideFrame)
             {
                 auto& key = FrameOverride(*a, m_selectedPhase, current);
                 EditBox("FrameHurtbox", key.hurtbox);
+
                 if (phase.hasAttackBox) EditBox("FrameAttackBox", key.attackBox);
             }
+
             ImGui::TextWrapped(u8"未設定フレームは直前の値を維持します。");
         }
         else ImGui::TextWrapped(u8"個別編集するフレームへメータを移動してください。");
         ImGui::Checkbox(u8"ビューで専用ヒットボックスを編集", &m_editAttackBox);
+
         if (ImGui::Button(u8"区間を削除"))
         { a->phases.erase(a->phases.begin() + m_selectedPhase); m_selectedPhase = -1; }
     }
@@ -655,8 +742,10 @@ bool SceneAttackEditor::EnsurePreviewRenderTarget(unsigned int width, unsigned i
     if (m_previewRenderTarget && m_previewDepthStencil && width == m_previewWidth && height == m_previewHeight) return true;
     SAFE_DELETE(m_previewRenderTarget); SAFE_DELETE(m_previewDepthStencil);
     m_previewRenderTarget = new RenderTarget();
+
     if (FAILED(m_previewRenderTarget->Create(DXGI_FORMAT_R8G8B8A8_UNORM, width, height))) { SAFE_DELETE(m_previewRenderTarget); return false; }
     m_previewDepthStencil = new DepthStencil();
+
     if (FAILED(m_previewDepthStencil->Create(width, height, false)))
     { SAFE_DELETE(m_previewDepthStencil); SAFE_DELETE(m_previewRenderTarget); return false; }
     m_previewWidth = width; m_previewHeight = height; return true;
@@ -667,10 +756,12 @@ void SceneAttackEditor::EnsurePreviewModel(const NarakuCombat::AttackDefinition&
 {
     // key は キーを保持し、条件を満たすか判定するために使う。
     const std::string key = attack.modelId + "|" + attack.animationPath + "|" + std::to_string(static_cast<int>(attack.presentation));
+
     if (m_previewModelAttempted && m_previewModelId == key) return;
     ReleasePreviewModel(); m_previewModelAttempted = true; m_previewModelId = key;
     // definition は FindModel から取得した definition。後続処理を続けられるか判定するために使う。
     const auto* definition = NarakuCombat::FindModel(m_catalog, attack.modelId);
+
     if (!definition) return;
     m_previewModel = new Model();
     // animated は animatedのフラグ。条件分岐の切り替えに使う。
@@ -686,13 +777,17 @@ void SceneAttackEditor::EnsurePreviewModel(const NarakuCombat::AttackDefinition&
         m_previewAnimation = m_previewModel->AddAnimation((attack.animationPath.empty() ? definition->filePath : attack.animationPath).c_str());
         // animation は GetAnimation から取得した animation。後続処理を続けられるか判定するために使う。
         const auto* animation = m_previewModel->GetAnimation(m_previewAnimation);
+
         if (!animation) m_message = u8"アニメーションを読み込めませんでした。";
         else { m_animationSeconds = animation->totalTime; m_previewModel->Play(m_previewAnimation, false); }
     }
+
     // minimum は 最小を作業値として保持し、処理中に更新する。 maximum は 最大を作業値として保持し、処理中に更新する。
     DirectX::XMFLOAT3 minimum = { FLT_MAX, FLT_MAX, FLT_MAX }, maximum = { -FLT_MAX, -FLT_MAX, -FLT_MAX };
+
     // iがm_previewModel->GetMeshNum()未満の範囲を順に処理する。各回で minimumを更新する。maximumを更新する。
-    for (/* i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ unsigned int i = 0; i < m_previewModel->GetMeshNum(); ++i)
+    // i は iを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+    for (unsigned int i = 0; i < m_previewModel->GetMeshNum(); ++i)
         // m_previewModel->GetMesh(i)->verticesの要素数分を順に処理する。各回で minimumを更新する。maximumを更新する。
         for (const auto& v : m_previewModel->GetMesh(i)->vertices)
         {
@@ -707,6 +802,7 @@ void SceneAttackEditor::EnsurePreviewModel(const NarakuCombat::AttackDefinition&
 void SceneAttackEditor::RenderPreview3D(const NarakuCombat::AttackDefinition& attack, unsigned int width, unsigned int height)
 {
     using namespace DirectX;
+
     if (!EnsurePreviewRenderTarget(width, height)) return;
     // targets は targetsを保持し、SetRenderTargets に渡すときに使う。
     RenderTarget* targets[] = { m_previewRenderTarget }; SetRenderTargets(1, targets, m_previewDepthStencil);
@@ -728,6 +824,7 @@ void SceneAttackEditor::RenderPreview3D(const NarakuCombat::AttackDefinition& at
     XMFLOAT4X4 identity, vt, pt; XMStoreFloat4x4(&identity, XMMatrixIdentity());
     XMStoreFloat4x4(&vt, XMMatrixTranspose(view)); XMStoreFloat4x4(&pt, XMMatrixTranspose(projection));
     Geometory::SetWorld(identity); Geometory::SetView(vt); Geometory::SetProjection(pt);
+
     // iが10以下の範囲を順に処理する。各回で 線を加える。
     for (int i = -10; i <= 10; ++i)
     {
@@ -736,12 +833,15 @@ void SceneAttackEditor::RenderPreview3D(const NarakuCombat::AttackDefinition& at
         Geometory::AddLine({ i * 0.5f, 0, -5 }, { i * 0.5f, 0, 5 }, color);
         Geometory::AddLine({ -5, 0, i * 0.5f }, { 5, 0, i * 0.5f }, color);
     }
+
     // state は EvaluateFrame から取得した state。後続処理を続けられるか判定するために使う。
     const auto state = NarakuCombat::EvaluateFrame(attack, m_previewFrame);
     WireBox(state.hurtbox, {0.25f, 0.85f, 1, 1});
+
     if (state.hasAttackBox) WireBox(state.attackBox, {1, 0.15f, 0.15f, 1});
     if (m_editDefaultBox) WireBox(attack.defaultHurtbox, {1, 1, 0.25f, 1});
     Geometory::DrawLines();
+
     if (m_previewModel)
     {
         // definition は FindModel から取得した definition。後続の計算や参照に使う。
@@ -750,11 +850,13 @@ void SceneAttackEditor::RenderPreview3D(const NarakuCombat::AttackDefinition& at
         const auto transform = NarakuCombat::EvaluateTransform(attack, m_previewFrame);
         // animated は animatedのフラグ。条件分岐の切り替えに使う。
         const bool animated = m_previewAnimation != Model::ANIME_NONE;
+
         if (animated)
         {
             m_previewModel->SetAnimationTime(m_previewAnimation, m_previewFrame / attack.framesPerSecond);
             m_previewModel->Step(0);
         }
+
         // scale は 倍率を保持し、XMMatrixScaling に渡すときに使う。
         const float scale = definition->scale * (animated ? 1.0f : 0.6f / m_previewModelLongestSize);
         // center は 中心を保持し、XMMatrixTranslation に渡すときに使う。
@@ -769,15 +871,18 @@ void SceneAttackEditor::RenderPreview3D(const NarakuCombat::AttackDefinition& at
         ShaderList::SetWVP(wvp); ShaderList::SetLight({1, 1, 1, 1}, {-0.35f, -0.85f, 0.3f}); ShaderList::SetCameraPos(eye);
         m_previewModel->SetVertexShader(ShaderList::GetVS(animated ? ShaderList::VS_ANIME : ShaderList::VS_WORLD));
         m_previewModel->SetPixelShader(ShaderList::GetPS(ShaderList::PS_LAMBERT));
+
         // iがm_previewModel->GetMeshNum()未満の範囲を順に処理する。各回で XMStoreFloat4x4を処理する。Bonesを設定する。
         for (unsigned int i = 0; i < m_previewModel->GetMeshNum(); ++i)
         {
             // mesh は GetMesh から取得した メッシュ。XMMatrixTranspose に渡すときに使う。
             const auto* mesh = m_previewModel->GetMesh(i);
+
             if (animated)
             {
                 // bones は bonesを保持し、XMStoreFloat4x4 に渡すときに使う。
                 XMFLOAT4X4 bones[200];
+
                 // bonesの要素数分を順に処理する。各回で XMStoreFloat4x4を処理する。
                 for (auto& bone : bones) XMStoreFloat4x4(&bone, XMMatrixIdentity());
                 // jがstd::min<std::size_t>(200, mesh->bones.size())未満の範囲を順に処理する。各回で XMStoreFloat4x4を処理する。
@@ -785,12 +890,15 @@ void SceneAttackEditor::RenderPreview3D(const NarakuCombat::AttackDefinition& at
                     XMStoreFloat4x4(&bones[j], XMMatrixTranspose(mesh->bones[j].invOffset * m_previewModel->GetBone(mesh->bones[j].index)));
                 ShaderList::SetBones(bones);
             }
+
             // material は GetMaterial から取得した マテリアル。後続処理を続けられるか判定するために使う。
             const auto* material = m_previewModel->GetMaterial(mesh->materialID);
+
             if (material) ShaderList::SetMaterial(*material);
             m_previewModel->Draw(static_cast<int>(i));
         }
     }
+
     // defaults は defaultsを保持し、SetRenderTargets に渡すときに使う。
     RenderTarget* defaults[] = { GetDefaultRTV() }; SetRenderTargets(1, defaults, GetDefaultDSV());
 }
@@ -803,6 +911,7 @@ void SceneAttackEditor::EditPreviewBox(const DirectX::XMFLOAT2& origin, const Di
     auto* a = GetSelectedAttack(); if (!a) return;
     // state は EvaluateFrame から取得した state。後続処理を続けられるか判定するために使う。
     const auto state = NarakuCombat::EvaluateFrame(*a, m_previewFrame);
+
     if (!m_editDefaultBox && (state.phaseIndex < 0 || (m_editAttackBox && !state.hasAttackBox))) return;
     // box は boxを保持し、project に渡すときに使う。
     auto box = m_editDefaultBox ? a->defaultHurtbox : (m_editAttackBox ? state.attackBox : state.hurtbox);
@@ -819,6 +928,7 @@ void SceneAttackEditor::EditPreviewBox(const DirectX::XMFLOAT2& origin, const Di
     auto& io = ImGui::GetIO();
     // center は project から取得した 中心。project に渡すときに使う。
     const auto center = project({ box.center.x, box.center.y, box.center.z });
+
     // faceが6未満の範囲を順に処理する。各回で (&point.x)[axis]を更新する。Rect_Filledを加える。
     for (int face = 0; face < 6; ++face)
     {
@@ -829,6 +939,7 @@ void SceneAttackEditor::EditPreviewBox(const DirectX::XMFLOAT2& origin, const Di
         (&point.x)[axis] += sign * (&box.size.x)[axis];
         // screen は project から取得した screen。後続処理を続けられるか判定するために使う。
         const auto screen = project(point);
+
         if (screen.z < 0 || screen.z > 1) continue;
         // p は pを保持し、AddRectFilled に渡すときに使う。
         const ImVec2 p = { screen.x, screen.y };
@@ -839,8 +950,10 @@ void SceneAttackEditor::EditPreviewBox(const DirectX::XMFLOAT2& origin, const Di
         const int otherA = (axis + 1) % 3, otherB = (axis + 2) % 3;
         // corners は cornersを作業値として保持し、処理中に更新する。
         XMFLOAT3 corners[4];
+
         // nが4未満の範囲を順に処理する。各回で (&v.x)[otherA]を更新する。(&v.x)[otherB]を更新する。
-        for (/* n は nを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int n = 0; n < 4; ++n)
+        // n は nを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int n = 0; n < 4; ++n)
         {
             // v は vを保持し、条件を満たすか判定するために使う。
             auto v = point;
@@ -848,20 +961,25 @@ void SceneAttackEditor::EditPreviewBox(const DirectX::XMFLOAT2& origin, const Di
             (&v.x)[otherB] += ((n < 2) ? -1 : 1) * (&box.size.x)[otherB];
             corners[n] = project(v);
         }
+
         // nが4未満の範囲を順に処理する。各回で 距離を更新する。
-        for (/* n は nを現在の反復位置として保持し、その回で処理する要素の指定に使う。 */ int n = 0; n < 4; ++n)
+        // n は nを現在の反復位置として保持し、その回で処理する要素の指定に使う。
+        for (int n = 0; n < 4; ++n)
         {
             // u は uを保持し、条件を満たすか判定するために使う。 v は vを保持し、条件を満たすか判定するために使う。
             const auto u = corners[n], v = corners[(n + 1) % 4];
             // dx は dxを保持し、hypot に渡すときに使う。 dy は dyを保持し、hypot に渡すときに使う。 length は 長さを保持し、条件を満たすか判定するために使う。
             const float dx = v.x - u.x, dy = v.y - u.y, length = dx * dx + dy * dy;
+
             if (length < 1 || u.z < 0 || v.z < 0) continue;
             // t は tを保持し、hypot に渡すときに使う。
             const float t = std::max(0.0f, std::min(1.0f, ((io.MousePos.x - u.x) * dx + (io.MousePos.y - u.y) * dy) / length));
             distance = std::min(distance, std::hypot(io.MousePos.x - u.x - t * dx, io.MousePos.y - u.y - t * dy));
         }
+
         // axisLength は hypot から取得した 軸 長さ。後続処理を続けられるか判定するために使う。
         const float axisLength = std::hypot(screen.x - center.x, screen.y - center.y);
+
         if (ImGui::IsItemHovered() && !(GetAsyncKeyState(VK_MENU) & 0x8000) &&
             ImGui::IsMouseClicked(0) && distance < 6 && axisLength > 3 && m_dragFace < 0)
         {
@@ -876,12 +994,14 @@ void SceneAttackEditor::EditPreviewBox(const DirectX::XMFLOAT2& origin, const Di
             m_dragScreenAxis = { projected.x - center.x, projected.y - center.y };
         }
     }
+
     if (m_dragFace >= 0)
     {
         // axis は 軸を保持し、配列や一覧の参照位置を指定する。
         const int axis = m_dragFace / 2;
         // dx は dxを保持し、hypot に渡すときに使う。 dy は dyを保持し、hypot に渡すときに使う。 length は 長さを保持し、条件を満たすか判定するために使う。
         const float dx = m_dragScreenAxis.x, dy = m_dragScreenAxis.y, length = dx * dx + dy * dy;
+
         if (length > 1)
         {
             (&box.size.x)[axis] = std::max(0.0f, m_dragStartHalfSize +
@@ -890,11 +1010,13 @@ void SceneAttackEditor::EditPreviewBox(const DirectX::XMFLOAT2& origin, const Di
             else
             {
                 auto& key = FrameOverride(*a, state.phaseIndex, static_cast<int>(m_previewFrame));
+
                 if (m_editAttackBox) key.attackBox = box; else key.hurtbox = box;
                 m_selectedPhase = state.phaseIndex;
             }
         }
     }
+
     if (!ImGui::IsMouseDown(0)) m_dragFace = -1;
 }
 
@@ -903,9 +1025,11 @@ void SceneAttackEditor::DrawPreview()
 {
     if (!m_showPreviewWindow) return;
     WindowLayout(0, 0);
+
     if (!ImGui::Begin(u8"ビュー###AttackView", &m_showPreviewWindow)) { ImGui::End(); return; }
     // a は GetSelectedAttack から取得した a。後続処理を続けられるか判定するために使う。
     auto* a = GetSelectedAttack();
+
     if (a)
     {
         // available は GetContentRegionAvail から取得した available。RenderPreview3D に渡すときに使う。
@@ -914,6 +1038,7 @@ void SceneAttackEditor::DrawPreview()
         // origin は GetCursorScreenPos から取得した 原点。SetCursorScreenPos に渡すときに使う。
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         RenderPreview3D(*a, static_cast<unsigned int>(available.x), static_cast<unsigned int>(available.y));
+
         if (m_previewRenderTarget && m_previewRenderTarget->GetResource())
         {
             ImGui::Image(reinterpret_cast<ImTextureID>(m_previewRenderTarget->GetResource()), available);
@@ -921,14 +1046,17 @@ void SceneAttackEditor::DrawPreview()
             ImGui::InvisibleButton("##ViewInteraction", available, ImGuiButtonFlags_MouseButtonLeft |
                 ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
             EditPreviewBox({origin.x, origin.y}, {available.x, available.y});
+
             if ((ImGui::IsItemHovered() || ImGui::IsItemActive()) && m_dragFace < 0)
             {
                 auto& io = ImGui::GetIO();
+
                 if (((GetAsyncKeyState(VK_MENU) & 0x8000) && ImGui::IsMouseDragging(0, 0)) || ImGui::IsMouseDragging(1, 0))
                 {
                     m_previewCameraYaw -= io.MouseDelta.x * 0.01f;
                     m_previewCameraPitch = std::max(-1.55f, std::min(1.55f, m_previewCameraPitch + io.MouseDelta.y * 0.01f));
                 }
+
                 // forward は forwardを保持し、XMLoadFloat3 に渡すときに使う。
                 const DirectX::XMFLOAT3 forward = { -std::sin(m_previewCameraYaw) * std::cos(m_previewCameraPitch),
                     -std::sin(m_previewCameraPitch), -std::cos(m_previewCameraYaw) * std::cos(m_previewCameraPitch) };
@@ -940,6 +1068,7 @@ void SceneAttackEditor::DrawPreview()
                 const auto up = DirectX::XMVector3Cross(f, right);
                 // target は XMLoadFloat3 から取得した 対象。XMVectorAdd に渡すときに使う。
                 auto target = DirectX::XMLoadFloat3(&m_previewCameraTarget);
+
                 if (ImGui::IsMouseDragging(2, 0))
                     target = DirectX::XMVectorAdd(target, DirectX::XMVectorAdd(
                         DirectX::XMVectorScale(right, -io.MouseDelta.x * m_previewCameraZoom * 0.0025f),
@@ -954,11 +1083,13 @@ void SceneAttackEditor::DrawPreview()
                     const float x = (ImGui::IsKeyDown(ImGuiKey_D) ? 1.0f : 0) - (ImGui::IsKeyDown(ImGuiKey_A) ? 1.0f : 0);
                     target = DirectX::XMVectorAdd(target, DirectX::XMVectorAdd(DirectX::XMVectorScale(f, z * speed), DirectX::XMVectorScale(right, x * speed)));
                 }
+
                 DirectX::XMStoreFloat3(&m_previewCameraTarget, target);
                 m_previewCameraZoom = std::max(0.01f, std::min(1000.0f, m_previewCameraZoom * std::pow(0.85f, io.MouseWheel)));
             }
         }
     }
+
     ImGui::End();
 }
 
@@ -988,21 +1119,26 @@ void SceneAttackEditor::Draw()
 {
     EDITOR_PROFILE_FUNCTION();
     DrawSettingsWindow();
+
     if (auto* a = GetSelectedAttack())
     {
         EnsurePreviewModel(*a);
         // maximum は PlaybackFrames から取得した 最大。後続処理を続けられるか判定するために使う。
         const int maximum = PlaybackFrames();
+
         if (m_playing)
         {
             m_previewFrame += ImGui::GetIO().DeltaTime * a->framesPerSecond * m_playbackSpeed;
+
             if (m_previewFrame >= maximum)
             {
                 if (m_loopPlayback) m_previewFrame = std::fmod(m_previewFrame, static_cast<float>(maximum));
                 else { m_previewFrame = static_cast<float>(maximum) - 0.0001f; m_playing = false; }
             }
         }
+
         m_previewFrame = std::max(0.0f, std::min(static_cast<float>(maximum) - 0.0001f, m_previewFrame));
     }
+
     DrawTimelineWindow(); DrawFrameWindow(); DrawPreview(); DrawSaveConfirmation();
 }

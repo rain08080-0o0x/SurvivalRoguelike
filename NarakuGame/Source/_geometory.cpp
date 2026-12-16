@@ -96,6 +96,7 @@ void Geometory::MakeCylinder()
 
 	// 上面中央
 	vtxVec.push_back({ {0.0f, height / 2.0f, 0.0f}, {0.5f, 0.5f} });
+
 	// 上面外周
 	for (int i = 0; i < circleVtx; ++i)
 	{
@@ -118,6 +119,7 @@ void Geometory::MakeCylinder()
 		idxVec.push_back(i + 1);
 		idxVec.push_back(i);
 	}
+
 	idxVec.push_back(0);
 	idxVec.push_back(1);
 	idxVec.push_back(circleVtx);
@@ -125,6 +127,7 @@ void Geometory::MakeCylinder()
 	// 下面中央
 	int bottomCenterIdx = vtxVec.size();
 	vtxVec.push_back({ {0.0f, -height / 2.0f, 0.0f}, {0.5f, 0.5f} });
+
 	// 下面外周
 	for (int i = 0; i < circleVtx; ++i)
 	{
@@ -146,6 +149,7 @@ void Geometory::MakeCylinder()
 
 	// 下面のインデックス（扇型）
 	int bottomStart = bottomCenterIdx + 1;
+
 	// iがbottomStart + circleVtx - 1未満の範囲を順に処理する。各回で push_backを処理する。
 	for (int i = bottomStart; i < bottomStart + circleVtx - 1; ++i)
 	{
@@ -153,12 +157,14 @@ void Geometory::MakeCylinder()
 		idxVec.push_back(i + 1);
 		idxVec.push_back(i);
 	}
+
 	idxVec.push_back(bottomCenterIdx);
 	idxVec.push_back(bottomStart);
 	idxVec.push_back(bottomStart + circleVtx - 1);
 
 	// 側面の上の頂点
 	int sideTopStart = vtxVec.size();
+
 	// iがcircleVtx未満の範囲を順に処理する。各回で push_backを処理する。
 	for (int i = 0; i < circleVtx; ++i)
 	{
@@ -174,6 +180,7 @@ void Geometory::MakeCylinder()
 
 	// 側面の下の頂点
 	int sideBottomStart = vtxVec.size();
+
 	// iがcircleVtx未満の範囲を順に処理する。各回で push_backを処理する。
 	for (int i = 0; i < circleVtx; ++i)
 	{
